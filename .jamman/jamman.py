@@ -85,7 +85,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.57 (03.12.2026)"
+FASSUNG = "3.145.58 (03.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -3217,21 +3217,28 @@ def _alias_macos(pfad):
 
 
 def _sicherungswurzel(pfad):
-    """Sicherungsordner — folgt einem Finder-Alias (3.12.2026).
+    """Sicherungsordner — folgt einer Auslagerung, auf jedem System.
 
-    Anlaß: Julius lagert seine Sicherungen aus und hat „JamMan-Sicherung Alias" im
-    Benutzerordner. Das Werkzeug schrieb daneben, weil der Pfad fest war. Jetzt gilt:
-    Alias am Pfad selbst, sonst „<Pfad> Alias", sonst der Pfad. Ist das Ziel nicht
-    eingebunden (Platte weg), bleibt es beim lokalen Pfad — dann entsteht dort ein
-    Ordner, und die Sicherung geht nicht verloren.
+    Drei Fälle, in dieser Reihenfolge (3.12.2026, Julius: »funktioniert das auf allen
+    systemen«):
+      1. SYMBOLISCHE VERKNÜPFUNG — funktioniert auf macOS, Linux und Windows.
+      2. FINDER-ALIAS — nur macOS (CoreFoundation); auf anderen Systemen gibt es ihn nicht.
+      3. Sonst der angegebene Pfad (dann wird lokal gesichert).
+    Ist ein Alias vorhanden, sein Ziel aber nicht eingebunden (Platte schläft), bleibt es
+    beim lokalen Pfad — es geht nichts verloren.
     """
     roh = os.path.expanduser(pfad)
-    for kandidat in (roh, roh + " Alias"):
-        if not os.path.exists(kandidat):
-            continue
-        ziel = _alias_macos(kandidat)
-        if ziel and os.path.isdir(ziel):
+    if os.path.islink(roh):
+        ziel = os.path.realpath(roh)
+        if os.path.isdir(ziel):
             return ziel
+    if sys.platform == "darwin":
+        for kandidat in (roh, roh + " Alias"):
+            if not os.path.exists(kandidat) or os.path.islink(kandidat):
+                continue
+            ziel = _alias_macos(kandidat)
+            if ziel and os.path.isdir(ziel):
+                return ziel
     return roh
 
 
@@ -4884,6 +4891,33 @@ TEXTE = {
         "Alles sichern": "Back up all",
         "Neu laden": "Reload",
         "Anhören": "Play",
+        "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d firmware files will now be written into the pedal. The current state is backed up first.\n\nInterrupting the process can make the pedal unusable — there is no way back.\n\nAfter writing, switch the pedal off and on again and then reset it to the factory settings.\n\nWrite now?",
+        "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware written: %d files\nBackup: %s\n\nNow switch the pedal off and on again.\nThen reset it to the factory settings: hold STORE, apply power, release STORE, press STORE, hold STORE until »buS« appears.",
+        "  [FEHL] USB-Hilfen: %s": "  [FEHL] USB helpers: %s",
+        "  [FEHL] USB: Kopie nicht erkannt": "  [FEHL] USB: copy not recognised",
+        "  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad": "  [FEHL] USB: file manager opened a missing path",
+        "  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst": "  [FEHL] USB: link as target not resolved",
+        "  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.": "  [Note] The USB window itself can only be checked by a human with the pedal.",
+        "  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)": "  [ok]   USB helpers: %d checks (target, file manager, copy)",
+        "Ziel gesetzt:": "Target set:",
+        "Sicherungsordner": "Backup folder",
+        "Benutzerordner": "Home folder",
+        "Das Hauptfenster nimmt gerade keine Karte an.": "The main window is not accepting a card right now.",
+        "Es wurde noch nichts geholt.": "Nothing has been copied yet.",
+        "Öffnen im Hauptfenster:": "Opening in the main window:",
+        "Im Hauptfenster geöffnet:": "Opened in the main window:",
+        "Geholt nach:": "Copied to:",
+        "Der Ordner konnte nicht geöffnet werden:": "The folder could not be opened:",
+        "Dateimanager": "File manager",
+        "Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.": "The folder stays where it is and can be opened later via »Choose card«.",
+        "Später öffnen": "Open later",
+        "Im Hauptfenster öffnen": "Open in the main window",
+        "Später": "Later",
+        "Im Dateimanager zeigen": "Show in file manager",
+        "  [FEHL] Sicherungsordner: %s": "  [FEHL] backup folder: %s",
+        "  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [FEHL] backup folder: Finder alias not resolved",
+        "  [FEHL] Sicherungsordner (%s): %s statt %s": "  [FEHL] backup folder (%s): %s instead of %s",
+        "  [ok]   Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   backup folder: %d paths checked (%s)",
         "  Zum Entfernen: --schreiben anhängen": "  To remove: append --schreiben",
         "  entfernt: %d Demo-Kopien": "  removed: %d demo copies",
         "  Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  Demo-card copies: %d (test data, worthless)",
@@ -6398,6 +6432,33 @@ TEXTE = {
         "Pegel zurückrechnen": "Annuler le niveau",
         "Neu laden": "Recharger",
         "Anhören": "Écouter",
+        "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d fichiers de firmware vont être écrits dans la pédale. L'état actuel est sauvegardé auparavant.\n\nUne interruption en cours peut rendre la pédale inutilisable — il n'y a pas de retour.\n\nAprès l'écriture, éteignez puis rallumez la pédale et réinitialisez-la ensuite aux réglages d'usine.\n\nÉcrire vraiment ?",
+        "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware écrit : %d fichiers\nSauvegarde : %s\n\nÉteignez puis rallumez la pédale.\nRéinitialisez ensuite aux réglages d'usine : maintenir STORE, mettre sous tension, relâcher STORE, appuyer sur STORE, maintenir STORE jusqu'à ce que »buS« s'affiche.",
+        "  [FEHL] USB-Hilfen: %s": "  [ERREUR] aides USB : %s",
+        "  [FEHL] USB: Kopie nicht erkannt": "  [ERREUR] USB : copie non reconnue",
+        "  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad": "  [ERREUR] USB : le gestionnaire a ouvert un chemin absent",
+        "  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst": "  [ERREUR] USB : lien comme cible non résolu",
+        "  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.": "  [Remarque] La fenêtre USB elle-même ne peut être vérifiée que par un humain avec la pédale.",
+        "  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)": "  [ok]   aides USB : %d vérifications (cible, gestionnaire de fichiers, copie)",
+        "Ziel gesetzt:": "Destination fixée :",
+        "Sicherungsordner": "Dossier de sauvegarde",
+        "Benutzerordner": "Dossier personnel",
+        "Das Hauptfenster nimmt gerade keine Karte an.": "La fenêtre principale n’accepte pas de carte pour le moment.",
+        "Es wurde noch nichts geholt.": "Rien n’a encore été copié.",
+        "Öffnen im Hauptfenster:": "Ouverture dans la fenêtre principale :",
+        "Im Hauptfenster geöffnet:": "Ouvert dans la fenêtre principale :",
+        "Geholt nach:": "Copié vers :",
+        "Der Ordner konnte nicht geöffnet werden:": "Le dossier n’a pas pu être ouvert :",
+        "Dateimanager": "Gestionnaire de fichiers",
+        "Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.": "Le dossier reste en place et peut être ouvert plus tard via « Choisir une carte ».",
+        "Später öffnen": "Ouvrir plus tard",
+        "Im Hauptfenster öffnen": "Ouvrir dans la fenêtre principale",
+        "Später": "Plus tard",
+        "Im Dateimanager zeigen": "Afficher dans le gestionnaire de fichiers",
+        "  [FEHL] Sicherungsordner: %s": "  [ERREUR] dossier de sauvegarde : %s",
+        "  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [ERREUR] dossier de sauvegarde : alias Finder non résolu",
+        "  [FEHL] Sicherungsordner (%s): %s statt %s": "  [ERREUR] dossier de sauvegarde (%s) : %s au lieu de %s",
+        "  [ok]   Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   dossier de sauvegarde : %d chemins vérifiés (%s)",
         "  Zum Entfernen: --schreiben anhängen": "  Pour supprimer : ajouter --schreiben",
         "  entfernt: %d Demo-Kopien": "  supprimées : %d copies de démonstration",
         "  Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  Copies de la carte de démonstration : %d (données de test, sans valeur)",
@@ -7918,6 +7979,33 @@ TEXTE = {
         "Pegel zurückrechnen": "Deshacer nivel",
         "Neu laden": "Recargar",
         "Anhören": "Escuchar",
+        "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "Se van a escribir %d archivos de firmware en el pedal. Antes se guarda el estado actual.\n\nUna interrupción a medias puede dejar el pedal inservible — no hay vuelta atrás.\n\nDespués de escribir, apaga y vuelve a encender el pedal y restablécelo a los ajustes de fábrica.\n\n¿Escribir ahora?",
+        "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware escrito: %d archivos\nCopia de seguridad: %s\n\nAhora apaga y vuelve a encender el pedal.\nDespués restablécelo a los ajustes de fábrica: mantén STORE, conecta la corriente, suelta STORE, pulsa STORE, mantén STORE hasta que aparezca »buS«.",
+        "  [FEHL] USB-Hilfen: %s": "  [ERROR] ayudas USB: %s",
+        "  [FEHL] USB: Kopie nicht erkannt": "  [ERROR] USB: copia no reconocida",
+        "  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad": "  [ERROR] USB: el gestor abrió una ruta inexistente",
+        "  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst": "  [ERROR] USB: enlace como destino sin resolver",
+        "  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.": "  [Nota] La ventana USB solo puede comprobarla una persona con el pedal.",
+        "  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)": "  [ok]   ayudas USB: %d comprobaciones (destino, gestor de archivos, copia)",
+        "Ziel gesetzt:": "Destino fijado:",
+        "Sicherungsordner": "Carpeta de seguridad",
+        "Benutzerordner": "Carpeta personal",
+        "Das Hauptfenster nimmt gerade keine Karte an.": "La ventana principal no acepta ninguna tarjeta ahora.",
+        "Es wurde noch nichts geholt.": "Todavía no se ha copiado nada.",
+        "Öffnen im Hauptfenster:": "Abrir en la ventana principal:",
+        "Im Hauptfenster geöffnet:": "Abierto en la ventana principal:",
+        "Geholt nach:": "Copiado a:",
+        "Der Ordner konnte nicht geöffnet werden:": "No se pudo abrir la carpeta:",
+        "Dateimanager": "Gestor de archivos",
+        "Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.": "La carpeta permanece y puede abrirse más tarde con «Elegir tarjeta».",
+        "Später öffnen": "Abrir más tarde",
+        "Im Hauptfenster öffnen": "Abrir en la ventana principal",
+        "Später": "Más tarde",
+        "Im Dateimanager zeigen": "Mostrar en el gestor de archivos",
+        "  [FEHL] Sicherungsordner: %s": "  [ERROR] carpeta de seguridad: %s",
+        "  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [ERROR] carpeta de seguridad: alias del Finder sin resolver",
+        "  [FEHL] Sicherungsordner (%s): %s statt %s": "  [ERROR] carpeta de seguridad (%s): %s en vez de %s",
+        "  [ok]   Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   carpeta de seguridad: %d caminos comprobados (%s)",
         "  Zum Entfernen: --schreiben anhängen": "  Para eliminar: añadir --schreiben",
         "  entfernt: %d Demo-Kopien": "  eliminadas: %d copias de demostración",
         "  Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  Copias de la tarjeta de demostración: %d (datos de prueba, sin valor)",
@@ -9438,6 +9526,33 @@ TEXTE = {
         "Pegel zurückrechnen": "撤销音量",
         "Neu laden": "重新载入",
         "Anhören": "试听",
+        "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "现在将把 %d 个固件文件写入踏板。写入前会先备份当前状态。\n\n中途中断可能使踏板无法使用 — 无法恢复。\n\n写入后请关闭并重新打开踏板，然后将其恢复为出厂设置。\n\n确定要写入吗？",
+        "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "固件已写入：%d 个文件\n备份：%s\n\n现在请关闭并重新打开踏板。\n然后将踏板恢复为出厂设置：按住 STORE，接通电源，松开 STORE，按一下 STORE，按住 STORE 直到显示 »buS«。",
+        "  [FEHL] USB-Hilfen: %s": "  [错误] USB 辅助：%s",
+        "  [FEHL] USB: Kopie nicht erkannt": "  [错误] USB：未识别副本",
+        "  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad": "  [错误] USB：文件管理器打开了不存在的路径",
+        "  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst": "  [错误] USB：作为目标的链接未解析",
+        "  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.": "  [提示] USB 窗口本身只能由有踏板的人来检查。",
+        "  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)": "  [ok]   USB 辅助：%d 项检查（目标、文件管理器、副本）",
+        "Ziel gesetzt:": "已设置目标：",
+        "Sicherungsordner": "备份文件夹",
+        "Benutzerordner": "用户文件夹",
+        "Das Hauptfenster nimmt gerade keine Karte an.": "主窗口当前不接受存储卡。",
+        "Es wurde noch nichts geholt.": "尚未复制任何内容。",
+        "Öffnen im Hauptfenster:": "在主窗口中打开：",
+        "Im Hauptfenster geöffnet:": "已在主窗口中打开：",
+        "Geholt nach:": "已复制到：",
+        "Der Ordner konnte nicht geöffnet werden:": "无法打开文件夹：",
+        "Dateimanager": "文件管理器",
+        "Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.": "文件夹保留在原处，之后可通过“选择存储卡”打开。",
+        "Später öffnen": "稍后打开",
+        "Im Hauptfenster öffnen": "在主窗口中打开",
+        "Später": "稍后",
+        "Im Dateimanager zeigen": "在文件管理器中显示",
+        "  [FEHL] Sicherungsordner: %s": "  [错误] 备份文件夹：%s",
+        "  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [错误] 备份文件夹：Finder 别名未解析",
+        "  [FEHL] Sicherungsordner (%s): %s statt %s": "  [错误] 备份文件夹（%s）：%s（应为 %s）",
+        "  [ok]   Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   备份文件夹：已检查 %d 种路径（%s）",
         "  Zum Entfernen: --schreiben anhängen": "  要删除请附加 --schreiben",
         "  entfernt: %d Demo-Kopien": "  已删除：%d 个演示副本",
         "  Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  演示卡副本：%d 个（测试数据，无价值）",
@@ -11783,10 +11898,16 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
     # 3) Wellenform: Klick, Doppelklick (zwei Klicks), Ziehen, Zoom-Knöpfe
     def welle():
         for w in _alle(fenster):
-            if w.winfo_class() != "Canvas" or not w.winfo_ismapped():
+            # KEIN »ismapped« mehr (3.12.2026): In einer SSH-Sitzung unter Windows gilt
+            # kein Fenster als sichtbar — dann fielen Wellenform und ihre Prüfungen aus
+            # dem Bericht (»0 Wellenklicks«). Vorhandensein genügt.
+            if w.winfo_class() != "Canvas" or not w.winfo_exists():
                 continue
-            hoehe = w.winfo_height()
-            breite = w.winfo_width()
+            # Größe aus Ist ODER Bedarf (3.12.2026: unter Windows/SSH war die Fläche
+            # noch nicht gezeichnet, winfo_width()=1 — dann fiel die Wellenform aus der
+            # Prüfung, und der Bericht zeigte »0 Wellenklicks«).
+            hoehe = max(w.winfo_height(), w.winfo_reqheight())
+            breite = max(w.winfo_width(), w.winfo_reqwidth())
             if hoehe < 40 or breite < 100:
                 continue                     # Knöpfe sind auch Canvas-Flächen
             for x in (5, breite // 2, breite - 5):
@@ -11871,9 +11992,10 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
         for w in _alle(fenster):
             if geprueft >= 4:
                 break
-            if w.winfo_class() not in ("Listbox", "Canvas") or not w.winfo_ismapped():
+            if w.winfo_class() not in ("Listbox", "Canvas") or not w.winfo_exists():
                 continue
-            if w.winfo_width() < 100 or w.winfo_height() < 40:
+            if (max(w.winfo_width(), w.winfo_reqwidth()) < 100
+                    or max(w.winfo_height(), w.winfo_reqheight()) < 40):
                 continue                      # Knopf-Flächen überspringen
             geprueft += 1
             for folge in ("<Button-2>", "<Button-3>"):
@@ -11965,6 +12087,88 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
     else:
         print(T("  AUDIO — übersprungen (einfacher Selbsttest)"))
         print()
+
+    # SICHERUNGSORDNER: AUSLAGERUNG (3.12.2026, Julius: »funktioniert das auf allen
+    # systemen«). Geprüft werden die drei Wege — ohne die echten Ordner anzufassen:
+    #   · symbolische Verknüpfung → alle Systeme
+    #   · Finder-Alias            → nur macOS
+    #   · keine Auslagerung / Ziel fehlt → der lokale Pfad bleibt
+    try:
+        import tempfile as _tf
+        _w = _tf.mkdtemp(prefix="jamman-wurzel-")
+        _ziel = os.path.join(_w, "platte")
+        os.makedirs(_ziel)
+        _link = os.path.join(_w, "Sicherung")
+        os.symlink(_ziel, _link)
+        _weg = os.path.join(_w, "ohne")
+        _fehlt = os.path.join(_w, "Sicherung_fehlt")
+        os.symlink(os.path.join(_w, "gibt-es-nicht"), _fehlt)
+        _faelle = [("Verknüpfung", _link, _ziel),
+                   ("ohne Auslagerung", _weg, _weg),
+                   ("Ziel fehlt", _fehlt, _fehlt)]
+        _gut = 0
+        for _name, _pfad, _soll in _faelle:
+            _ist = _sicherungswurzel(_pfad)
+            if os.path.realpath(_ist) == os.path.realpath(_soll):
+                _gut += 1
+            else:
+                print(T("  [FEHL] Sicherungsordner (%s): %s statt %s")
+                      % (_name, _ist, _soll))
+                befunde.append("Sicherungsordner %s" % _name)
+        if sys.platform == "darwin":
+            _echt = os.path.expanduser("~/JamMan-Sicherung Alias")
+            if os.path.exists(_echt):
+                _z = _alias_macos(_echt)
+                if _z and os.path.isdir(_z):
+                    _gut += 1
+                else:
+                    print(T("  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst"))
+                    befunde.append("Finder-Alias nicht aufgelöst")
+        print(T("  [ok]   Sicherungsordner: %d Wege geprüft (%s)")
+              % (_gut, "macOS mit Alias" if sys.platform == "darwin"
+                 else "ohne Finder-Alias"))
+    except Exception as _fehler:
+        print(T("  [FEHL] Sicherungsordner: %s") % _fehler)
+        befunde.append("Sicherungsordner: %s" % _fehler)
+
+    # USB-HILFSFUNKTIONEN (3.12.2026): Das USB-Fenster selbst läßt sich ohne Pedal nicht
+    # aufbauen (der Aufbau hängt an der Verbindung) — geprüft werden deshalb die
+    # Funktionen, auf denen es steht. Der blinde Fleck bleibt ausdrücklich benannt.
+    try:
+        import tempfile as _tf
+        _w = _tf.mkdtemp(prefix="jamman-usb-")
+        _zielordner = os.path.join(_w, "platte")
+        os.makedirs(_zielordner)
+        _link = os.path.join(_w, "Sicherung")
+        os.symlink(_zielordner, _link)
+        _gut = 0
+        # 1. Ziel auflösen (Alias/Verknüpfung)
+        aufgeloest, _hinweis = ziel_aufloesen(_link)
+        if os.path.realpath(aufgeloest) == os.path.realpath(_zielordner):
+            _gut += 1
+        else:
+            print(T("  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst"))
+            befunde.append("USB: Ziel-Verknüpfung")
+        # 2. Dateimanager: fehlender Pfad darf NICHT öffnen
+        if im_dateimanager_zeigen(os.path.join(_w, "gibt-es-nicht")) is False:
+            _gut += 1
+        else:
+            print(T("  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad"))
+            befunde.append("USB: Dateimanager fehlender Pfad")
+        # 3. Kopie erkennen (intern/karte)
+        if (ist_kopie(os.path.join(_w, "intern", "JamManSoloXT"))
+                and ist_kopie("/Volumes/irgendwas/karte/JamManSoloXT")
+                and not ist_kopie("/Volumes/2TB-1/JamManSoloXT")):
+            _gut += 1
+        else:
+            print(T("  [FEHL] USB: Kopie nicht erkannt"))
+            befunde.append("USB: Kopie erkennen")
+        print(T("  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)") % _gut)
+        # Blinder Fleck: bewußt hier genannt
+        print(T("  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal."))
+    except Exception as _fehler:
+        print(T("  [FEHL] USB-Hilfen: %s") % _fehler)
+        befunde.append("USB-Hilfen: %s" % _fehler)
 
     # WELLENFORM: ZOOM UND ROLLEN (3.12.2026). Reine Rechnung, ohne Fenster — prüft, ob
     # Klick, Marke und gezeichneter Ausschnitt dieselbe Stelle meinen.
@@ -12199,6 +12403,8 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                 # blieben unberührt. Alles hier spielt auf der Wegwerf-Testkarte.
                 self.after(120, lambda: _bedienung_pruefen(self, basis, fehler_liste, T))
 
+                _knopf_namen = []
+
                 def sammeln(w, ziel):
                     for kind in w.winfo_children():
                         if getattr(kind, "ist_knopf", False):
@@ -12207,6 +12413,12 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                                                     "TCheckbutton", "Checkbutton",
                                                     "Radiobutton"):
                             ziel.append(kind)
+                        try:
+                            _txt = str(kind.cget("text"))
+                        except Exception:
+                            _txt = getattr(kind, "_text", "") or ""
+                        if _txt:
+                            _knopf_namen.append(_txt.replace("\n", " ")[:40])
                         sammeln(kind, ziel)
 
                 # Einen Patch auswählen, sonst bleiben die auswahlabhängigen
@@ -12408,10 +12620,40 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                             zustand_w["dauer"] = 3.0
                         dauer = float(zustand_w.get("dauer") or 0)
                         if dauer > 2.0:
-                            zustand_w["marke"] = 1.0
-                            fenster_w.event_generate("<Right>")
-                            fenster_w.update()
-                            fenster_merker["pfeil_ok"] = float(zustand_w.get("marke") or 0) > 1.0
+                            # WIEDERHOLBAR STATT ZUFÄLLIG (3.12.2026, Julius: »läßt sich
+                            # das lösen«): Der Test erzeugte EIN Ereignis auf dem Fenster.
+                            # Je nach Fokus landete es auf einem Widget, das die Taste
+                            # nicht weiterreicht — oder die Wiederholungsbremse (125 ms)
+                            # verwarf es. Jetzt: Bremse zurücksetzen, Fokus auf die Liste,
+                            # bis zu drei Versuche.
+                            # GENERATOR AM FENSTER (3.12.2026, gemessen): Unter Windows
+                            # kommt ein Ereignis am FENSTER an (marke 1.0075), an der LISTE
+                            # aber nicht (marke 1.0) — umgekehrt zu macOS, wo beides wirkt.
+                            # Deshalb: erst das Fenster, dann die Liste als Rückfall.
+                            _pfeil_ok = False
+                            for _versuch in range(3):
+                                zustand_w["letzter_pfeil"] = 0.0
+                                zustand_w["marke"] = 1.0
+                                try:
+                                    fenster_w.focus_force()
+                                except Exception:
+                                    pass
+                                fenster_w.update()
+                                for _ziel_w in (fenster_w, PRUEF_ZUSTAND.get("liste")):
+                                    if _ziel_w is None:
+                                        continue
+                                    try:
+                                        _ziel_w.event_generate("<Right>", when="now")
+                                    except Exception:
+                                        continue
+                                    fenster_w.update()
+                                    if float(zustand_w.get("marke") or 0) > 1.0:
+                                        _pfeil_ok = True
+                                        break
+                                if _pfeil_ok:
+                                    break
+                                time.sleep(0.05)
+                            fenster_merker["pfeil_ok"] = _pfeil_ok
                             # MAUSRAD: Tk 9 auf macOS meldet Scrollen als <TouchpadScroll>.
                             # Das Rad ist seit 3.12.2026 standardmäßig AUS (es störte) —
                             # geprüft wird es nur, wenn es eingeschaltet ist.
@@ -14898,6 +15140,15 @@ def usb_fenster(haupfenster, oeffne_karte=None):
     offen = _USB_FENSTER.get("fenster")
     if offen is not None:
         try:
+            # VORDERGRUND ZURÜCKHOLEN (3.12.2026): Nach dem Öffnen im Hauptfenster gibt
+            # das USB-Fenster den Vordergrund ab (damit man die Kopie sieht). Beim
+            # nächsten Klick kam es deshalb hoch und wurde sofort wieder verdeckt —
+            # »erscheint kurz und ist weg«. Hier wird es ausdrücklich wieder nach vorn
+            # geholt.
+            try:
+                offen.attributes("-topmost", True)
+            except Exception:
+                pass
             offen.deiconify()
             offen.lift()
             offen.focus_force()
@@ -15768,8 +16019,12 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
              font=schrift(11)).pack(side="left", fill="x", expand=True, ipady=4)
 
     def gehe_zu(ereignis=None):
-        ziel = os.path.abspath(os.path.expanduser(kopf_var.get().strip()))
-        if os.path.isdir(ziel):
+        eingabe = os.path.abspath(os.path.expanduser(kopf_var.get().strip()))
+        # AUCH EIN ALIAS IST EIN GÜLTIGES ZIEL (3.12.2026, Julius: »langer navi weg«):
+        # Wer den Pfad eintippt (z. B. »~/JamMan-Sicherung Alias«) und Return drückt,
+        # landet direkt im ausgelagerten Ordner, ohne durch die Ordner zu klicken.
+        ziel, _hinweis = ziel_aufloesen(eingabe)
+        if ziel and os.path.isdir(ziel):
             fuellen(ziel)
 
     kopf.bind("<Return>", gehe_zu)
@@ -15793,7 +16048,18 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
             voll = os.path.join(pfad, name)
             if os.path.isdir(voll):
                 ordner_liste.insert("end", name + "/")
-            elif not nur_ordner and any(name.lower().endswith(e) for e in endungen):
+            elif nur_ordner:
+                # AUSLAGERUNG AUSWÄHLBAR (3.12.2026, Julius: »ich kann nicht z. B. das
+                # Alias auswählen«). Ein Finder-Alias ist eine DATEI — im Ordner-Modus
+                # wurde sie gar nicht erst gelistet. Jetzt erscheint sie rechts, wenn sie
+                # auf einen Ordner zeigt.
+                try:
+                    ziel, _hinweis = ziel_aufloesen(voll)
+                except Exception:
+                    ziel = None
+                if ziel and os.path.isdir(ziel):
+                    datei_liste.insert("end", name)
+            elif any(name.lower().endswith(e) for e in endungen):
                 datei_liste.insert("end", name)
         fenster.pfad = pfad
 
@@ -15848,6 +16114,15 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
             fenster.destroy()
             return
         if nur_ordner:
+            # Ein markierter ALIAS/VERKNÜPFUNG zählt wie der Ordner, auf den er zeigt
+            # (3.12.2026). Ohne das wäre die Auswahl eines Alias wirkungslos.
+            kandidat = pfad_var.get().strip()
+            if kandidat:
+                ziel, _hinweis = ziel_aufloesen(kandidat)
+                if ziel and os.path.isdir(ziel):
+                    wahl["pfad"] = ziel
+                    fenster.destroy()
+                    return
             # Anlaß (19.11.2026): Wer im Ordnerdialog „JamMan-Sicherung"
             # markierte und „Öffnen" drückte, bekam das Benutzerverzeichnis —
             # der Dialog gab immer den offenen Ordner zurück. Jetzt gilt:
@@ -15875,8 +16150,18 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
     def hoch():
         fuellen(os.path.dirname(fenster.pfad))
 
+    def nach_hause():
+        fuellen(os.path.expanduser("~"))
+
     KNOPF(leiste, text=T("Nach oben"), command=hoch).pack(side="left")
-    KNOPF(leiste, text=T("Speichern") if vorgabe_name is not None else T("Öffnen"),
+    KNOPF(leiste, text=T("Benutzerordner"), command=nach_hause).pack(side="left",
+                                                                      padx=(8, 0))
+    # BESCHRIFTUNG PASSEND ZUM ZWECK (3.12.2026, Julius: »es fehlt der ok knopf für das
+    # ziel«): Beim Wählen eines ORDNERS hieß der Bestätigungsknopf »Öffnen« — das klingt
+    # nach »Ordner betreten«, nicht nach »diesen Ordner nehmen«.
+    _beschriftung = (T("Speichern") if vorgabe_name is not None
+                     else (T("Übernehmen") if nur_ordner else T("Öffnen")))
+    KNOPF(leiste, text=_beschriftung,
               command=oeffnen).pack(side="right")
     KNOPF(leiste, text=T("Abbrechen"),
               command=fenster.destroy).pack(side="right", padx=(0, 8))
@@ -16065,8 +16350,87 @@ def beschreibung_fenster(haupfenster, pfad):
             pass
 
 
-def _frage_auswahl(haupfenster, titel, moeglichkeiten):
-    """Eine von mehreren Möglichkeiten wählen; gibt den Index oder None."""
+def frage_wege(haupfenster, titel, text, beschriftungen):
+    """Fenster mit mehreren gleichrangigen Knöpfen; gibt den Index oder None zurück.
+
+    3.12.2026, Julius: »das ist doch auch verwirrend, schliessen übernehmen ist wie
+    abbrechen«. Die allgemeine Auswahl (Liste + Übernehmen/Abbrechen) taugt nicht für
+    drei gleichwertige Handlungen — hier gibt es je Handlung EINEN Knopf, keinen
+    Bestätigungsschritt.
+    """
+    import tkinter as tk
+    fenster = tk.Toplevel(haupfenster)
+    fenster.title(titel)
+    fenster.configure(bg=FARBE_HINTERGRUND)
+    antwort = {"wahl": None}
+    eltern_vorne = False
+    try:
+        eltern_vorne = bool(haupfenster.attributes("-topmost"))
+        if eltern_vorne:
+            haupfenster.attributes("-topmost", False)
+    except Exception:
+        eltern_vorne = False
+
+    def schliessen(wahl):
+        antwort["wahl"] = wahl
+        fenster.destroy()
+
+    tk.Label(fenster, text=text, bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+             justify="left", anchor="w", wraplength=520, font=schrift(11)).pack(
+        fill="x", padx=18, pady=(16, 12))
+    leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    leiste.pack(fill="x", padx=18, pady=(0, 16))
+    for i, beschriftung in enumerate(beschriftungen):
+        KNOPF(leiste, text=beschriftung, width=max(14, len(beschriftung) + 2),
+              command=lambda i=i: schliessen(i)).pack(side="left", padx=(0, 8))
+    fenster.bind("<Escape>", lambda e: schliessen(None))
+    try:
+        fenster.attributes("-topmost", True)
+        fenster.lift()
+        fenster.grab_set()
+    except Exception:
+        pass
+    haupfenster.wait_window(fenster)
+    if eltern_vorne:
+        try:
+            haupfenster.attributes("-topmost", True)
+        except Exception:
+            pass
+    return antwort["wahl"]
+
+
+def im_dateimanager_zeigen(pfad):
+    """Zeigt einen Ordner (oder markiert eine Datei) im Dateimanager.
+
+    Gibt True nur zurück, wenn der Pfad EXISTIERT und der Aufruf geklappt hat
+    (3.12.2026, Julius: »im dateimanager zeigen, und dann? prüfe genau die logik«).
+    Vorher wurde bei fehlendem Pfad blind der Elternordner geöffnet und trotzdem
+    Erfolg gemeldet — der Nutzer sah irgendeinen Ordner und wußte nicht, warum.
+    """
+    import subprocess
+    pfad = os.path.abspath(os.path.expanduser(str(pfad)))
+    if not os.path.exists(pfad):
+        return False
+    try:
+        if sys.platform == "darwin":
+            befehl = ["open", "-R", pfad] if os.path.isfile(pfad) else ["open", pfad]
+        elif os.name == "nt":
+            befehl = ["explorer", "/select," + pfad]
+        else:
+            ziel = pfad if os.path.isdir(pfad) else os.path.dirname(pfad)
+            befehl = ["xdg-open", ziel]
+        subprocess.Popen(befehl)
+        return True
+    except Exception:
+        return False
+
+
+def _frage_auswahl(haupfenster, titel, moeglichkeiten, text=None):
+    """Eine von mehreren Möglichkeiten wählen; gibt den Index oder None.
+
+    »text« zeigt oben eine Erklärung (z. B. den Ordnerpfad), damit die Auswahl
+    verständlich ist, ohne den Fenstertitel zu überfrachten (3.12.2026).
+    """
     import tkinter as tk
 
     fenster = tk.Toplevel(haupfenster)
@@ -16080,6 +16444,10 @@ def _frage_auswahl(haupfenster, titel, moeglichkeiten):
     except Exception:
         eltern_vorne = False
     auswahl = {"index": None}
+    if text:
+        tk.Label(fenster, text=text, bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                 justify="left", anchor="w", wraplength=460,
+                 font=schrift(11)).pack(fill="x", padx=16, pady=(14, 0))
     liste = tk.Listbox(fenster, height=min(12, max(3, len(moeglichkeiten))),
                        width=44, bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
                        selectbackground=FARBE_AUSWAHL, selectforeground=FARBE_AUSWAHL_SCHRIFT, relief="flat",
@@ -16641,6 +17009,18 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
     def melde(text):
         kopf.config(text=text)
 
+    def _protokoll(zeile):
+        """Kurzes Protokoll für die Fehlersuche am USB-Fenster (3.12.2026).
+
+        Julius: »passiert nicht« — ohne Spur läßt sich nicht unterscheiden, ob der
+        Klick nicht ankommt oder die Anzeige nicht wechselt.
+        """
+        try:
+            with open("/tmp/jamman-usb.log", "a", encoding="utf-8") as f:
+                f.write("%s  %s\n" % (datetime.now().strftime("%H:%M:%S"), zeile))
+        except OSError:
+            pass
+
     def anzeigen(patchliste):
         liste.delete(0, "end")
         for eintrag in patchliste:
@@ -16760,16 +17140,41 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         except Exception:  # bewusst: Auffrischen ist Zusatz, nicht Pflicht
                             pass
                 elif art == "oeffnen":
-                    if oeffne_karte and _frage_ja(f, 
-                            T("Pedal über USB"),
-                            T("Im Hauptfenster öffnen?") + "\n" + inhalt):
+                    # EINE HANDLUNG, EIN ERGEBNIS (3.12.2026): Wer holt, will die Kopie
+                    # sehen. Deshalb wird sie sofort im Hauptfenster geöffnet und das
+                    # Hauptfenster nach vorn geholt — keine zweite Frage, keine
+                    # abgeschnittene Zeile.
+                    stand["geholt"] = inhalt
+                    try:
+                        knopf_dateimanager.config(state="normal")
+                    except Exception:
+                        pass
+                    _protokoll("Holen fertig: %s" % inhalt)
+                    if oeffne_karte:
                         try:
                             stand["geoeffnet"] = inhalt
                             oeffne_karte(inhalt)
+                            melde(T("Im Hauptfenster geöffnet:") + " " + inhalt)
+                            _protokoll("oeffne_karte gelaufen")
                         except SystemExit as e:
+                            _protokoll("SystemExit: %s" % e)
                             messagebox.showerror(T("Fehler"), str(e))
                         except Exception as e:
-                            messagebox.showerror(T("Fehler"), str(e))
+                            _protokoll("Fehler: %s" % e)
+                            messagebox.showerror(T("Fehler"),
+                                                 T("Öffnen im Hauptfenster:") + "\n"
+                                                 + str(e))
+                    try:
+                        f.attributes("-topmost", False)
+                        f.grab_release()
+                    except Exception:
+                        pass
+                    try:
+                        haupfenster.deiconify()
+                        haupfenster.lift()
+                        haupfenster.focus_force()
+                    except Exception:
+                        pass
                 elif art == "fertig":
                     balken_zu()
                     sperren(False)
@@ -17165,6 +17570,8 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                            "geschrieben. Vorher wird der jetzige Stand gesichert.\n\n"
                            "Ein Abbruch mittendrin kann das Pedal unbrauchbar "
                            "machen \u2014 es gibt keinen Weg zur\u00fcck.\n\n"
+                           "Nach dem Schreiben das Pedal aus- und einschalten und "
+                           "anschlie\u00dfend auf die Werkseinstellungen zur\u00fccksetzen.\n\n"
                            "Wirklich schreiben?") % len(vorhanden)):
             return
         sicherung = os.path.join(
@@ -17192,8 +17599,11 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 if schlecht:
                     meldungen.put(("text", T("Nicht best\u00e4tigt: %d") % len(schlecht)))
                 meldungen.put(("hinweis",
-                               T("Firmware geschrieben: %d Dateien\nSicherung: %s\n"
-                                 "Jetzt das Pedal aus- und wieder einschalten.")
+                               T("Firmware geschrieben: %d Dateien\nSicherung: %s\n\n"
+                                 "Jetzt das Pedal aus- und wieder einschalten.\n"
+                                 "Danach auf die Werkseinstellungen zur\u00fccksetzen: "
+                                 "STORE halten, Strom einschalten, STORE loslassen, "
+                                 "STORE dr\u00fccken, STORE halten bis \u00bbbuS\u00ab erscheint.")
                                % (len(ergebnis), sicherung)))
             except Exception as e:
                 meldungen.put(("text", T("Fehler beim Schreiben:") + " " + str(e)))
@@ -17793,6 +18203,25 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                             command=alles_holen)
     knopf_holen.pack(side="left", padx=8)
 
+    def im_dateimanager_oeffnen():
+        pfad = stand.get("geholt")
+        if not pfad:
+            return
+        if not im_dateimanager_zeigen(pfad):
+            messagebox.showwarning(T("Dateimanager"),
+                                   T("Der Ordner konnte nicht geöffnet werden:") + "\n"
+                                   + pfad)
+
+    # Zusatzweg, erst nach dem Holen benutzbar (3.12.2026: statt einer zweiten
+    # Fragezeile unten — die war abgeschnitten und verwirrend).
+    knopf_dateimanager = KNOPF(reihe1, text=T("Im Dateimanager zeigen"),
+                               command=im_dateimanager_oeffnen)
+    knopf_dateimanager.pack(side="left", padx=8)
+    try:
+        knopf_dateimanager.config(state="disabled")
+    except Exception:
+        pass
+
     def holen_zustand():
         """Holen geht erst, wenn wirklich ein Pedal antwortet (21.11.2026).
 
@@ -17872,13 +18301,11 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                           font=schrift(9), anchor="w", justify="left", wraplength=430)
     ziel_label.pack(side="left", fill="x", expand=True)
 
-    # Vorschlag für den Zielordner — auf allen drei Systemen:
-    # macOS und Linux haben ~/Documents, Windows meist auch; fehlt der
-    # Ordner (oder ist er verschoben), wird der Benutzerordner genommen.
-    _dokumente = os.path.expanduser("~/Documents")
-    if not os.path.isdir(_dokumente):
-        _dokumente = os.path.expanduser("~")
-    VORSCHLAG = os.path.join(_dokumente, "JamMan-Sicherung")
+    # Vorschlag für den Zielordner (3.12.2026, Julius: »erster Fehler nach Pedal intern
+    # ins Hauptfenster ziehen« — der Vorschlag zeigte auf ~/Documents/JamMan-Sicherung,
+    # also am Finder-Alias vorbei). Jetzt gilt derselbe Ordner wie für die Sicherungen,
+    # damit alles an EINER Stelle liegt — inklusive Auslagerung auf eine externe Platte.
+    VORSCHLAG = SICHERUNG_WURZEL
 
     def ziel_anzeigen():
         if not stand["ziel"]:
@@ -17895,9 +18322,17 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         ziel_label.config(text=text)
 
     def ziel_waehlen():
-        p = ordner_waehlen(f, T("Zielordner wählen"),
-                               stand["ziel"] or None)
+        # Start eine Ebene höher (3.12.2026: der Wähler öffnete den vollen
+        # Sicherungsordner mit 251 Einträgen — unübersichtlich). So sieht man zuerst
+        # die Laufwerke bzw. den Benutzerordner, wo auch der Alias liegt.
+        _start = stand.get("ziel") or ""
+        if _start and os.path.isdir(_start):
+            _start = os.path.dirname(_start.rstrip("/")) or _start
+        p = ordner_waehlen(f, T("Zielordner wählen"), _start or None)
         if p:
+            # Alias/Verknüpfung auflösen: angezeigt wird das echte Ziel (3.12.2026).
+            aufgeloest, _hinweis = ziel_aufloesen(p)
+            p = aufgeloest if aufgeloest else p
             stand["ziel"] = p
             stand["ziel_eigen"] = True
             try:
@@ -17906,6 +18341,25 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 pass
             ziel_anzeigen()
 
+    def ziel_standard():
+        """Setzt das Ziel in EINEM Klick auf den Sicherungsordner (3.12.2026).
+
+        Julius: »wenn ich neu wähle muss ich schon den langen weg gehen« — der
+        Sicherungsordner ist der Normalfall, dafür braucht es keinen Ordnerwähler.
+        """
+        stand["ziel"] = SICHERUNG_WURZEL
+        stand["ziel_eigen"] = True
+        try:
+            einstellung_schreiben("usb_ziel", SICHERUNG_WURZEL)
+        except Exception:
+            pass
+        ziel_anzeigen()
+        # Sichtbare Bestätigung (3.12.2026, Julius: »was passiert?«): Ohne sie war nur zu
+        # sehen, daß »(Vorschlag)« verschwindet.
+        melde(T("Ziel gesetzt:") + " " + SICHERUNG_WURZEL)
+
+    KNOPF(ziel_zeile, text=T("Sicherungsordner"), command=ziel_standard).pack(
+        side="right", padx=(0, 8))
     KNOPF(ziel_zeile, text=T("Ziel ändern …"),
               command=ziel_waehlen).pack(side="right")
     ziel_anzeigen()
@@ -17929,7 +18383,6 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
     # (am 17.11.2026 stand die Stelle zu früh, deshalb blieben „Neu laden“,
     #  „Ins Hauptfenster holen“ und „Verbindung neu aufbauen“ bedienbar).
     sperrbar.extend(sperrbare_widgets(f, ausnahmen=(T("Abbrechen"), T("Schließen"))))
-
     f.after(150, abholen)
     anstossen()
 
@@ -18453,11 +18906,29 @@ def gui(karte):
             messagebox.showinfo(T("Spenden"), SPENDEN_LINK)
 
     KNOPF(leiste, text=T("Spenden"), command=spenden).pack(side="right", padx=(0, 12))
+    def oeffne_karte_pfad(pfad):
+        """Öffnet einen geholten Ordner im Hauptfenster (3.12.2026).
+
+        Steht bewußt auf dieser Ebene: der Prüfstand ruft genau diese Funktion auf
+        (PRUEF_ZUSTAND["oeffne_karte"]), damit der Weg ohne Pedal prüfbar ist.
+        """
+        # KOPIEN IN PLATZREIHENFOLGE (3.12.2026, Julius: »chaotische reihenfolge«):
+        # Eine geholte Kopie wirkte ungeordnet, weil die gespeicherte Sortierung
+        # (»Dauer") galt. Für Kopien gilt die Platznummer — das ist die Reihenfolge,
+        # in der die Patches im Pedal stehen.
+        if ist_kopie(pfad):
+            try:
+                sort_var.set(T("Ordner"))
+                einstellung_schreiben("sortierung", "ordner")
+            except Exception:
+                pass
+        zustand["basis"] = karte_pruefen(pfad)
+        neu_laden()
+
+    PRUEF_ZUSTAND["oeffne_karte"] = oeffne_karte_pfad
+
     def usb_oeffnen():
-        def oeffne(pfad):
-            zustand["basis"] = karte_pruefen(pfad)
-            neu_laden()
-        usb_fenster(fenster, oeffne_karte=oeffne)
+        usb_fenster(fenster, oeffne_karte=oeffne_karte_pfad)
 
     # Selbsttest: prüft das Werkzeug auf DIESEM Rechner, ohne Pedal
     # (19.11.2026 — der Nutzer fragte, wo er ihn findet; ein Knopf ist
@@ -21511,7 +21982,7 @@ def main():
                    help=T("Sprache der Ausgabe (Vorgabe: aus dem System)"))
     p.add_argument("--karte", default=standard_karte(),
                    help=T("Laufwerk der Karte (Vorgabe: automatisch erkannt)"))
-    p.add_argument("--ziel", default="~/JamMan-Sicherung", help=T("Zielordner für 'sichern'"))
+    p.add_argument("--ziel", default=SICHERUNG_WURZEL, help=T("Zielordner für 'sichern'"))
     p.add_argument("--wav", help=T("Audiodatei für 'aufspielen'"))
     p.add_argument("--name", help=T("Name des Patches (Vorgabe: Dateiname)"))
     p.add_argument("--patch", type=int, help=T("Patch-Nummer"))
@@ -21564,7 +22035,7 @@ def main():
                    help=T("Rhythmus des neuen Patches (ohne Angabe: wie Vorlage)"))
     p.add_argument("--keine-kopie", action="store_true",
                    help=T("beim Verschieben nur die Namen sichern (schnell, kein Kopieren)"))
-    p.add_argument("--sicherung", default="~/JamMan-Sicherung",
+    p.add_argument("--sicherung", default=SICHERUNG_WURZEL,
                    help=T("Ordner für die Sicherung vor Löschen/Verschieben"))
     p.add_argument("--schreiben", action="store_true", help=T("wirklich verändern (sonst Trockenlauf)"))
     a = p.parse_args()
@@ -22191,6 +22662,34 @@ TEXTE["it"] = {
     'Anhebung auf 0 dB begrenzen': 'Limita il guadagno a 0 dB',
     'Anhebung höchstens auf 0 dB': 'Guadagno massimo 0 dB',
     'Anhören': 'Ascolta',
+    "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d file di firmware stanno per essere scritti nel pedale. Prima viene salvato lo stato attuale.\n\nUn'interruzione a metà può rendere il pedale inutilizzabile — non c'è modo di tornare indietro.\n\nDopo la scrittura, spegni e riaccendi il pedale e poi ripristinalo alle impostazioni di fabbrica.\n\nScrivere davvero?",
+    "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware scritto: %d file\nBackup: %s\n\nOra spegni e riaccendi il pedale.\nPoi ripristinalo alle impostazioni di fabbrica: tieni premuto STORE, applica l'alimentazione, rilascia STORE, premi STORE, tieni premuto STORE finché appare »buS«.",
+    '  [FEHL] USB-Hilfen: %s': '  [ERRORE] aiuti USB: %s',
+    '  [FEHL] USB: Kopie nicht erkannt': '  [ERRORE] USB: copia non riconosciuta',
+    '  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad': '  [ERRORE] USB: il gestore ha aperto un percorso inesistente',
+    '  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst': '  [ERRORE] USB: collegamento come destinazione non risolto',
+    '  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.': '  [Nota] La finestra USB può essere verificata solo da una persona con il pedale.',
+    '  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)': '  [ok]   aiuti USB: %d verifiche (destinazione, gestore file, copia)',
+    'Ziel gesetzt:': 'Destinazione impostata:',
+    'Sicherungsordner': 'Cartella di backup',
+    'Benutzerordner': 'Cartella personale',
+    'Das Hauptfenster nimmt gerade keine Karte an.': 'La finestra principale non accetta una scheda in questo momento.',
+    'Es wurde noch nichts geholt.': 'Non è ancora stato copiato nulla.',
+    'Öffnen im Hauptfenster:': 'Apertura nella finestra principale:',
+    'Im Hauptfenster geöffnet:': 'Aperto nella finestra principale:',
+    'Geholt nach:': 'Copiato in:',
+    'Der Ordner konnte nicht geöffnet werden:': 'Non è stato possibile aprire la cartella:',
+    'Dateimanager': 'Gestore file',
+    'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'La cartella resta lì e può essere aperta più tardi con «Scegli scheda».',
+    'Der Ordner bleibt liegen und läßt sich später über "„Karte wählen“ öffnen.': 'La cartella resta lì e può essere aperta più tardi con «Scegli scheda».',
+    'Später öffnen': 'Apri più tardi',
+    'Im Hauptfenster öffnen': 'Apri nella finestra principale',
+    'Später': 'Più tardi',
+    'Im Dateimanager zeigen': 'Mostra nel gestore file',
+    '  [FEHL] Sicherungsordner: %s': '  [ERRORE] cartella di backup: %s',
+    '  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst': '  [ERRORE] cartella di backup: alias del Finder non risolto',
+    '  [FEHL] Sicherungsordner (%s): %s statt %s': '  [ERRORE] cartella di backup (%s): %s invece di %s',
+    '  [ok]   Sicherungsordner: %d Wege geprüft (%s)': '  [ok]   cartella di backup: %d percorsi verificati (%s)',
     '  Zum Entfernen: --schreiben anhängen': '  Per rimuovere: aggiungere --schreiben',
     '  entfernt: %d Demo-Kopien': '  rimosse: %d copie demo',
     '  Kopien der Demo-Karte: %d (Testdaten, wertlos)': '  Copie della scheda demo: %d (dati di prova, senza valore)',
@@ -23271,6 +23770,34 @@ TEXTE["pt"] = {
     'Anhebung auf 0 dB begrenzen': 'Limitar o reforço a 0 dB',
     'Anhebung höchstens auf 0 dB': 'Reforço no máximo até 0 dB',
     'Anhören': 'Ouvir',
+    "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d arquivos de firmware serão gravados no pedal. Antes o estado atual é salvo.\n\nUma interrupção no meio pode inutilizar o pedal — não há como voltar.\n\nDepois de gravar, desligue e ligue o pedal e em seguida restaure os ajustes de fábrica.\n\nGravar agora?",
+    "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware gravado: %d arquivos\nBackup: %s\n\nAgora desligue e ligue o pedal.\nDepois restaure-o para os ajustes de fábrica: mantenha STORE pressionado, ligue a alimentação, solte STORE, pressione STORE, mantenha STORE até aparecer »buS«.",
+    '  [FEHL] USB-Hilfen: %s': '  [ERRO] ajudas USB: %s',
+    '  [FEHL] USB: Kopie nicht erkannt': '  [ERRO] USB: cópia não reconhecida',
+    '  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad': '  [ERRO] USB: o gerenciador abriu um caminho inexistente',
+    '  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst': '  [ERRO] USB: link como destino não resolvido',
+    '  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.': '  [Nota] A janela USB só pode ser verificada por uma pessoa com o pedal.',
+    '  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)': '  [ok]   ajudas USB: %d verificações (destino, gerenciador de arquivos, cópia)',
+    'Ziel gesetzt:': 'Destino definido:',
+    'Sicherungsordner': 'Pasta de backup',
+    'Benutzerordner': 'Pasta pessoal',
+    'Das Hauptfenster nimmt gerade keine Karte an.': 'A janela principal não está aceitando um cartão agora.',
+    'Es wurde noch nichts geholt.': 'Ainda não foi copiado nada.',
+    'Öffnen im Hauptfenster:': 'Abrir na janela principal:',
+    'Im Hauptfenster geöffnet:': 'Aberto na janela principal:',
+    'Geholt nach:': 'Copiado para:',
+    'Der Ordner konnte nicht geöffnet werden:': 'Não foi possível abrir a pasta:',
+    'Dateimanager': 'Gerenciador de arquivos',
+    'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'A pasta permanece e pode ser aberta mais tarde com «Escolher cartão».',
+    'Der Ordner bleibt liegen und läßt sich später über "„Karte wählen“ öffnen.': 'A pasta permanece e pode ser aberta mais tarde com «Escolher cartão».',
+    'Später öffnen': 'Abrir mais tarde',
+    'Im Hauptfenster öffnen': 'Abrir na janela principal',
+    'Später': 'Mais tarde',
+    'Im Dateimanager zeigen': 'Mostrar no gerenciador de arquivos',
+    '  [FEHL] Sicherungsordner: %s': '  [ERRO] pasta de backup: %s',
+    '  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst': '  [ERRO] pasta de backup: alias do Finder não resolvido',
+    '  [FEHL] Sicherungsordner (%s): %s statt %s': '  [ERRO] pasta de backup (%s): %s em vez de %s',
+    '  [ok]   Sicherungsordner: %d Wege geprüft (%s)': '  [ok]   pasta de backup: %d caminhos verificados (%s)',
     '  Zum Entfernen: --schreiben anhängen': '  Para remover: acrescentar --schreiben',
     '  entfernt: %d Demo-Kopien': '  removidas: %d cópias de demonstração',
     '  Kopien der Demo-Karte: %d (Testdaten, wertlos)': '  Cópias do cartão de demonstração: %d (dados de teste, sem valor)',
@@ -24351,6 +24878,34 @@ TEXTE["ja"] = {
     'Anhebung auf 0 dB begrenzen': '増幅を 0 dB に制限',
     'Anhebung höchstens auf 0 dB': '増幅は最大 0 dB まで',
     'Anhören': '試聴',
+    "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d 個のファームウェアファイルをペダルに書き込みます。先に現在の状態を保存します。\n\n途中で中断するとペダルが使えなくなることがあります — 元に戻す方法はありません。\n\n書き込み後、ペダルの電源を入れ直し、その後で工場出荷状態にリセットしてください。\n\n本当に書き込みますか？",
+    "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "ファームウェアを書き込みました：%d ファイル\nバックアップ：%s\n\nペダルの電源を入れ直してください。\nその後、工場出荷状態にリセットします：STORE を押したまま電源を入れ、STORE を離し、STORE を押し、»buS« が表示されるまで STORE を押し続けます。",
+    '  [FEHL] USB-Hilfen: %s': '  [エラー] USB 補助：%s',
+    '  [FEHL] USB: Kopie nicht erkannt': '  [エラー] USB：コピーを認識できません',
+    '  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad': '  [エラー] USB：存在しないパスを開きました',
+    '  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst': '  [エラー] USB：保存先のリンクを解決できません',
+    '  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.': '  [注記] USB ウィンドウ自体はペダルを使う人が確認するしかありません。',
+    '  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)': '  [ok]   USB 補助：%d 件の確認（保存先、ファイルマネージャー、コピー）',
+    'Ziel gesetzt:': '保存先を設定しました：',
+    'Sicherungsordner': 'バックアップフォルダー',
+    'Benutzerordner': 'ホームフォルダー',
+    'Das Hauptfenster nimmt gerade keine Karte an.': 'メインウィンドウは現在カードを受け付けていません。',
+    'Es wurde noch nichts geholt.': 'まだ何も取り込んでいません。',
+    'Öffnen im Hauptfenster:': 'メインウィンドウで開く：',
+    'Im Hauptfenster geöffnet:': 'メインウィンドウで開きました：',
+    'Geholt nach:': '保存先：',
+    'Der Ordner konnte nicht geöffnet werden:': 'フォルダーを開けませんでした：',
+    'Dateimanager': 'ファイルマネージャー',
+    'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'フォルダーはそのまま残り、後で「カードを選択」から開けます。',
+    'Der Ordner bleibt liegen und läßt sich später über "„Karte wählen“ öffnen.': 'フォルダーはそのまま残り、後で「カードを選択」から開けます。',
+    'Später öffnen': '後で開く',
+    'Im Hauptfenster öffnen': 'メインウィンドウで開く',
+    'Später': '後で',
+    'Im Dateimanager zeigen': 'ファイルマネージャーで表示',
+    '  [FEHL] Sicherungsordner: %s': '  [エラー] バックアップフォルダー：%s',
+    '  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst': '  [エラー] バックアップフォルダー：Finder エイリアスを解決できません',
+    '  [FEHL] Sicherungsordner (%s): %s statt %s': '  [エラー] バックアップフォルダー（%s）：%s（期待 %s）',
+    '  [ok]   Sicherungsordner: %d Wege geprüft (%s)': '  [ok]   バックアップフォルダー：%d 通りの経路を確認（%s）',
     '  Zum Entfernen: --schreiben anhängen': '  削除するには --schreiben を付けてください',
     '  entfernt: %d Demo-Kopien': '  削除：デモのコピー %d 件',
     '  Kopien der Demo-Karte: %d (Testdaten, wertlos)': '  デモカードのコピー：%d 件（テストデータ、無価値）',

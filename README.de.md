@@ -334,7 +334,23 @@ einem QNX-System im Pedal:
    sicherung-vor-firmware-<Zeitstempel>/
 4  Danach schreibt es die Dateien — und prüft nach jeder die Größe
 5  Pedal aus- und wieder einschalten; die Fassung steht beim Start im Display
+6  NACH DEM SCHREIBEN ZURÜCKSETZEN (Werkseinstellungen). Erst danach ist der
+   Zustand sauber — nach einem Firmware-Tausch bleibt sonst ein Rest zurück.
 ```
+
+**Zurücksetzen nach dem Firmware-Tausch (Pflichtschritt).**
+
+```
+STORE halten, dabei Strom einschalten
+warten, bis das Display den Restore-Modus zeigt — STORE loslassen
+STORE einmal drücken        → Display zeigt »E ?«
+STORE halten bis »buS« erscheint — fertig
+Abbrechen in Schritt 3/4: EXIT drücken
+```
+
+Das löscht die **internen** Loops und die Einstellungen; Loops auf der
+**Speicherkarte** bleiben. Wer die internen Loops behalten will, holt sie
+vorher mit „Ins Hauptfenster holen …" auf den Rechner.
 
 **Was dabei bewußt nicht passiert:**
 

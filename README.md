@@ -333,7 +333,23 @@ system inside the pedal:
    sicherung-vor-firmware-<stamp>/
 4  Then it writes them and checks the size of each one
 5  Switch the pedal off and on again; the version appears at start-up
+6  RESET IT AFTER WRITING (factory settings). Only then is the state clean —
+   a firmware swap otherwise leaves a remainder behind.
 ```
+
+**Reset after a firmware swap (required step).**
+
+```
+Hold STORE while applying power
+wait until the display shows the restore mode — release STORE
+Press STORE once            → the display shows "E ?"
+Hold STORE until "buS" appears — done
+To abort in step 3/4: press EXIT
+```
+
+This erases the **internal** loops and the settings; loops on the **memory
+card** stay. If you want to keep the internal loops, copy them to the
+computer first with "Ins Hauptfenster holen …".
 
 **What deliberately does not happen:**
 

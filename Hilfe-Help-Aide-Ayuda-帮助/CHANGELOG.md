@@ -1,3 +1,35 @@
+## 3.145.58 — 2026-12-03
+
+- **Die Auslagerung des Sicherungsordners gilt auf jedem System.** Bisher folgte das Werkzeug
+  nur einem Finder-Alias (macOS). Jetzt wird auch eine **symbolische Verknüpfung** aufgelöst —
+  das funktioniert auf macOS, Linux und Windows.
+- **Die Befehlszeile sichert am richtigen Ort.** `--ziel` und `--sicherung` hatten den festen
+  Pfad als Vorgabe; die Bildprüfung startete das Werkzeug damit und legte wieder einen lokalen
+  Sicherungsordner an. Beide Vorgaben folgen jetzt der Auslagerung.
+- **Der Selbsttest prüft die Auslagerung** (Verknüpfung, Alias, keine Auslagerung, fehlendes
+  Ziel) — in jeder Stufe, in allen acht Sprachen.
+- **Die Weblate-Regeln laufen in der Gesamtprüfung mit** (29 Prüfungen, ohne Docker).
+- **Holen öffnet die Kopie selbst.** „Ins Hauptfenster holen …" holt und zeigt sofort; die
+  zweite Fragezeile entfällt. Daneben „Im Dateimanager zeigen" (gesperrt bis etwas geholt
+  wurde). Geholte Kopien stehen in Platzreihenfolge.
+- **„Sicherungsordner" setzt das Ziel in einem Klick** — mit Bestätigung in der Kopfzeile.
+  Ein zweiter Klick auf „Pedal über USB" holt das Fenster wieder nach vorn (es verlor den
+  Vordergrund, damit man die Kopie sieht).
+- **USB-Fenster: Knöpfe, die wirklich klicken.** Die zwei Handlungen sind gewöhnliche Knöpfe;
+  die runden Flächen trugen ihre Beschriftung in `_text`, die Sperrliste las `cget("text")`
+  und sperrte sie während der ganzen Übertragung.
+- **Firmware-Tausch: Reset vorgeschrieben.** Vor und nach dem Schreiben weist das Werkzeug auf
+  Aus-/Einschalten und das Zurücksetzen auf die Werkseinstellungen hin (Tastenweg im Text);
+  beide READMEs haben einen eigenen Abschnitt dazu.
+- **Selbsttest: USB-Hilfen und Auslagerung.** Drei Prüfungen für Ziel auflösen,
+  Dateimanager-Sicherheit und Kopie erkennen; die vier Wege des Sicherungsordners je Stufe.
+- **Selbsttest unter Windows ohne sichtbares Fenster.** Die Bedienprüfung stützte sich auf
+  `winfo_ismapped()` und `winfo_width()` — in einer SSH-Sitzung beides falsch. Jetzt zählt der
+  Bedarf (`winfo_reqwidth()`), und die Wellenform wird geprüft (15 Klicks statt 0).
+- **Pfeiltasten-Test wiederholbar.** Das Ereignis ging an die Liste; unter Windows kommt es
+  dort nicht an (gemessen: Fenster 1,0075 · Liste 1,0). Jetzt Generator am Fenster, Liste als
+  Rückfall, Zustellung sofort, Bremse zurückgesetzt — 5 von 5 Läufen ohne Hinweis.
+
 ## 3.145.57 — 2026-12-03
 
 - **Sicherungen landen dort, wo der Alias hinzeigt.** Wer seinen Sicherungsordner ausgelagert

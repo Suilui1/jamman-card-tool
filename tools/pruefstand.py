@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Prüft das Werkzeug OHNE Fenster — dieselben Prüfungen wie im Selbsttest.
+
+Gedacht für Rechner, auf denen kein Bildschirm erreichbar ist (SSH, CI, Container):
+  · Fassung und Sprachzahl
+  · Auslagerung des Sicherungsordners (Verknüpfung, keine, Ziel fehlt)
+  · USB-Hilfen (Ziel auflösen, Dateimanager-Sicherheit, Kopie erkennen)
+  · Tonprüfungen (acht, inkl. Import)
+  · Übersetzungen: Anzahl je Sprache, leere Einträge, deutsche Reste
+
+Aufruf: python3 tools/pruefstand.py      Rückgabe 0 = grün, 1 = Befund
+"""
+import importlib.util
+import os
+import re
+import sys
+import tempfile
+
+HIER = os.path.dirname(os.path.abspath(__file__))
+QUELLE = os.path.join(os.path.dirname(HIER), ".jamman", "jamman.py")
+
+
+def laden():
+    spec = importlib.util.spec_from_file_location("jamman", QUELLE)
+    modul = importlib.util.module_from_spec(spec)
+    sys.modules["jamman"] = modul
+    spec.loader.exec_module(modul)
+    return modul
+
+
+def main():
+    j = laden()
+    befunde = 0
+    print("  Fassung:       %s" % j.FASSUNG)
+    print("  Sprachen:      %d (%s)" % (len(j.SPRACHEN), ", ".join(j.SPRACHEN)))
+
+    # 1. Auslagerung
+    w = tempfile.mkdtemp(prefix="pruefstand-")
+    ziel = os.path.join(w, "platte")
+    os.makedirs(ziel)
+    link = os.path.join(w, "Sicherung")
+    fehlt = os.path.join(w, "Sicherung_fehlt")
+    try:
+        os.symlink(ziel, link)
+        os.symlink(os.path.join(w, "gibt-es-nicht"), fehlt)
+        faelle = [("Verknüpfung", link, ziel),
+                  ("ohne Auslagerung", os.path.join(w, "ohne"), os.path.join(w, "ohne")),
+                  ("Ziel fehlt", fehlt, fehlt)]
+        for name, pfad, soll in faelle:
+            ist = j._sicherungswurzel(pfad)
+            if os.path.realpath(ist) == os.path.realpath(soll):
+                print("  [ok]   Sicherungsordner %s" % name)
+            else:
+                print("  [FEHL] Sicherungsordner %s: %s statt %s" % (name, ist, soll))
+                befunde += 1
+    except OSError as f:
+        print("  [Hinweis] Verknüpfung nicht möglich: %s" % f)
+
+    # 2. USB-Hilfen
+    zahl = 0
+    aufgeloest, _ = j.ziel_aufloesen(link) if os.path.islink(link) else ("", "")
+    if os.path.realpath(aufgeloest or "") == os.path.realpath(ziel):
+        zahl += 1
+    if j.im_dateimanager_zeigen(os.path.join(w, "fehlt")) is False:
+        zahl += 1
+    if (j.ist_kopie(os.path.join(w, "intern", "JamManSoloXT"))
+            and not j.ist_kopie(os.path.join(w, "Karte"))):
+        zahl += 1
+    print("  %s USB-Hilfen: %d von 3" % ("[ok]  " if zahl == 3 else "[FEHL]", zahl))
+    befunde += 0 if zahl == 3 else 1
+
+    # 3. Ton
+    gut, bericht = j.audiotest(ausgeben=False)
+    print("  %s Tonprüfungen: %d ok" % ("[ok]  " if gut else "[FEHL]", bericht.count("  ok")))
+    befunde += 0 if gut else 1
+
+    # 4. Übersetzungen
+    deutsch = re.compile(r"[äöüßÄÖÜ]")
+    for sprache in j.SPRACHEN:
+        if sprache == "de":
+            continue
+        tab = j.TEXTE.get(sprache) or {}
+        leer = [k for k, v in tab.items() if not str(v).strip()]
+        reste = [k for k, v in tab.items()
+                 if isinstance(v, str) and v != k and len(v) > 12 and deutsch.search(v)]
+        if leer or reste:
+            print("  [FEHL] %s: %d leer, %d deutsche Reste" % (sprache, len(leer), len(reste)))
+            befunde += 1
+        else:
+            print("  [ok]   %s: %d Einträge" % (sprache, len(tab)))
+
+    print("  Ergebnis: %s" % ("alles in Ordnung" if not befunde else "%d Befund(e)" % befunde))
+    return 0 if not befunde else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

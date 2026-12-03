@@ -122,6 +122,25 @@ class _Port:
             a[3] = 0
             a[4] = a[5] = termios.B115200
             termios.tcsetattr(self.fd, termios.TCSANOW, a)
+            # DTR/RTS SETZEN (3.12.2026): Am Mac setzt der Treiber die Leitungen von
+            # selbst, unter Linux bleibt DTR aus — und das Pedal antwortet dann NICHT
+            # (gemessen: zweiter Solo XT an /dev/ttyACM0, Port offen, Anfrage gesendet,
+            # keine Antwort). Das ist der klassische Unterschied bei CDC-ACM.
+            if sys.platform.startswith("linux"):
+                try:
+                    import fcntl
+                    TIOCMBIS = 0x5416          # Linux
+                    TIOCM_DTR = 0x002
+                    TIOCM_RTS = 0x004
+                    fcntl.ioctl(self.fd, TIOCMBIS,
+                                struct.pack("I", TIOCM_DTR | TIOCM_RTS))
+                    time.sleep(0.15)
+                except Exception:
+                    pass
+            try:
+                termios.tcflush(self.fd, termios.TCIOFLUSH)
+            except Exception:
+                pass
 
     # -- lesen und schreiben ------------------------------------------------
     def _fuellen(self, wartezeit):
@@ -331,7 +350,21 @@ class JamManUSB:
                     self.port.schliessen()
                 except Exception:
                     pass
-        self.geraet = self._erstes_pedal()
+        try:
+            self.geraet = self._erstes_pedal()
+        except RuntimeError:
+            # ANSCHLUSS DA, ABER STUMM (3.12.2026): Gemessen an einem Solo XT mit
+            # ersetzter Firmware — er meldet sich als serieller Anschluß, antwortet aber
+            # auf keine Kennungsanfrage (macOS und Linux gleich). Die alte Meldung
+            # »Pedal einschalten und Kabel prüfen« schickt den Nutzer in die Irre.
+            vorhanden = finde_anschluesse()
+            if vorhanden:
+                raise RuntimeError(
+                    "Anschluß gefunden (%s), aber keine Antwort. Mögliche Ursachen: "
+                    "andere Firmware im Pedal, anderes Modell — oder das Pedal ist im "
+                    "falschen USB-Modus. Karte notfalls über einen Kartenleser öffnen."
+                    % ", ".join(vorhanden))
+            raise
         self.port = _Port(self.geraet)
         self.kopf = self.who_am_i()
 

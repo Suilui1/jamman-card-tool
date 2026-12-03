@@ -36,6 +36,10 @@ jobs:
         run: |
           python3 -m pip install --quiet --break-system-packages pytest || python3 -m pip install --quiet pytest
           python3 -m pytest tests/ -q
+      # SICHERUNGSORDNER AUF LINUX (3.12.2026): Auslagerung über eine Verknüpfung,
+      # ohne Auslagerung und mit fehlendem Ziel — auf DIESEM System gemessen.
+      - name: Sicherungsordner folgt der Auslagerung
+        run: python3 tools/wurzel_pruefen.py
       # RAUCHTEST DES WERKZEUGS (3.12.2026). Anlaß: Der Selbsttest fand auf Julius' Mac kein
       # ffprobe (PATH ohne /usr/local/bin) und brach mit »FEHLER gefunden« ab; im Bau lief er
       # nie. ZWEITER ANLAUF: »funktionstest« öffnet unter Xvfb ein Fenster und blieb hängen
@@ -168,6 +172,11 @@ jobs:
           cp -R .jamman paket/.jamman
           cp -R "Hilfe-Help-Aide-Ayuda-帮助" "paket/Hilfe-Help-Aide-Ayuda-帮助"
           rm -rf paket/.jamman/__pycache__ paket/.jamman/*.log
+      - name: Sicherungsordner folgt der Auslagerung
+        shell: pwsh
+        run: |
+          python -m pip install --quiet --disable-pip-version-check --no-input tk 2>$null
+          python tools/wurzel_pruefen.py
       - name: Inno Setup holen
         shell: powershell
         run: |
