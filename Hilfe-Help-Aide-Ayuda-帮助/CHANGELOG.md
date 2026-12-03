@@ -1,3 +1,15 @@
+## 3.145.57 — 2026-12-03
+
+- **Sicherungen landen dort, wo der Alias hinzeigt.** Wer seinen Sicherungsordner ausgelagert
+  hat (Ordner `JamMan-Sicherung` plus Finder-Alias `JamMan-Sicherung Alias`), sichert jetzt auf
+  die ausgelagerte Platte statt daneben. Ist die Platte nicht eingebunden, wird wie bisher
+  lokal gesichert — es geht nichts verloren.
+- **Der Selbsttest läßt den Sicherungsordner in Ruhe.** Er sicherte bisher in den echten
+  Ordner und hinterließ dort hunderte Kopien der Demo-Karte; jetzt arbeitet er in einem
+  Wegwerfordner und räumt auf.
+- **Kopien der Demo-Karte werden erkannt.** `aufraeumen --ziel <ordner> --schreiben` findet
+  Sicherungen, die nur Demo-Daten enthalten, und entfernt sie — echte Sicherungen bleiben.
+
 ## 3.145.56 — 2026-12-03
 
 - **Der Selbsttest endet ruhig.** Bisher erschien nach einem grünen Lauf eine Reihe von

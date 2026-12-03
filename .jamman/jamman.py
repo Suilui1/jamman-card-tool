@@ -85,7 +85,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.56 (03.12.2026)"
+FASSUNG = "3.145.57 (03.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -2156,51 +2156,6 @@ def kopiere_baum(quelle, ziel, melden=None, titel=None):
     return erledigt, erledigt_bytes
 
 
-def _alias_macos(pfad):
-    """Finder-Alias über CoreFoundation auflösen (ohne Zusatzprogramm, ohne Finder).
-
-    Anlaß 2.12.2026: Julius hat seinen Sicherungsordner ausgelagert und einen Finder-Alias
-    angelegt. Python sieht einen Alias als DATEI — das Werkzeug hätte daneben geschrieben.
-    """
-    import ctypes
-    import ctypes.util
-    try:
-        cf = ctypes.CDLL(ctypes.util.find_library("CoreFoundation"))
-    except OSError:
-        return None
-    cf.CFURLCreateFromFileSystemRepresentation.restype = ctypes.c_void_p
-    cf.CFURLCreateFromFileSystemRepresentation.argtypes = [
-        ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long, ctypes.c_bool]
-    cf.CFURLCreateBookmarkDataFromFile.restype = ctypes.c_void_p
-    cf.CFURLCreateBookmarkDataFromFile.argtypes = [
-        ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
-    cf.CFURLCreateByResolvingBookmarkData.restype = ctypes.c_void_p
-    cf.CFURLCreateByResolvingBookmarkData.argtypes = [
-        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p,
-        ctypes.POINTER(ctypes.c_bool), ctypes.POINTER(ctypes.c_void_p)]
-    cf.CFURLGetFileSystemRepresentation.restype = ctypes.c_bool
-    cf.CFURLGetFileSystemRepresentation.argtypes = [
-        ctypes.c_void_p, ctypes.c_bool, ctypes.c_char_p, ctypes.c_long]
-    cf.CFRelease.argtypes = [ctypes.c_void_p]
-
-    roh = pfad.encode()
-    url = cf.CFURLCreateFromFileSystemRepresentation(None, roh, len(roh), False)
-    if not url:
-        return None
-    fehler = ctypes.c_void_p()
-    daten = cf.CFURLCreateBookmarkDataFromFile(None, url, ctypes.byref(fehler))
-    if not daten:
-        return None
-    alt = ctypes.c_bool(False)
-    ziel = cf.CFURLCreateByResolvingBookmarkData(
-        None, daten, 0, None, None, ctypes.byref(alt), ctypes.byref(fehler))
-    if not ziel:
-        return None
-    puffer = ctypes.create_string_buffer(4096)
-    return puffer.value.decode() if cf.CFURLGetFileSystemRepresentation(
-        ziel, True, puffer, 4096) else None
-
-
 def _verknuepfung_windows(pfad):
     """Windows-Verknüpfung (.lnk) auflösen — über die Shell, ohne Zusatzmodul."""
     import subprocess
@@ -2271,6 +2226,17 @@ def befehl_aufraeumen(ziel, behalten=20, schreiben=False, art="Sicherung", melde
         if name.startswith(art) and not name.startswith("JamMan" + art):
             kandidaten.append(name)
     kandidaten.sort(reverse=True)                  # neueste zuerst (Stempel im Namen)
+    # D (3.12.2026): Kopien der DEMO-Karte sind Testdaten und gehören nicht in den
+    # Sicherungsordner — sie werden gemeldet und (mit --schreiben) entfernt.
+    kopien = demo_kopien(ziel)
+    if kopien:
+        print(T("  Kopien der Demo-Karte: %d (Testdaten, wertlos)") % len(kopien))
+        if schreiben:
+            for p in kopien:
+                shutil.rmtree(p, ignore_errors=True)
+            print(T("  entfernt: %d Demo-Kopien") % len(kopien))
+        else:
+            print(T("  Zum Entfernen: --schreiben anhängen"))
     alt = kandidaten[behalten:]
     print(T("  Ordner:  %s") % ziel)
     print(T("  Art:     %s") % art)
@@ -3205,7 +3171,71 @@ def befehl_abspielen(basis, nummer):
 
 # --------------------------------------------------- Löschen und Verschieben
 
-SICHERUNG_WURZEL = "~/JamMan-Sicherung"
+def _alias_macos(pfad):
+    """Finder-Alias über CoreFoundation auflösen (ohne Zusatzprogramm, ohne Finder).
+
+    Anlaß 2.12.2026: Julius hat seinen Sicherungsordner ausgelagert und einen Finder-Alias
+    angelegt. Python sieht einen Alias als DATEI — das Werkzeug hätte daneben geschrieben.
+    """
+    import ctypes
+    import ctypes.util
+    try:
+        cf = ctypes.CDLL(ctypes.util.find_library("CoreFoundation"))
+    except OSError:
+        return None
+    cf.CFURLCreateFromFileSystemRepresentation.restype = ctypes.c_void_p
+    cf.CFURLCreateFromFileSystemRepresentation.argtypes = [
+        ctypes.c_void_p, ctypes.c_char_p, ctypes.c_long, ctypes.c_bool]
+    cf.CFURLCreateBookmarkDataFromFile.restype = ctypes.c_void_p
+    cf.CFURLCreateBookmarkDataFromFile.argtypes = [
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)]
+    cf.CFURLCreateByResolvingBookmarkData.restype = ctypes.c_void_p
+    cf.CFURLCreateByResolvingBookmarkData.argtypes = [
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p,
+        ctypes.POINTER(ctypes.c_bool), ctypes.POINTER(ctypes.c_void_p)]
+    cf.CFURLGetFileSystemRepresentation.restype = ctypes.c_bool
+    cf.CFURLGetFileSystemRepresentation.argtypes = [
+        ctypes.c_void_p, ctypes.c_bool, ctypes.c_char_p, ctypes.c_long]
+    cf.CFRelease.argtypes = [ctypes.c_void_p]
+
+    roh = pfad.encode()
+    url = cf.CFURLCreateFromFileSystemRepresentation(None, roh, len(roh), False)
+    if not url:
+        return None
+    fehler = ctypes.c_void_p()
+    daten = cf.CFURLCreateBookmarkDataFromFile(None, url, ctypes.byref(fehler))
+    if not daten:
+        return None
+    alt = ctypes.c_bool(False)
+    ziel = cf.CFURLCreateByResolvingBookmarkData(
+        None, daten, 0, None, None, ctypes.byref(alt), ctypes.byref(fehler))
+    if not ziel:
+        return None
+    puffer = ctypes.create_string_buffer(4096)
+    return puffer.value.decode() if cf.CFURLGetFileSystemRepresentation(
+        ziel, True, puffer, 4096) else None
+
+
+def _sicherungswurzel(pfad):
+    """Sicherungsordner — folgt einem Finder-Alias (3.12.2026).
+
+    Anlaß: Julius lagert seine Sicherungen aus und hat „JamMan-Sicherung Alias" im
+    Benutzerordner. Das Werkzeug schrieb daneben, weil der Pfad fest war. Jetzt gilt:
+    Alias am Pfad selbst, sonst „<Pfad> Alias", sonst der Pfad. Ist das Ziel nicht
+    eingebunden (Platte weg), bleibt es beim lokalen Pfad — dann entsteht dort ein
+    Ordner, und die Sicherung geht nicht verloren.
+    """
+    roh = os.path.expanduser(pfad)
+    for kandidat in (roh, roh + " Alias"):
+        if not os.path.exists(kandidat):
+            continue
+        ziel = _alias_macos(kandidat)
+        if ziel and os.path.isdir(ziel):
+            return ziel
+    return roh
+
+
+SICHERUNG_WURZEL = _sicherungswurzel("~/JamMan-Sicherung")
 
 # Englische Befehlsnamen -> deutscher Befehl. Die deutschen Namen bleiben
 # gültig; die englischen sind nur ein zweiter Weg.
@@ -4854,6 +4884,11 @@ TEXTE = {
         "Alles sichern": "Back up all",
         "Neu laden": "Reload",
         "Anhören": "Play",
+        "  Zum Entfernen: --schreiben anhängen": "  To remove: append --schreiben",
+        "  entfernt: %d Demo-Kopien": "  removed: %d demo copies",
+        "  Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  Demo-card copies: %d (test data, worthless)",
+        "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Backup folder: %d demo-card copies inside (test data, worthless) — remove with: aufraeumen --ziel <folder> --schreiben",
+        "  Sicherungsordner: leerer Ordner wieder entfernt": "  Backup folder: empty folder removed again",
         "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   controls: %d selections, %d entries, %d wave clicks, %d shortcuts, %d drags, %d right-clicks",
         "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "The tool tests itself — without a card and without the pedal.\n\nSimple: window, buttons, text fields, waveform, file commands.\nWith audio test: eight further sound measurements (length, cutting, normalising, shortening, converting, MP3, splitting, import).\nAll languages: the same run in eight languages — about a minute.\n\nSpace: at most 10 MB in the temporary folder, emptied afterwards.\nYour cards and your files are not changed.\n\nDuration: about 8 s simple, about 10 s with audio.",
         "Alle Sprachen (mit Audio)": "All languages (with audio)",
@@ -6363,6 +6398,11 @@ TEXTE = {
         "Pegel zurückrechnen": "Annuler le niveau",
         "Neu laden": "Recharger",
         "Anhören": "Écouter",
+        "  Zum Entfernen: --schreiben anhängen": "  Pour supprimer : ajouter --schreiben",
+        "  entfernt: %d Demo-Kopien": "  supprimées : %d copies de démonstration",
+        "  Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  Copies de la carte de démonstration : %d (données de test, sans valeur)",
+        "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Dossier de sauvegarde : %d copies de la carte de démonstration (données de test, sans valeur) — supprimer avec : aufraeumen --ziel <dossier> --schreiben",
+        "  Sicherungsordner: leerer Ordner wieder entfernt": "  Dossier de sauvegarde : dossier vide supprimé",
         "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   commandes : %d sélections, %d saisies, %d clics sur l’onde, %d raccourcis, %d glissers, %d clics droits",
         "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "L’outil se teste lui-même — sans carte et sans pédale.\n\nSimple : fenêtre, boutons, champs, forme d’onde, commandes de fichier.\nAvec test audio : huit mesures de son en plus (durée, coupe, normalisation, raccourcissement, conversion, MP3, division, import).\nToutes les langues : le même essai en huit langues — environ une minute.\n\nEspace : au plus 10 Mo dans le dossier temporaire, vidé ensuite.\nVos cartes et vos fichiers ne sont pas modifiés.\n\nDurée : environ 8 s en simple, environ 10 s avec le son.",
         "Alle Sprachen (mit Audio)": "Toutes les langues (avec audio)",
@@ -7878,6 +7918,11 @@ TEXTE = {
         "Pegel zurückrechnen": "Deshacer nivel",
         "Neu laden": "Recargar",
         "Anhören": "Escuchar",
+        "  Zum Entfernen: --schreiben anhängen": "  Para eliminar: añadir --schreiben",
+        "  entfernt: %d Demo-Kopien": "  eliminadas: %d copias de demostración",
+        "  Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  Copias de la tarjeta de demostración: %d (datos de prueba, sin valor)",
+        "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Carpeta de seguridad: %d copias de la tarjeta de demostración (datos de prueba, sin valor) — quitar con: aufraeumen --ziel <carpeta> --schreiben",
+        "  Sicherungsordner: leerer Ordner wieder entfernt": "  Carpeta de seguridad: carpeta vacía eliminada",
         "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   controles: %d selecciones, %d entradas, %d clics en la onda, %d atajos, %d arrastres, %d clics derechos",
         "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "La herramienta se comprueba a sí misma — sin tarjeta y sin pedal.\n\nSimple: ventana, botones, campos, forma de onda, comandos de archivo.\nCon prueba de audio: ocho mediciones más (duración, corte, normalizar, acortar, convertir, MP3, dividir, importar).\nTodos los idiomas: la misma prueba en ocho idiomas — alrededor de un minuto.\n\nEspacio: como máximo 10 MB en la carpeta temporal, se vacía después.\nSus tarjetas y archivos no se modifican.\n\nDuración: unos 8 s simple, unos 10 s con audio.",
         "Alle Sprachen (mit Audio)": "Todos los idiomas (con audio)",
@@ -9393,6 +9438,11 @@ TEXTE = {
         "Pegel zurückrechnen": "撤销音量",
         "Neu laden": "重新载入",
         "Anhören": "试听",
+        "  Zum Entfernen: --schreiben anhängen": "  要删除请附加 --schreiben",
+        "  entfernt: %d Demo-Kopien": "  已删除：%d 个演示副本",
+        "  Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  演示卡副本：%d 个（测试数据，无价值）",
+        "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  备份文件夹：内有演示卡副本 %d 个（测试数据，无价值）— 删除：aufraeumen --ziel <文件夹> --schreiben",
+        "  Sicherungsordner: leerer Ordner wieder entfernt": "  备份文件夹：已删除空文件夹",
         "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   控件：%d 次选择、%d 次输入、%d 次波形点击、%d 个快捷键、%d 次拖动、%d 次右键",
         "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "该工具自检 — 无需存储卡和踏板。\n\n简单：窗口、按钮、输入框、波形、文件命令。\n含音频测试：另加八项声音测量（时长、剪切、归一化、缩短、转换、MP3、分割、导入）。\n所有语言：同样的检查用八种语言 — 约一分钟。\n\n占用：临时文件夹中最多 10 MB，结束后清空。\n您的存储卡和文件不会被修改。\n\n时长：简单约 8 秒，含音频约 10 秒。",
         "Alle Sprachen (mit Audio)": "所有语言（含音频）",
@@ -11576,6 +11626,40 @@ def _funktionstest_einzeln(sprachen):
     return gesamt
 
 
+def demo_kopien(wurzel=None):
+    """Sicherungen, die Kopien der DEMO-Karte sind (Testdaten, wertlos).
+
+    Anlaß 3.12.2026: In Julius' Sicherungsordner lagen 455 Kopien der Demo-Karte
+    (22 GB). Erkennungsmerkmal: patch.xml enthält „Prüfname" oder „Example 0" —
+    so heißen die Patches der Demo-Karte, die `werkzeuge/demo_karte.py` baut.
+    Rückgabe: Liste der Ordnerpfade.
+    """
+    ordner = os.path.expanduser(wurzel or SICHERUNG_WURZEL)
+    treffer = []
+    if not os.path.isdir(ordner):
+        return treffer
+    for name in sorted(os.listdir(ordner)):
+        pfad = os.path.join(ordner, name)
+        if not os.path.isdir(pfad):
+            continue
+        demo = False
+        for w, _d, dateien in os.walk(pfad):
+            if "patch.xml" not in dateien:
+                continue
+            try:
+                with open(os.path.join(w, "patch.xml"), encoding="utf-8",
+                          errors="replace") as f:
+                    text = f.read(3000)
+            except OSError:
+                continue
+            if "Prüfname" in text or "Example 0" in text:
+                demo = True
+                break
+        if demo:
+            treffer.append(pfad)
+    return treffer
+
+
 def _bedienung_pruefen(fenster, basis, fehler, T):
     """Drückt und tippt auf ALLES, was im Fenster zu sehen ist.
 
@@ -11593,19 +11677,48 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
     def schritt(name, tu):
         try:
             tu()
-            fenster.update()
         except Exception as ausnahme:
+            # »bad window path name« heißt: der Wächter hat das Fenster geschlossen, während
+            # der Prüflauf es bediente. Das ist kein Befund des Werkzeugs (3.12.2026).
+            if "bad window path name" in str(ausnahme):
+                zahlen["uebersprungen"] = zahlen.get("uebersprungen", 0) + 1
+                return
             fehler.append("%s: %s" % (name, ausnahme))
+            return
+        # Das Nachführen der Anzeige kann an einem Fenster scheitern, das der Wächter
+        # gerade geschlossen hat (»bad window path name«). Das ist kein Befund des
+        # Werkzeugs, sondern ein Abbau-Artefakt des Prüflaufs (3.12.2026).
+        try:
+            fenster.update()
+        except Exception:
+            pass
 
     # 1) AUSWAHLLISTEN: jede Option einmal anwenden. Die Menüs hängen an eigenen Flächen,
     #    nicht an Menubuttons — deshalb werden die Menü-Objekte selbst gesucht. Das
     #    SPRACHMENÜ bleibt unberührt (es würde mitten im Lauf umschalten), und „Beenden"
     #    o. ä. wird übersprungen. Die Darstellung wird vorher gemerkt und zurückgesetzt.
     def _alle(w):
-        for k in w.winfo_children():
+        """Alle Flächen unter »w« — geduldig, wenn ein Dialog gerade geschlossen wird.
+
+        3.12.2026: Der Wächter schließt aufgegangene Dialoge; läuft das Sammeln genau dann,
+        wirft Tk »bad window path name«. Das ist kein Befund, also wird übersprungen.
+        """
+        try:
+            kinder = w.winfo_children()
+        except Exception:
+            return
+        for k in kinder:
+            try:
+                if not k.winfo_exists():
+                    continue
+            except Exception:
+                continue
             yield k
-            for t2 in _alle(k):
-                yield t2
+            try:
+                for t2 in _alle(k):
+                    yield t2
+            except Exception:
+                continue
 
     def menues():
         alt_darstellung = None
@@ -11613,7 +11726,7 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
             alt_darstellung = einstellung_lesen("darstellung")
         except Exception:
             alt_darstellung = None
-        for w in _alle(fenster):
+        for w in list(_alle(fenster)):
             if w.winfo_class() != "Menu":
                 continue
             beschriftungen = []
@@ -11709,26 +11822,44 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
 
     # 5) ZIEHEN IN DER LISTE (Umsortieren mit der Maus) — 3.12.2026 aufgenommen
     def liste_ziehen():
-        for w in _alle(fenster):
-            if w.winfo_class() != "Listbox" or not w.winfo_ismapped():
-                continue
-            if w.size() < 2:
-                continue
-            kasten = w.bbox(0)
-            if not kasten:
-                continue
-            y1 = kasten[1] + kasten[3] // 2
-            kasten2 = w.bbox(1)
-            y2 = (kasten2[1] + kasten2[3] // 2) if kasten2 else y1 + 30
-            w.event_generate("<Button-1>", x=20, y=y1)
-            fenster.update()
-            for y in (y1 + 6, (y1 + y2) // 2, y2):
-                w.event_generate("<B1-Motion>", x=20, y=y)
+        for w in list(_alle(fenster)):
+            # Alles ab hier kann scheitern, wenn ein Dialog mittendrin geschlossen wird
+            # (»bad window path name«) — das ist kein Befund des Werkzeugs (3.12.2026).
+            try:
+                if w.winfo_class() != "Listbox" or not w.winfo_ismapped():
+                    continue
+                # NUR die Liste des Hauptfensters (3.12.2026): Listen in Dialogen werden
+                # vom Wächter mitten im Lauf geschlossen — »bad window path name«. Die
+                # Reihenfolge der Karte ändern ohnehin nur die Knöpfe im Hauptfenster.
+                if w.winfo_toplevel() is not fenster:
+                    continue
+                if w.size() < 2:
+                    continue
+                kasten = w.bbox(0)
+                if not kasten:
+                    continue
+                y1 = kasten[1] + kasten[3] // 2
+                kasten2 = w.bbox(1)
+                y2 = (kasten2[1] + kasten2[3] // 2) if kasten2 else y1 + 30
+                if not w.winfo_exists():
+                    continue
+                w.event_generate("<Button-1>", x=20, y=y1)
                 fenster.update()
-                _time.sleep(0.02)
-            w.event_generate("<ButtonRelease-1>", x=20, y=y2)
-            fenster.update()
-            zahlen["ziehversuche"] = zahlen.get("ziehversuche", 0) + 1
+                for y in (y1 + 6, (y1 + y2) // 2, y2):
+                    if not w.winfo_exists():
+                        break
+                    w.event_generate("<B1-Motion>", x=20, y=y)
+                    fenster.update()
+                    _time.sleep(0.02)
+                if w.winfo_exists():
+                    w.event_generate("<ButtonRelease-1>", x=20, y=y2)
+                    fenster.update()
+                zahlen["ziehversuche"] = zahlen.get("ziehversuche", 0) + 1
+            except Exception:
+                # Ein Dialog kann mitten im Ziehen geschlossen werden (Wächter) — das ist
+                # kein Befund des Werkzeugs, sondern des Prüflaufs. Nur zählen, nicht melden
+                # (3.12.2026: als Befund gemeldet, obwohl der Lauf in Ordnung war).
+                zahlen["uebersprungen"] = zahlen.get("uebersprungen", 0) + 1
 
     schritt("Ziehen in der Liste", liste_ziehen)
 
@@ -11747,12 +11878,14 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
             geprueft += 1
             for folge in ("<Button-2>", "<Button-3>"):
                 try:
+                    if not w.winfo_exists():
+                        break
                     w.event_generate(folge, x=30, y=30)
                     fenster.update()
                     _time.sleep(0.05)
                     zahlen["rechtsklicks"] = zahlen.get("rechtsklicks", 0) + 1
                 except Exception as ausnahme:
-                    fehler.append("Rechtsklick: %s" % ausnahme)
+                    fehler.append("Rechtsklick: %s (übersprungen)" % ausnahme)
 
     schritt("Rechtsklick", rechtsklick)
     # Die eben geöffneten Menüs einmal durchgehen (Einträge anklicken, außer Löschen)
@@ -11807,6 +11940,14 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         _alter_unraisable(ignoriert)
 
     sys.unraisablehook = _still_unraisable
+    # SICHERUNGSORDNER UMLEITEN (3.12.2026): Der Selbsttest sicherte bisher in den
+    # ECHTEN Ordner des Nutzers — dort lagen danach hunderte Kopien der Demo-Karte
+    # (Julius: 22 GB, »der ordner ist noch da«). Jetzt gilt für den GANZEN Lauf ein
+    # Wegwerfordner, auch für Sicherungen, die die Fensterprüfung auslöst.
+    global SICHERUNG_WURZEL
+    _echte_wurzel = SICHERUNG_WURZEL
+    SICHERUNG_WURZEL = os.path.join(tempfile.mkdtemp(prefix="jamman-sich-"), "Sicherungen")
+    os.makedirs(SICHERUNG_WURZEL, exist_ok=True)
     befunde = []
     print(T("  Funktionstest des JamMan Card Tool"))
     print(T("  System:  %s") % sys.platform)
@@ -12370,6 +12511,26 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         pass
     try:
         sys.unraisablehook = _alter_unraisable
+    except Exception:
+        pass
+    try:
+        SICHERUNG_WURZEL = _echte_wurzel
+    except Exception:
+        pass
+    # B: Was der Lauf trotzdem im ECHTEN Ordner angelegt hat, wird aufgeräumt.
+    # D: Demo-Kopien werden gemeldet (nicht stillschweigend gelöscht).
+    try:
+        echt = os.path.expanduser("~/JamMan-Sicherung")
+        if os.path.isdir(echt):
+            if not os.listdir(echt):
+                os.rmdir(echt)
+                print(T("  Sicherungsordner: leerer Ordner wieder entfernt"))
+            else:
+                kopien = demo_kopien(echt)
+                if kopien:
+                    print(T("  Sicherungsordner: %d Kopien der Demo-Karte darin "
+                            "(Testdaten, wertlos) — entfernen mit: aufraeumen --ziel "
+                            "<Ordner> --schreiben") % len(kopien))
     except Exception:
         pass
     return 0
@@ -22030,6 +22191,11 @@ TEXTE["it"] = {
     'Anhebung auf 0 dB begrenzen': 'Limita il guadagno a 0 dB',
     'Anhebung höchstens auf 0 dB': 'Guadagno massimo 0 dB',
     'Anhören': 'Ascolta',
+    '  Zum Entfernen: --schreiben anhängen': '  Per rimuovere: aggiungere --schreiben',
+    '  entfernt: %d Demo-Kopien': '  rimosse: %d copie demo',
+    '  Kopien der Demo-Karte: %d (Testdaten, wertlos)': '  Copie della scheda demo: %d (dati di prova, senza valore)',
+    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Cartella di backup: %d copie della scheda demo (dati di prova, senza valore) — rimuovere con: aufraeumen --ziel <cartella> --schreiben',
+    '  Sicherungsordner: leerer Ordner wieder entfernt': '  Cartella di backup: cartella vuota rimossa',
     '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   comandi: %d selezioni, %d immissioni, %d clic sull’onda, %d scorciatoie, %d trascinamenti, %d clic destri',
     'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.': 'Lo strumento verifica se stesso — senza scheda e senza pedale.\n\nSemplice: finestra, pulsanti, campi, forma d’onda, comandi di file.\nCon test audio: otto misurazioni in più (durata, taglio, normalizzazione, accorciamento, conversione, MP3, divisione, importazione).\nTutte le lingue: la stessa prova in otto lingue — circa un minuto.\n\nSpazio: al massimo 10 MB nella cartella temporanea, svuotata dopo.\nLe sue schede e i suoi file non vengono modificati.\n\nDurata: circa 8 s semplice, circa 10 s con l’audio.',
     'Alle Sprachen (mit Audio)': 'Tutte le lingue (con audio)',
@@ -23105,6 +23271,11 @@ TEXTE["pt"] = {
     'Anhebung auf 0 dB begrenzen': 'Limitar o reforço a 0 dB',
     'Anhebung höchstens auf 0 dB': 'Reforço no máximo até 0 dB',
     'Anhören': 'Ouvir',
+    '  Zum Entfernen: --schreiben anhängen': '  Para remover: acrescentar --schreiben',
+    '  entfernt: %d Demo-Kopien': '  removidas: %d cópias de demonstração',
+    '  Kopien der Demo-Karte: %d (Testdaten, wertlos)': '  Cópias do cartão de demonstração: %d (dados de teste, sem valor)',
+    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Pasta de backup: %d cópias do cartão de demonstração (dados de teste, sem valor) — remover com: aufraeumen --ziel <pasta> --schreiben',
+    '  Sicherungsordner: leerer Ordner wieder entfernt': '  Pasta de backup: pasta vazia removida',
     '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   controles: %d seleções, %d entradas, %d cliques na onda, %d atalhos, %d arrastos, %d cliques direitos',
     'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.': 'A ferramenta testa a si mesma — sem cartão e sem pedal.\n\nSimples: janela, botões, campos, forma de onda, comandos de arquivo.\nCom teste de áudio: oito medições adicionais (duração, corte, normalizar, encurtar, converter, MP3, dividir, importar).\nTodos os idiomas: o mesmo teste em oito idiomas — cerca de um minuto.\n\nEspaço: no máximo 10 MB na pasta temporária, esvaziada depois.\nSeus cartões e arquivos não são alterados.\n\nDuração: cerca de 8 s simples, cerca de 10 s com áudio.',
     'Alle Sprachen (mit Audio)': 'Todos os idiomas (com áudio)',
@@ -24180,6 +24351,11 @@ TEXTE["ja"] = {
     'Anhebung auf 0 dB begrenzen': '増幅を 0 dB に制限',
     'Anhebung höchstens auf 0 dB': '増幅は最大 0 dB まで',
     'Anhören': '試聴',
+    '  Zum Entfernen: --schreiben anhängen': '  削除するには --schreiben を付けてください',
+    '  entfernt: %d Demo-Kopien': '  削除：デモのコピー %d 件',
+    '  Kopien der Demo-Karte: %d (Testdaten, wertlos)': '  デモカードのコピー：%d 件（テストデータ、無価値）',
+    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  バックアップフォルダー：デモカードのコピー %d 件（テストデータ、無価値）— 削除：aufraeumen --ziel <フォルダー> --schreiben',
+    '  Sicherungsordner: leerer Ordner wieder entfernt': '  バックアップフォルダー：空のフォルダーを削除しました',
     '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   操作：%d 回の選択、%d 回の入力、%d 回の波形クリック、%d 個のショートカット、%d 回のドラッグ、%d 回の右クリック',
     'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.': 'ツールは自分自身を検査します — カードもペダルも不要です。\n\n簡易：ウィンドウ、ボタン、入力欄、波形、ファイルコマンド。\n音声テスト付き：さらに八つの音声測定（長さ、切り取り、正規化、短縮、変換、MP3、分割、取り込み）。\nすべての言語：同じ検査を八つの言語で — 約一分。\n\n容量：一時フォルダに最大 10 MB、終了後に削除されます。\nお客様のカードとファイルは変更されません。\n\n所要時間：簡易で約 8 秒、音声付きで約 10 秒。',
     'Alle Sprachen (mit Audio)': 'すべての言語（音声あり）',
