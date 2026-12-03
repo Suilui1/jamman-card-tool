@@ -35,13 +35,19 @@ jobs:
       - name: Tk und virtueller Bildschirm
         run: |
           sudo apt-get update
-          sudo apt-get install -y python3-tk xvfb
+          # ffmpeg gehört dazu (3.12.2026): ohne ffmpeg scheiterte die Umwandlung im
+          # Tonprüfer, und der Lauf brach mit einer irreführenden Meldung ab.
+          sudo apt-get install -y python3-tk xvfb ffmpeg
       - name: Selbsttest in fünf Sprachen
         run: |
           # JAMMAN_KEIN_UPDATE: Der Funktionstest darf nicht die Fassung ersetzen, die er
           # gerade prüft (1.12.2026: der Auftrag hing, nachdem die Selbstaktualisierung
           # Vorgabe wurde).
-          JAMMAN_KEIN_UPDATE=1 xvfb-run -a python3 .jamman/jamman.py funktionstest --alle-sprachen
+          # TMPDIR in den Arbeitsordner legen: /tmp des Läufers kann während des Laufs
+          # aufgeräumt werden — dann verschwinden Prüfdateien mitten in der Prüfung.
+          mkdir -p .prueflauf
+          TMPDIR="$PWD/.prueflauf" JAMMAN_KEIN_UPDATE=1 \
+            xvfb-run -a python3 .jamman/jamman.py funktionstest --alle-sprachen
       - name: Protokoll bei Befund mitgeben
         if: failure()
         run: cat .jamman/jamman-fehler.log || true

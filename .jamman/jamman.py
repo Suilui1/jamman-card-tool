@@ -12915,10 +12915,18 @@ def audiotest(basis=None, ausgeben=True):
         # 5) Umwandeln (48 kHz → 44,1 kHz)
         q48 = sinus(os.path.join(ordner, "48k.wav"), 2.0, rate=48000)
         z44 = os.path.join(ordner, "44k.wav")
-        ok = bool(wandle_nach_44k(q48, z44)) and abs(lies(z44)[0] / 44100.0 - 2.0) < 0.01
+        # KLAR MELDEN STATT ABSTÜRZEN (3.12.2026): Im CI fehlte ffmpeg, die Umwandlung
+        # scheiterte — die Zieldatei gab es nicht, und »lies()« brach mit einer Ausnahme ab.
+        # Der Bericht sagte dann »Audiotest abgebrochen« und verschwieg den Grund.
+        gewandelt = bool(wandle_nach_44k(q48, z44)) and os.path.exists(z44)
+        ok = gewandelt and abs(lies(z44)[0] / 44100.0 - 2.0) < 0.01
         gut &= ok
-        sag(T("  Umwandeln:        48000 → 44100 Hz, %.3f s   %s")
-            % (lies(z44)[0] / 44100.0, "ok" if ok else "FEHLER"), ok)
+        dauer44 = (lies(z44)[0] / 44100.0) if gewandelt else 0.0
+        if not gewandelt:
+            sag(T("  Umwandeln:        nicht möglich — fehlt ffmpeg?   FEHLER"), False)
+        else:
+            sag(T("  Umwandeln:        48000 → 44100 Hz, %.3f s   %s")
+                % (dauer44, "ok" if ok else "FEHLER"), ok)
 
         # 6) mp3/flac über ffmpeg (nur wenn vorhanden)
         ff = werkzeug_pfad("ffmpeg")
