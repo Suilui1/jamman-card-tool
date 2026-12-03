@@ -2351,8 +2351,10 @@ def welle_sichtbar(anzahl, versatz, zoom):
     """Welcher Bereich der Werte ist sichtbar? Liefert (von, bis) als Index."""
     if anzahl <= 0:
         return 0, 0
-    spanne = max(1, int(round(anzahl / max(1.0, zoom))))
-    von = int(round(max(0.0, min(1.0, versatz)) * (anzahl - spanne)))
+    # round() liefert in Python 3 schon int — kein int(round(...)) nötig
+    # (ruff RUF046, 3.12.2026).
+    spanne = max(1, round(anzahl / max(1.0, zoom)))
+    von = round(max(0.0, min(1.0, versatz)) * (anzahl - spanne))
     return von, von + spanne
 
 
