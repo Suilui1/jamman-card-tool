@@ -45,9 +45,18 @@ jobs:
           # Vorgabe wurde).
           # TMPDIR in den Arbeitsordner legen: /tmp des Läufers kann während des Laufs
           # aufgeräumt werden — dann verschwinden Prüfdateien mitten in der Prüfung.
+          set -o pipefail
           mkdir -p .prueflauf
           TMPDIR="$PWD/.prueflauf" JAMMAN_KEIN_UPDATE=1 \
-            xvfb-run -a python3 .jamman/jamman.py funktionstest --alle-sprachen
+            xvfb-run -a python3 .jamman/jamman.py funktionstest --alle-sprachen \
+            | tee /tmp/selbsttest.log
+          # GÜRTEL UND HOSENTRÄGER (4.12.2026): Der Windows-Lauf war grün, obwohl
+          # achtmal »FEHLER« im Protokoll stand — der Tonprüfer druckte den Befund,
+          # sein Ergebnis wurde aber nicht gezählt. Gedruckte Befunde müssen scheitern.
+          if grep -qE "FEHLER|FEHL\]|\[ERRO" /tmp/selbsttest.log; then
+            echo "Der Selbsttest hat Befunde GEDRUCKT — Lauf gilt als gescheitert."
+            exit 1
+          fi
       - name: Protokoll bei Befund mitgeben
         if: failure()
         run: cat .jamman/jamman-fehler.log || true
@@ -76,7 +85,12 @@ jobs:
         shell: cmd
         run: |
           set PYTHONIOENCODING=utf-8
-          python .jamman/jamman.py funktionstest --alle-sprachen
+          python .jamman/jamman.py funktionstest --alle-sprachen > %TEMP%\selbsttest.log 2>&1
+          set TESTCODE=%ERRORLEVEL%
+          type %TEMP%\selbsttest.log
+          if not "%TESTCODE%"=="0" exit /b %TESTCODE%
+          findstr /C:"FEHLER" /C:"[FEHL]" /C:"[ERRO]" %TEMP%\selbsttest.log >nul && (echo Der Selbsttest hat Befunde GEDRUCKT - gilt als gescheitert. & exit /b 1)
+          exit /b 0
       - name: Protokoll bei Befund mitgeben
         if: failure()
         shell: cmd

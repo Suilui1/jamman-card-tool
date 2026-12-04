@@ -12088,10 +12088,19 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
     # Audioprüfung gehört in DIESEN Bericht (Julius, 2.12.2026: »im selbsttest dialog«).
     # Sie läßt sich abschalten (»Einfach«) — sie ist der längste Teil des Laufs.
     if mit_audio:
+        # ERGEBNIS AUSWERTEN (4.12.2026, die eigentliche Lücke): Bisher wurde nur
+        # audiotest(ausgeben=True) aufgerufen und der Rückgabewert VERWORFEN. Der
+        # Bericht konnte »Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER« drucken und
+        # trotzdem mit Rückgabe 0 enden — im Bau war der Lauf deshalb grün, obwohl
+        # achtmal FEHLER im Protokoll stand. Jetzt zählt es als Befund.
         try:
-            audiotest(ausgeben=True)
+            _audio_gut, _audio_bericht = audiotest(ausgeben=False)
+            print(_audio_bericht)
+            if not _audio_gut:
+                befunde.append(T("Audio: Tonprüfungen mit Fehler"))
         except Exception as fehler:
             print(T("  Audiotest abgebrochen: %s") % fehler)
+            befunde.append(T("Audio: %s") % fehler)
         print()
     else:
         print(T("  AUDIO — übersprungen (einfacher Selbsttest)"))
