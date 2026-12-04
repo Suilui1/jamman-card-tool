@@ -9,6 +9,10 @@
 - **Der Selbsttest prüft die Auslagerung** (Verknüpfung, Alias, keine Auslagerung, fehlendes
   Ziel) — in jeder Stufe, in allen acht Sprachen.
 - **Die Weblate-Regeln laufen in der Gesamtprüfung mit** (29 Prüfungen, ohne Docker).
+- **Neue Patches über USB waren für das Pedal leer.** `patch.xml` und `PhraseA/phrase.xml`
+  bekamen je eine eigene Kennung; das Pedal verbindet beide über die `<ID>` und räumte den
+  Patch beim Einlegen der Karte weg. Jetzt tragen beide dieselbe Kennung, und `patch.xml`
+  enthält zusätzlich `<OriginID>` (Meldung #5, 4.12.2026).
 - **Holen öffnet die Kopie selbst.** „Ins Hauptfenster holen …" holt und zeigt sofort; die
   zweite Fragezeile entfällt. Daneben „Im Dateimanager zeigen" (gesperrt bis etwas geholt
   wurde). Geholte Kopien stehen in Platzreihenfolge.
