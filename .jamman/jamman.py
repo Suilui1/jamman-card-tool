@@ -1423,6 +1423,42 @@ def karte_lesefehler(basis):
     return fehler
 
 
+def wav_kurz(pfad):
+    """Ist die Tonspur kürzer als ihr eigener Kopf behauptet?
+
+    Anlaß 4.12.2026: Beim JamMan Solo HD waren zwei Werksloops abgeschnitten — der RIFF-Kopf
+    nannte aber weiter die ursprüngliche Länge. Das Modul `wave` glaubt dem Kopf, deshalb zeigte
+    auch dieses Werkzeug 17,9 s für eine Datei mit 6,0 s Inhalt. Dieselbe Täuschung hat die
+    Herstellersoftware JamManager HD gezeigt.
+
+    Geprüft wird der Kopf gegen die wirkliche Dateigröße: der Datenblock darf nicht über das
+    Dateiende hinausreichen. Rückgabe: (wirkliche Bytes, im Kopf genannte Bytes) wenn zu kurz,
+    sonst None.
+    """
+    try:
+        groesse = os.path.getsize(pfad)
+        with open(pfad, "rb") as f:
+            kopf = f.read(12)
+            if len(kopf) < 12 or kopf[:4] != b"RIFF" or kopf[8:12] != b"WAVE":
+                return None
+            riff = struct.unpack("<I", kopf[4:8])[0]
+            position = 12
+            while position + 8 <= min(groesse, 1024 * 1024):
+                f.seek(position)
+                kennung, laenge = struct.unpack("<4sI", f.read(8))
+                if kennung == b"data":
+                    soll = position + 8 + laenge
+                    if soll > groesse:
+                        return (groesse, soll)
+                    return None
+                position += 8 + laenge + (laenge % 2)
+            if riff + 8 > groesse:
+                return (groesse, riff + 8)
+    except (OSError, struct.error):
+        return None
+    return None
+
+
 def pedal_uebersieht(basis):
     """Ordner, die das Pedal NICHT als Patch liest — mit Grund.
 
@@ -1446,6 +1482,12 @@ def pedal_uebersieht(basis):
             befunde.append((name, T("%d Ziffern statt zwei") % len(ziffern)))
         elif not name.startswith("Patch"):
             befunde.append((name, T("Schreibweise weicht ab")))
+        else:
+            tonspur = phrase_wav(pfad)
+            kurz = wav_kurz(tonspur) if tonspur else None
+            if kurz:
+                befunde.append((name, T("Tonspur unvollständig: %d von %d Bytes — "
+                                        "sie bricht beim Abspielen ab") % kurz))
     return befunde
 
 
@@ -3359,6 +3401,12 @@ TEXTE = {
     "de": {},          # Deutsch ist die Quelle
 
     "en": {
+        'Achtung: %s':
+         'Warning: %s',
+        '  Achtung: %s — %s':
+         '  Warning: %s — %s',
+        'Tonspur unvollständig: %d von %d Bytes — sie bricht beim Abspielen ab':
+         'Audio track incomplete: %d of %d bytes — playback stops early',
         '  Audio: Tonprüfungen mit Fehler':
          '  Audio: sound tests with errors',
         '  Ergebnis: keine Befunde':
@@ -5020,6 +5068,12 @@ TEXTE = {
         "Sicherung beim Start: %s": "Backup on start: %s",
     },
     "fr": {
+        'Achtung: %s':
+         'Attention : %s',
+        '  Achtung: %s — %s':
+         '  Attention : %s — %s',
+        'Tonspur unvollständig: %d von %d Bytes — sie bricht beim Abspielen ab':
+         "Piste audio incomplète : %d sur %d octets — la lecture s'arrête avant la fin",
         '  Audio: Tonprüfungen mit Fehler':
          '  Audio : tests de son avec erreurs',
         '  Ergebnis: keine Befunde':
@@ -6590,6 +6644,12 @@ TEXTE = {
         "Sicherung beim Start: %s": "Sauvegarde au démarrage : %s",
     },
     "es": {
+        'Achtung: %s':
+         'Atención: %s',
+        '  Achtung: %s — %s':
+         '  Atención: %s — %s',
+        'Tonspur unvollständig: %d von %d Bytes — sie bricht beim Abspielen ab':
+         'Pista de audio incompleta: %d de %d bytes — la reproducción se corta',
         '  Audio: Tonprüfungen mit Fehler':
          '  Audio: pruebas de sonido con errores',
         '  Ergebnis: keine Befunde':
@@ -8160,6 +8220,12 @@ TEXTE = {
         "Sicherung beim Start: %s": "Copia al iniciar: %s",
     },
     "zh": {
+        'Achtung: %s':
+         '注意：%s',
+        '  Achtung: %s — %s':
+         '  注意：%s — %s',
+        'Tonspur unvollständig: %d von %d Bytes — sie bricht beim Abspielen ab':
+         '音轨不完整：%d / %d 字节——播放会提前中断',
         '  Audio: Tonprüfungen mit Fehler':
          '  音频：声音检查出错',
         '  Ergebnis: keine Befunde':
@@ -13199,6 +13265,7 @@ def selbsttest(pfad=None):
     # achtmal „FEHLER" gedruckt und trotzdem Erfolg gemeldet, weil der Rückgabewert
     # von audiotest() verworfen wurde. Ein gedruckter Befund ohne Zählung ist wertlos.
     _audio_befunde = 0
+    _karten_befunde = 0
     try:
         _audio_gut, _audio_bericht = audiotest(ausgeben=True)
         if not _audio_gut:
@@ -13272,14 +13339,20 @@ def selbsttest(pfad=None):
             print(T("  erste Zeile im Fenster:"))
             print(T("    %r") % ("  %-10s %-36s %8s" % (
                 alle[0][1], patch_name(alle[0][2])[:36], "—")))
+            # Auch Kartenbefunde gehören in den Selbsttest: ein Lauf, der »keine Befunde«
+            # meldet, obwohl ein Loop abbricht, wäre wertlos (4.12.2026, abgeschnittener
+            # Werksloop am Solo HD).
+            for name, grund in pedal_uebersieht(basis):
+                _karten_befunde += 1
+                print(T("  Achtung: %s — %s") % (name, grund))
 
 
 
     # Ergebnis und Rückgabewert (4.12.2026): Ein Lauf mit Befund darf NICHT als
     # grün gelten — der Bau-Auftrag und die Dauerprüfung werten den Rückgabewert aus.
-    if _audio_befunde:
+    if _audio_befunde or _karten_befunde:
         print(T("  Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.")
-              % _audio_befunde)
+              % (_audio_befunde + _karten_befunde))
         return 1
     print(T("  Ergebnis: keine Befunde"))
     return 0
@@ -19607,8 +19680,11 @@ def gui(karte):
         # hauptfenster, fehlen infos im hauptfenster«. Der Hinweis wurde in denselben
         # Rahmen gepackt wie die Liste und nahm ihr den Platz weg; er stand als helle
         # Fläche rechts über den Spalten. Jetzt steht er ÜBER der Liste (before=rahmen).
-        tk.Label(fenster, text=T("Achtung: %s wird vom Pedal nicht gelesen — Ordnernamen "
-                                 "brauchen genau zwei Ziffern.") % _namen,
+        # Der Grund gehört in den Hinweis: seit 4.12.2026 meldet pedal_uebersieht auch
+        # abgeschnittene Tonspuren — die alte feste Zeile (»Ordnernamen brauchen zwei
+        # Ziffern«) wäre dafür falsch.
+        _gruende = " · ".join("%s — %s" % (n, g) for n, g in _uebersehen[:3])
+        tk.Label(fenster, text=T("Achtung: %s") % _gruende,
                  bg=FARBE_HINWEIS_FLAECHE, fg=FARBE_HINWEIS,
                  font=schrift(9), wraplength=900, justify="left").pack(
                      anchor="w", padx=14, pady=(0, 6), before=rahmen)
@@ -22526,6 +22602,12 @@ def _absturz_protokoll(fehler):
 # ---------------------------------------------------------------- Italiano
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["it"] = {
+        'Achtung: %s':
+         'Attenzione: %s',
+        '  Achtung: %s — %s':
+         '  Attenzione: %s — %s',
+        'Tonspur unvollständig: %d von %d Bytes — sie bricht beim Abspielen ab':
+         'Traccia audio incompleta: %d di %d byte — la riproduzione si interrompe',
         '  Audio: Tonprüfungen mit Fehler':
          '  Audio: prove audio con errori',
         '  Ergebnis: keine Befunde':
@@ -23657,6 +23739,12 @@ UEBERSETZUNGSHINWEIS["it"] = 'Traduzione provvisoria — correzioni benvenute.'
 # ---------------------------------------------------------------- Português
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["pt"] = {
+        'Achtung: %s':
+         'Atenção: %s',
+        '  Achtung: %s — %s':
+         '  Atenção: %s — %s',
+        'Tonspur unvollständig: %d von %d Bytes — sie bricht beim Abspielen ab':
+         'Faixa de áudio incompleta: %d de %d bytes — a reprodução para antes do fim',
         '  Audio: Tonprüfungen mit Fehler':
          '  Áudio: testes de som com erros',
         '  Ergebnis: keine Befunde':
@@ -24788,6 +24876,12 @@ UEBERSETZUNGSHINWEIS["pt"] = 'Tradução provisória — correções bem-vindas.
 # ---------------------------------------------------------------- 日本語
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["ja"] = {
+        'Achtung: %s':
+         '注意：%s',
+        '  Achtung: %s — %s':
+         '  注意：%s — %s',
+        'Tonspur unvollständig: %d von %d Bytes — sie bricht beim Abspielen ab':
+         '音声トラックが不完全です：%d / %d バイト — 再生が途中で止まります',
         '  Audio: Tonprüfungen mit Fehler':
          '  オーディオ：音の検査にエラー',
         '  Ergebnis: keine Befunde':

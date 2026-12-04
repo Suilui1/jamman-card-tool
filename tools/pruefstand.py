@@ -13,6 +13,7 @@ Aufruf: python3 tools/pruefstand.py      Rückgabe 0 = grün, 1 = Befund
 import importlib.util
 import os
 import re
+import struct
 import sys
 import tempfile
 
@@ -108,6 +109,38 @@ def main():
         befunde += 1
     except SystemExit:
         print("  [ok]   Platzwahl Grenze: bei 200 belegten Plätzen kommt ein Fehler")
+
+    # 6. Abgeschnittene Tonspur erkennen (4.12.2026: der Fehler am Solo HD)
+    karte2 = os.path.join(w, "JamManSoloXT-kurz")
+    ordner2 = os.path.join(karte2, "Patch01", "PhraseA")
+    os.makedirs(ordner2, exist_ok=True)
+    rate, rahmen = 44100, 44100
+    pcm = b"\x00\x01" * (2 * rahmen)
+    heil = (b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt "
+            + struct.pack("<IHHIIHH", 16, 1, 2, rate, rate * 4, 4, 16)
+            + b"data" + struct.pack("<I", len(pcm)) + pcm)
+    pfad = os.path.join(ordner2, "phrase.wav")
+    with open(pfad, "wb") as f:
+        f.write(heil)
+    if j.wav_kurz(pfad) is None:
+        print("  [ok]   Tonspur heil: keine Warnung")
+    else:
+        print("  [FEHL] Tonspur heil: Warnung trotz vollständiger Datei")
+        befunde += 1
+    with open(pfad, "wb") as f:
+        f.write(heil[:len(heil) // 3])          # auf ein Drittel kürzen
+    kurz = j.wav_kurz(pfad)
+    if kurz:
+        print("  [ok]   Tonspur abgeschnitten erkannt: %d von %d Bytes" % kurz)
+    else:
+        print("  [FEHL] Tonspur abgeschnitten: NICHT erkannt")
+        befunde += 1
+    warnungen = j.pedal_uebersieht(karte2)
+    if warnungen:
+        print("  [ok]   Liste warnt: %s" % warnungen[0][1][:60])
+    else:
+        print("  [FEHL] Liste warnt nicht vor der abgeschnittenen Tonspur")
+        befunde += 1
 
     print("  Ergebnis: %s" % ("alles in Ordnung" if not befunde else "%d Befund(e)" % befunde))
     return 0 if not befunde else 1
