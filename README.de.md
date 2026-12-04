@@ -466,12 +466,15 @@ keine zweite Fassung.
 | | unterstützt |
 |---|---|
 | macOS | Intel und Apple Silicon, ab macOS 10.13 (Bündel); Python 3 mit Tk 8.6 |
-| Windows | Windows 10 und 11, 64-bit; Python 3 mit Tk 8.6 |
+| Windows | Windows 10 (22H2, Build 19045 — geprüft) und 11 (64-bit, ungeprüft); Python 3 mit Tk 8.6 |
 | Linux | x86_64 und arm64; `python3-tk` |
 
 **Python 3.8 oder neuer** genügt — das ist gemessen (`vermin` über den Quelltext,
-22.11.2026), nicht geschätzt. Getestet ist macOS 10.13 und neuer sowie Windows 10
-und 11 (64-bit). **Ältere Windows-Fassungen sind ungetestet:** Windows 8.1 und
+22.11.2026), nicht geschätzt. Geprüft ist macOS 10.13 und neuer sowie **Windows 10
+22H2 (Build 19045, 64-bit)**. **Windows 11 ist ungeprüft.** Das geprüfte Windows 10
+erhält seit dem **14. Oktober 2025** keine Sicherheitsupdates mehr (Microsoft,
+[Ende des Supports](https://learn.microsoft.com/windows/release-health/status-windows-10-22H2));
+geprüft ist also ein System ohne Herstellersupport. **Ältere Windows-Fassungen sind ungetestet:** Windows 8.1 und
 Windows 7 bräuchten Python 3.8, weil es die letzte Fassung ist, die dort läuft.
 Auf sehr alten Systemen können die Pfadlänge (260 Zeichen) und der Zeichensatz der
 Konsole stören.
@@ -638,7 +641,7 @@ und später).
 |---|---|
 | macOS 27, Apple Silicon | getestet, alle Funktionen |
 | macOS 15, Intel (MacBook Pro 2012) | getestet, alle Funktionen |
-| Windows 10 | vom Verfasser getestet (Fenster und Kommandozeile) |
+| Windows 10 22H2 (Build 19045) | vom Verfasser getestet (Fenster und Kommandozeile) — dieses System ist seit dem 14.10.2025 ohne Herstellersupport |
 | Linux (Ubuntu Studio) | vom Verfasser getestet |
 | Linux (Kubuntu) | von einem Nutzer bestätigt, **JamMan Stereo** |
 

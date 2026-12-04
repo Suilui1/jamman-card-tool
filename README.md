@@ -461,13 +461,16 @@ processor dependency, nothing to choose, no second build.
 | | supported |
 |---|---|
 | macOS | Intel and Apple Silicon, from macOS 10.13 (bundle); Python 3 with Tk 8.6 |
-| Windows | Windows 10 and 11, 64-bit; Python 3 with Tk 8.6 |
+| Windows | Windows 10 (22H2, build 19045 — verified) and 11 (64-bit, not verified); Python 3 with Tk 8.6 |
 | Linux | x86_64 and arm64; `python3-tk` |
 
 **Python 3.8 or newer is enough** — measured with `vermin` over the source (22 Nov
-2026), not guessed. Tested on macOS 10.13 and newer, and on Windows 10 and 11
-(64-bit). **Older Windows versions are untested:** Windows 8.1 and Windows 7 would
-need Python 3.8, the last one that runs there. On very old systems the path length
+2026), not guessed. Verified on macOS 10.13 and newer and on **Windows 10 22H2
+(build 19045, 64-bit)**. **Windows 11 is not verified.** That Windows 10 has received
+no security updates since **14 October 2025** (Microsoft,
+[end of support](https://learn.microsoft.com/windows/release-health/status-windows-10-22H2)) —
+what was verified is a system without vendor support. **Older Windows versions are
+untested:** Windows 8.1 and Windows 7 would need Python 3.8, the last one that runs there. On very old systems the path length
 (260 characters) and the console character set can get in the way.
 
 **If something is missing, the tool says so:** without Python the Windows starter
@@ -644,7 +647,7 @@ or the "cue" button plays the parts without a gap (version 3.27 and later).
 |---|---|
 | macOS 27, Apple Silicon | tested, all functions |
 | macOS 15, Intel (MacBook Pro 2012) | tested, all functions |
-| Windows 10 | tested by the author (window and command line) |
+| Windows 10 22H2 (build 19045) | tested by the author (window and command line) — this system has had no vendor support since 14 Oct 2025 |
 | Linux (Ubuntu Studio) | tested by the author |
 | Linux (Kubuntu) | confirmed by a user, **JamMan Stereo** |
 
