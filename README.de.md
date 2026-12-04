@@ -526,8 +526,15 @@ Jeder Befehl existiert auf Deutsch und auf Englisch:
 |---|---|
 | Patches auflisten | `liste` · `list` |
 | Karte sichern | `sichern` · `backup` |
-| Datei aufspielen | `aufspielen` · `import` |
+| Datei aufspielen | `aufspielen` · `import` — wahlweise in die erste Lücke oder am Ende, siehe unten |
 | Patch anhören | `abspielen` · `play` |
+
+**Wohin ein neuer Patch kommt:** Beim ersten Aufspielen fragt das Werkzeug, ob der neue
+Patch in die **erste freie Lücke** oder **ans Ende** (höchste Nummer + 1) gelegt werden
+soll. Die Antwort wird gemerkt (`patch_platz` in der Einstellungsdatei). Über die
+Befehlszeile geht es mit `--am-ende`. Ans Ende geht nur, solange weniger als 200 Plätze
+belegt sind — mehr nimmt das Pedal je Speicher nicht an. **Vorhandene Patches werden in
+keinem Fall umbenannt:** es wird allein der neue Ordner benannt.
 | Patch löschen | `loeschen` · `delete` |
 | verschieben / tauschen / platzieren | `verschieben` · `move`, `tauschen` · `swap`, `platzieren` · `place` |
 | aus Sicherung zurückholen | `zuruecknehmen` · `restore` |

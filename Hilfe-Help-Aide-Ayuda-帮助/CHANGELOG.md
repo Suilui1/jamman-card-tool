@@ -1,3 +1,17 @@
+## 3.145.59 — 2026-12-04
+
+- **Neuer Patch wahlweise am Ende.** Beim Aufspielen fragt das Werkzeug einmal, ob der neue
+  Patch in die **erste freie Lücke** oder **ans Ende** (höchste Nummer + 1) gelegt werden soll;
+  die Antwort wird gemerkt. Über die Befehlszeile: `--am-ende`. Bisher wurde immer die erste
+  Lücke gefüllt — auf einer Karte mit Lücken stand der neue Patch dadurch mitten in der Liste.
+  Ans Ende geht nur bis 200 belegte Plätze; darüber kommt eine klare Meldung.
+  (**Vorhandene Patches werden nie umbenannt.**)
+- **Der Selbsttest zählt seine Befunde.** Er druckte die Tonprüfung nur und meldete am Ende
+  keinen Befund; jetzt nennt er das Ergebnis und gibt einen Rückgabewert (0 = grün,
+  1 = Befund). Ein Lauf mit gedrucktem „FEHLER" kann damit nicht mehr als bestanden gelten.
+- **Solo HD: Gerätestand offen.** Die Belegtabelle nennt für den Solo HD nur noch das Belegte
+  (Lesen und Schreiben auf der Karte) und nicht mehr „geprüft wie Solo XT".
+
 ## 3.145.58 — 2026-12-03
 
 - **Die Auslagerung des Sicherungsordners gilt auf jedem System.** Bisher folgte das Werkzeug

@@ -85,7 +85,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.58 (03.12.2026)"
+FASSUNG = "3.145.59 (04.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -2298,21 +2298,35 @@ def befehl_sichern(basis, ziel, schreiben, melden=None):
     print(T("  Gesichert: %d Patches, %.0f MB.") % (anzahl, groesse / 1024 / 1024))
 
 
-def naechste_nummer(basis):
-    """Erste freie Platznummer, im Format der vorhandenen Namen.
+def naechste_nummer(basis, am_ende=False):
+    """Platznummer für einen neuen Patch.
+
+    Ohne am_ende: die erste freie Nummer — Lücken werden gefüllt (Vorgabe).
+    Mit am_ende: höchste belegte Nummer + 1 (Bitte von thomaszieglerkl, 4.12.2026:
+    beim Aufspielen soll der neue Patch am Ende stehen, damit man ihn nicht erst
+    suchen muß).
 
     Am 26.10.2026 wurde hier die hoechste Nummer plus eins genommen und die
     Breite aus dem laengsten Namen. Weil ein Patch "Patch200" heisst, bekam
     ein neuer Patch die Nummer 201 statt der freien 25 - und stand damit
-    nicht dort, wo der Nutzer ihn erwartet.
+    nicht dort, wo der Nutzer ihn erwartet. Deshalb ist »erste freie Nummer«
+    die Vorgabe, und »am Ende« ausdrücklich wählbar. Beides bleibt bei 200
+    gedeckelt: mehr Plätze nimmt das Pedal je Speicher nicht an.
     """
     alle = patches(basis)
     benutzt = {n for n, _, _ in alle}
     breiten = Counter(len(name) - 5 for _, name, _ in alle)
     breite = breiten.most_common(1)[0][0] if breiten else 2
-    frei = 1
-    while frei in benutzt:
-        frei += 1
+    if am_ende:
+        frei = (max(benutzt) if benutzt else 0) + 1
+        if frei > 200:
+            raise SystemExit(T("Fehler: Platz 200 ist belegt — mehr als 200 Patches "
+                               "nimmt das Pedal je Speicher nicht an. Löschen Sie einen "
+                               "Patch oder wählen Sie den ersten freien Platz."))
+    else:
+        frei = 1
+        while frei in benutzt:
+            frei += 1
     return "%0*d" % (breite, frei)
 
 
@@ -2812,7 +2826,7 @@ def befehl_teilen(basis, wav, name, schreiben, teile=None, laenge=None,
 def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
                       wiedergabe=None, fade=None, gain=None, normieren=False,
                       begrenzen=True, trotzdem=False, kuerzen=False,
-                      laenge=None):
+                      laenge=None, am_ende=None):
     wav = os.path.abspath(os.path.expanduser(wav))
     if not os.path.exists(wav):
         raise SystemExit(T("Fehler: '%s' gibt es nicht.") % wav)
@@ -2842,7 +2856,9 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
 
     passt = (rate, kanaele, bits) == WOLL
     name = name or os.path.splitext(os.path.basename(wav))[0]
-    zielnummer = naechste_nummer(basis)
+    if am_ende is None:
+        am_ende = einstellung_lesen("patch_platz", "erste-freie") == "ende"
+    zielnummer = naechste_nummer(basis, am_ende)
     zielpfad = os.path.join(basis, "Patch" + zielnummer)
     vorlage = vorlage_finden(basis)
 
@@ -3343,6 +3359,26 @@ TEXTE = {
     "de": {},          # Deutsch ist die Quelle
 
     "en": {
+        '  Audio: Tonprüfungen mit Fehler':
+         '  Audio: sound tests with errors',
+        '  Ergebnis: keine Befunde':
+         '  Result: no findings',
+        '  Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.':
+         '  Result: %d finding(s) — the run counts as failed.',
+        'Wohin soll der neue Patch?':
+         'Where should the new patch go?',
+        'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
+         'The new patch can fill the first free slot or be appended after the last patch. Neither changes an existing patch.',
+        'Erster freier Platz (Lücke füllen)':
+         'First free slot (fill a gap)',
+        'Am Ende anhängen (höchste Nummer + 1)':
+         'Append at the end (highest number + 1)',
+        'Diese Wahl merken':
+         'Remember this choice',
+        'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         'Error: slot 200 is taken — the pedal accepts no more than 200 patches per storage. Delete a patch or choose the first free slot.',
+        'neuen Patch am Ende einfügen (höchste Nummer + 1)':
+         'add the new patch at the end (highest number + 1)',
         '  Ordner:  %s': '  Folder:  %s',
         '  Art:     %s': '  Type:    %s',
         '  Gefunden: %d Sicherungen': '  Found:   %d backups',
@@ -4984,6 +5020,26 @@ TEXTE = {
         "Sicherung beim Start: %s": "Backup on start: %s",
     },
     "fr": {
+        '  Audio: Tonprüfungen mit Fehler':
+         '  Audio : tests de son avec erreurs',
+        '  Ergebnis: keine Befunde':
+         '  Résultat : aucun constat',
+        '  Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.':
+         '  Résultat : %d constat(s) — le passage est considéré comme échoué.',
+        'Wohin soll der neue Patch?':
+         'Où placer le nouveau patch ?',
+        'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
+         'Le nouveau patch peut remplir la première place libre ou être ajouté après le dernier patch. Cela ne modifie aucun patch existant.',
+        'Erster freier Platz (Lücke füllen)':
+         'Première place libre (combler un trou)',
+        'Am Ende anhängen (höchste Nummer + 1)':
+         'Ajouter à la fin (numéro le plus haut + 1)',
+        'Diese Wahl merken':
+         'Mémoriser ce choix',
+        'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         "Erreur : la place 200 est occupée — le pédalier n'accepte pas plus de 200 patches par mémoire. Supprimez un patch ou choisissez la première place libre.",
+        'neuen Patch am Ende einfügen (höchste Nummer + 1)':
+         'ajouter le nouveau patch à la fin (numéro le plus haut + 1)',
         '  Ordner:  %s': '  Dossier : %s',
         '  Art:     %s': '  Type :   %s',
         '  Gefunden: %d Sicherungen': '  Trouvé : %d sauvegardes',
@@ -6534,6 +6590,26 @@ TEXTE = {
         "Sicherung beim Start: %s": "Sauvegarde au démarrage : %s",
     },
     "es": {
+        '  Audio: Tonprüfungen mit Fehler':
+         '  Audio: pruebas de sonido con errores',
+        '  Ergebnis: keine Befunde':
+         '  Resultado: sin hallazgos',
+        '  Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.':
+         '  Resultado: %d hallazgo(s) — la ejecución se considera fallida.',
+        'Wohin soll der neue Patch?':
+         '¿Dónde va el nuevo patch?',
+        'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
+         'El nuevo patch puede ocupar el primer hueco libre o añadirse detrás del último patch. Ninguna de las dos cosas modifica un patch existente.',
+        'Erster freier Platz (Lücke füllen)':
+         'Primer hueco libre (rellenar un hueco)',
+        'Am Ende anhängen (höchste Nummer + 1)':
+         'Añadir al final (número más alto + 1)',
+        'Diese Wahl merken':
+         'Recordar esta elección',
+        'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         'Error: la posición 200 está ocupada — el pedal no admite más de 200 patches por memoria. Borra un patch o elige el primer hueco libre.',
+        'neuen Patch am Ende einfügen (höchste Nummer + 1)':
+         'añadir el nuevo patch al final (número más alto + 1)',
         '  Ordner:  %s': '  Carpeta: %s',
         '  Art:     %s': '  Tipo:    %s',
         '  Gefunden: %d Sicherungen': '  Encontradas: %d copias',
@@ -8084,6 +8160,26 @@ TEXTE = {
         "Sicherung beim Start: %s": "Copia al iniciar: %s",
     },
     "zh": {
+        '  Audio: Tonprüfungen mit Fehler':
+         '  音频：声音检查出错',
+        '  Ergebnis: keine Befunde':
+         '  结果：未发现问题',
+        '  Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.':
+         '  结果：%d 个问题——本次运行视为失败。',
+        'Wohin soll der neue Patch?':
+         '新音色放在哪里？',
+        'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
+         '新音色可以填入第一个空位，或追加到最后一个音色之后。两种方式都不会改动已有音色。',
+        'Erster freier Platz (Lücke füllen)':
+         '第一个空位（填补空缺）',
+        'Am Ende anhängen (höchste Nummer + 1)':
+         '追加到末尾（最大编号 + 1）',
+        'Diese Wahl merken':
+         '记住这个选择',
+        'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         '错误：编号 200 已占用——踏板每个存储器最多接受 200 个音色。请删除一个音色或选择第一个空位。',
+        'neuen Patch am Ende einfügen (höchste Nummer + 1)':
+         '将新音色追加到末尾（最大编号 + 1）',
         '  Ordner:  %s': '  文件夹：%s',
         '  Art:     %s': '  类型：    %s',
         '  Gefunden: %d Sicherungen': '  找到：%d 份备份',
@@ -13098,10 +13194,18 @@ def selbsttest(pfad=None):
         _f.destroy()
     except Exception:               # bewusst: die Anzeige-Angabe ist Beiwerk
         pass
-    # Audioprüfung gehört zum Selbsttest (Julius, 2.12.2026)
+    # Audioprüfung gehört zum Selbsttest (Julius, 2.12.2026).
+    # Der Befund wird GEZÄHLT, nicht nur gedruckt: Am 3.12.2026 hat ein Lauf
+    # achtmal „FEHLER" gedruckt und trotzdem Erfolg gemeldet, weil der Rückgabewert
+    # von audiotest() verworfen wurde. Ein gedruckter Befund ohne Zählung ist wertlos.
+    _audio_befunde = 0
     try:
-        audiotest(ausgeben=True)
+        _audio_gut, _audio_bericht = audiotest(ausgeben=True)
+        if not _audio_gut:
+            _audio_befunde = 1
+            print(T("  Audio: Tonprüfungen mit Fehler"))
     except Exception as fehler:
+        _audio_befunde = 1
         print(T("  Audiotest abgebrochen: %s") % fehler)
     print(T("  Kartenwurzeln: %s") % ", ".join(karten_wurzeln()))
     print(T("  Einstellungen: %s") % os.path.expanduser(EINSTELLUNG_DATEI))
@@ -13169,6 +13273,16 @@ def selbsttest(pfad=None):
             print(T("    %r") % ("  %-10s %-36s %8s" % (
                 alle[0][1], patch_name(alle[0][2])[:36], "—")))
 
+
+
+    # Ergebnis und Rückgabewert (4.12.2026): Ein Lauf mit Befund darf NICHT als
+    # grün gelten — der Bau-Auftrag und die Dauerprüfung werten den Rückgabewert aus.
+    if _audio_befunde:
+        print(T("  Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.")
+              % _audio_befunde)
+        return 1
+    print(T("  Ergebnis: keine Befunde"))
+    return 0
 
 
 def karte_finden(pfad=None, streng=False):
@@ -16567,6 +16681,63 @@ def frage_ja_nein_mit_haken(haupfenster, titel, text, haken_text, haken_wert):
     except Exception:
         pass
     return antwort["ja"], bool(var.get())
+
+
+def frage_patch_platz(haupfenster, vorgabe="erste-freie"):
+    """Wohin der neue Patch soll — Lücke füllen oder am Ende anhängen.
+
+    Bitte von thomaszieglerkl (Meldung #5, 4.12.2026): Beim Aufspielen landet der neue
+    Patch bisher im ersten freien Platz; hat die Karte Lücken, steht er mitten in der
+    Liste und muß gesucht werden. Er möchte ihn am Ende haben.
+
+    Rückgabe: ("erste-freie" | "ende" | None, merken)
+    """
+    import tkinter as tk
+
+    fenster = tk.Toplevel(haupfenster)
+    fenster.title(T("Wohin soll der neue Patch?"))
+    fenster.configure(bg=FARBE_HINTERGRUND)
+    fenster.resizable(False, False)
+    wahl = tk.StringVar(value=vorgabe)
+    merken = tk.BooleanVar(value=True)
+    antwort = {"platz": None}
+
+    tk.Label(fenster,
+             text=T("Der neue Patch kann in die erste freie Lücke gelegt werden oder "
+                    "hinter den letzten Patch. Beides ändert keinen vorhandenen Patch."),
+             bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT, font=schrift(11),
+             wraplength=520, justify="left").pack(padx=18, pady=(18, 10))
+    for wert, beschriftung in (
+            ("erste-freie", T("Erster freier Platz (Lücke füllen)")),
+            ("ende", T("Am Ende anhängen (höchste Nummer + 1)"))):
+        tk.Radiobutton(fenster, text=beschriftung, variable=wahl, value=wert,
+                       bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                       activebackground=FARBE_HINTERGRUND,
+                       activeforeground=FARBE_SCHRIFT,
+                       selectcolor=FARBE_HINTERGRUND,
+                       font=schrift(11), anchor="w").pack(fill="x", padx=18, pady=2)
+    HAKEN(fenster, text=T("Diese Wahl merken"), variable=merken,
+          bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
+          activebackground=FARBE_HINTERGRUND, activeforeground=FARBE_SCHRIFT,
+          selectcolor=FARBE_HINTERGRUND).pack(anchor="w", padx=18, pady=(12, 12))
+
+    def schliessen(platz):
+        antwort["platz"] = platz
+        fenster.destroy()
+
+    leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    leiste.pack(fill="x", padx=18, pady=(0, 16))
+    KNOPF(leiste, text=T("Abbrechen"), command=lambda: schliessen(None)).pack(side="right")
+    KNOPF(leiste, haupt=True, text=T("Aufspielen"), width=16,
+          command=lambda: schliessen(wahl.get())).pack(side="right", padx=(0, 8))
+    fenster.bind("<Escape>", lambda e: schliessen(None))
+    try:
+        fenster.grab_set()
+        fenster.transient(haupfenster)
+        fenster.wait_window()
+    except Exception:          # bewusst: ohne Fenstersystem gilt die Vorgabe
+        pass
+    return antwort["platz"], bool(merken.get())
 
 
 def frage_selbsttest(haupfenster, text, haken_text, haken_wert):
@@ -20741,9 +20912,19 @@ def gui(karte):
                     return
                 if fade_wert <= 0:
                     fade_wert = None
+            # Wohin der neue Patch soll (4.12.2026, Bitte aus Meldung #5):
+            # einmal fragen, dann merken — sonst nie wieder.
+            platz = einstellung_lesen("patch_platz", "")
+            if platz not in ("ende", "erste-freie"):
+                platz, platz_merken = frage_patch_platz(fenster, "erste-freie")
+                if platz is None:
+                    return
+                if platz_merken:
+                    einstellung_schreiben("patch_platz", platz)
             befehl_aufspielen(zustand["basis"], datei, None, True, st, rh, wg,
                               fade_wert, gain_wert, normieren,
-                              begrenzen_var.get(), kuerzen=kuerzen)
+                              begrenzen_var.get(), kuerzen=kuerzen,
+                              am_ende=(platz == "ende"))
             neu_laden()
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
@@ -22051,6 +22232,8 @@ def main():
                    help=T("Fade an jeder Naht in Millisekunden (Vorgabe 0)"))
     p.add_argument("--laenge", type=float, metavar="SEKUNDEN",
                    help=T("zu lange Datei auf diese Länge kürzen"))
+    p.add_argument("--am-ende", action="store_true",
+                   help=T("neuen Patch am Ende einfügen (höchste Nummer + 1)"))
     p.add_argument("--trotzdem", action="store_true",
                    help=T("auch Loops über 10 Minuten schreiben (Pedal nimmt sie nicht an)"))
     p.add_argument("--fade", type=float, metavar="SEKUNDEN",
@@ -22094,8 +22277,7 @@ def main():
             pass
         os._exit(0 if ergebnis == 0 else 1)
     if a.befehl == "selbsttest":
-        selbsttest(a.karte)
-        return
+        return selbsttest(a.karte)
     if a.befehl == "menu":
         try:
             menu(a.karte)
@@ -22240,7 +22422,7 @@ def main():
         befehl_aufspielen(basis, a.wav, a.name, a.schreiben, a.stopp, a.rhythmus,
                           a.wiedergabe, a.fade, a.gain, a.normieren,
                           not a.ohne_begrenzung, a.trotzdem,
-                          a.kuerzen, a.laenge)
+                          a.kuerzen, a.laenge, am_ende=a.am_ende)
     elif a.befehl == "abspielen":
         if not a.patch:
             raise SystemExit(T("Fehler: --patch fehlt."))
@@ -22344,6 +22526,26 @@ def _absturz_protokoll(fehler):
 # ---------------------------------------------------------------- Italiano
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["it"] = {
+        '  Audio: Tonprüfungen mit Fehler':
+         '  Audio: prove audio con errori',
+        '  Ergebnis: keine Befunde':
+         '  Risultato: nessun rilievo',
+        '  Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.':
+         '  Risultato: %d rilievo/i — la prova è considerata fallita.',
+        'Wohin soll der neue Patch?':
+         'Dove va il nuovo patch?',
+        'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
+         "Il nuovo patch può riempire il primo posto libero o essere aggiunto dopo l'ultimo patch. Nessuna delle due cose modifica un patch esistente.",
+        'Erster freier Platz (Lücke füllen)':
+         'Primo posto libero (riempi un vuoto)',
+        'Am Ende anhängen (höchste Nummer + 1)':
+         'Aggiungi in fondo (numero più alto + 1)',
+        'Diese Wahl merken':
+         'Ricorda questa scelta',
+        'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         'Errore: il posto 200 è occupato — il pedale non accetta più di 200 patch per memoria. Elimina un patch o scegli il primo posto libero.',
+        'neuen Patch am Ende einfügen (höchste Nummer + 1)':
+         'aggiungi il nuovo patch in fondo (numero più alto + 1)',
         '  Ordner:  %s': '  Cartella: %s',
         '  Art:     %s': '  Tipo:    %s',
         '  Gefunden: %d Sicherungen': '  Trovate: %d copie',
@@ -23455,6 +23657,26 @@ UEBERSETZUNGSHINWEIS["it"] = 'Traduzione provvisoria — correzioni benvenute.'
 # ---------------------------------------------------------------- Português
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["pt"] = {
+        '  Audio: Tonprüfungen mit Fehler':
+         '  Áudio: testes de som com erros',
+        '  Ergebnis: keine Befunde':
+         '  Resultado: sem constatações',
+        '  Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.':
+         '  Resultado: %d constatação(ões) — a execução conta como falhada.',
+        'Wohin soll der neue Patch?':
+         'Onde deve ficar o novo patch?',
+        'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
+         'O novo patch pode ocupar o primeiro lugar livre ou ser acrescentado depois do último patch. Nenhuma das opções altera um patch existente.',
+        'Erster freier Platz (Lücke füllen)':
+         'Primeiro lugar livre (preencher uma lacuna)',
+        'Am Ende anhängen (höchste Nummer + 1)':
+         'Acrescentar no fim (número mais alto + 1)',
+        'Diese Wahl merken':
+         'Memorizar esta escolha',
+        'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         'Erro: o lugar 200 está ocupado — o pedal não aceita mais de 200 patches por memória. Apague um patch ou escolha o primeiro lugar livre.',
+        'neuen Patch am Ende einfügen (höchste Nummer + 1)':
+         'acrescentar o novo patch no fim (número mais alto + 1)',
         '  Ordner:  %s': '  Pasta:    %s',
         '  Art:     %s': '  Tipo:    %s',
         '  Gefunden: %d Sicherungen': '  Encontradas: %d cópias',
@@ -24566,6 +24788,26 @@ UEBERSETZUNGSHINWEIS["pt"] = 'Tradução provisória — correções bem-vindas.
 # ---------------------------------------------------------------- 日本語
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["ja"] = {
+        '  Audio: Tonprüfungen mit Fehler':
+         '  オーディオ：音の検査にエラー',
+        '  Ergebnis: keine Befunde':
+         '  結果：問題なし',
+        '  Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.':
+         '  結果：%d 件の問題 — この実行は失敗とみなします。',
+        'Wohin soll der neue Patch?':
+         '新しいパッチをどこに置きますか？',
+        'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
+         '新しいパッチは、最初の空き番号に入れるか、最後のパッチの後ろに追加できます。どちらも既存のパッチは変更しません。',
+        'Erster freier Platz (Lücke füllen)':
+         '最初の空き番号（すき間を埋める）',
+        'Am Ende anhängen (höchste Nummer + 1)':
+         '末尾に追加（最大番号 + 1）',
+        'Diese Wahl merken':
+         'この選択を記憶する',
+        'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         'エラー：番号200は使用中です — ペダルは1つのメモリーに200個までしか受け付けません。パッチを削除するか、最初の空き番号を選んでください。',
+        'neuen Patch am Ende einfügen (höchste Nummer + 1)':
+         '新しいパッチを末尾に追加（最大番号 + 1）',
         '  Ordner:  %s': '  フォルダー: %s',
         '  Art:     %s': '  種類:     %s',
         '  Gefunden: %d Sicherungen': '  見つかったバックアップ: %d 件',
@@ -25763,7 +26005,7 @@ if __name__ == "__main__":
     except Exception:
         pass
     try:
-        main()
+        sys.exit(main() or 0)
     except SystemExit:
         raise
     except PermissionError as fehler:

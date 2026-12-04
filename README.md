@@ -535,8 +535,14 @@ listed second:
 |---|---|
 | list patches | `liste` · `list` |
 | back up the card | `sichern` · `backup` |
-| import a file | `aufspielen` · `import` |
+| import a file | `aufspielen` · `import` — into the first gap or at the end, see below |
 | play a patch | `abspielen` · `play` |
+
+**Where a new patch goes:** On the first import the tool asks whether the new patch should
+fill the **first free gap** or be **appended at the end** (highest number + 1). The answer is
+remembered (`patch_platz` in the settings file); on the command line use `--am-ende`.
+Appending only works while fewer than 200 slots are taken — that is the pedal's limit per
+storage. **Existing patches are never renamed:** only the new folder gets a name.
 | delete a patch | `loeschen` · `delete` |
 | move / swap / place | `verschieben` · `move`, `tauschen` · `swap`, `platzieren` · `place` |
 | restore a backup | `zuruecknehmen` · `restore` |

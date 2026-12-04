@@ -89,6 +89,26 @@ def main():
         else:
             print("  [ok]   %s: %d Einträge" % (sprache, len(tab)))
 
+    # 5. Platzwahl beim Aufspielen (4.12.2026, Bitte aus Meldung #5)
+    karte = os.path.join(w, "JamManSoloXT")
+    for nummer in (1, 2, 3, 5):            # Lücke bei 04
+        os.makedirs(os.path.join(karte, "Patch%02d" % nummer, "PhraseA"), exist_ok=True)
+    for name, ist, soll in (("Lücke füllen", j.naechste_nummer(karte), "04"),
+                            ("am Ende", j.naechste_nummer(karte, am_ende=True), "06")):
+        if ist == soll:
+            print("  [ok]   Platzwahl %s: %s" % (name, ist))
+        else:
+            print("  [FEHL] Platzwahl %s: %s statt %s" % (name, ist, soll))
+            befunde += 1
+    for nummer in range(6, 201):           # alles voll bis 200
+        os.makedirs(os.path.join(karte, "Patch%d" % nummer), exist_ok=True)
+    try:
+        j.naechste_nummer(karte, am_ende=True)
+        print("  [FEHL] Platzwahl Grenze: bei 200 belegten Plätzen kommt kein Fehler")
+        befunde += 1
+    except SystemExit:
+        print("  [ok]   Platzwahl Grenze: bei 200 belegten Plätzen kommt ein Fehler")
+
     print("  Ergebnis: %s" % ("alles in Ordnung" if not befunde else "%d Befund(e)" % befunde))
     return 0 if not befunde else 1
 
