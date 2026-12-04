@@ -1,3 +1,20 @@
+## 3.145.60 — 2026-12-04
+
+- **Abgeschnittene Tonspuren werden erkannt.** Ein Loop kann kürzer sein, als sein Dateikopf
+  behauptet; die bisherige Anzeige nannte dann die Länge aus dem Kopf und merkte nichts.
+  Jetzt vergleicht das Werkzeug den Kopf mit der wirklichen Dateigröße und zeigt in der Liste,
+  im Fenster und im Selbsttest: »Tonspur unvollständig: … von … Bytes — sie bricht beim
+  Abspielen ab«.
+- **Der Selbsttest zählt auch Kartenbefunde.** Bisher meldete er »keine Befunde«, auch wenn
+  auf der Karte ein Loop abbrach. Jetzt zählt er sie mit und gibt Rückgabe 1.
+- **Neuer Patch wahlweise am Ende.** Beim Aufspielen fragt das Werkzeug einmal, ob der neue
+  Patch in die **erste freie Lücke** oder **ans Ende** (höchste Nummer + 1) soll; die Antwort
+  wird gemerkt. Befehlszeile: `--am-ende`; über 200 Plätze kommt eine Meldung. Vorhandene
+  Patches werden nie umbenannt. Am Pedal geprüft: ein so angelegter Patch wird übernommen
+  und bleibt vollständig.
+- **Der Selbsttest meldet sein Ergebnis** und gibt 0/1 zurück.
+- **Solo HD:** die Belegtabelle nennt nur noch das Belegte (Lesen und Schreiben auf der Karte).
+
 ## 3.145.59 — 2026-12-04
 
 - **Neuer Patch wahlweise am Ende.** Beim Aufspielen fragt das Werkzeug einmal, ob der neue
