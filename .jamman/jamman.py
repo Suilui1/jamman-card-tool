@@ -15209,16 +15209,9 @@ def usb_fenster(haupfenster, oeffne_karte=None):
                              + traceback.format_exc()[-600:])
         return
 
-def _neuer_patch_xml(geraetename, name, kennung=None):
-    """patch.xml für einen neuen Patch bauen (Aufbau wie vom Pedal erzeugt).
-
-    DIE KENNUNG IST ENTSCHEIDEND (4.12.2026, Meldung #5): Das Pedal verbindet
-    patch.xml und PhraseA/phrase.xml über dieselbe <ID>. Vorher bekamen beide eine
-    EIGENE UUID — das Pedal sah dann einen Patch ohne Phrase, zeigte »leer« und
-    entfernte die Dateien beim Einlegen der Karte. Außerdem fehlte <OriginID>.
-    """
+def _neuer_patch_xml(geraetename, name):
+    """patch.xml für einen neuen Patch bauen (Aufbau wie vom Pedal erzeugt)."""
     import uuid
-    kennung = kennung or str(uuid.uuid4())
     name = (name or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     return ('<?xml version="1.0" encoding="UTF-8" ?>\n'
             '<JamManPatch xmlns="http://schemas.digitech.com/JamMan/Patch" '
@@ -15228,7 +15221,6 @@ def _neuer_patch_xml(geraetename, name, kennung=None):
             '    <StopMode>StopInstantly</StopMode>\n'
             '    <SettingsVersion>0</SettingsVersion>\n'
             '    <ID>%s</ID>\n'
-            '    <OriginID>%s</OriginID>\n'
             '    <Metadata>\n'
             '    <Author />\n'
             '    <Description />\n'
@@ -15237,13 +15229,12 @@ def _neuer_patch_xml(geraetename, name, kennung=None):
             '    <Rating>0</Rating>\n'
             '    <Tags />\n'
             '</Metadata>\n'
-            '</JamManPatch>\n' % (geraetename, name, kennung, kennung)).encode("utf-8")
+            '</JamManPatch>\n' % (geraetename, name, uuid.uuid4())).encode("utf-8")
 
 
-def _neue_phrase_xml(kennung=None):
-    """phrase.xml für eine neue Phrase — mit DERSELBEN Kennung wie patch.xml."""
+def _neue_phrase_xml():
+    """phrase.xml für eine neue Phrase (wie vom Pedal erzeugt)."""
     import uuid
-    kennung = kennung or str(uuid.uuid4())
     return ('<?xml version="1.0" encoding="UTF-8" ?>\n'
             '<JamManPhrase xmlns="http://schemas.digitech.com/JamMan/Phrase" version="1">\n'
             '    <BeatsPerMinute>90.0000000000</BeatsPerMinute>\n'
@@ -15255,7 +15246,7 @@ def _neue_phrase_xml(kennung=None):
             '    <AudioVersion>0</AudioVersion>\n'
             '    <ID>%s</ID>\n'
             '    <Metadata />\n'
-            '</JamManPhrase>\n' % kennung).encode("utf-8")
+            '</JamManPhrase>\n' % (uuid.uuid4())).encode("utf-8")
 
 
 # Mögliche Werte der Pedal-Einstellungen. Sie stammen aus dem Protokoll-
@@ -18154,15 +18145,11 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 stand["geraet"].loesche(ziel_pfad, ist_ordner=True, rekursiv=True) if vorhanden else None
                 stand["geraet"].erstelle_ordner(ziel_pfad)
                 stand["geraet"].erstelle_ordner(ziel_pfad + "/PhraseA")
-                # EINE Kennung für Patch und Phrase (4.12.2026) — sonst sieht das
-                # Pedal einen Patch ohne Phrase und räumt ihn beim Einlegen weg.
-                import uuid as _uuid
-                kennung = str(_uuid.uuid4())
                 stand["geraet"].schreibe_datei(ziel_pfad + "/patch.xml",
-                                               _neuer_patch_xml(geraetename, name, kennung),
+                                               _neuer_patch_xml(geraetename, name),
                                                stopp=lambda: stand["abbruch"])
                 stand["geraet"].schreibe_datei(ziel_pfad + "/PhraseA/phrase.xml",
-                                               _neue_phrase_xml(kennung),
+                                               _neue_phrase_xml(),
                                                stopp=lambda: stand["abbruch"])
                 with open(wav, "rb") as fp:
                     daten = fp.read()
