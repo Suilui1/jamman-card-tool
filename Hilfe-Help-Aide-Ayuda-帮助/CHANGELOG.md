@@ -1,3 +1,18 @@
+## 3.145.61 — 2026-12-04
+
+- **JamMan Stereo: 99 Plätze je Speicher.** Der Stereo nimmt 99 Patches intern und 99 auf
+  der Karte — nicht 200. Das Werkzeug richtet sich jetzt nach dem Gerät: Stereo 99,
+  Solo XT und Solo HD 200. Beim Aufspielen kommt oberhalb der Grenze eine klare Meldung.
+  (Gemeldet und nachgezählt von thomaszieglerkri, Meldung #5.)
+- **JamMan Stereo: eigenes Dateiformat.** Die Stereo-Dateien tragen `SettingsVersion 1`,
+  `AudioVersion 1` und ein `OriginID`; die Vorlagen schreiben das jetzt für den Stereo.
+  Für Solo XT und Solo HD bleibt es beim bisherigen Format (so hat das Pedal den Testpatch
+  angenommen). Ob der Stereo damit einen von Hand geschriebenen Patch annimmt, ist offen —
+  der nächste Test beim Melder zeigt es.
+- **Windows 11 geprüft.** In einer virtuellen Maschine mit Microsofts Evaluierungsabbild
+  (Build 22621, x64) läuft der Selbsttest durch: Python 3.12, Tk 8.6, Tonprüfungen ohne
+  Befund. Der Pedalbetrieb über USB ist dort nicht geprüft.
+
 ## 3.145.60 — 2026-12-04
 
 - **Abgeschnittene Tonspuren werden erkannt.** Ein Loop kann kürzer sein, als sein Dateikopf
