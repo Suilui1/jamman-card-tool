@@ -417,7 +417,7 @@ ein Beleg dazukommt — nicht, wenn etwas plausibel klingt.
 | JamMan Solo XT | `JamManSoloXT` | eigenes Gerät, täglich im Einsatz | geprüft | — |
 | JamMan Stereo | `JamManStereo` | Nutzer am eigenen Pedal, Kubuntu, 13.11.2026 („Funktioniert, top.") | geprüft | andere Systeme ungeprüft |
 | JamMan Delay | `JamManDelay` | Plywood1107: `patch.xml`/`phrase.xml` vom Gerät (20.11.2026) und die Ordnerliste über USB (23.11.2026) — 13 Patches, `Patch01/PhraseA/phrase.wav` | geprüft | — |
-| JamMan Solo HD | unbekannt | — | **offen** | Gerät wird im Nur-Lesen-Modus geöffnet; „Struktur melden …" liefert den Beleg |
+| JamMan Solo HD | `JamManSoloXT` | eigenes Gerät, 4.12.2026: 50 Patches gelesen (15 intern, 35 Karte) | geprüft (wie Solo XT) | **Schreiben am HD nicht geprüft** — das Gerät meldet sich über USB wie ein Solo XT |
 
 **Die Belege selbst liegen im Repository unter `Belege/`** — mit Datum, Herkunft
 und dem, was sie ausdrücklich **nicht** belegen.
