@@ -466,15 +466,18 @@ keine zweite Fassung.
 | | unterstützt |
 |---|---|
 | macOS | Intel und Apple Silicon, ab macOS 10.13 (Bündel); Python 3 mit Tk 8.6 |
-| Windows | Windows 10 (22H2, Build 19045 — geprüft) und 11 (64-bit, ungeprüft); Python 3 mit Tk 8.6 |
+| Windows | Windows 10 (22H2, Build 19045) und Windows 11 (Build 22621, x64) — beide geprüft; Python 3 mit Tk 8.6 |
 | Linux | x86_64 und arm64; `python3-tk` |
 
 **Python 3.8 oder neuer** genügt — das ist gemessen (`vermin` über den Quelltext,
 22.11.2026), nicht geschätzt. Geprüft ist macOS 10.13 und neuer sowie **Windows 10
-22H2 (Build 19045, 64-bit)**. **Windows 11 ist ungeprüft.** Das geprüfte Windows 10
-erhält seit dem **14. Oktober 2025** keine Sicherheitsupdates mehr (Microsoft,
+22H2 (Build 19045, 64-bit)**. **Windows 11 ist ebenfalls geprüft** — in einer virtuellen
+Maschine mit Microsofts Evaluierungsabbild (Windows 11 Enterprise, Build 22621, x64): Der
+Selbsttest läuft dort durch (Python 3.12, Tk 8.6, Tonprüfungen ohne Befund). **Nicht geprüft
+ist das Pedal über USB in Windows 11.** Das geprüfte Windows 10 erhält seit dem
+**14. Oktober 2025** keine Sicherheitsupdates mehr (Microsoft,
 [Ende des Supports](https://learn.microsoft.com/windows/release-health/status-windows-10-22H2));
-geprüft ist also ein System ohne Herstellersupport. **Ältere Windows-Fassungen sind ungetestet:** Windows 8.1 und
+geprüft ist insoweit ein System ohne Herstellersupport. **Ältere Windows-Fassungen sind ungetestet:** Windows 8.1 und
 Windows 7 bräuchten Python 3.8, weil es die letzte Fassung ist, die dort läuft.
 Auf sehr alten Systemen können die Pfadlänge (260 Zeichen) und der Zeichensatz der
 Konsole stören.

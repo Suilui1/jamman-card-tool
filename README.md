@@ -461,12 +461,14 @@ processor dependency, nothing to choose, no second build.
 | | supported |
 |---|---|
 | macOS | Intel and Apple Silicon, from macOS 10.13 (bundle); Python 3 with Tk 8.6 |
-| Windows | Windows 10 (22H2, build 19045 — verified) and 11 (64-bit, not verified); Python 3 with Tk 8.6 |
+| Windows | Windows 10 (22H2, build 19045) and Windows 11 (build 22621, x64) — both verified; Python 3 with Tk 8.6 |
 | Linux | x86_64 and arm64; `python3-tk` |
 
 **Python 3.8 or newer is enough** — measured with `vermin` over the source (22 Nov
 2026), not guessed. Verified on macOS 10.13 and newer and on **Windows 10 22H2
-(build 19045, 64-bit)**. **Windows 11 is not verified.** That Windows 10 has received
+(build 19045, 64-bit)**. **Windows 11 is verified too** — in a virtual machine with Microsoft's evaluation image
+(Windows 11 Enterprise, build 22621, x64): the self-test runs there (Python 3.12, Tk 8.6,
+audio checks clean). **Not verified is the pedal over USB on Windows 11.** That Windows 10 has received
 no security updates since **14 October 2025** (Microsoft,
 [end of support](https://learn.microsoft.com/windows/release-health/status-windows-10-22H2)) —
 what was verified is a system without vendor support. **Older Windows versions are
