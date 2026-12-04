@@ -10552,7 +10552,10 @@ class RunderKnopf:
         self._ueber = False
         self._plan = None
         self._binden()
-        self.leinwand.bind("<Configure>", lambda e: self._plane_zeichnen())
+        # e=None: Das Ereignis kann auch OHNE Event-Objekt ausgelöst werden (4.12.2026:
+        # Windows-Selbsttest meldete »lambda() missing 1 required positional argument: e«
+        # beim Knopf »Datei teilen«). Mit Vorgabe ist der Aufruf in beiden Fällen gültig.
+        self.leinwand.bind("<Configure>", lambda e=None: self._plane_zeichnen())
         self._zeichne()
 
     # ---- Zeichnen --------------------------------------------------------

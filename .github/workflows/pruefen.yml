@@ -64,6 +64,14 @@ jobs:
           python-version: "3.12"
       - name: Tk prüfen (bringt Windows-Python mit)
         run: python -c "import tkinter; print('Tk', tkinter.TkVersion)"
+      # ffmpeg gehört dazu (4.12.2026): Ohne ffmpeg scheitert die Umwandlung im Tonprüfer,
+      # und der Selbsttest meldete auf Windows »nicht möglich — fehlt ffmpeg?«. Die
+      # Linux-Aufträge installieren es längst; hier fehlte es.
+      - name: ffmpeg bereitstellen
+        shell: cmd
+        run: |
+          choco install ffmpeg --no-progress -y
+          ffmpeg -version
       - name: Selbsttest in acht Sprachen
         shell: cmd
         run: |
