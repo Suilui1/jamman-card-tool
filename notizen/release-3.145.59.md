@@ -18,6 +18,10 @@ Patches außerhalb des Bereichs. Und **vorhandene Patches werden nie umbenannt**
 allein der neue Ordner benannt. Das ist die Lehre aus dem 26.10.2026, als ein Umbennen aller
 Ordner das Pedal dazu brachte, keinen Patch mehr zu erkennen.
 
+**Am Pedal geprüft:** Ein so ans Ende gelegter Patch wurde auf einer Karte mit 35 Patches
+angelegt, die Karte im Pedal neu eingelegt — das Pedal zeigt Platz 36 als belegt und spielt
+den Ton, die Datei bleibt vollständig. Der Testpatch ist danach wieder gelöscht.
+
 ## Der Selbsttest meldet sein Ergebnis
 
 Der Selbsttest druckte die Tonprüfung bisher nur. Jetzt **zählt** er den Befund, schreibt am

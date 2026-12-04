@@ -17,6 +17,10 @@ is the pedal's limit per storage; beyond that a message appears instead of a pat
 range. And **existing patches are never renamed**: only the new folder gets a name. That is the
 lesson from 26 Oct 2026, when renaming every folder made the pedal stop recognising patches.
 
+**Verified on the pedal:** a patch placed at the end this way was written to a card holding
+35 patches, the card was re-inserted into the pedal — the pedal shows slot 36 as used and
+plays the tone, and the file stays intact. The test patch was deleted afterwards.
+
 ## The self-test reports its result
 
 The self-test used to only print the audio check. It now **counts** findings, prints "no
