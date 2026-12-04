@@ -2340,6 +2340,18 @@ def befehl_sichern(basis, ziel, schreiben, melden=None):
     print(T("  Gesichert: %d Patches, %.0f MB.") % (anzahl, groesse / 1024 / 1024))
 
 
+# Platzgrenzen je Gerät (4.12.2026, Meldung #5): Der JamMan Stereo nimmt 99 Patches je
+# Speicher — thomaszieglerkri hat es an seinem Gerät nachgezählt (»99 Patches intern und
+# 99 auf der Karte, das ergibt in Summe 198«). Solo XT und Solo HD nehmen 200.
+PLATZ_GRENZE = {"jammanstereo": 99}
+
+
+def platz_grenze(basis):
+    """Wieviele Patches nimmt dieses Gerät je Speicher an?"""
+    name = os.path.basename((basis or "").rstrip("/")).lower()
+    return PLATZ_GRENZE.get(name, 200)
+
+
 def naechste_nummer(basis, am_ende=False):
     """Platznummer für einen neuen Patch.
 
@@ -2359,16 +2371,18 @@ def naechste_nummer(basis, am_ende=False):
     benutzt = {n for n, _, _ in alle}
     breiten = Counter(len(name) - 5 for _, name, _ in alle)
     breite = breiten.most_common(1)[0][0] if breiten else 2
+    grenze = platz_grenze(basis)
     if am_ende:
         frei = (max(benutzt) if benutzt else 0) + 1
-        if frei > 200:
-            raise SystemExit(T("Fehler: Platz 200 ist belegt — mehr als 200 Patches "
-                               "nimmt das Pedal je Speicher nicht an. Löschen Sie einen "
-                               "Patch oder wählen Sie den ersten freien Platz."))
     else:
         frei = 1
         while frei in benutzt:
             frei += 1
+    if frei > grenze:
+        raise SystemExit(T("Fehler: Platz %d ist belegt — mehr als %d Patches nimmt "
+                           "dieses Gerät je Speicher nicht an. Löschen Sie einen Patch "
+                           "oder wählen Sie den ersten freien Platz.")
+                         % (grenze, grenze))
     return "%0*d" % (breite, frei)
 
 
@@ -3401,6 +3415,8 @@ TEXTE = {
     "de": {},          # Deutsch ist die Quelle
 
     "en": {
+        'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         'Error: slot %d is taken — this device accepts no more than %d patches per storage. Delete a patch or choose the first free slot.',
         'Achtung: %s':
          'Warning: %s',
         '  Achtung: %s — %s':
@@ -5068,6 +5084,8 @@ TEXTE = {
         "Sicherung beim Start: %s": "Backup on start: %s",
     },
     "fr": {
+        'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         "Erreur : la place %d est occupée — cet appareil n'accepte pas plus de %d patches par mémoire. Supprimez un patch ou choisissez la première place libre.",
         'Achtung: %s':
          'Attention : %s',
         '  Achtung: %s — %s':
@@ -6644,6 +6662,8 @@ TEXTE = {
         "Sicherung beim Start: %s": "Sauvegarde au démarrage : %s",
     },
     "es": {
+        'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         'Error: la posición %d está ocupada — este dispositivo no admite más de %d patches por memoria. Borra un patch o elige el primer hueco libre.',
         'Achtung: %s':
          'Atención: %s',
         '  Achtung: %s — %s':
@@ -8220,6 +8240,8 @@ TEXTE = {
         "Sicherung beim Start: %s": "Copia al iniciar: %s",
     },
     "zh": {
+        'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         '错误：编号 %d 已占用——此设备每个存储器最多接受 %d 个音色。请删除一个音色或选择第一个空位。',
         'Achtung: %s':
          '注意：%s',
         '  Achtung: %s — %s':
@@ -15396,44 +15418,56 @@ def usb_fenster(haupfenster, oeffne_karte=None):
                              + traceback.format_exc()[-600:])
         return
 
-def _neuer_patch_xml(geraetename, name):
-    """patch.xml für einen neuen Patch bauen (Aufbau wie vom Pedal erzeugt)."""
+def _neuer_patch_xml(geraetename, name, kennung=None):
+    """patch.xml für einen neuen Patch bauen (Aufbau wie vom Pedal erzeugt).
+
+    Der JamMan Stereo schreibt `SettingsVersion 1`; Solo XT und Solo HD kommen mit 0
+    aus (am Pedal geprüft). Rückgabe: (Bytes, Kennung) — die Kennung gehört in die
+    phrase.xml, damit beide zusammengehören.
+    """
     import uuid
+    kennung = kennung or uuid.uuid4()
     name = (name or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-    return ('<?xml version="1.0" encoding="UTF-8" ?>\n'
-            '<JamManPatch xmlns="http://schemas.digitech.com/JamMan/Patch" '
-            'device="%s" version="1">\n'
-            '    <PatchName>%s</PatchName>\n'
-            '    <RhythmType>Silence</RhythmType>\n'
-            '    <StopMode>StopInstantly</StopMode>\n'
-            '    <SettingsVersion>0</SettingsVersion>\n'
-            '    <ID>%s</ID>\n'
-            '    <Metadata>\n'
-            '    <Author />\n'
-            '    <Description />\n'
-            '    <Artist />\n'
-            '    <Genre>Unspecified</Genre>\n'
-            '    <Rating>0</Rating>\n'
-            '    <Tags />\n'
-            '</Metadata>\n'
-            '</JamManPatch>\n' % (geraetename, name, uuid.uuid4())).encode("utf-8")
+    stereo = "stereo" in (geraetename or "").lower()
+    return (('<?xml version="1.0" encoding="UTF-8" ?>\n'
+             '<JamManPatch xmlns="http://schemas.digitech.com/JamMan/Patch" '
+             'device="%s" version="1">\n'
+             '    <PatchName>%s</PatchName>\n'
+             '    <RhythmType>Silence</RhythmType>\n'
+             '    <StopMode>StopInstantly</StopMode>\n'
+             '    <SettingsVersion>%d</SettingsVersion>\n'
+             '    <ID>%s</ID>\n'
+             '</JamManPatch>\n' % (geraetename, name, 1 if stereo else 0, kennung))
+            .encode("utf-8"), kennung)
 
 
-def _neue_phrase_xml():
-    """phrase.xml für eine neue Phrase (wie vom Pedal erzeugt)."""
+def _neue_phrase_xml(kennung=None, geraetename="", origin=None):
+    """phrase.xml für eine neue Phrase (wie vom Pedal erzeugt).
+
+    Der JamMan Stereo schreibt in seine eigenen Phrasen `SettingsVersion 1`,
+    `AudioVersion 1` und ein `<OriginID>`; der Solo XT und der Solo HD kommen mit
+    0/0 ohne OriginID aus (am Pedal geprüft). Deshalb gilt für den Stereo sein
+    Format — Anlaß: Meldung #5, an der Karte des Melders gemessen (4.12.2026).
+    """
     import uuid
-    return ('<?xml version="1.0" encoding="UTF-8" ?>\n'
-            '<JamManPhrase xmlns="http://schemas.digitech.com/JamMan/Phrase" version="1">\n'
-            '    <BeatsPerMinute>90.0000000000</BeatsPerMinute>\n'
-            '    <BeatsPerMeasure>4</BeatsPerMeasure>\n'
-            '    <BpmValidated>0</BpmValidated>\n'
-            '    <IsLoop>1</IsLoop>\n'
-            '    <IsReversed>0</IsReversed>\n'
-            '    <SettingsVersion>0</SettingsVersion>\n'
-            '    <AudioVersion>0</AudioVersion>\n'
-            '    <ID>%s</ID>\n'
-            '    <Metadata />\n'
-            '</JamManPhrase>\n' % (uuid.uuid4())).encode("utf-8")
+    kennung = kennung or uuid.uuid4()
+    stereo = "stereo" in (geraetename or "").lower()
+    version = 1 if stereo else 0
+    teile = ['<?xml version="1.0" encoding="UTF-8" ?>\n',
+             '<JamManPhrase xmlns="http://schemas.digitech.com/JamMan/Phrase" version="1">\n',
+             '    <BeatsPerMinute>90.0000000000</BeatsPerMinute>\n',
+             '    <BeatsPerMeasure>4</BeatsPerMeasure>\n',
+             '    <BpmValidated>0</BpmValidated>\n',
+             '    <IsLoop>1</IsLoop>\n',
+             '    <IsReversed>0</IsReversed>\n',
+             '    <SettingsVersion>%d</SettingsVersion>\n' % version,
+             '    <AudioVersion>%d</AudioVersion>\n' % version,
+             '    <ID>%s</ID>\n' % kennung]
+    if stereo:
+        teile.append('    <OriginID>%s</OriginID>\n' % (origin or kennung))
+    teile.append('    <Metadata />\n')
+    teile.append('</JamManPhrase>\n')
+    return "".join(teile).encode("utf-8")
 
 
 # Mögliche Werte der Pedal-Einstellungen. Sie stammen aus dem Protokoll-
@@ -18389,12 +18423,13 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 stand["geraet"].loesche(ziel_pfad, ist_ordner=True, rekursiv=True) if vorhanden else None
                 stand["geraet"].erstelle_ordner(ziel_pfad)
                 stand["geraet"].erstelle_ordner(ziel_pfad + "/PhraseA")
-                stand["geraet"].schreibe_datei(ziel_pfad + "/patch.xml",
-                                               _neuer_patch_xml(geraetename, name),
+                _patch_xml, _kennung = _neuer_patch_xml(geraetename, name)
+                stand["geraet"].schreibe_datei(ziel_pfad + "/patch.xml", _patch_xml,
                                                stopp=lambda: stand["abbruch"])
-                stand["geraet"].schreibe_datei(ziel_pfad + "/PhraseA/phrase.xml",
-                                               _neue_phrase_xml(),
-                                               stopp=lambda: stand["abbruch"])
+                stand["geraet"].schreibe_datei(
+                    ziel_pfad + "/PhraseA/phrase.xml",
+                    _neue_phrase_xml(kennung=_kennung, geraetename=geraetename),
+                    stopp=lambda: stand["abbruch"])
                 with open(wav, "rb") as fp:
                     daten = fp.read()
                 stand["geraet"].schreibe_datei(ziel_pfad + "/PhraseA/phrase.wav", daten,
@@ -22602,6 +22637,8 @@ def _absturz_protokoll(fehler):
 # ---------------------------------------------------------------- Italiano
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["it"] = {
+        'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         'Errore: il posto %d è occupato — questo dispositivo non accetta più di %d patch per memoria. Elimina un patch o scegli il primo posto libero.',
         'Achtung: %s':
          'Attenzione: %s',
         '  Achtung: %s — %s':
@@ -23739,6 +23776,8 @@ UEBERSETZUNGSHINWEIS["it"] = 'Traduzione provvisoria — correzioni benvenute.'
 # ---------------------------------------------------------------- Português
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["pt"] = {
+        'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         'Erro: o lugar %d está ocupado — este dispositivo não aceita mais de %d patches por memória. Apague um patch ou escolha o primeiro lugar livre.',
         'Achtung: %s':
          'Atenção: %s',
         '  Achtung: %s — %s':
@@ -24876,6 +24915,8 @@ UEBERSETZUNGSHINWEIS["pt"] = 'Tradução provisória — correções bem-vindas.
 # ---------------------------------------------------------------- 日本語
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["ja"] = {
+        'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
+         'エラー：番号%dは使用中です — この機器は1つのメモリーに%d個までしか受け付けません。パッチを削除するか、最初の空き番号を選んでください。',
         'Achtung: %s':
          '注意：%s',
         '  Achtung: %s — %s':

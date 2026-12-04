@@ -110,6 +110,40 @@ def main():
     except SystemExit:
         print("  [ok]   Platzwahl Grenze: bei 200 belegten Plätzen kommt ein Fehler")
 
+    # 7. Gerätegrenzen (4.12.2026, Meldung #5: der Stereo nimmt 99 je Speicher)
+    grenzen = [("JamManStereo", 99), ("JamManSoloXT", 200)]
+    for geraet, soll in grenzen:
+        ist = j.platz_grenze("/Volumes/JAMMAN/%s" % geraet)
+        if ist == soll:
+            print("  [ok]   Grenze %s: %d" % (geraet, ist))
+        else:
+            print("  [FEHL] Grenze %s: %d statt %d" % (geraet, ist, soll))
+            befunde += 1
+    # Stereo: 99 Plätze belegt → kein 100. Platz
+    stereo = os.path.join(w2 if False else os.path.join(w, "JamManStereo"))
+    for nummer in range(1, 100):
+        os.makedirs(os.path.join(stereo, "Patch%02d" % nummer), exist_ok=True)
+    try:
+        j.naechste_nummer(stereo, am_ende=True)
+        print("  [FEHL] Stereo-Grenze: bei 99 Plätzen kommt kein Fehler")
+        befunde += 1
+    except SystemExit:
+        print("  [ok]   Stereo-Grenze: bei 99 belegten Plätzen kommt ein Fehler")
+
+    # 8. XML-Vorlagen: der Stereo bekommt sein Format, der Solo XT nicht
+    for geraet, versions, origin in (("JamManStereo", True, True),
+                                     ("JamManSoloXT", False, False)):
+        xml, kennung = j._neuer_patch_xml(geraet, "Probe")
+        phrase = j._neue_phrase_xml(kennung=kennung, geraetename=geraet).decode()
+        hat_v1 = "<SettingsVersion>1</SettingsVersion>" in xml.decode() and \
+                 "<AudioVersion>1</AudioVersion>" in phrase
+        hat_origin = "<OriginID>" in phrase
+        if hat_v1 == versions and hat_origin == origin:
+            print("  [ok]   XML %s: Version 1=%s, OriginID=%s" % (geraet, versions, origin))
+        else:
+            print("  [FEHL] XML %s: Version 1=%s, OriginID=%s" % (geraet, hat_v1, hat_origin))
+            befunde += 1
+
     # 6. Abgeschnittene Tonspur erkennen (4.12.2026: der Fehler am Solo HD)
     karte2 = os.path.join(w, "JamManSoloXT-kurz")
     ordner2 = os.path.join(karte2, "Patch01", "PhraseA")
