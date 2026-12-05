@@ -85,7 +85,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.67 (05.12.2026)"
+FASSUNG = "3.145.68 (05.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -1424,6 +1424,138 @@ def ist_ordner(pfad):
         if os.path.exists(os.path.join(pfad, *probe.split("/"))):
             return True
     return False
+
+
+def datentraeger_info(basis):
+    """Dateisystem und Clustergröße des Datenträgers messen (5.12.2026).
+
+    Anlaß (Issue #5): Thomas' Karte sah in Ordnung aus — keine versteckten Dateien,
+    richtige Ordner — und das Pedal nahm trotzdem nichts an. Eine vom Pedal
+    formatierte Karte ging. Solche Unterschiede liegen im Dateisystem, nicht in den
+    Dateien. Deshalb wird hier gemessen, was das System über den Datenträger sagt.
+    Rückgabe: dict mit dateisystem, cluster, frei, groesse (was nicht meßbar ist: None).
+    """
+    import subprocess
+    info = {"dateisystem": None, "cluster": None, "frei": None, "groesse": None}
+    punkt = volumen_pfad(basis)
+    try:
+        if MAC:
+            lauf = subprocess.run(["diskutil", "info", punkt], capture_output=True,
+                                  text=True, timeout=30)
+            for zeile in lauf.stdout.splitlines():
+                if ":" not in zeile:
+                    continue
+                schluessel, wert = zeile.split(":", 1)
+                wert = wert.strip()
+                if schluessel.strip().startswith("File System Personality"):
+                    info["dateisystem"] = wert.split("(")[0].strip()
+                elif schluessel.strip().startswith("Allocation Block Size"):
+                    info["cluster"] = int("".join(c for c in wert if c.isdigit()) or 0) or None
+                elif schluessel.strip().startswith("Free Space"):
+                    teile = [w for w in wert.split() if w.replace(",", "").isdigit()]
+                    info["frei"] = int(teile[0].replace(",", "")) if teile else None
+                elif schluessel.strip().startswith("Disk Size"):
+                    teile = [w for w in wert.split() if w.replace(",", "").isdigit()]
+                    info["groesse"] = int(teile[0].replace(",", "")) if teile else None
+        elif WINDOWS:
+            import ctypes
+            name = os.path.splitdrive(os.path.abspath(basis))[0] + os.sep
+            fs = ctypes.create_unicode_buffer(64)
+            vol = ctypes.create_unicode_buffer(64)
+            ser = ctypes.c_uint(0)
+            maxlen = ctypes.c_uint(0)
+            flags = ctypes.c_uint(0)
+            ok = ctypes.windll.kernel32.GetVolumeInformationW(
+                ctypes.c_wchar_p(name), vol, 64, ctypes.byref(ser),
+                ctypes.byref(maxlen), ctypes.byref(flags), fs, 64)
+            if ok:
+                info["dateisystem"] = fs.value or None
+            frei = ctypes.c_ulonglong(0)
+            gesamt = ctypes.c_ulonglong(0)
+            if ctypes.windll.kernel32.GetDiskFreeSpaceExW(
+                    ctypes.c_wchar_p(name), None, ctypes.byref(gesamt),
+                    ctypes.byref(frei)):
+                info["frei"] = frei.value
+                info["groesse"] = gesamt.value
+        else:
+            lauf = subprocess.run(["stat", "-f", "-c", "%T %s", os.path.abspath(basis)],
+                                  capture_output=True, text=True, timeout=30)
+            teile = lauf.stdout.split()
+            if teile:
+                info["dateisystem"] = teile[0]
+            if len(teile) > 1 and teile[1].isdigit():
+                info["cluster"] = int(teile[1]) or None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        pass
+    return info
+
+
+def karten_pruefung(basis):
+    """Prüft eine Karte auf Abweichungen, die das Pedal stören können.
+
+    Rückgabe: Liste von (stufe, text) — stufe ist "warnung", "hinweis" oder "ok".
+    Nur gemessene Dinge kommen vor; alles andere bleibt weg (5.12.2026, Issue #5).
+    """
+    ergebnis = []
+    if not os.path.isdir(basis):
+        return [("warnung", T("Der Geräteordner fehlt auf dieser Karte: %s") % basis)]
+    info = datentraeger_info(basis)
+    fs = (info.get("dateisystem") or "").lower().replace(" ", "")
+    if fs:
+        # exFAT enthält auch »fat« — deshalb ausdrücklich unterscheiden.
+        if "exfat" in fs:
+            ergebnis.append(("warnung",
+                             T("Dateisystem: %s — exFAT liest das Pedal nicht. Die Karte "
+                               "im Pedal formatieren (oder als FAT32).") % info["dateisystem"]))
+        elif "fat" in fs:
+            ergebnis.append(("ok", T("Dateisystem: %s") % info["dateisystem"]))
+        else:
+            ergebnis.append(("warnung",
+                             T("Dateisystem: %s — das Pedal liest nur FAT. Eine Karte "
+                               "am besten im Pedal formatieren.") % info["dateisystem"]))
+    cluster = info.get("cluster")
+    if cluster:
+        stufe = "hinweis" if cluster > 32768 else "ok"
+        ergebnis.append((stufe, T("Clustergröße: %d Bytes") % cluster))
+    # Pflichtdateien in den Patches
+    fehlend = []
+    falsche_namen = []
+    for name in sorted(os.listdir(basis)):
+        pfad = os.path.join(basis, name)
+        if not ist_ordner(pfad) or not name.lower().startswith("patch"):
+            continue
+        if not re.fullmatch(r"Patch\d{2}", name):
+            falsche_namen.append(name)
+        for teil in ("patch.xml", "PhraseA/phrase.xml", "PhraseA/phrase.wav"):
+            if not os.path.exists(os.path.join(pfad, *teil.split("/"))):
+                fehlend.append("%s/%s" % (name, teil))
+    if fehlend:
+        # Einzahl/Mehrzahl richtig (5.12.2026: »1 Pflichtdateien« gesehen).
+        if len(fehlend) == 1:
+            _text = T("Eine Pflichtdatei fehlt (das Pedal zeigt solche Plätze nicht): %s") \
+                % fehlend[0]
+        else:
+            _text = T("%d Pflichtdateien fehlen (das Pedal zeigt solche Plätze nicht): %s") \
+                % (len(fehlend), ", ".join(fehlend[:5]))
+        ergebnis.append(("warnung", _text))
+    else:
+        ergebnis.append(("ok", T("Alle Patches haben patch.xml, phrase.xml und phrase.wav")))
+    if falsche_namen:
+        ergebnis.append(("warnung", T("Platznamen mit falscher Stellenzahl (das Pedal "
+                                      "ignoriert sie): %s") % ", ".join(falsche_namen[:5])))
+    lesefehler = karte_lesefehler(basis)
+    if lesefehler:
+        ergebnis.append(("warnung", T("%d Einträge lassen sich nicht lesen — Karte "
+                                      "prüfen oder neu formatieren.") % len(lesefehler)))
+    apple = 0
+    for _wurzel, _ordner, dateien in os.walk(basis):
+        for name in dateien:
+            if name == ".DS_Store" or name.startswith("._"):
+                apple += 1
+    if apple:
+        ergebnis.append(("hinweis", T("%d Apple-Dateien auf der Karte — sie lassen sich "
+                                      "beim Auswerfen entfernen.") % apple))
+    return ergebnis
 
 
 def karte_lesefehler(basis):
@@ -13966,6 +14098,18 @@ def selbsttest(pfad=None):
         print(T("  Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.")
               % (_audio_befunde + _karten_befunde))
         return 1
+    # Kartenprüfung (5.12.2026): was die Karte vom erwarteten Aufbau unterscheidet.
+    try:
+        _geprueft = locals().get("basis") or globals().get("basis")
+        if _geprueft and os.path.isdir(str(_geprueft)):
+            _k = karten_pruefung(str(_geprueft))
+            print(T("  Kartenprüfung:"))
+            for _s, _t in _k:
+                print("    [%s] %s" % ({"ok": T("ok"), "hinweis": T("Hinweis"),
+                                       "warnung": T("Warnung")}.get(_s, _s), _t))
+    except Exception as _f:
+        print(T("  Kartenprüfung:                FEHLER %s") % _f)
+
     print(T("  Ergebnis: keine Befunde"))
     return 0
 
@@ -20266,6 +20410,19 @@ def gui(karte):
                 pass
         zustand["basis"] = karte_pruefen(pfad)
         neu_laden()
+        # Kartenprüfung (5.12.2026, Issue #5): nur messbare Abweichungen als Warnung,
+        # und nur einmal je Datenträger — sonst nervt es.
+        try:
+            _befunde = [t for s, t in karten_pruefung(zustand["basis"]) if s == "warnung"]
+            _kennung = os.path.abspath(pfad)
+            if _befunde and PRUEF_ZUSTAND.get("karte_gemeldet") != _kennung:
+                PRUEF_ZUSTAND["karte_gemeldet"] = _kennung
+                messagebox.showwarning(
+                    T("Karte prüfen"),
+                    T("Diese Karte weicht von dem ab, was das Pedal erwartet:") + "\n\n"
+                    + "\n".join("· " + b for b in _befunde))
+        except Exception:
+            pass
 
     PRUEF_ZUSTAND["oeffne_karte"] = oeffne_karte_pfad
 
@@ -20739,8 +20896,18 @@ def gui(karte):
     # Ordner, die das Pedal nicht liest (29.11.2026 gemessen: Patch200 fehlte auf dem Pedal).
     # Der Hinweis steht dauerhaft unter der Kopfzeile, nicht in der Statuszeile — sonst wäre er
     # nach dem nächsten Klick weg.
+    # Kartenprüfung (5.12.2026, Issue #5): messbare Abweichungen dauerhaft anzeigen,
+    # auch wenn die Karte beim Start übergeben wurde (nicht nur über »Karte wählen«).
+    try:
+        _kartenwarnungen = [text for stufe, text in karten_pruefung(basis)
+                            if stufe == "warnung"]
+    except Exception:
+        _kartenwarnungen = []
+    if _kartenwarnungen:
+        print(T("  Achtung: die Karte weicht ab — %s")
+              % " · ".join(_kartenwarnungen[:3]))
     _uebersehen = pedal_uebersieht(basis)
-    if _uebersehen:
+    if _uebersehen or _kartenwarnungen:
         _namen = ", ".join(n for n, _ in _uebersehen[:4])
         if len(_uebersehen) > 4:
             _namen += " …"
@@ -20752,6 +20919,9 @@ def gui(karte):
         # abgeschnittene Tonspuren — die alte feste Zeile (»Ordnernamen brauchen zwei
         # Ziffern«) wäre dafür falsch.
         _gruende = " · ".join("%s — %s" % (n, g) for n, g in _uebersehen[:3])
+        if _kartenwarnungen:
+            _gruende = " · ".join(_kartenwarnungen[:3]
+                                    + ([_gruende] if _gruende else []))
         tk.Label(fenster, text=T("Achtung: %s") % _gruende,
                  bg=FARBE_HINWEIS_FLAECHE, fg=FARBE_HINWEIS,
                  font=schrift(9), wraplength=900, justify="left").pack(
@@ -27245,6 +27415,173 @@ for _sprache, (_gross, _dtd) in _XML_TEXTE.items():
 # Sprachblöcken, damit die vorhandenen Tabellen unangetastet bleiben.
 ERGAENZUNG_512_TITEL = True
 _NEU_512 = {
+    "Eine Pflichtdatei fehlt (das Pedal zeigt solche Plätze nicht): %s": {
+        "en": "One required file is missing (the pedal does not show such slots): %s",
+        "es": "Falta un archivo obligatorio (el pedal no muestra esos espacios): %s",
+        "fr": "Un fichier obligatoire manque (la pédale n'affiche pas ces emplacements) : %s",
+        "it": "Manca un file obbligatorio (il pedale non mostra questi spazi): %s",
+        "ja": "必須ファイルが1つありません（ペダルはその場所を表示しません）: %s",
+        "pt": "Falta um ficheiro obrigatório (o pedal não mostra esses lugares): %s",
+        "zh": "缺少一个必需文件（踏板不会显示这些位置）：%s"},
+    "  Achtung: die Karte weicht ab — %s": {
+        "en": "  Note: the card differs — %s", "es": "  Atención: la tarjeta difiere — %s",
+        "fr": "  Attention : la carte diffère — %s", "it": "  Attenzione: la scheda differisce — %s",
+        "ja": "  注意: カードが異なります — %s", "pt": "  Atenção: o cartão difere — %s",
+        "zh": "  注意：存储卡不同 — %s"},
+    'Karte prüfen': {
+        'en': 'Check card',
+        'es': 'Comprobar tarjeta',
+        'fr': 'Vérifier la carte',
+        'it': 'Controlla scheda',
+        'ja': 'カードを確認',
+        'pt': 'Verificar cartão',
+        'zh': '检查存储卡',
+    },
+    'Diese Karte weicht von dem ab, was das Pedal erwartet:': {
+        'en': 'This card differs from what the pedal expects:',
+        'es': 'Esta tarjeta difiere de lo que espera el pedal:',
+        'fr': 'Cette carte diffère de ce que la pédale attend :',
+        'it': 'Questa scheda differisce da ciò che il pedale si aspetta:',
+        'ja': 'このカードはペダルが期待する内容と異なります：',
+        'pt': 'Este cartão difere do que o pedal espera:',
+        'zh': '此存储卡与踏板期望的不同：',
+    },
+    'Dateisystem: %s': {
+        'en': 'File system: %s',
+        'es': 'Sistema de archivos: %s',
+        'fr': 'Système de fichiers : %s',
+        'it': 'File system: %s',
+        'ja': 'ファイルシステム: %s',
+        'pt': 'Sistema de ficheiros: %s',
+        'zh': '文件系统：%s',
+    },
+    'Dateisystem: %s — exFAT liest das Pedal nicht. Die Karte im Pedal formatieren (oder als FAT32).': {
+        'en': 'File system: %s — the pedal cannot read exFAT. Format the card in the pedal (or as FAT32).',
+        'es': 'Sistema de archivos: %s — el pedal no lee exFAT. Formatea la tarjeta en el pedal (o como FAT32).',
+        'fr': "Système de fichiers : %s — la pédale ne lit pas l'exFAT. Formatez la carte dans la pédale (ou en FAT32).",
+        'it': 'File system: %s — il pedale non legge exFAT. Formatta la scheda nel pedale (o come FAT32).',
+        'ja': 'ファイルシステム: %s — ペダルは exFAT を読めません。ペダルで（または FAT32 で）フォーマットしてください。',
+        'pt': 'Sistema de ficheiros: %s — o pedal não lê exFAT. Formate o cartão no pedal (ou como FAT32).',
+        'zh': '文件系统：%s — 踏板无法读取 exFAT。请在踏板中格式化（或格式化为 FAT32）。',
+    },
+    'Dateisystem: %s — das Pedal liest nur FAT. Eine Karte am besten im Pedal formatieren.': {
+        'en': 'File system: %s — the pedal only reads FAT. Best format the card in the pedal.',
+        'es': 'Sistema de archivos: %s — el pedal solo lee FAT. Mejor formatea la tarjeta en el pedal.',
+        'fr': 'Système de fichiers : %s — la pédale ne lit que le FAT. Mieux vaut formater la carte dans la pédale.',
+        'it': 'File system: %s — il pedale legge solo FAT. Meglio formattare la scheda nel pedale.',
+        'ja': 'ファイルシステム: %s — ペダルは FAT のみ対応です。ペダルでフォーマットするのが最善です。',
+        'pt': 'Sistema de ficheiros: %s — o pedal só lê FAT. O melhor é formatar o cartão no pedal.',
+        'zh': '文件系统：%s — 踏板只读取 FAT。最好在踏板中格式化。',
+    },
+    'Clustergröße: %d Bytes': {
+        'en': 'Cluster size: %d bytes',
+        'es': 'Tamaño de clúster: %d bytes',
+        'fr': 'Taille de cluster : %d octets',
+        'it': 'Dimensione cluster: %d byte',
+        'ja': 'クラスターサイズ: %d バイト',
+        'pt': 'Tamanho do cluster: %d bytes',
+        'zh': '簇大小：%d 字节',
+    },
+    'Alle Patches haben patch.xml, phrase.xml und phrase.wav': {
+        'en': 'All patches have patch.xml, phrase.xml and phrase.wav',
+        'es': 'Todos los patches tienen patch.xml, phrase.xml y phrase.wav',
+        'fr': 'Tous les patches ont patch.xml, phrase.xml et phrase.wav',
+        'it': 'Tutti i patch hanno patch.xml, phrase.xml e phrase.wav',
+        'ja': 'すべてのパッチに patch.xml、phrase.xml、phrase.wav があります',
+        'pt': 'Todos os patches têm patch.xml, phrase.xml e phrase.wav',
+        'zh': '所有音色都有 patch.xml、phrase.xml 和 phrase.wav',
+    },
+    '%d Pflichtdateien fehlen (das Pedal zeigt solche Plätze nicht): %s': {
+        'en': '%d required files are missing (the pedal does not show such slots): %s',
+        'es': 'Faltan %d archivos obligatorios (el pedal no muestra esos espacios): %s',
+        'fr': "%d fichiers obligatoires manquent (la pédale n'affiche pas ces emplacements) : %s",
+        'it': 'Mancano %d file obbligatori (il pedale non mostra questi spazi): %s',
+        'ja': '必須ファイルが %d 個ありません（ペダルはその場所を表示しません）: %s',
+        'pt': 'Faltam %d ficheiros obrigatórios (o pedal não mostra esses lugares): %s',
+        'zh': '缺少 %d 个必需文件（踏板不会显示这些位置）：%s',
+    },
+    'Platznamen mit falscher Stellenzahl (das Pedal ignoriert sie): %s': {
+        'en': 'Slot names with the wrong number of digits (the pedal ignores them): %s',
+        'es': 'Nombres de espacio con cifras incorrectas (el pedal los ignora): %s',
+        'fr': "Noms d'emplacement au mauvais nombre de chiffres (la pédale les ignore) : %s",
+        'it': 'Nomi di spazio con numero di cifre errato (il pedale li ignora): %s',
+        'ja': '桁数の違う場所名（ペダルは無視します）: %s',
+        'pt': 'Nomes de lugar com número de dígitos errado (o pedal ignora-os): %s',
+        'zh': '位数错误的位置名（踏板会忽略）：%s',
+    },
+    '%d Einträge lassen sich nicht lesen — Karte prüfen oder neu formatieren.': {
+        'en': '%d entries cannot be read — check the card or format it again.',
+        'es': '%d entradas no se pueden leer — comprueba la tarjeta o formát\xadeala.',
+        'fr': '%d entrées illisibles — vérifiez la carte ou reformatez-la.',
+        'it': '%d voci non leggibili — controlla la scheda o riformattala.',
+        'ja': '%d 件が読み取れません — カードを確認するか再フォーマットしてください。',
+        'pt': '%d entradas não podem ser lidas — verifica o cartão ou formata-o de novo.',
+        'zh': '%d 个条目无法读取 — 请检查存储卡或重新格式化。',
+    },
+    '%d Apple-Dateien auf der Karte — sie lassen sich beim Auswerfen entfernen.': {
+        'en': '%d Apple files on the card — they can be removed when ejecting.',
+        'es': '%d archivos de Apple en la tarjeta — se pueden quitar al expulsar.',
+        'fr': "%d fichiers Apple sur la carte — ils peuvent être supprimés à l'éjection.",
+        'it': "%d file Apple sulla scheda — si possono rimuovere all'espulsione.",
+        'ja': 'カード上に Apple のファイルが %d 個 — 取り出し時に削除できます。',
+        'pt': '%d ficheiros da Apple no cartão — podem ser removidos ao ejetar.',
+        'zh': '存储卡上有 %d 个 Apple 文件 — 弹出时可删除。',
+    },
+    'Der Geräteordner fehlt auf dieser Karte: %s': {
+        'en': 'The device folder is missing on this card: %s',
+        'es': 'Falta la carpeta del dispositivo en esta tarjeta: %s',
+        'fr': "Le dossier de l'appareil manque sur cette carte : %s",
+        'it': 'Manca la cartella del dispositivo su questa scheda: %s',
+        'ja': 'このカードにデバイスのフォルダーがありません: %s',
+        'pt': 'Falta a pasta do dispositivo neste cartão: %s',
+        'zh': '此存储卡缺少设备文件夹：%s',
+    },
+    '  Kartenprüfung:': {
+        'en': '  Card check:',
+        'es': '  Comprobación de tarjeta:',
+        'fr': '  Vérification de la carte :',
+        'it': '  Controllo scheda:',
+        'ja': '  カードを確認:',
+        'pt': '  Verificação do cartão:',
+        'zh': '  存储卡检查：',
+    },
+    '  Kartenprüfung:                FEHLER %s': {
+        'en': '  card check:                   ERROR %s',
+        'es': '  comprobación de tarjeta: ERROR %s',
+        'fr': '  vérification de la carte :    ERREUR %s',
+        'it': '  controllo scheda:    ERRORE %s',
+        'ja': '  カードを確認:                 エラー %s',
+        'pt': '  verificação do cartão: ERRO %s',
+        'zh': '  存储卡检查：                  错误 %s',
+    },
+    'ok': {
+        'en': 'ok',
+        'es': 'ok',
+        'fr': 'ok',
+        'it': 'ok',
+        'ja': 'ok',
+        'pt': 'ok',
+        'zh': 'ok',
+    },
+    'Hinweis': {
+        'en': 'note',
+        'es': 'aviso',
+        'fr': 'remarque',
+        'it': 'nota',
+        'ja': '注意',
+        'pt': 'nota',
+        'zh': '提示',
+    },
+    'Warnung': {
+        'en': 'warning',
+        'es': 'advertencia',
+        'fr': 'avertissement',
+        'it': 'avviso',
+        'ja': '警告',
+        'pt': 'aviso',
+        'zh': '警告',
+    },
+
     '    Update (DMG still):               ok (kopiert, wieder ausgehängt)': {
         'en': '    update (DMG silent):              ok (copied, unmounted again)',
         'es': '    actualización (DMG silenciosa):   ok (copiada, desmontada)',

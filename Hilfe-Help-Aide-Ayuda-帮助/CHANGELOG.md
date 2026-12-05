@@ -1,3 +1,14 @@
+## 3.145.68 — 2026-12-05
+
+- **Kartenprüfung.** Beim Öffnen einer Karte wird gemessen, was sich messen läßt:
+  **Dateisystem** (das Pedal liest nur FAT — exFAT wird jetzt ausdrücklich gemeldet),
+  **Clustergröße**, fehlende **Pflichtdateien** in einem Platz, Platznamen mit falscher
+  Stellenzahl, unlesbare Einträge und Apple-Dateien. Abweichungen stehen dauerhaft als
+  Hinweiszeile im Fenster (einmal je Datenträger zusätzlich als Meldung), und der
+  Selbsttest gibt sie aus. Anlaß: Meldung #5 — eine Karte sah in Ordnung aus, das Pedal
+  nahm trotzdem nichts an; eine im Pedal formatierte Karte ging.
+- **Sprachlich:** »1 Pflichtdateien« heißt jetzt »Eine Pflichtdatei«.
+
 ## 3.145.67 — 2026-12-05
 
 - **Update ohne Ziehen im Finder.** Wer das Werkzeug als App-Bündel benutzt, bekam die
