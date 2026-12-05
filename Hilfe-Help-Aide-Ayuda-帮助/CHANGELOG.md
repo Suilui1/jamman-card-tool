@@ -4,6 +4,10 @@
   Benutzerordner nach und meldete »keine Sicherungen«, obwohl auf der ausgelagerten
   Backup-Platte neun lagen. Er nimmt jetzt denselben Ort wie der Rest des Werkzeugs (der
   Finder-Alias wird aufgelöst) und nennt den durchsuchten Ordner in der Meldung.
+- **Fortschrittsbalken mit Angaben.** Titel der Aufgabe, laufende Arbeit, Prozent,
+  vergangene Zeit und Restzeit-Schätzung statt nur »einen Moment …«.
+- **»Schließen« wieder sichtbar.** Das Fenster »Sicherungen aufräumen« ist 780×620 und
+  veränderbar; der Knopf sitzt fest am unteren Rand.
 - **Klarere Meldung beim Auswerfen.** Lag ein Ordner auf dem Rechner (eine Kopie) statt
   einer Karte im Leser, stand dort »kein Ordner JamManSoloXT« — obwohl der Ordner genau so
   hieß. Jetzt wird unterschieden: »… liegt auf dem Rechner — eine Kopie, keine Karte im

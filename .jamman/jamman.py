@@ -2021,6 +2021,9 @@ def beim_start_sichern(basis, behalten=3, still=False):
 _BALKEN: list = []
 
 
+import time as _timing
+
+
 class Fortschritt:
     """Kleines Fenster mit Balken für lange Kopier- und Löschvorgänge.
 
@@ -2070,15 +2073,27 @@ class Fortschritt:
             f.attributes("-topmost", True)
         except Exception:
             pass
+        # Was läuft (Titel), was gerade (Text), wie weit und wie lange (Detail).
+        # 5.12.2026: »der fortschrittsbalken braucht mehr info« — vorher stand dort
+        # nur »einen Moment …« ohne jede Zahl.
+        tk.Label(f, text=self.titel, bg=FARBE_HINTERGRUND,
+                 fg=FARBE_SCHRIFT, font=schrift(11, fest=True), anchor="w",
+                 width=46).pack(padx=16, pady=(14, 2))
         self.text = tk.StringVar(value=T("einen Moment …"))
         tk.Label(f, textvariable=self.text, bg=FARBE_HINTERGRUND,
-                 fg=FARBE_SCHRIFT, font=schrift(11), anchor="w",
-                 width=46).pack(padx=16, pady=(14, 6))
+                 fg=FARBE_LEISE, font=schrift(10), anchor="w",
+                 width=46).pack(padx=16, pady=(0, 6))
         self.leinwand = tk.Canvas(f, width=self.BREITE, height=self.HOEHE,
                                   bg=FARBE_LISTE, highlightthickness=0)
         self.leinwand.pack(padx=16, pady=(0, 14))
         self.balken = self.leinwand.create_rectangle(
             0, 0, 0, self.HOEHE, fill=FARBE_AUSWAHL, width=0)
+        self.detail = tk.StringVar(value="")
+        tk.Label(f, textvariable=self.detail, bg=FARBE_HINTERGRUND,
+                 fg=FARBE_LEISE, font=schrift(9), anchor="w",
+                 width=46).pack(padx=16, pady=(4, 0))
+        self._beginn = _timing.time()
+        self._ticken(f)
         if self.stopp is not None:
             zeile = tk.Frame(f, bg=FARBE_HINTERGRUND)
             zeile.pack(fill="x", padx=16, pady=(0, 12))
@@ -2140,6 +2155,28 @@ class Fortschritt:
                 self.leinwand.coords(self.balken, 0, 0,
                                      self.BREITE * self.anteil, self.HOEHE)
                 self.fenster.update()
+        except Exception:
+            pass
+
+    def _ticken(self, fenster):
+        """Detailzeile fortschreiben: Prozent · vergangen · Rest (5.12.2026)."""
+        try:
+            import time as _zeit3
+            if fenster is None or not fenster.winfo_exists():
+                return
+            vergangen = max(0.0, _zeit3.time() - self._beginn)
+            teile = []
+            if self.anteil:
+                teile.append("%d %%" % round(self.anteil * 100))
+                if self.anteil > 0.02 and vergangen > 1:
+                    rest = vergangen / self.anteil - vergangen
+                    if rest > 1:
+                        teile.append(T("noch etwa %d s") % round(rest)
+                                     if rest < 90 else
+                                     T("noch etwa %d min") % round(rest / 60.0))
+            teile.append(T("läuft seit %d s") % round(vergangen))
+            self.detail.set(" · ".join(teile))
+            fenster.after(500, lambda: self._ticken(fenster))
         except Exception:
             pass
 
@@ -10329,6 +10366,7 @@ def sicherung_auswaehlen(haupfenster, eintraege, gewaehlt=0):
              bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
              font=("Helvetica", 14, "bold"), anchor="w").pack(fill="x", padx=16, pady=(14, 8))
     rahmen = tk.Frame(dlg, bg=FARBE_HINTERGRUND)
+    # Der Schließen-Knopf zuerst: unten festgehalten, damit er nie abgeschnitten wird.
     rahmen.pack(fill="both", expand=True, padx=16)
     liste = tk.Listbox(rahmen, height=min(14, max(5, len(eintraege))), bg=FARBE_LISTE,
                        fg=FARBE_SCHRIFT, exportselection=False,
@@ -13705,6 +13743,16 @@ def selbsttest(pfad=None):
     except Exception as _f:
         print(T("    Sicherungen:                      FEHLER %s") % _f)
     try:
+        _ort = str(SICHERUNG_WURZEL)
+        _da = os.path.isdir(_ort)
+        _schreib = _da and os.access(_ort, os.W_OK)
+        print(T("    Sicherungsort:                    %s (%s)")
+              % (_ort, T("schreibbar") if _schreib else T("NICHT schreibbar")))
+        print(T("    Sortierung:                       %s")
+              % (einstellung_lesen("sortierung") or "ordner"))
+    except Exception as _f:
+        print(T("    Sicherungsort:                    FEHLER %s") % _f)
+    try:
         _kopie = kopie_finden(str(SICHERUNG_WURZEL))
         _stand = kopie_stand(_kopie)
         print(T("    Arbeitskopie:                     %s") % (_stand or T("keine")))
@@ -16294,8 +16342,12 @@ def fenster_aufraeumen(ziel, haupfenster, sichern=None, karte=None):
     f = tk.Toplevel(haupfenster)
     f.title(T("Sicherungen aufräumen"))
     f.configure(bg=FARBE_HINTERGRUND)
-    f.geometry("720x520+%d+%d" % (haupfenster.winfo_rootx() + 50,
+    # 5.12.2026: »Schließen« war abgeschnitten — 720x520 ist zu klein, der Knopf
+    # wurde als letztes gepackt und fiel unten heraus. Jetzt größer, veränderbar,
+    # und der Knopf sitzt fest am unteren Rand.
+    f.geometry("780x620+%d+%d" % (haupfenster.winfo_rootx() + 50,
                                   haupfenster.winfo_rooty() + 50))
+    f.minsize(660, 460)
     try:
         f.attributes("-topmost", True)
     except Exception:
@@ -16360,6 +16412,8 @@ def fenster_aufraeumen(ziel, haupfenster, sichern=None, karte=None):
              font=schrift(9), wraplength=660).pack(pady=(0, 8))
 
     rahmen = tk.Frame(f, bg=FARBE_HINTERGRUND)
+    # Der Schließen-Knopf zuerst: unten festgehalten, damit er nie abgeschnitten wird.
+    KNOPF(f, text=T("Schließen"), command=f.destroy).pack(side="bottom", pady=(6, 12))
     rahmen.pack(fill="both", expand=True, padx=16)
 
     anzeige = tk.Listbox(rahmen, bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
@@ -16525,7 +16579,6 @@ def fenster_aufraeumen(ziel, haupfenster, sichern=None, karte=None):
                   command=retten).pack(pady=(10, 2))
 
     KNOPF(f, text=T("Markierte löschen"), command=loeschen).pack(pady=(10, 4))
-    KNOPF(f, text=T("Schließen"), command=f.destroy).pack(pady=(0, 12))
 
 
 def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
@@ -26740,6 +26793,71 @@ for _sprache, (_gross, _dtd) in _XML_TEXTE.items():
 # Sprachblöcken, damit die vorhandenen Tabellen unangetastet bleiben.
 ERGAENZUNG_512_TITEL = True
 _NEU_512 = {
+    'schreibbar': {
+        'en': 'writable',
+        'es': 'escribible',
+        'fr': 'inscriptible',
+        'it': 'scrivibile',
+        'ja': '書き込み可',
+        'pt': 'gravável',
+        'zh': '可写',
+    },
+    'NICHT schreibbar': {
+        'en': 'NOT writable',
+        'es': 'NO escribible',
+        'fr': 'NON inscriptible',
+        'it': 'NON scrivibile',
+        'ja': '書き込み不可',
+        'pt': 'NÃO gravável',
+        'zh': '不可写',
+    },
+    '    Sicherungsort:                    %s (%s)': {
+        'en': '    backup location:                   %s (%s)',
+        'es': '    lugar de copia:                    %s (%s)',
+        'fr': '    emplacement de sauvegarde :        %s (%s)',
+        'it': '    posizione copie:                   %s (%s)',
+        'ja': '    バックアップ先:                     %s (%s)',
+        'pt': '    local das cópias:                  %s (%s)',
+        'zh': '    备份位置：                          %s（%s）',
+    },
+    '    Sortierung:                       %s': {
+        'en': '    sorting:                           %s',
+        'es': '    ordenación:                        %s',
+        'fr': '    tri :                              %s',
+        'it': '    ordinamento:                       %s',
+        'ja': '    並べ替え:                           %s',
+        'pt': '    ordenação:                         %s',
+        'zh': '    排序：                              %s',
+    },
+    '    Sicherungsort:                    FEHLER %s': {
+        'en': '    backup location:                   ERROR %s',
+        'es': '    lugar de copia:                    ERROR %s',
+        'fr': '    emplacement de sauvegarde :        ERREUR %s',
+        'it': '    posizione copie:                   ERRORE %s',
+        'ja': '    バックアップ先:                     エラー %s',
+        'pt': '    local das cópias:                  ERRO %s',
+        'zh': '    备份位置：                          错误 %s',
+    },
+
+    'läuft seit %d s': {
+        'en': 'running for %d s',
+        'es': 'en marcha desde hace %d s',
+        'fr': 'en cours depuis %d s',
+        'it': 'in corso da %d s',
+        'ja': '%d 秒経過',
+        'pt': 'a correr há %d s',
+        'zh': '已运行 %d 秒',
+    },
+    'noch etwa %d s': {
+        'en': 'about %d s left',
+        'es': 'quedan unos %d s',
+        'fr': 'encore environ %d s',
+        'it': 'ancora circa %d s',
+        'ja': 'あと約 %d 秒',
+        'pt': 'faltam cerca de %d s',
+        'zh': '还剩约 %d 秒',
+    },
+
     "In diesem Ordner liegen keine Sicherungen:\n\n  %s": {
         "en": "There are no backups in this folder:\n\n  %s",
         "es": "En esta carpeta no hay copias de seguridad:\n\n  %s",
