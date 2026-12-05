@@ -85,7 +85,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.66 (05.12.2026)"
+FASSUNG = "3.145.67 (05.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -13847,6 +13847,36 @@ def selbsttest(pfad=None):
                   % (len(_titel), _anzahl))
     except Exception as _f:
         print(T("    Sicherungen:                      FEHLER %s") % _f)
+    # Stille DMG-Installation (5.12.2026): auf macOS eine kleine DMG bauen, einhängen,
+    # die App kopieren, aushängen — der Weg, den das Update jetzt selbst geht.
+    if sys.platform == "darwin" and shutil.which("hdiutil"):
+        try:
+            import subprocess as _sp
+            import tempfile as _tf
+            _labor = _tf.mkdtemp(prefix="jamman-dmg-")
+            _app = os.path.join(_labor, "Probe.app", "Contents")
+            os.makedirs(os.path.join(_app, "MacOS"), exist_ok=True)
+            with open(os.path.join(_app, "MacOS", "probe"), "w") as _f:
+                _f.write("probe")
+            _dmg = os.path.join(_labor, "probe.dmg")
+            _bau = _sp.run(["hdiutil", "create", "-volname", "JamManProbe", "-srcfolder",
+                            os.path.join(_labor, "Probe.app"), "-ov", "-format", "UDZO",
+                            _dmg], capture_output=True, text=True, timeout=120)
+            if _bau.returncode != 0:
+                print(T("    Update (DMG still):               übersprungen (DMG nicht baubar)"))
+            else:
+                _ziel = os.path.join(_labor, "Ziel.app")
+                _ok, _wohin = _app_aus_dmg(_dmg, _ziel)
+                _rest = _sp.run(["mount"], capture_output=True, text=True).stdout
+                if not _ok or not os.path.isdir(_ziel) or "JamManProbe" in _rest:
+                    print(T("    Update (DMG still):               FEHLER"))
+                    _karten_befunde += 1
+                else:
+                    print(T("    Update (DMG still):               ok (kopiert, wieder ausgehängt)"))
+                shutil.rmtree(_labor, ignore_errors=True)
+        except Exception as _f:
+            print(T("    Update (DMG still):               FEHLER %s") % _f)
+            _karten_befunde += 1
     # Import: BPM schreiben, BpmValidated ergänzen, Kennung erneuern (5.12.2026).
     try:
         _ph = "<Phrase>\n    <BeatsPerMinute>120</BeatsPerMinute>\n    <PhraseUUID>alt</PhraseUUID>\n</Phrase>"
@@ -14498,6 +14528,89 @@ def entpacke_datei(archiv, stamm, name, ziel):
     return True
 
 
+def _dmg_einbinden(dmg):
+    """DMG still einhängen (ohne Finder) und den Einhängepunkt zurückgeben."""
+    import subprocess
+    try:
+        lauf = subprocess.run(["hdiutil", "attach", "-nobrowse", "-readonly", str(dmg)],
+                              capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError) as fehler:
+        return None, str(fehler)
+    if lauf.returncode != 0:
+        return None, (lauf.stderr or lauf.stdout).strip()
+    for zeile in lauf.stdout.splitlines():
+        teile = zeile.split("\t")
+        if len(teile) >= 3 and teile[-1].startswith("/Volumes/"):
+            return teile[-1].strip(), ""
+    return None, T("Einhängepunkt nicht gefunden")
+
+
+def _dmg_aushaengen(punkt):
+    """Eine zuvor eingehängte DMG wieder lösen (Fehler sind folgenlos)."""
+    import subprocess
+    try:
+        subprocess.run(["hdiutil", "detach", str(punkt), "-quiet"],
+                       capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def _app_aus_dmg(dmg, ziel_app=None):
+    """Die App aus einer DMG still installieren (5.12.2026).
+
+    Anlaß (Julius: »komfortables update verhalten«): Bisher wurde die DMG nur im
+    Finder geöffnet, und der Nutzer mußte sie selbst nach »Programme« ziehen.
+    Rückgabe: (erfolg, pfad oder fehlertext).
+    """
+    import shutil
+    import subprocess
+    punkt, fehler = _dmg_einbinden(dmg)
+    if punkt is None:
+        return False, fehler or T("DMG ließ sich nicht einbinden")
+    try:
+        import glob as _glob
+        treffer = sorted(_glob.glob(os.path.join(punkt, "*.app")))
+        if not treffer:
+            return False, T("In der DMG liegt keine App")
+        quelle = treffer[0]
+        ziel = ziel_app or os.path.join("/Applications", os.path.basename(quelle))
+        if not os.access(os.path.dirname(ziel), os.W_OK):
+            ziel = os.path.join(os.path.expanduser("~"), "Applications",
+                                os.path.basename(quelle))
+            os.makedirs(os.path.dirname(ziel), exist_ok=True)
+        zwischen = ziel + ".neu"
+        if os.path.exists(zwischen):
+            shutil.rmtree(zwischen, ignore_errors=True)
+        lauf = subprocess.run(["ditto", quelle, zwischen],
+                              capture_output=True, text=True, timeout=600)
+        if lauf.returncode != 0:
+            shutil.rmtree(zwischen, ignore_errors=True)
+            return False, (lauf.stderr or "ditto fehlgeschlagen").strip()
+        if os.path.exists(ziel):
+            alt = ziel + ".alt"
+            shutil.rmtree(alt, ignore_errors=True)
+            os.rename(ziel, alt)
+            os.rename(zwischen, ziel)
+            shutil.rmtree(alt, ignore_errors=True)
+        else:
+            os.makedirs(os.path.dirname(ziel), exist_ok=True)
+            os.rename(zwischen, ziel)
+        return True, ziel
+    finally:
+        _dmg_aushaengen(punkt)
+
+
+def _laufende_app():
+    """Der Pfad der laufenden .app (oder None, wenn nicht im Bündel)."""
+    import sys
+    lauf = os.path.realpath(sys.executable)
+    teile = lauf.split(os.sep)
+    for i, teil in enumerate(teile):
+        if teil.endswith(".app"):
+            return os.sep.join(teile[:i + 1])
+    return None
+
+
 def _bundle_aktualisieren(stand, sag):
     """Neue Fassung herunterladen und im Finder öffnen — für Installationen im App-Bündel.
 
@@ -14524,7 +14637,15 @@ def _bundle_aktualisieren(stand, sag):
         groesse = os.path.getsize(ziel)
         if groesse < 100_000:
             raise OSError(T("Die Datei ist zu klein (%d Bytes)") % groesse)
-        sag(0.6, T("Im Finder öffnen …"))
+        sag(0.6, T("Neue Fassung wird eingesetzt …"))
+        erfolg, _wohin = _app_aus_dmg(ziel, _laufende_app())
+        if erfolg:
+            sag(0.9, T("Neu starten …"))
+            starte_neu(None, verzoegerung=800)
+            return True, (T("Die neue Fassung %s ist installiert — das Werkzeug "
+                          "startet neu.") % tag)
+        # Rückfallweg: wie bisher im Finder zeigen
+        sag(0.7, T("Im Finder öffnen …"))
         subprocess.Popen(["open", ziel])
     except Exception as fehler:            # jeder Grund hilft bei der Meldung
         # Zwei getrennte Sätze (2.12.2026). Vorher stand die Bündel-Erklärung IMMER oben —
@@ -27124,6 +27245,94 @@ for _sprache, (_gross, _dtd) in _XML_TEXTE.items():
 # Sprachblöcken, damit die vorhandenen Tabellen unangetastet bleiben.
 ERGAENZUNG_512_TITEL = True
 _NEU_512 = {
+    '    Update (DMG still):               ok (kopiert, wieder ausgehängt)': {
+        'en': '    update (DMG silent):              ok (copied, unmounted again)',
+        'es': '    actualización (DMG silenciosa):   ok (copiada, desmontada)',
+        'fr': '    mise à jour (DMG silencieuse) :   ok (copiée, démontée)',
+        'it': '    aggiornamento (DMG silenzioso):   ok (copiato, smontato)',
+        'ja': '    更新（DMG サイレント）:            ok（コピーしてアンマウント）',
+        'pt': '    atualização (DMG silenciosa):     ok (copiada, desmontada)',
+        'zh': '    更新（静默 DMG）：                 ok（已复制并卸载）',
+    },
+    '    Update (DMG still):               FEHLER': {
+        'en': '    update (DMG silent):              ERROR',
+        'es': '    actualización (DMG silenciosa):   ERROR',
+        'fr': '    mise à jour (DMG silencieuse) :   ERREUR',
+        'it': '    aggiornamento (DMG silenzioso):   ERRORE',
+        'ja': '    更新（DMG サイレント）:            エラー',
+        'pt': '    atualização (DMG silenciosa):     ERRO',
+        'zh': '    更新（静默 DMG）：                 错误',
+    },
+    '    Update (DMG still):               FEHLER %s': {
+        'en': '    update (DMG silent):              ERROR %s',
+        'es': '    actualización (DMG silenciosa):   ERROR %s',
+        'fr': '    mise à jour (DMG silencieuse) :   ERREUR %s',
+        'it': '    aggiornamento (DMG silenzioso):   ERRORE %s',
+        'ja': '    更新（DMG サイレント）:            エラー %s',
+        'pt': '    atualização (DMG silenciosa):     ERRO %s',
+        'zh': '    更新（静默 DMG）：                 错误 %s',
+    },
+    '    Update (DMG still):               übersprungen (DMG nicht baubar)': {
+        'en': '    update (DMG silent):              skipped (DMG not buildable)',
+        'es': '    actualización (DMG silenciosa):   omitida (no se pudo crear)',
+        'fr': '    mise à jour (DMG silencieuse) :   ignorée (DMG non constructible)',
+        'it': '    aggiornamento (DMG silenzioso):   saltato (DMG non creabile)',
+        'ja': '    更新（DMG サイレント）:            省略（DMG を作成できません）',
+        'pt': '    atualização (DMG silenciosa):     ignorada (não foi possível criar)',
+        'zh': '    更新（静默 DMG）：                 已跳过（无法生成）',
+    },
+
+    'Einhängepunkt nicht gefunden': {
+        'en': 'Mount point not found', 'es': 'Punto de montaje no encontrado',
+        'fr': "Point de montage introuvable", 'it': 'Punto di mount non trovato',
+        'ja': 'マウントポイントが見つかりません', 'pt': 'Ponto de montagem não encontrado',
+        'zh': '未找到挂载点'},
+    'DMG ließ sich nicht einbinden': {
+        'en': 'The DMG could not be mounted',
+        'es': 'No se pudo montar la DMG',
+        'fr': 'Impossible de monter la DMG',
+        'it': 'Impossibile montare il DMG',
+        'ja': 'DMG をマウントできませんでした',
+        'pt': 'Não foi possível montar a DMG',
+        'zh': '无法挂载 DMG',
+    },
+    'In der DMG liegt keine App': {
+        'en': 'The DMG contains no app',
+        'es': 'La DMG no contiene ninguna app',
+        'fr': 'La DMG ne contient aucune application',
+        'it': 'Il DMG non contiene alcuna app',
+        'ja': 'DMG にアプリがありません',
+        'pt': 'A DMG não contém nenhuma aplicação',
+        'zh': 'DMG 中没有应用程序',
+    },
+    'Neu starten …': {
+        'en': 'Restarting …',
+        'es': 'Reiniciando …',
+        'fr': 'Redémarrage …',
+        'it': 'Riavvio …',
+        'ja': '再起動しています …',
+        'pt': 'A reiniciar …',
+        'zh': '正在重启 …',
+    },
+    'Neue Fassung wird eingesetzt …': {
+        'en': 'Installing the new version …',
+        'es': 'Instalando la nueva versión …',
+        'fr': 'Installation de la nouvelle version …',
+        'it': 'Installazione della nuova versione …',
+        'ja': '新しいバージョンを適用しています …',
+        'pt': 'A instalar a nova versão …',
+        'zh': '正在安装新版本 …',
+    },
+    'Die neue Fassung %s ist installiert — das Werkzeug startet neu.': {
+        'en': 'Version %s is installed — the tool is restarting.',
+        'es': 'La versión %s está instalada — la herramienta se reinicia.',
+        'fr': "La version %s est installée — l'outil redémarre.",
+        'it': 'La versione %s è installata — lo strumento si riavvia.',
+        'ja': 'バージョン %s をインストールしました — ツールを再起動します。',
+        'pt': 'A versão %s está instalada — a ferramenta está a reiniciar.',
+        'zh': '版本 %s 已安装 — 工具正在重启。',
+    },
+
     "    Import: 6/8-Rechnung:             FEHLER": {
         "en": "    import: 6/8 calculation:           ERROR",
         "es": "    importación: cálculo 6/8:          ERROR",

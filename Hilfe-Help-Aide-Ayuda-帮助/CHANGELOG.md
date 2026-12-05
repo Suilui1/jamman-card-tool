@@ -1,3 +1,13 @@
+## 3.145.67 — 2026-12-05
+
+- **Update ohne Ziehen im Finder.** Wer das Werkzeug als App-Bündel benutzt, bekam die
+  DMG bisher nur im Finder gezeigt und mußte die App selbst nach »Programme« ziehen. Jetzt
+  hängt das Werkzeug die DMG **still** ein (`hdiutil attach -nobrowse`), kopiert die App
+  mit `ditto` an ihren Platz, hängt die DMG wieder aus und **startet sich neu**. Scheitert
+  das, öffnet sich wie bisher der Finder.
+- **Selbsttest** prüft den Weg: eine kleine DMG wird gebaut, eingehängt, kopiert und wieder
+  ausgehängt (macOS).
+
 ## 3.145.66 — 2026-12-05
 
 - **Taktart im Tempo-Fenster.** Neben Takten steht jetzt die **Taktart** (Zähler/Nenner,
