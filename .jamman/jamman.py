@@ -85,7 +85,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.61 (04.12.2026)"
+FASSUNG = "3.145.62 (05.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -2010,8 +2010,17 @@ class Fortschritt:
 
     offen = 0
 
-    def __init__(self, haupfenster, titel):
+    def __init__(self, haupfenster, titel, stopp=None, nach_stopp=None):
         import tkinter as tk
+        # stopp (5.12.2026): Bei einem langen Import soll ein Knopf »Stop« da sein, und
+        # das Schließen des Fensters soll nicht stillschweigend weiterlaufen lassen.
+        # Anlaß (Julius): »ich hatte den transportbalken willkürlich geschlossen und es
+        # kam keine warnung obwohl der import im hintergrund weiterlief«.
+        self.stopp = stopp
+        # nach_stopp liefert den Text für die Meldung nach dem Abbrechen
+        # (5.12.2026: »es erscheint nichts nach stop« — die Meldung ging in die
+        # Statuszeile des USB-Fensters, das hinter dem Hauptfenster stand).
+        self.nach_stopp = nach_stopp
         self.fenster = None
         self.anteil = None
         self.titel = titel
@@ -2044,8 +2053,49 @@ class Fortschritt:
         self.leinwand.pack(padx=16, pady=(0, 14))
         self.balken = self.leinwand.create_rectangle(
             0, 0, 0, self.HOEHE, fill=FARBE_AUSWAHL, width=0)
+        if self.stopp is not None:
+            zeile = tk.Frame(f, bg=FARBE_HINTERGRUND)
+            zeile.pack(fill="x", padx=16, pady=(0, 12))
+            KNOPF(zeile, text=T("Stop"), command=self._stoppen).pack(side="right")
+        f.protocol("WM_DELETE_WINDOW", self._beim_schliessen)
         Fortschritt.offen += 1
         f.update()
+
+    def _stoppen(self):
+        """Stop gedrückt: den Lauf abbrechen (sauber, über die Stopp-Funktion)."""
+        try:
+            if self.stopp is not None:
+                self.stopp()
+        except Exception:
+            pass
+        # Meldung dort zeigen, wo der Nutzer hinsieht (5.12.2026).
+        text = ""
+        try:
+            if callable(self.nach_stopp):
+                text = self.nach_stopp() or ""
+        except Exception:
+            text = ""
+        try:
+            from tkinter import messagebox as _mb
+            _mb.showinfo(T("Abgebrochen"),
+                         T("Der Import wurde abgebrochen.") + "\n\n" + text)
+        except Exception:
+            pass
+        self.schliessen()
+
+    def _beim_schliessen(self):
+        """Fenster schließen: bei laufendem Import erst fragen (5.12.2026)."""
+        if self.stopp is not None:
+            if not frage_ja_nein(
+                    self.fenster, T("Import läuft"),
+                    T("Der Import läuft noch. Wird das Fenster geschlossen, bricht er "
+                      "ab. Wirklich abbrechen?")):
+                return
+            try:
+                self.stopp()
+            except Exception:
+                pass
+        self.schliessen()
 
     def kriechen(self, ziel):
         """Balken langsam in Richtung ziel bewegen (ohne Meldung).
@@ -10215,6 +10265,238 @@ def befehl_zuruecknehmen_alle(basis, aus, schreiben, wurzel=None, nur=None):
     print(T("  Zurückgeholt. Der Zustand davor liegt in: %s") % ziel)
 
 
+def sicherung_titel(ordner):
+    """Titel der Patches in einer Sicherung: [(PatchNN, Name), …], nach Platz sortiert.
+
+    Anlaß 5.12.2026 (Julius: »es wäre auch wichtig zu sehen welche titel in der
+    zurückzuspielenden sicherung sind«). Ohne diese Liste sieht man vor dem Zurückholen
+    nicht, was man bekommt.
+    """
+    if not ordner or not os.path.isdir(ordner):
+        return []
+    ergebnis = []
+    for name in os.listdir(ordner):
+        if not re.fullmatch(r"Patch[0-9]+", name):
+            continue
+        pfad = os.path.join(ordner, name)
+        if not os.path.isdir(pfad):
+            continue
+        ergebnis.append((name, patch_name(pfad)))
+    ergebnis.sort(key=lambda eintrag: int(re.sub(r"[^0-9]", "", eintrag[0]) or 0))
+    return ergebnis
+
+
+def sicherung_auswaehlen(haupfenster, eintraege, gewaehlt=0):
+    """Welche Sicherung soll zurückgeholt werden? Gibt den Eintrag zurück oder None.
+
+    Anlaß 5.12.2026 (Julius: »kann ich dann beliebige sicherungen zurückholen«): Bisher
+    nahm der Knopf immer die neueste. Jetzt wird gewählt — mit Datum und Anzahl.
+    """
+    import tkinter as tk
+    antwort = {"wahl": None}
+    dlg = tk.Toplevel(haupfenster)
+    dlg.title(T("Sicherung auswählen"))
+    dlg.configure(bg=FARBE_HINTERGRUND)
+    dlg.transient(haupfenster)
+    dlg.grab_set()
+    tk.Label(dlg, text=T("Welche Sicherung soll zurückgeholt werden?"),
+             bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+             font=("Helvetica", 14, "bold"), anchor="w").pack(fill="x", padx=16, pady=(14, 8))
+    rahmen = tk.Frame(dlg, bg=FARBE_HINTERGRUND)
+    rahmen.pack(fill="both", expand=True, padx=16)
+    liste = tk.Listbox(rahmen, height=min(14, max(5, len(eintraege))), bg=FARBE_LISTE,
+                       fg=FARBE_SCHRIFT, exportselection=False,
+                       activestyle="dotbox")
+    balken = tk.Scrollbar(rahmen, orient="vertical", command=liste.yview)
+    liste.configure(yscrollcommand=balken.set)
+    liste.pack(side="left", fill="both", expand=True)
+    balken.pack(side="right", fill="y")
+    for pfad, zeit, anzahl in eintraege:
+        stand = time.strftime("%d.%m.%Y %H:%M", time.localtime(zeit))
+        liste.insert("end", "%s   ·   %d Patches" % (stand, anzahl))
+    if 0 <= gewaehlt < len(eintraege):
+        liste.selection_set(gewaehlt)
+        liste.see(gewaehlt)
+    knoepfe = tk.Frame(dlg, bg=FARBE_HINTERGRUND)
+    knoepfe.pack(fill="x", padx=16, pady=12)
+    def weiter():
+        auswahl = liste.curselection()
+        if not auswahl:
+            return
+        antwort["wahl"] = eintraege[int(auswahl[0])]
+        dlg.destroy()
+    KNOPF(knoepfe, text=T("Weiter"), command=weiter).pack(side="right", padx=4)
+    KNOPF(knoepfe, text=T("Abbrechen"), command=dlg.destroy).pack(side="right", padx=4)
+    liste.bind("<Double-Button-1>", lambda e: weiter())
+    dlg.protocol("WM_DELETE_WINDOW", dlg.destroy)
+    haupfenster.wait_window(dlg)
+    return antwort["wahl"]
+
+
+def sicherung_zeigen(haupfenster, stand, titel, fehlend, weitere):
+    """Fenster mit der Liste der Titel; gibt True zurück, wenn zurückgeholt werden soll."""
+    import tkinter as tk
+    from tkinter import ttk
+
+    antwort = {"ja": False}
+    dlg = tk.Toplevel(haupfenster)
+    dlg.title(T("Sicherung zurückholen"))
+    dlg.configure(bg=FARBE_HINTERGRUND)
+    dlg.transient(haupfenster)
+    dlg.grab_set()
+    kopf = tk.Label(dlg, text=T("Sicherung vom %s") % stand, bg=FARBE_HINTERGRUND,
+                    fg=FARBE_SCHRIFT, font=("Helvetica", 14, "bold"), anchor="w")
+    kopf.pack(fill="x", padx=16, pady=(14, 2))
+    tk.Label(dlg, text=T("%d Patches in dieser Sicherung · %d weitere Sicherungen")
+             % (len(titel), weitere), bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
+             anchor="w").pack(fill="x", padx=16, pady=(0, 8))
+    rahmen = tk.Frame(dlg, bg=FARBE_HINTERGRUND)
+    rahmen.pack(fill="both", expand=True, padx=16, pady=(0, 8))
+    liste = tk.Listbox(rahmen, height=min(16, max(6, len(titel))), bg=FARBE_LISTE,
+                       fg=FARBE_SCHRIFT, selectmode="none", exportselection=False)
+    balken = ttk.Scrollbar(rahmen, orient="vertical", command=liste.yview)
+    liste.configure(yscrollcommand=balken.set)
+    liste.pack(side="left", fill="both", expand=True)
+    balken.pack(side="right", fill="y")
+    fehlend = set(fehlend or ())
+    for name, titel_text in titel:
+        zeichen = "  +  " if name in fehlend else "     "
+        liste.insert("end", "%s%s  %s" % (zeichen, name, titel_text))
+    if fehlend:
+        tk.Label(dlg, text=T("mit + markiert: liegt nicht auf der Karte und wird neu angelegt"),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, anchor="w").pack(fill="x", padx=16)
+    tk.Label(dlg, text=T("Die Karte wird auf diesen Stand gesetzt. Der jetzige Stand wird "
+                         "vorher gesichert."), bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+             anchor="w", wraplength=520, justify="left").pack(fill="x", padx=16, pady=(6, 8))
+    knoepfe = tk.Frame(dlg, bg=FARBE_HINTERGRUND)
+    knoepfe.pack(fill="x", padx=16, pady=(0, 14))
+    def ja():
+        antwort["ja"] = True
+        dlg.destroy()
+    KNOPF(knoepfe, text=T("Zurückholen"), command=ja).pack(side="right", padx=4)
+    KNOPF(knoepfe, text=T("Abbrechen"), command=dlg.destroy).pack(side="right", padx=4)
+    dlg.protocol("WM_DELETE_WINDOW", dlg.destroy)
+    haupfenster.wait_window(dlg)
+    return antwort["ja"]
+
+
+def kopie_finden(ziel):
+    """Die vorhandene Arbeitskopie unterhalb des Ziels finden (5.12.2026)."""
+    if not ziel or not os.path.isdir(ziel):
+        return ""
+    treffer = []
+    for name in sorted(os.listdir(ziel)):
+        pfad = os.path.join(ziel, name)
+        if not os.path.isdir(pfad):
+            continue
+        if any(re.fullmatch(r"Patch[0-9]+", d) for d in os.listdir(pfad)):
+            treffer.append(pfad)
+            continue
+        for unter in sorted(os.listdir(pfad)):
+            kandidat = os.path.join(pfad, unter)
+            if os.path.isdir(kandidat) and any(
+                    re.fullmatch(r"Patch[0-9]+", d) for d in os.listdir(kandidat)):
+                treffer.append(kandidat)
+    return treffer[-1] if treffer else ""
+
+
+def kopie_stand(wurzel):
+    """Kleine Anzeige zum Stand der Arbeitskopie (5.12.2026).
+
+    Julius: »die kleine anzeige will ich sehen« — nach einem Abbruch war nicht zu sehen,
+    was schon geholt wurde. Diese Zeile nennt Patches, wie viele Ton haben und die Größe.
+    """
+    if not wurzel or not os.path.isdir(wurzel):
+        return ""
+    namen = [d for d in os.listdir(wurzel) if re.fullmatch(r"Patch[0-9]+", d)]
+    mit_ton = sum(1 for d in namen
+                  if os.path.exists(os.path.join(wurzel, d, "PhraseA", "phrase.wav")))
+    try:
+        groesse = _ordnergroesse(wurzel)
+    except Exception:
+        groesse = 0
+    return T("Kopie: %d Patches, %d mit Ton, %.1f MB") % (
+        len(namen), mit_ton, groesse / 1048576.0)
+
+
+def ziel_pruefen(ziel):
+    """Ist ein Zielordner benutzbar? Gibt einen erklärenden Text zurück oder None.
+
+    Anlaß 5.12.2026 (Julius): Beim Holen kam »Fehler beim Lesen: [Errno 13] Permission
+    denied: '/Volumes/KrausemusiK'«. Die Platte war gar nicht eingehängt — das Werkzeug
+    wollte den Ordner darauf anlegen, und macOS verweigert das Schreiben in /Volumes.
+    Diese Prüfung sagt, was wirklich fehlt, bevor irgendetwas kopiert wird.
+    """
+    if not ziel:
+        return None
+    if os.path.isdir(ziel):
+        if not os.access(ziel, os.W_OK):
+            return T("Der Zielordner »%s« ist nicht beschreibbar.") % ziel
+        return None
+    teile = [x for x in ziel.split(os.sep) if x]
+    if len(teile) >= 2 and teile[0] == "Volumes":
+        datentraeger = os.sep + os.path.join("Volumes", teile[1])
+        if not os.path.isdir(datentraeger):
+            return T("Die Platte »%s« ist nicht eingehängt. Bitte anschließen oder ein "
+                     "anderes Ziel wählen.") % teile[1]
+    eltern = os.path.dirname(ziel)
+    while eltern and not os.path.isdir(eltern):
+        eltern = os.path.dirname(eltern)
+    if eltern and not os.access(eltern, os.W_OK):
+        return T("In »%s« darf nicht geschrieben werden.") % eltern
+    return T("Der Zielordner »%s« gibt es nicht.") % ziel
+
+
+def kartensicherungen(ziel):
+    """Vollständige Kartensicherungen im Sicherungsordner, jüngste zuerst.
+
+    Liefert (ordner_mit_patches, zeit, anzahl). Nur »JamManSicherung_…« zählt — die
+    automatischen Punkte vor jedem Eingriff (…_vor_zuruecknehmen, …_vor_loeschen) sind
+    Undo-Punkte, keine Sicherungen zum Zurückholen (5.12.2026 gemessen: 66 Treffer).
+    """
+    if not ziel or not os.path.isdir(ziel):
+        return []
+    treffer = []
+    for name in sorted(os.listdir(ziel)):
+        if not name.startswith("JamManSicherung_"):
+            continue
+        pfad = os.path.join(ziel, name)
+        if not os.path.isdir(pfad):
+            continue
+        for unter in (os.path.join(pfad, UNTERORDNER), pfad):
+            if not os.path.isdir(unter):
+                continue
+            gefunden = [d for d in os.listdir(unter) if re.fullmatch(r"Patch[0-9]+", d)]
+            if gefunden:
+                try:
+                    zeit = os.path.getmtime(unter)
+                except OSError:
+                    zeit = 0
+                treffer.append((unter, zeit, len(gefunden)))
+                break
+    treffer.sort(key=lambda eintrag: eintrag[1], reverse=True)
+    return treffer
+
+
+def sicherung_ist_aelter(quelle, ziel):
+    """Ist die Aufnahme in der Sicherung älter als die auf der Karte?
+
+    Anlass 5.12.2026: Beim Zurücknehmen eines Patches holte das Werkzeug eine Sicherung von
+    2021 und überschrieb die aktuelle Aufnahme — ohne Warnung. Geprüft werden die
+    Änderungszeiten; der Inhalt wird nicht verglichen.
+    """
+    for name in (os.path.join("PhraseA", "phrase.wav"), "patch.xml"):
+        alt = os.path.join(quelle, name)
+        neu = os.path.join(ziel, name)
+        if os.path.exists(alt) and os.path.exists(neu):
+            try:
+                if os.path.getmtime(alt) < os.path.getmtime(neu):
+                    return True
+            except OSError:
+                pass
+    return False
+
+
 def ist_einstellungssicherung(pfad):
     """Enthält diese Sicherung nur Einstellungen (keine Aufnahme)?"""
     return (os.path.isdir(pfad)
@@ -13370,6 +13652,39 @@ def selbsttest(pfad=None):
 
 
 
+    # Neue Helfer prüfen (5.12.2026): Zielprüfung, Sicherungsliste, Titel, Kopiestand.
+    # Damit ist der Selbsttest auch für die neuen Funktionen aussagekräftig.
+    print("")
+    print(T("  Neue Helfer:"))
+    try:
+        _fehlt = ziel_pruefen(os.sep + os.path.join("Volumes", "garantiert-nicht-da", "x"))
+        print(T("    Zielprüfung (fehlende Platte):    %s")
+              % ("ok" if _fehlt else "FEHLT"))
+    except Exception as _f:
+        print(T("    Zielprüfung (fehlende Platte):    FEHLER %s") % _f)
+    try:
+        _da = ziel_pruefen(os.path.expanduser("~"))
+        print(T("    Zielprüfung (vorhandener Ordner): %s")
+              % ("ok" if _da is None else "FEHLT"))
+    except Exception as _f:
+        print(T("    Zielprüfung (vorhandener Ordner): FEHLER %s") % _f)
+    try:
+        _voll = kartensicherungen(str(SICHERUNG_WURZEL))
+        print(T("    vollständige Sicherungen:         %d") % len(_voll))
+        if _voll:
+            _pfad, _zeit, _anzahl = _voll[0]
+            _titel = sicherung_titel(_pfad)
+            print(T("    Titel der jüngsten Sicherung:     %d von %d Patches")
+                  % (len(_titel), _anzahl))
+    except Exception as _f:
+        print(T("    Sicherungen:                      FEHLER %s") % _f)
+    try:
+        _kopie = kopie_finden(str(SICHERUNG_WURZEL))
+        _stand = kopie_stand(_kopie)
+        print(T("    Arbeitskopie:                     %s") % (_stand or T("keine")))
+    except Exception as _f:
+        print(T("    Arbeitskopie:                     FEHLER %s") % _f)
+
     # Ergebnis und Rückgabewert (4.12.2026): Ein Lauf mit Befund darf NICHT als
     # grün gelten — der Bau-Auftrag und die Dauerprüfung werten den Rückgabewert aus.
     if _audio_befunde or _karten_befunde:
@@ -14378,7 +14693,7 @@ def _ordnergroesse(pfad):
 
 
 def _patch_holen(g, pfad, ziel, stopp=None, nur=None, protokoll=None,
-                 ueberschreiben=False, zaehler=None):
+                 ueberschreiben=False, zaehler=None, melden=None):
     """Einen Patch samt Phrasen in einen Ordner auf dem Rechner kopieren.
 
     stopp: wird vor jeder Datei und in der Leseschleife gefragt — damit
@@ -14420,7 +14735,8 @@ def _patch_holen(g, pfad, ziel, stopp=None, nur=None, protokoll=None,
             angefangen.append((ziel_datei, war_schon_da))
             # erst als .part schreiben, dann umbenennen: bricht der Vorgang ab,
             # bleibt keine halbe WAV zurück, die später wie eine echte aussieht
-            inhalt = g.lies_datei(pfad.rstrip("/") + "/" + f, stopp=stopp)
+            inhalt = g.lies_datei(pfad.rstrip("/") + "/" + f, stopp=stopp,
+                                  melden=melden)
             # Einmal wiederholen, wenn Ordner oder .part zwischenzeitlich
             # verschwunden sind (17.11.2026: „No such file … .part -> …wav“).
             for versuch in (1, 2):
@@ -14444,7 +14760,8 @@ def _patch_holen(g, pfad, ziel, stopp=None, nur=None, protokoll=None,
                 raise g.Abgebrochen()
             _patch_holen(g, pfad.rstrip("/") + "/" + u, os.path.join(ziel, u),
                          stopp=stopp, nur=nur, protokoll=protokoll,
-                         ueberschreiben=ueberschreiben, zaehler=zaehler)
+                           ueberschreiben=ueberschreiben, zaehler=zaehler,
+                           melden=melden)
     except g.Abgebrochen:
         for d, war_schon_da in angefangen:
             # nur entfernen, was dieser Lauf NEU angelegt hat — eine frühere
@@ -17254,6 +17571,14 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
     except Exception:
         pass
     _USB_FENSTER["fenster"] = f
+    try:
+        _kopie = kopie_finden(stand.get("ziel") or einstellung_lesen("usb_ziel") or "")
+        if _kopie:
+            _text = kopie_stand(_kopie)
+            if _text:
+                melde(_text)
+    except Exception:
+        pass
 
     kopf = tk.Label(f, text=T("Verbinde mit dem Pedal …"), bg=FARBE_HINTERGRUND,
                     fg=FARBE_SCHRIFT, font=schrift(11, fest=True),
@@ -17304,6 +17629,28 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
              "ziel": "", "ziel_eigen": False,
              "zu": False, "nach": None}
     meldungen = queue.Queue()
+    stand["import_balken"] = None
+
+    def beim_schliessen():
+        """Fenster schließen — bei laufendem Import erst fragen (5.12.2026).
+
+        Anlaß (Julius): Bei willkürlichem Schließen bricht der Import ab; unter macOS
+        kam eine Warnung, unter Windows nicht. Jetzt fragt es auf jedem System, und
+        »Abbrechen« beendet den Lauf sauber (keine halbe Kopie).
+        """
+        if stand.get("laeuft") and not frage_ja_nein(
+                f, T("Import läuft"),
+                T("Der Import läuft noch. Wird das Fenster geschlossen, bricht er ab. "
+                  "Wirklich abbrechen?")):
+            return
+        if stand.get("laeuft"):
+            stand["abbruch"] = True
+        try:
+            f.destroy()
+        finally:
+            _USB_FENSTER["fenster"] = None
+
+    f.protocol("WM_DELETE_WINDOW", beim_schliessen)
 
     # Alles, was während eines Laufs stören würde, wird gesperrt
     # (17.11.2026: Umschalten oder ein zweiter Lauf brachte zwei Stränge
@@ -17423,6 +17770,27 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 elif art == "neu":
                     stand["laeuft"] = False
                     anstossen()
+                elif art == "import_balken":
+                    try:
+                        titel_balken, kopie_pfad = (inhalt if isinstance(inhalt, tuple)
+                                                    else (inhalt, ""))
+                        if stand.get("import_balken") is None:
+                            stand["import_balken"] = Fortschritt(
+                                haupfenster, titel_balken,
+                                stopp=lambda: stand.__setitem__("abbruch", True),
+                                nach_stopp=lambda: (kopie_stand(kopie_pfad) + "\n\n"
+                                                    + T("Die fehlenden Töne lassen sich "
+                                                        "später nachholen.")).strip())
+                        stand["import_balken"].setzen(0.0, T("Beginne …"))
+                    except Exception:
+                        stand["import_balken"] = None
+                elif art == "import_anteil":
+                    b = stand.get("import_balken")
+                    if b is not None:
+                        try:
+                            b.setzen(inhalt[0], inhalt[1])
+                        except Exception:
+                            pass
                 elif art == "balken_zu":
                     balken_zu()
                 elif art == "verbindung_neu":
@@ -17489,6 +17857,18 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         pass
                 elif art == "fertig":
                     balken_zu()
+                    # Stand der Arbeitskopie anzeigen (5.12.2026).
+                    _w = stand.get("geoeffnet") or stand.get("geholt")
+                    _stand_text = kopie_stand(_w)
+                    if _stand_text:
+                        melde(_stand_text)
+                    b = stand.get("import_balken")
+                    if b is not None:
+                        try:
+                            b.schliessen()
+                        except Exception:
+                            pass
+                        stand["import_balken"] = None
                     sperren(False)
                     stand["laeuft"] = False
         except queue.Empty:
@@ -17522,8 +17902,14 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             stand["basis"], stand["patchliste"] = basis, patchliste
             meldungen.put(("liste", patchliste))
         except Exception as e:
-            if not stand.get("patchliste"):
-                meldungen.put(("liste", []))
+            # Liste IMMER leeren (5.12.2026): Stand hier noch die alte (z. B. Interner
+            # Speicher), während oben »SD-Karte« gewählt war, zeigte das Fenster den
+            # falschen Inhalt — die Karte steckte im Leser, im Pedal war keine.
+            stand["patchliste"] = []
+            meldungen.put(("liste", []))
+            if "Karte" in str(e) or "SD" in str(e):
+                meldungen.put(("text", T("Keine Speicherkarte im Pedal — Karte "
+                                         "einsetzen oder »Interner Speicher« wählen.")))
             # Doppelte Meldung vermeiden: der Fehlertext enthält den Hinweis
             # oft schon selbst (21.11.2026: „… prüfen. kein JamMan gefunden …").
             text = str(e).strip()
@@ -17583,6 +17969,43 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             except Exception:
                 pass
             ziel_anzeigen()
+        # Ziel benutzbar? Sonst erst auf einen vorhandenen Ort ausweichen, dann fragen.
+        # Anlaß 5.12.2026 (Julius: »wo ist das problem«): Das gemerkte Ziel lag auf einer
+        # nicht angeschlossenen Platte; das Werkzeug verlangte deshalb einen Ordner,
+        # obwohl es einen brauchbaren Standard gibt (~/JamMan-Sicherung).
+        hinderlich = ziel_pruefen(ziel)
+        if hinderlich:
+            ersatz = os.path.join(os.path.expanduser("~"), "JamMan-Sicherung")
+            try:
+                os.makedirs(ersatz, exist_ok=True)
+            except OSError:
+                ersatz = ""
+            if ersatz and ziel_pruefen(ersatz) is None:
+                _hinweis(f, hinderlich + " " + T("Es wird nach %s geholt.") % ersatz)
+                ziel = ersatz
+                stand["ziel"] = ziel
+                try:
+                    einstellung_schreiben("usb_ziel", ziel)
+                except Exception:
+                    pass
+                ziel_anzeigen()
+            else:
+                _hinweis(f, hinderlich)
+                neues = ordner_waehlen(f, T("Zielordner wählen"), ziel)
+                if not neues:
+                    return
+                ziel = neues
+                stand["ziel"] = ziel
+                stand["ziel_eigen"] = True
+                try:
+                    einstellung_schreiben("usb_ziel", ziel)
+                except Exception:
+                    pass
+                ziel_anzeigen()
+                hinderlich2 = ziel_pruefen(ziel)
+                if hinderlich2:
+                    _hinweis(f, hinderlich2)
+                    return
         geraetename = os.path.basename(stand["basis"].rstrip("/")) or "JamManSoloXT"
         wurzel = _hol_wurzel(ziel, geraetename, wahl.get())
         platzliste = [eintrag[0] for eintrag in stand["patchliste"]]
@@ -17609,22 +18032,70 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                                  stopp=lambda: stand["abbruch"], nur="xml",
                                  protokoll=geschrieben, zaehler=zaehler)
                 meldungen.put(("oeffnen", wurzel))
-                # Stufe B: die Töne im Hintergrund
+                # Stufe B: die Töne — mit eigenem Fortschrittsfenster am HAUPTfenster.
+                # Anlaß 5.12.2026 (Julius): »der eigentliche audio import ist nicht
+                # sichtbar und das verwirrt«. Der Balken hing am USB-Fenster, das beim
+                # Öffnen der Kopie zurücktritt; der Ton-Import lief unsichtbar weiter.
+                meldungen.put(("import_balken", (T("Töne holen"), wurzel)))
+                _protokoll("Stufe B beginnt: %d Plätze · Ziel %s"
+                           % (len(platzliste), wurzel))
+                import time as _zeit2
+                _import_start = _zeit2.time()
                 for i, platz in enumerate(platzliste, 1):
                     if stand["abbruch"]:
-                        meldungen.put(("text", T("Abgebrochen.")))
+                        meldungen.put(("text", T("Abgebrochen: %d von %d Patches geholt.")
+                                       % (i - 1, len(platzliste))))
                         return
                     vergangen = max(0.1, _zeit.time() - stand["t0"])
                     tempo = (stand["bytes"] / 1048576.0) / vergangen
                     meldungen.put(("text", "%s %d/%d — %s · %.1f MB · %.2f MB/s" %
                                    (T("Hole Patch"), i, len(platzliste), platz,
                                     stand["bytes"] / 1048576.0, tempo)))
+                    def _ton_fortschritt(gelesen, gesamt_bytes, _i=i, _platz=platz):
+                        """Fortschritt INNERHALB einer Aufnahme (5.12.2026).
+
+                        Ohne das stand der Balken bei einer 20-Minuten-Aufnahme
+                        minutenlang still — es sah aus, als hänge der Import.
+                        """
+                        teil = (gelesen / float(gesamt_bytes)) if gesamt_bytes else 0.0
+                        # Zeitschätzung (5.12.2026): 1,3 GB über USB dauern ~17 Minuten;
+                        # ohne Angabe weiß man nicht, ob es noch 2 oder 20 Minuten sind.
+                        _jetzt = _zeit2.time()
+                        _vergangen = max(0.1, _jetzt - _import_start)
+                        _fertig = (_i - 1) + teil
+                        _rest = ""
+                        if _fertig >= 1:
+                            _noch = _vergangen / _fertig * (len(platzliste) - _fertig)
+                            if _noch > 30:
+                                _rest = " · " + T("noch etwa %d min") % int(round(_noch / 60.0))
+                        meldungen.put(("import_anteil", (
+                            _fertig / float(len(platzliste)),
+                            T("Hole Ton %d von %d — %s · %.1f von %.1f MB")
+                            % (_i, len(platzliste), _platz, gelesen / 1048576.0,
+                               gesamt_bytes / 1048576.0) + _rest)))
                     vorher = stand["bytes"]
-                    _patch_holen(stand["geraet"], stand["basis"] + platz,
-                                 os.path.join(wurzel, platz),
-                                 stopp=lambda: stand["abbruch"], nur="ton",
-                                 protokoll=geschrieben, zaehler=zaehler)
+                    meldungen.put(("import_anteil", (
+                        (i - 1) / float(len(platzliste)),
+                        T("Hole Ton %d von %d — %s")
+                        % (i, len(platzliste), platz))))
+                    _protokoll("Ton %d/%d: %s" % (i, len(platzliste), platz))
+                    try:
+                        _patch_holen(stand["geraet"], stand["basis"] + platz,
+                                     os.path.join(wurzel, platz),
+                                     stopp=lambda: stand["abbruch"], nur="ton",
+                                     protokoll=geschrieben, zaehler=zaehler,
+                                     melden=_ton_fortschritt)
+                    except Exception as _fehler:
+                        _protokoll("FEHLER Ton %s: %s: %s"
+                                   % (platz, type(_fehler).__name__, _fehler))
+                        raise
                     stand["bytes"] = vorher + _ordnergroesse(os.path.join(wurzel, platz))
+                    _vergangen = max(0.1, _zeit2.time() - _import_start)
+                    meldungen.put(("import_anteil", (
+                        i / float(len(platzliste)),
+                        T("Hole Ton %d von %d — %.1f MB · %.2f MB/s")
+                        % (i, len(platzliste), stand["bytes"] / 1048576.0,
+                           (stand["bytes"] / 1048576.0) / _vergangen))))
                 meldungen.put(("text", T("Fertig:") + " %d Patches → %s" % (len(platzliste), wurzel)))
                 meldungen.put(("text", T("Übertragen: %d Dateien · unverändert übersprungen: %d")
                                % (zaehler["gelesen"], zaehler["uebersprungen"])))
@@ -17682,6 +18153,16 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         quell = ordner_waehlen(f, T("Ordner des Patches wählen"))
         if not quell:
             return
+            # Ist das überhaupt ein Patch? (5.12.2026) Ohne patch.xml wird der Platz
+            # im Pedal unlesbar — so entstand der tote Platz Patch50 (ein Sicherungs-
+            # ordner wurde als Patch geschrieben; von Julius gefunden).
+            if not os.path.exists(os.path.join(quell, "patch.xml")):
+                if not _frage_ja(
+                        f, T("Kein Patch"),
+                        T("Der Ordner enthält keine patch.xml und ist kein Patch. "
+                          "Das Pedal kann den Platz dann nicht lesen. Trotzdem "
+                          "schreiben?")):
+                    return
         platz = _frage_text(f, T("Aufs Pedal schreiben"),
                             T("Zielplatz auf dem Pedal (z. B. 17 oder Patch17):"),
                             "Patch50")
@@ -18023,6 +18504,14 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             _hinweis(f, T("%s ist nicht belegt — nichts zu löschen.") % platz)
             return
         speicher = T("internen Speicher") if wahl.get() == "intern" else T("der Karte")
+        # Vor dem Löschen sichern? (5.12.2026, Wunsch von Julius)
+        # Der Weg »Platz löschen« löschte bisher OHNE Sicherung — anders als das
+        # Überschreiben. Jetzt wird gefragt; die Sicherung läuft über USB und kann
+        # bei großen Plätzen dauern.
+        sichern_vorher = _frage_ja(
+            f, T("Vorher sichern?"),
+            T("%s vor dem Löschen auf den Rechner sichern? Bei einem großen Platz "
+              "dauert das über USB einige Minuten.") % platz)
         if not _frage_ja(f, T("Platz löschen"),
                          T("%s wird aus %s gelöscht. Das lässt sich nicht "
                            "rückgängig machen. Fortfahren?") % (platz, speicher)):
@@ -18032,6 +18521,17 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         def arbeit():
             stand["abbruch"] = False
             try:
+                if sichern_vorher:
+                    ziel_sicherung = os.path.join(
+                        stand.get("ziel") or os.path.expanduser("~"),
+                        "vor-loeschen", platz,
+                        datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
+                    meldungen.put(("text", T("Sichere vor dem Löschen:") + " "
+                                     + ziel_sicherung))
+                    _patch_holen(stand["geraet"], ziel_pfad, ziel_sicherung,
+                                 melden=lambda text: meldungen.put(("text", text)),
+                                 stopp=lambda: stand["abbruch"])
+                    meldungen.put(("text", T("Gesichert.")))
                 meldungen.put(("text", T("Lösche") + " " + platz + " …"))
                 stand["geraet"].loesche(ziel_pfad, ist_ordner=True, rekursiv=True)
                 meldungen.put(("text", T("Gelöscht:") + " " + platz))
@@ -18074,6 +18574,17 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                           "(erwartet: Patch01 … Patch200)."))
             return
         speicher = T("internen Speicher") if wahl.get() == "intern" else T("der Karte")
+        # Prüfen, ob es echte Patches sind (5.12.2026): Ein Ordner ohne patch.xml
+        # wurde als Platz geschrieben und war im Pedal unlesbar (Patch50 enthielt einen
+        # Sicherungsordner; von Julius gemeldet).
+        ohne_xml = [name for name, _ in patches
+                    if not os.path.exists(os.path.join(quell, name, "patch.xml"))]
+        if ohne_xml and not _frage_ja(
+                f, T("Kein Patch"),
+                T("Diese Ordner enthalten keine patch.xml und sind keine Patches:\n\n"
+                  "  %s\n\nDas Pedal kann solche Plätze nicht lesen. Trotzdem "
+                  "schreiben?") % ", ".join(ohne_xml[:8])):
+            return
         if not _frage_ja(f, T("Ganzen Ordner aufs Pedal"),
                          T("%d Patch-Ordner werden in %s geschrieben. Belegte Plätze "
                            "werden vorher gesichert, unveränderte übersprungen. "
@@ -21091,6 +21602,51 @@ def gui(karte):
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
 
+    def sicherung_zurueckholen():
+        """Eine ganze Kartensicherung zurückholen (5.12.2026).
+
+        Bis dahin gab es das nur in der Befehlszeile (zuruecknehmen --alle). Gezeigt wird
+        die jüngste vollständige Sicherung mit Datum und Anzahl der Patches.
+        """
+        ziel = einstellung_lesen("sicherung_pfad") or SICHERUNG_WURZEL
+        liste = kartensicherungen(ziel)
+        if not liste:
+            messagebox.showinfo(T("Hinweis"),
+                                T("In %s liegt keine vollständige Sicherung.") % ziel)
+            return
+        if not zustand.get("basis"):
+            messagebox.showinfo(T("Hinweis"), T("Erst eine Karte wählen."))
+            return
+        # Auswählen, wenn es mehr als eine Sicherung gibt (5.12.2026).
+        gewaehlt = liste[0]
+        if len(liste) > 1:
+            gewaehlt = sicherung_auswaehlen(fenster, liste) or None
+            if gewaehlt is None:
+                return
+        pfad, zeit, anzahl = gewaehlt
+        stand = time.strftime("%d.%m.%Y %H:%M", time.localtime(zeit))
+        weitere = len(liste) - 1
+        # Welche Titel liegen in der Sicherung? Und welche fehlen auf der Karte?
+        titel = sicherung_titel(pfad)
+        auf_der_karte = set(name for _, name, _ in patches(zustand["basis"]))
+        fehlend = [name for name, _ in titel if name not in auf_der_karte]
+        if not sicherung_zeigen(fenster, stand, titel, fehlend, weitere):
+            return
+
+        def arbeit(melden):
+            melden(0.05, T("Sicherung zurückholen"))
+            befehl_zuruecknehmen_alle(zustand["basis"], pfad, True)
+            melden(1.0, T("fertig"))
+
+        try:
+            with _Zeit("Sicherung vollständig zurückholen"):
+                fuehre_im_hintergrund(fenster, T("Sicherung zurückholen"), arbeit)
+                neu_laden()
+            wahl_zuruecksetzen()
+            status_var.set(T("Sicherung vom %s zurückgeholt") % stand)
+        except SystemExit as fehler:
+            messagebox.showerror(T("Fehler"), str(fehler))
+
     def zuruecknehmen():
         """Sicherung des gewählten Patches zurückholen (z. B. Fade rückgängig)."""
         n = gewaehlt()
@@ -21117,6 +21673,18 @@ def gui(karte):
         stand = name.replace("JamManSicherung_", "").replace("Sicherung_", "")
         stand = stand.replace("_", " ")
         nur_einstellungen = ist_einstellungssicherung(quelle)
+        if not nur_einstellungen and zustand.get("basis"):
+            karte_patch = os.path.join(zustand["basis"], "Patch%02d" % n)
+            if not os.path.isdir(karte_patch):
+                karte_patch = os.path.join(zustand["basis"], "Patch%d" % n)
+            if os.path.isdir(karte_patch) and sicherung_ist_aelter(quelle, karte_patch):
+                if not frage_ja_nein(
+                        fenster, T("Ältere Sicherung"),
+                        T("Achtung: die Aufnahme in dieser Sicherung ist älter als die "
+                          "auf der Karte.\n\n  Sicherung: %s\n\n"
+                          "Sie würde die neuere Aufnahme überschreiben. Trotzdem "
+                          "zurückholen?") % stand):
+                    return
         if nur_einstellungen:
             frage = T("Patch%d: Name, Stoppart, Rhythmus und Wiedergabe "
                       "aus dieser Sicherung zurückholen?\n\n  %s\n\n"
@@ -21552,6 +22120,7 @@ def gui(karte):
                    ("Datei aufspielen", aufspielen),
                    # Sicherheit: Verwalten und einen Schritt zurück
                    ("Sicherungen verwalten …", sicherungen_aufraeumen),
+                   ("Sicherung zurückholen …", sicherung_zurueckholen),
                    ("Zurücknehmen (letzter Schritt)", zuruecknehmen),
                    # Werkzeug: Pegel. Die Suche steht im Feld darüber;
                    # den Dialog gibt es weiter über Cmd/Strg+F (19.11.2026).
@@ -26157,3 +26726,354 @@ if __name__ == "__main__":
     except BaseException as fehler:        # auch Strg+C beim Start
         _absturz_protokoll(fehler)
         raise
+
+# ---------------------------------------------------------------------------------
+# Ergänzungen 5.12.2026: vollständige Sicherung zurückholen, Warnung bei älterer Sicherung
+# (Julius: »damit ich eine vollständige sicherung zurück holen kann«). Hier statt in den
+# Sprachblöcken, damit die vorhandenen Tabellen unangetastet bleiben.
+ERGAENZUNG_512_TITEL = True
+_NEU_512 = {
+    '    Zielprüfung (fehlende Platte):    FEHLER %s': {
+        'en': '    Target check (missing volume):     ERROR %s',
+        'es': '    Comprobación (volumen ausente): ERROR %s',
+        'fr': '    Vérification cible (volume absent) : ERREUR %s',
+        'it': '    Controllo (volume assente): ERRORE %s',
+        'ja': '    保存先チェック（ボリュームなし）: エラー %s',
+        'pt': '    Verificação (volume ausente): ERRO %s',
+        'zh': '    目标检查（卷缺失）：错误 %s',
+    },
+    '    Zielprüfung (vorhandener Ordner): FEHLER %s': {
+        'en': '    Target check (existing folder):    ERROR %s',
+        'es': '    Comprobación (carpeta existente): ERROR %s',
+        'fr': '    Vérification cible (dossier existant) : ERREUR %s',
+        'it': '    Controllo (cartella esistente): ERRORE %s',
+        'ja': '    保存先チェック（フォルダあり）: エラー %s',
+        'pt': '    Verificação (pasta existente): ERRO %s',
+        'zh': '    目标检查（文件夹存在）：错误 %s',
+    },
+    '    Sicherungen:                      FEHLER %s': {
+        'en': '    backups:                           ERROR %s',
+        'es': '    copias: ERROR %s',
+        'fr': '    sauvegardes : ERREUR %s',
+        'it': '    copie: ERRORE %s',
+        'ja': '    バックアップ: エラー %s',
+        'pt': '    cópias: ERRO %s',
+        'zh': '    备份：错误 %s',
+    },
+    '    Arbeitskopie:                     FEHLER %s': {
+        'en': '    working copy:                      ERROR %s',
+        'es': '    copia de trabajo: ERROR %s',
+        'fr': '    copie de travail : ERREUR %s',
+        'it': '    copia di lavoro: ERRORE %s',
+        'ja': '    作業コピー: エラー %s',
+        'pt': '    cópia de trabalho: ERRO %s',
+        'zh': '    工作副本：错误 %s',
+    },
+
+    '  Neue Helfer:': {
+        'en': '  New helpers:',
+        'es': '  Nuevos ayudantes:',
+        'fr': '  Nouveaux assistants :',
+        'it': '  Nuovi aiutanti:',
+        'ja': '  新しい補助機能:',
+        'pt': '  Novos auxiliares:',
+        'zh': '  新的辅助功能：',
+    },
+    '    Zielprüfung (fehlende Platte):    %s': {
+        'en': '    Target check (missing volume):     %s',
+        'es': '    Comprobación (volumen ausente): %s',
+        'fr': '    Vérification cible (volume absent) : %s',
+        'it': '    Controllo (volume assente): %s',
+        'ja': '    保存先チェック（ボリュームなし）: %s',
+        'pt': '    Verificação (volume ausente): %s',
+        'zh': '    目标检查（卷缺失）：%s',
+    },
+    '    Zielprüfung (vorhandener Ordner): %s': {
+        'en': '    Target check (existing folder):    %s',
+        'es': '    Comprobación (carpeta existente): %s',
+        'fr': '    Vérification cible (dossier existant) : %s',
+        'it': '    Controllo (cartella esistente): %s',
+        'ja': '    保存先チェック（フォルダあり）: %s',
+        'pt': '    Verificação (pasta existente): %s',
+        'zh': '    目标检查（文件夹存在）：%s',
+    },
+    '    vollständige Sicherungen:         %d': {
+        'en': '    complete backups:                  %d',
+        'es': '    copias completas: %d',
+        'fr': '    sauvegardes complètes : %d',
+        'it': '    copie complete: %d',
+        'ja': '    完全なバックアップ: %d',
+        'pt': '    cópias completas: %d',
+        'zh': '    完整备份：%d',
+    },
+    '    Titel der jüngsten Sicherung:     %d von %d Patches': {
+        'en': '    titles in the newest backup:       %d of %d patches',
+        'es': '    títulos de la copia más reciente: %d de %d patches',
+        'fr': '    titres de la sauvegarde la plus récente : %d sur %d patches',
+        'it': '    titoli della copia più recente: %d di %d patch',
+        'ja': '    最新バックアップのタイトル: %d / %d パッチ',
+        'pt': '    títulos da cópia mais recente: %d de %d patches',
+        'zh': '    最新备份中的标题：%d / %d 个音色',
+    },
+    '    Arbeitskopie:                     %s': {
+        'en': '    working copy:                      %s',
+        'es': '    copia de trabajo: %s',
+        'fr': '    copie de travail : %s',
+        'it': '    copia di lavoro: %s',
+        'ja': '    作業コピー: %s',
+        'pt': '    cópia de trabalho: %s',
+        'zh': '    工作副本：%s',
+    },
+    'keine': {
+        'en': 'none',
+        'es': 'ninguna',
+        'fr': 'aucune',
+        'it': 'nessuna',
+        'ja': 'なし',
+        'pt': 'nenhuma',
+        'zh': '无',
+    },
+
+    "Vorher sichern?": {
+        "en": "Save first?", "es": "¿Guardar antes?", "fr": "Sauvegarder d'abord ?",
+        "it": "Salvare prima?", "ja": "先に保存しますか？", "pt": "Guardar antes?",
+        "zh": "要先保存吗？"},
+    "%s vor dem Löschen auf den Rechner sichern? Bei einem großen Platz dauert das über USB einige Minuten.": {
+        "en": "Save %s to the computer before deleting? For a large slot this takes a few minutes over USB.",
+        "es": "¿Guardar %s en el ordenador antes de borrar? En un espacio grande tarda unos minutos por USB.",
+        "fr": "Sauvegarder %s sur l'ordinateur avant de supprimer ? Pour un emplacement volumineux, cela prend quelques minutes en USB.",
+        "it": "Salvare %s sul computer prima di eliminare? Per uno spazio grande ci vogliono alcuni minuti via USB.",
+        "ja": "%s を削除する前にコンピューターへ保存しますか？ 大きな場所では USB で数分かかります。",
+        "pt": "Guardar %s no computador antes de apagar? Num lugar grande isso demora alguns minutos por USB.",
+        "zh": "删除前先把 %s 保存到电脑吗？大位置通过 USB 需要几分钟。"},
+    "Sichere vor dem Löschen:": {
+        "en": "Saving before deleting:", "es": "Guardando antes de borrar:",
+        "fr": "Sauvegarde avant suppression :", "it": "Salvataggio prima dell'eliminazione:",
+        "ja": "削除前に保存中:", "pt": "A guardar antes de apagar:",
+        "zh": "删除前保存中："},
+    "Gesichert.": {
+        "en": "Saved.", "es": "Guardado.", "fr": "Sauvegardé.", "it": "Salvato.",
+        "ja": "保存しました。", "pt": "Guardado.", "zh": "已保存。"},
+    "Der Ordner enthält keine patch.xml und ist kein Patch. Das Pedal kann den Platz dann nicht lesen. Trotzdem schreiben?": {
+        "en": "The folder contains no patch.xml and is not a patch. The pedal then cannot read this slot. Write anyway?",
+        "es": "La carpeta no contiene patch.xml y no es un patch. El pedal no podrá leer ese espacio. ¿Escribir igualmente?",
+        "fr": "Le dossier ne contient pas de patch.xml et n'est pas un patch. La pédale ne pourra pas lire cet emplacement. Écrire quand même ?",
+        "it": "La cartella non contiene patch.xml e non è un patch. Il pedale non potrà leggere questo spazio. Scrivere comunque?",
+        "ja": "このフォルダには patch.xml がなく、パッチではありません。ペダルはこの場所を読み取れません。それでも書き込みますか？",
+        "pt": "A pasta não contém patch.xml e não é um patch. O pedal não conseguirá ler esse lugar. Escrever mesmo assim?",
+        "zh": "该文件夹没有 patch.xml，不是音色。踏板将无法读取此位置。仍然写入吗？"},
+    "Kein Patch": {
+        "en": "Not a patch", "es": "No es un patch", "fr": "Pas un patch",
+        "it": "Non è un patch", "ja": "パッチではありません", "pt": "Não é um patch",
+        "zh": "不是音色"},
+    "Diese Ordner enthalten keine patch.xml und sind keine Patches:\n\n  %s\n\nDas Pedal kann solche Plätze nicht lesen. Trotzdem schreiben?": {
+        "en": "These folders contain no patch.xml and are not patches:\n\n  %s\n\nThe pedal cannot read such slots. Write anyway?",
+        "es": "Estas carpetas no contienen patch.xml y no son patches:\n\n  %s\n\nEl pedal no puede leer esos espacios. ¿Escribir igualmente?",
+        "fr": "Ces dossiers ne contiennent pas de patch.xml et ne sont pas des patches :\n\n  %s\n\nLa pédale ne peut pas lire ces emplacements. Écrire quand même ?",
+        "it": "Queste cartelle non contengono patch.xml e non sono patch:\n\n  %s\n\nIl pedale non può leggere questi spazi. Scrivere comunque?",
+        "ja": "これらのフォルダには patch.xml がなく、パッチではありません:\n\n  %s\n\nペダルはこのような場所を読み取れません。それでも書き込みますか？",
+        "pt": "Estas pastas não contêm patch.xml e não são patches:\n\n  %s\n\nO pedal não consegue ler esses lugares. Escrever mesmo assim?",
+        "zh": "这些文件夹没有 patch.xml，不是音色：\n\n  %s\n\n踏板无法读取这样的位置。仍然写入吗？"},
+    "Keine Speicherkarte im Pedal — Karte einsetzen oder »Interner Speicher« wählen.": {
+        "en": "No memory card in the pedal — insert the card or choose »Internal memory«.",
+        "es": "No hay tarjeta en el pedal — insértela o elija »Memoria interna«.",
+        "fr": "Aucune carte dans la pédale — insérez-la ou choisissez « Mémoire interne ».",
+        "it": "Nessuna scheda nel pedale — inseriscila o scegli »Memoria interna«.",
+        "ja": "ペダルにカードがありません — 挿入するか »内蔵メモリ« を選んでください。",
+        "pt": "Não há cartão no pedal — insira-o ou escolha »Memória interna«.",
+        "zh": "踏板中没有存储卡 — 请插入卡或选择 »内部存储器«。"},
+    "noch etwa %d min": {
+        "en": "about %d min left", "es": "unos %d min restantes",
+        "fr": "encore environ %d min", "it": "ancora circa %d min",
+        "ja": "残り約 %d 分", "pt": "faltam cerca de %d min",
+        "zh": "还剩约 %d 分钟"},
+    "Abgebrochen": {
+        "en": "Aborted", "es": "Cancelado", "fr": "Interrompu", "it": "Interrotto",
+        "ja": "中断", "pt": "Interrompido", "zh": "已中断"},
+    "Der Import wurde abgebrochen.": {
+        "en": "The import was aborted.", "es": "La importación se ha cancelado.",
+        "fr": "L'importation a été interrompue.", "it": "L'importazione è stata interrotta.",
+        "ja": "インポートは中断されました。", "pt": "A importação foi interrompida.",
+        "zh": "导入已中断。"},
+    "Die fehlenden Töne lassen sich später nachholen.": {
+        "en": "The missing audio can be fetched later.",
+        "es": "Los audios que faltan se pueden traer después.",
+        "fr": "Les audios manquants peuvent être chargés plus tard.",
+        "it": "Gli audio mancanti si possono scaricare più tardi.",
+        "ja": "不足している音声は後で取得できます。",
+        "pt": "Os áudios em falta podem ser obtidos mais tarde.",
+        "zh": "缺少的音频可以稍后获取。"},
+    "Kopie: %d Patches, %d mit Ton, %.1f MB": {
+        "en": "Copy: %d patches, %d with audio, %.1f MB",
+        "es": "Copia: %d patches, %d con audio, %.1f MB",
+        "fr": "Copie : %d patches, %d avec audio, %.1f Mo",
+        "it": "Copia: %d patch, %d con audio, %.1f MB",
+        "ja": "コピー: %d パッチ、%d に音声、%.1f MB",
+        "pt": "Cópia: %d patches, %d com áudio, %.1f MB",
+        "zh": "副本：%d 个音色，%d 个有音频，%.1f MB"},
+    "Abgebrochen: %d von %d Patches geholt.": {
+        "en": "Aborted: %d of %d patches fetched.",
+        "es": "Cancelado: %d de %d patches traídos.",
+        "fr": "Interrompu : %d patches sur %d chargés.",
+        "it": "Interrotto: %d di %d patch scaricati.",
+        "ja": "中断: %d / %d パッチを取得しました。",
+        "pt": "Interrompido: %d de %d patches obtidos.",
+        "zh": "已中断：已获取 %d / %d 个音色。"},
+    "Es wird nach %s geholt.": {
+        "en": "Fetching to %s instead.", "es": "Se traerá a %s.",
+        "fr": "Chargement vers %s.", "it": "Verrà scaricato in %s.",
+        "ja": "%s に取得します。", "pt": "Será buscado para %s.",
+        "zh": "改为获取到 %s。"},
+    "Der Zielordner »%s« ist nicht beschreibbar.": {
+        "en": "The target folder »%s« is not writable.",
+        "es": "No se puede escribir en la carpeta »%s«.",
+        "fr": "Le dossier cible »%s« n'est pas accessible en écriture.",
+        "it": "La cartella di destinazione »%s« non è scrivibile.",
+        "ja": "保存先 »%s« に書き込めません。",
+        "pt": "Não é possível escrever na pasta »%s«.",
+        "zh": "无法写入目标文件夹 »%s«。"},
+    "Die Platte »%s« ist nicht eingehängt. Bitte anschließen oder ein anderes Ziel wählen.": {
+        "en": "The volume »%s« is not mounted. Please connect it or choose another target.",
+        "es": "El volumen »%s« no está montado. Conéctelo o elija otro destino.",
+        "fr": "Le volume »%s« n'est pas monté. Connectez-le ou choisissez une autre cible.",
+        "it": "Il volume »%s« non è montato. Collegalo o scegli un'altra destinazione.",
+        "ja": "ボリューム »%s« がマウントされていません。接続するか別の保存先を選んでください。",
+        "pt": "O volume »%s« não está montado. Ligue-o ou escolha outro destino.",
+        "zh": "卷 »%s« 未挂载。请连接它或选择其他目标。"},
+    "In »%s« darf nicht geschrieben werden.": {
+        "en": "»%s« is not writable.", "es": "No se puede escribir en »%s«.",
+        "fr": "Impossible d'écrire dans »%s«.", "it": "Non si può scrivere in »%s«.",
+        "ja": "»%s« に書き込めません。", "pt": "Não é possível escrever em »%s«.",
+        "zh": "无法写入 »%s«。"},
+    "Der Zielordner »%s« gibt es nicht.": {
+        "en": "The target folder »%s« does not exist.",
+        "es": "La carpeta »%s« no existe.", "fr": "Le dossier »%s« n'existe pas.",
+        "it": "La cartella »%s« non esiste.", "ja": "»%s« は存在しません。",
+        "pt": "A pasta »%s« não existe.", "zh": "目标文件夹 »%s« 不存在。"},
+    "Stop": {
+        "en": "Stop", "es": "Detener", "fr": "Arrêter", "it": "Ferma",
+        "ja": "停止", "pt": "Parar", "zh": "停止"},
+    "Hole Ton %d von %d — %s · %.1f von %.1f MB": {
+        "en": "Fetching audio %d of %d — %s · %.1f of %.1f MB",
+        "es": "Trayendo audio %d de %d — %s · %.1f de %.1f MB",
+        "fr": "Chargement audio %d sur %d — %s · %.1f sur %.1f Mo",
+        "it": "Scaricando audio %d di %d — %s · %.1f di %.1f MB",
+        "ja": "音声 %d / %d を取得 — %s · %.1f / %.1f MB",
+        "pt": "Buscando áudio %d de %d — %s · %.1f de %.1f MB",
+        "zh": "正在获取音频 %d / %d — %s · %.1f / %.1f MB"},
+    "Töne holen": {
+        "en": "Fetching audio", "es": "Trayendo audio", "fr": "Chargement de l'audio",
+        "it": "Scaricamento audio", "ja": "音声を取得中", "pt": "Buscando áudio",
+        "zh": "正在获取音频"},
+    "Beginne …": {
+        "en": "Starting …", "es": "Empezando …", "fr": "Démarrage …", "it": "Avvio …",
+        "ja": "開始 …", "pt": "A começar …", "zh": "开始 …"},
+    "Hole Ton %d von %d — %s": {
+        "en": "Fetching audio %d of %d — %s", "es": "Trayendo audio %d de %d — %s",
+        "fr": "Chargement audio %d sur %d — %s", "it": "Scaricando audio %d di %d — %s",
+        "ja": "音声 %d / %d を取得 — %s", "pt": "Buscando áudio %d de %d — %s",
+        "zh": "正在获取音频 %d / %d — %s"},
+    "Hole Ton %d von %d — %.1f MB · %.2f MB/s": {
+        "en": "Fetching audio %d of %d — %.1f MB · %.2f MB/s",
+        "es": "Trayendo audio %d de %d — %.1f MB · %.2f MB/s",
+        "fr": "Chargement audio %d sur %d — %.1f Mo · %.2f Mo/s",
+        "it": "Scaricando audio %d di %d — %.1f MB · %.2f MB/s",
+        "ja": "音声 %d / %d を取得 — %.1f MB · %.2f MB/s",
+        "pt": "Buscando áudio %d de %d — %.1f MB · %.2f MB/s",
+        "zh": "正在获取音频 %d / %d — %.1f MB · %.2f MB/s"},
+    "Import läuft": {
+        "en": "Import running", "es": "Importación en curso", "fr": "Importation en cours",
+        "it": "Importazione in corso", "ja": "インポート実行中", "pt": "Importação em curso",
+        "zh": "导入进行中"},
+    "Der Import läuft noch. Wird das Fenster geschlossen, bricht er ab. Wirklich abbrechen?": {
+        "en": "The import is still running. Closing the window aborts it. Really abort?",
+        "es": "La importación sigue en curso. Si cierra la ventana, se cancela. ¿Cancelar?",
+        "fr": "L'importation est encore en cours. Fermer la fenêtre l'interrompt. Interrompre ?",
+        "it": "L'importazione è ancora in corso. Chiudendo la finestra si interrompe. Interrompere?",
+        "ja": "インポートはまだ実行中です。ウィンドウを閉じると中断します。中断しますか？",
+        "pt": "A importação ainda está em curso. Fechar a janela interrompe-a. Interromper?",
+        "zh": "导入仍在进行。关闭窗口会中断导入。确定要中断吗？"},
+    "Sicherung auswählen": {
+        "en": "Choose backup", "es": "Elegir copia", "fr": "Choisir la sauvegarde",
+        "it": "Scegli copia", "ja": "バックアップを選択", "pt": "Escolher cópia",
+        "zh": "选择备份"},
+    "Welche Sicherung soll zurückgeholt werden?": {
+        "en": "Which backup should be restored?", "es": "¿Qué copia se debe restaurar?",
+        "fr": "Quelle sauvegarde faut-il restaurer ?", "it": "Quale copia ripristinare?",
+        "ja": "どのバックアップを復元しますか？", "pt": "Qual cópia deve ser restaurada?",
+        "zh": "要恢复哪个备份？"},
+    "Weiter": {
+        "en": "Continue", "es": "Continuar", "fr": "Continuer", "it": "Continua",
+        "ja": "次へ", "pt": "Continuar", "zh": "继续"},
+    "Sicherung vom %s": {
+        "en": "Backup from %s", "es": "Copia del %s", "fr": "Sauvegarde du %s",
+        "it": "Copia del %s", "ja": "%s のバックアップ", "pt": "Cópia de %s",
+        "zh": "%s 的备份"},
+    "%d Patches in dieser Sicherung · %d weitere Sicherungen": {
+        "en": "%d patches in this backup · %d more backups",
+        "es": "%d patches en esta copia · %d copias más",
+        "fr": "%d patches dans cette sauvegarde · %d autres sauvegardes",
+        "it": "%d patch in questa copia · %d altre copie",
+        "ja": "このバックアップに %d パッチ · 他に %d 件のバックアップ",
+        "pt": "%d patches nesta cópia · %d cópias mais",
+        "zh": "此备份中有 %d 个音色 · 另有 %d 个备份"},
+    "mit + markiert: liegt nicht auf der Karte und wird neu angelegt": {
+        "en": "marked with +: not on the card, will be created",
+        "es": "marcado con +: no está en la tarjeta y se creará",
+        "fr": "marqué + : absent de la carte, sera créé",
+        "it": "contrassegnato con +: non è sulla scheda e verrà creato",
+        "ja": "+ 付き: カード上になく、新規作成されます",
+        "pt": "marcado com +: não está no cartão e será criado",
+        "zh": "带 + 号：存储卡上没有，将新建"},
+    "Zurückholen": {
+        "en": "Restore", "es": "Restaurar", "fr": "Restaurer", "it": "Ripristina",
+        "ja": "復元", "pt": "Restaurar", "zh": "恢复"},
+    "Abbrechen": {
+        "en": "Cancel", "es": "Cancelar", "fr": "Annuler", "it": "Annulla",
+        "ja": "キャンセル", "pt": "Cancelar", "zh": "取消"},
+    "Sicherung zurückholen …": {
+        "en": "Restore backup …", "es": "Restaurar copia …", "fr": "Restaurer la sauvegarde …",
+        "it": "Ripristina copia …", "ja": "バックアップを復元 …", "pt": "Restaurar cópia …",
+        "zh": "恢复备份 …"},
+    "In %s liegt keine vollständige Sicherung.": {
+        "en": "There is no complete backup in %s.",
+        "es": "No hay ninguna copia completa en %s.",
+        "fr": "Il n'y a aucune sauvegarde complète dans %s.",
+        "it": "Non c'è nessuna copia completa in %s.",
+        "ja": "%s に完全なバックアップはありません。",
+        "pt": "Não há nenhuma cópia completa em %s.",
+        "zh": "%s 中没有完整备份。"},
+    "Vollständige Sicherung zurückholen?": {
+        "en": "Restore the complete backup?", "es": "¿Restaurar la copia completa?",
+        "fr": "Restaurer la sauvegarde complète ?", "it": "Ripristinare la copia completa?",
+        "ja": "完全なバックアップを復元しますか？", "pt": "Restaurar a cópia completa?",
+        "zh": "要恢复完整备份吗？"},
+    "Die Karte wird auf diesen Stand gesetzt. Der jetzige Stand wird vorher gesichert.": {
+        "en": "The card will be set to this state. The current state is saved first.",
+        "es": "La tarjeta se pondrá en este estado. El estado actual se guarda antes.",
+        "fr": "La carte sera remise dans cet état. L'état actuel est sauvegardé au préalable.",
+        "it": "La scheda verrà riportata a questo stato. Lo stato attuale viene salvato prima.",
+        "ja": "カードはこの状態に戻ります。現在の状態は事前に保存されます。",
+        "pt": "O cartão será colocado neste estado. O estado atual é guardado antes.",
+        "zh": "存储卡将恢复到此状态。当前状态会先保存。"},
+    "Sicherung vom %s zurückgeholt": {
+        "en": "Backup from %s restored", "es": "Copia del %s restaurada",
+        "fr": "Sauvegarde du %s restaurée", "it": "Copia del %s ripristinata",
+        "ja": "%s のバックアップを復元しました", "pt": "Cópia de %s restaurada",
+        "zh": "已恢复 %s 的备份"},
+    "Ältere Sicherung": {
+        "en": "Older backup", "es": "Copia más antigua", "fr": "Sauvegarde plus ancienne",
+        "it": "Copia più vecchia", "ja": "古いバックアップ", "pt": "Cópia mais antiga",
+        "zh": "较旧的备份"},
+    "Achtung: die Aufnahme in dieser Sicherung ist älter als die auf der Karte.\n\n  Sicherung: %s\n\nSie würde die neuere Aufnahme überschreiben. Trotzdem zurückholen?": {
+        "en": "Warning: the recording in this backup is older than the one on the card.\n\n  Backup: %s\n\nIt would overwrite the newer recording. Restore anyway?",
+        "es": "Atención: la grabación de esta copia es más antigua que la de la tarjeta.\n\n  Copia: %s\n\nSobrescribiría la grabación más reciente. ¿Restaurar igualmente?",
+        "fr": "Attention : l'enregistrement de cette sauvegarde est plus ancien que celui de la carte.\n\n  Sauvegarde : %s\n\nIl remplacerait l'enregistrement plus récent. Restaurer quand même ?",
+        "it": "Attenzione: la registrazione in questa copia è più vecchia di quella sulla scheda.\n\n  Copia: %s\n\nSovrascriverebbe la registrazione più recente. Ripristinare comunque?",
+        "ja": "注意: このバックアップの録音はカード上の録音より古いです。\n\n  バックアップ: %s\n\n新しい録音を上書きします。それでも復元しますか？",
+        "pt": "Atenção: a gravação nesta cópia é mais antiga do que a do cartão.\n\n  Cópia: %s\n\nSubstituiria a gravação mais recente. Restaurar mesmo assim?",
+        "zh": "注意：此备份中的录音比存储卡上的录音更旧。\n\n  备份: %s\n\n它将覆盖较新的录音。仍要恢复吗？"},
+}
+for _de, _je in _NEU_512.items():
+    for _sprache, _text in _je.items():
+        TEXTE.setdefault(_sprache, {})[_de] = _text

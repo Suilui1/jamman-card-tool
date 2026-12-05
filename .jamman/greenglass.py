@@ -39,6 +39,7 @@ den Rechner — ein abgebrochener Schreibvorgang kann einen Patch beschädigen.
 import glob
 import os
 import struct
+import time as _time
 import sys
 import time
 
@@ -74,7 +75,15 @@ PROP_NAMEN = {
 }
 
 LESEN = 1
-CHUNK = 8162
+# Blockgröße je USB-Anfrage: 8162 Bytes — das ist die Grenze des Pedals.
+# 5.12.2026 am Pedal geprüft (Julius): 65536 und 131072 Bytes brechen BEIDE ab, also
+# liefert das Pedal nicht mehr als 8162 je Anfrage. Die Vorgabe bleibt deshalb fest.
+# Die Umgebungsvariable JAMMAN_CHUNK wird nur noch nach unten genutzt (kleiner testen);
+# größere Werte werden abgefangen, damit kein Lauf grundlos scheitert.
+try:
+    CHUNK = max(1024, min(8162, int(os.environ.get("JAMMAN_CHUNK", "") or 8162)))
+except (TypeError, ValueError):
+    CHUNK = 8162
 
 
 def finde_anschluesse():
@@ -429,7 +438,7 @@ class JamManUSB:
             ergebnis[feld] = "%04d-%02d-%02d %02d:%02d" % (jahr, monat, tag, stunde, minute)
         return ergebnis
 
-    def lies_datei(self, pfad, stopp=None, hoechstens=None):
+    def lies_datei(self, pfad, stopp=None, hoechstens=None, melden=None):
         """Eine Datei aus dem Pedal holen (nur lesen).
 
         stopp: Funktion ohne Argumente; gibt sie True zurück, bricht der
@@ -446,6 +455,7 @@ class JamManUSB:
         if hoechstens is not None and hoechstens > 0:
             groesse = min(groesse, int(hoechstens))
         daten = b""
+        melden_zuletzt = [0.0]
         try:
             while len(daten) < groesse:
                 if stopp is not None and stopp():
@@ -459,6 +469,14 @@ class JamManUSB:
                 if not stueck:
                     break
                 daten += stueck
+                if melden is not None:
+                    jetzt = _time.monotonic()
+                    if jetzt - melden_zuletzt[0] >= 0.5:
+                        melden_zuletzt[0] = jetzt
+                        try:
+                            melden(len(daten), groesse)
+                        except Exception:
+                            melden = None
         finally:
             # Beim Abbruch darf das Schließen nicht auf eine Antwort warten:
             # sonst hängt „Abbrechen“ bis zu 30 Sekunden (16.11.2026).

@@ -29,3 +29,13 @@ Ein über den Kartenleser geschriebener Patch verschwindet beim Einlegen in den 
 weiterhin. Ob das neue Format das behebt, zeigt der nächste Test am Gerät des Melders. Bis
 dahin gilt: **Lesen** von Karte und internem Speicher funktioniert beim Stereo, **Schreiben
 über USB** bleibt gesperrt.
+
+## Gemessen
+
+- Selbsttest auf dem MacBook (Intel): keine Befunde; Stereo-Grenze 99 und 200 geprüft.
+- Veröffentlichung: 6 Dateien (rund 15 MB), jede von außen heruntergeladen und geprüft; Selbsttest ohne Befund.
+
+## Nicht geprüft
+
+- Der Pedalbetrieb über USB auf Windows 11 ist offen; ebenso die Abnahme der neuen
+  Stereo-XML durch das Pedal selbst (nur am Stereo des Melders möglich).
