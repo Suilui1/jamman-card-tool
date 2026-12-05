@@ -947,11 +947,28 @@ def einhaengepunkt(pfad):
         aktuell = eltern
 
 
-def auswerfen_datentraeger(karte):
-    """Karte auswerfen. Gibt (erfolg, meldung) zurück."""
+def auswerfen_datentraeger(karte, bestaetigen=None):
+    """Karte auswerfen. Gibt (erfolg, meldung) zurück.
+
+    bestaetigen (5.12.2026): Funktion (wurzel, ist_karte) -> bool. Sie wird VOR dem
+    Aushängen gefragt. Anlaß: »Karte auswerfen« hängt den GANZEN Datenträger aus
+    (diskutil eject). Wurde ein Ordner auf einer anderen Platte als »Karte« geöffnet,
+    verschwand diese Platte aus dem Finder — bei Julius die Backup-Platte KrausemusiK.
+    """
     wurzel = volumen_pfad(karte)
     if not os.path.isdir(wurzel):
         return False, "ist nicht eingelegt"
+    ist_karte = os.path.isdir(os.path.join(wurzel, UNTERORDNER))
+    if bestaetigen is not None:
+        # NUR die JamMan-Karte wird ausgeworfen (5.12.2026, Julius: »sauber auswerfen
+        # soll das tool nur die sd karte«). Vorher hing es den ganzen Datenträger aus —
+        # einmal die Backup-Platte, weil ein Ordner darauf als »Karte« geöffnet war.
+        if not ist_karte:
+            return False, T("»%s« ist keine JamMan-Karte (kein Ordner JamManSoloXT). "
+                            "Es wird nichts ausgeworfen.") % wurzel
+        if not bestaetigen(wurzel, ist_karte):
+            return False, T("Abgebrochen — nichts ausgeworfen.")
+
     if MAC:
         r = subprocess.run(["diskutil", "eject", wurzel], capture_output=True, text=True)
         return (r.returncode == 0,
@@ -3180,7 +3197,7 @@ def befehl_aendern(basis, nummer, schreiben, stopp=None, rhythmus=None,
     print(T("  Geändert. Sicherung: %s") % ziel)
 
 
-def befehl_auswerfen(karte):
+def befehl_auswerfen(karte, bestaetigen=None):
     """Karte auswerfen. Vorher werden die Apple-Dateien entfernt."""
     ziel = volumen_pfad(karte)
     if not os.path.isdir(ziel):
@@ -3189,7 +3206,7 @@ def befehl_auswerfen(karte):
         saeubere_karte(os.path.join(ziel, UNTERORDNER))
     except Exception:
         pass
-    erfolg, meldung = auswerfen_datentraeger(karte)
+    erfolg, meldung = auswerfen_datentraeger(karte, bestaetigen=bestaetigen)
     if erfolg:
         print(T("  %s Sie kann jetzt abgezogen werden.") % meldung)
     else:
@@ -10311,7 +10328,7 @@ def sicherung_auswaehlen(haupfenster, eintraege, gewaehlt=0):
     liste.configure(yscrollcommand=balken.set)
     liste.pack(side="left", fill="both", expand=True)
     balken.pack(side="right", fill="y")
-    for pfad, zeit, anzahl in eintraege:
+    for _pfad, zeit, anzahl in eintraege:
         stand = time.strftime("%d.%m.%Y %H:%M", time.localtime(zeit))
         liste.insert("end", "%s   ·   %d Patches" % (stand, anzahl))
     if 0 <= gewaehlt < len(eintraege):
@@ -17571,14 +17588,6 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
     except Exception:
         pass
     _USB_FENSTER["fenster"] = f
-    try:
-        _kopie = kopie_finden(stand.get("ziel") or einstellung_lesen("usb_ziel") or "")
-        if _kopie:
-            _text = kopie_stand(_kopie)
-            if _text:
-                melde(_text)
-    except Exception:
-        pass
 
     kopf = tk.Label(f, text=T("Verbinde mit dem Pedal …"), bg=FARBE_HINTERGRUND,
                     fg=FARBE_SCHRIFT, font=schrift(11, fest=True),
@@ -17667,6 +17676,15 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
 
     def melde(text):
         kopf.config(text=text)
+
+    try:
+        _kopie = kopie_finden(stand.get("ziel") or einstellung_lesen("usb_ziel") or "")
+        if _kopie:
+            _text = kopie_stand(_kopie)
+            if _text:
+                melde(_text)
+    except Exception:
+        pass
 
     def _protokoll(zeile):
         """Kurzes Protokoll für die Fehlersuche am USB-Fenster (3.12.2026).
@@ -18067,7 +18085,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         if _fertig >= 1:
                             _noch = _vergangen / _fertig * (len(platzliste) - _fertig)
                             if _noch > 30:
-                                _rest = " · " + T("noch etwa %d min") % int(round(_noch / 60.0))
+                                _rest = " · " + T("noch etwa %d min") % round(_noch / 60.0)
                         meldungen.put(("import_anteil", (
                             _fertig / float(len(platzliste)),
                             T("Hole Ton %d von %d — %s · %.1f von %.1f MB")
@@ -21623,14 +21641,15 @@ def gui(karte):
             gewaehlt = sicherung_auswaehlen(fenster, liste) or None
             if gewaehlt is None:
                 return
-        pfad, zeit, anzahl = gewaehlt
-        stand = time.strftime("%d.%m.%Y %H:%M", time.localtime(zeit))
+        pfad, zeit, _anzahl = gewaehlt
+        # Nicht »stand« nennen: das ist in anderen Funktionen der Fensterzustand.
+        stand_text = time.strftime("%d.%m.%Y %H:%M", time.localtime(zeit))
         weitere = len(liste) - 1
         # Welche Titel liegen in der Sicherung? Und welche fehlen auf der Karte?
         titel = sicherung_titel(pfad)
-        auf_der_karte = set(name for _, name, _ in patches(zustand["basis"]))
+        auf_der_karte = {name for _, name, _ in patches(zustand["basis"])}
         fehlend = [name for name, _ in titel if name not in auf_der_karte]
-        if not sicherung_zeigen(fenster, stand, titel, fehlend, weitere):
+        if not sicherung_zeigen(fenster, stand_text, titel, fehlend, weitere):
             return
 
         def arbeit(melden):
@@ -21643,7 +21662,7 @@ def gui(karte):
                 fuehre_im_hintergrund(fenster, T("Sicherung zurückholen"), arbeit)
                 neu_laden()
             wahl_zuruecksetzen()
-            status_var.set(T("Sicherung vom %s zurückgeholt") % stand)
+            status_var.set(T("Sicherung vom %s zurückgeholt") % stand_text)
         except SystemExit as fehler:
             messagebox.showerror(T("Fehler"), str(fehler))
 
@@ -22021,7 +22040,13 @@ def gui(karte):
             return
         quelle = zustand["basis"] or pfad_var.get()
         try:
-            befehl_auswerfen(quelle if os.path.isdir(quelle) else standard_karte())
+            def _bestaetigen(volumen, ist_karte):
+                return frage_ja_nein(
+                    fenster, T("Karte auswerfen"),
+                    T("Karte »%s« auswerfen? Danach kann sie abgezogen werden.")
+                    % volumen)
+            befehl_auswerfen(quelle if os.path.isdir(quelle) else standard_karte(),
+                             bestaetigen=_bestaetigen)
             zustand["basis"] = None
             pfad_var.set(T("keine Karte gefunden"))
             liste_setzen([{"text": "  Karte ausgeworfen. Neue Karte einlegen und Karte wählen."}])
@@ -26733,6 +26758,43 @@ if __name__ == "__main__":
 # Sprachblöcken, damit die vorhandenen Tabellen unangetastet bleiben.
 ERGAENZUNG_512_TITEL = True
 _NEU_512 = {
+    "»%s« ist keine JamMan-Karte (kein Ordner JamManSoloXT). Es wird nichts ausgeworfen.": {
+        "en": "»%s« is not a JamMan card (no JamManSoloXT folder). Nothing will be ejected.",
+        "es": "»%s« no es una tarjeta JamMan (sin carpeta JamManSoloXT). No se expulsará nada.",
+        "fr": "»%s« n'est pas une carte JamMan (pas de dossier JamManSoloXT). Rien ne sera éjecté.",
+        "it": "»%s« non è una scheda JamMan (manca la cartella JamManSoloXT). Non verrà espulso nulla.",
+        "ja": "»%s« は JamMan カードではありません（JamManSoloXT フォルダーなし）。何も取り出しません。",
+        "pt": "»%s« não é um cartão JamMan (sem pasta JamManSoloXT). Nada será ejetado.",
+        "zh": "»%s« 不是 JamMan 存储卡（没有 JamManSoloXT 文件夹）。不会弹出任何东西。"},
+    "Karte »%s« auswerfen? Danach kann sie abgezogen werden.": {
+        "en": "Eject card »%s«? It can be removed afterwards.",
+        "es": "¿Expulsar la tarjeta »%s«? Después se puede retirar.",
+        "fr": "Éjecter la carte »%s« ? Elle pourra ensuite être retirée.",
+        "it": "Espellere la scheda »%s«? Poi può essere rimossa.",
+        "ja": "カード »%s« を取り出しますか？ その後で抜けます。",
+        "pt": "Ejetar o cartão »%s«? Depois pode ser retirado.",
+        "zh": "弹出存储卡 »%s«？之后可以取出。"},
+    "Abgebrochen — nichts ausgeworfen.": {
+        "en": "Cancelled — nothing ejected.", "es": "Cancelado — no se ha expulsado nada.",
+        "fr": "Annulé — rien n'a été éjecté.", "it": "Annullato — nulla espulso.",
+        "ja": "中止しました — 取り出していません。", "pt": "Cancelado — nada foi ejetado.",
+        "zh": "已取消 — 未弹出。"},
+    "»%s« wird ausgehängt (der ganze Datenträger). Fortfahren?": {
+        "en": "»%s« will be unmounted (the whole volume). Continue?",
+        "es": "Se desmontará »%s« (todo el volumen). ¿Continuar?",
+        "fr": "»%s« va être démonté (tout le volume). Continuer ?",
+        "it": "»%s« verrà smontato (l'intero volume). Continuare?",
+        "ja": "»%s« をアンマウントします（ボリューム全体）。続けますか？",
+        "pt": "»%s« será desmontado (o volume inteiro). Continuar?",
+        "zh": "将卸载 »%s«（整个卷）。继续吗？"},
+    "Achtung: »%s« ist KEINE JamMan-Karte (kein Ordner JamManSoloXT). Der ganze Datenträger wird ausgehängt.": {
+        "en": "Warning: »%s« is NOT a JamMan card (no JamManSoloXT folder). The whole volume will be unmounted.",
+        "es": "Atención: »%s« NO es una tarjeta JamMan (no hay carpeta JamManSoloXT). Se desmontará todo el volumen.",
+        "fr": "Attention : »%s« n'est PAS une carte JamMan (pas de dossier JamManSoloXT). Tout le volume sera démonté.",
+        "it": "Attenzione: »%s« NON è una scheda JamMan (manca la cartella JamManSoloXT). L'intero volume verrà smontato.",
+        "ja": "注意: »%s« は JamMan カードではありません（JamManSoloXT フォルダーがありません）。ボリューム全体をアンマウントします。",
+        "pt": "Atenção: »%s« NÃO é um cartão JamMan (não há pasta JamManSoloXT). O volume inteiro será desmontado.",
+        "zh": "注意：»%s« 不是 JamMan 存储卡（没有 JamManSoloXT 文件夹）。将卸载整个卷。"},
     '    Zielprüfung (fehlende Platte):    FEHLER %s': {
         'en': '    Target check (missing volume):     ERROR %s',
         'es': '    Comprobación (volumen ausente): ERROR %s',

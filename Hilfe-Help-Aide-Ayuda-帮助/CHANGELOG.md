@@ -1,3 +1,23 @@
+## 3.145.62 — 2026-12-05
+
+- **Ganze Sicherungen zurückholen.** Neuer Knopf im Fenster »Pedal über USB«: er zeigt alle
+  vollständigen Sicherungen mit Datum und Anzahl der Patches, dann die **Titelliste** der
+  gewählten Sicherung (scrollbar) mit einem `+` vor Plätzen, die auf der Karte fehlen und neu
+  angelegt werden. Vorher wird der jetzige Stand automatisch gesichert.
+- **Warnung bei älterer Sicherung.** Beim Zurücknehmen eines einzelnen Patches kann eine
+  ältere Aufnahme die neuere überschreiben; das Werkzeug fragt jetzt ausdrücklich nach.
+- **Ton-Import sichtbar.** Eigenes Fortschrittsfenster mit Fortschritt **innerhalb** jeder
+  Aufnahme, übertragener Menge und Zeitschätzung (»noch etwa 12 min«). Ein **Stop**-Knopf
+  bricht sauber ab und meldet, wieviele Patches geholt wurden; das Schließen des Fensters
+  fragt nach.
+- **Arbeitskopie benannt.** Die Statuszeile zeigt »Kopie: 33 Patches, 33 mit Ton, 1,3 GB«.
+- **Zielprüfung.** Ist der Abholort nicht erreichbar (nicht angeschlossene Platte), sagt das
+  Werkzeug das und weicht auf einen vorhandenen Ordner aus.
+- **Keine toten Plätze.** Beim Schreiben aufs Pedal wird geprüft, ob der Ordner ein Patch ist
+  (`patch.xml`); fehlt sie, kommt eine Rückfrage. Beim Löschen kann vorher gesichert werden.
+- **Selbsttest erweitert** um Zielprüfung, Liste der vollständigen Sicherungen und Stand der
+  Arbeitskopie.
+
 ## 3.145.61 — 2026-12-04
 
 - **JamMan Stereo: 99 Plätze je Speicher.** Der Stereo nimmt 99 Patches intern und 99 auf
