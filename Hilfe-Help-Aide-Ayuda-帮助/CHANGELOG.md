@@ -1,3 +1,11 @@
+## 3.145.64 — 2026-12-05
+
+- **Alle neuen Texte erscheinen jetzt in jeder Sprache.** Die Texte der neuen
+  Funktionen (Sicherung zurückholen, Fortschritt, Stop, Warnungen) standen in einem
+  Zusatzblock **hinter** der Startweiche des Programms. Beim Start wurde er nie
+  ausgeführt — die Knöpfe blieben in allen Fremdsprachen deutsch. Der Block steht
+  jetzt davor; die Textprüfung meldet künftig jede Anweisung hinter der Startweiche.
+
 ## 3.145.63 — 2026-12-05
 
 - **Auswerfen nur noch für die JamMan-Karte.** »Karte auswerfen« hängt den ganzen

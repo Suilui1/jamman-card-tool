@@ -85,7 +85,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.63 (05.12.2026)"
+FASSUNG = "3.145.64 (05.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -26715,44 +26715,6 @@ for _sprache, (_gross, _dtd) in _XML_TEXTE.items():
     TEXTE[_sprache]["Datei enthält eine DTD — nicht ausgewertet"] = _dtd
 
 
-if __name__ == "__main__":
-    # Liegt das Paket noch flach (Fassung 3.120 oder älter), wird es beim
-    # ersten Start umgebaut und danach neu gestartet (19.11.2026).
-    try:
-        _rechte_pruefen()
-    except Exception:
-        pass
-    try:
-        if _aufteilung_migrieren():
-            import subprocess as _sp
-            neuer = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                 ".jamman", "jamman.py")
-            print(T("  Ordner aufgeräumt — das Werkzeug startet neu …"))
-            _sp.Popen([sys.executable, neuer, *sys.argv[1:]], cwd=os.path.dirname(
-                os.path.dirname(os.path.abspath(__file__))))
-            sys.exit(0)
-    except Exception:
-        pass
-    try:
-        sys.exit(main() or 0)
-    except SystemExit:
-        raise
-    except PermissionError as fehler:
-        # LESBAR STATT SPUR (1.12.2026, von der Ablaufprüfung gefunden): Bei einer
-        # schreibgeschützten Datei auf der Karte erschien ein Python-Stack mit
-        # »PermissionError: [Errno 13]«. Julius' Regel: eine Meldung, die man versteht.
-        print(T("Fehler: die Karte läßt sich nicht beschreiben (%s).") % (fehler.filename or
-                                                                         fehler.strerror))
-        print(T("  Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch"))
-        print(T("  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte"))
-        print(T("  auswerfen und neu einstecken — dann noch einmal versuchen."))
-        _absturz_protokoll(fehler)
-        sys.exit(1)
-    except BaseException as fehler:        # auch Strg+C beim Start
-        _absturz_protokoll(fehler)
-        raise
-
-# ---------------------------------------------------------------------------------
 # Ergänzungen 5.12.2026: vollständige Sicherung zurückholen, Warnung bei älterer Sicherung
 # (Julius: »damit ich eine vollständige sicherung zurück holen kann«). Hier statt in den
 # Sprachblöcken, damit die vorhandenen Tabellen unangetastet bleiben.
@@ -27139,3 +27101,42 @@ _NEU_512 = {
 for _de, _je in _NEU_512.items():
     for _sprache, _text in _je.items():
         TEXTE.setdefault(_sprache, {})[_de] = _text
+
+if __name__ == "__main__":
+    # Liegt das Paket noch flach (Fassung 3.120 oder älter), wird es beim
+    # ersten Start umgebaut und danach neu gestartet (19.11.2026).
+    try:
+        _rechte_pruefen()
+    except Exception:
+        pass
+    try:
+        if _aufteilung_migrieren():
+            import subprocess as _sp
+            neuer = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 ".jamman", "jamman.py")
+            print(T("  Ordner aufgeräumt — das Werkzeug startet neu …"))
+            _sp.Popen([sys.executable, neuer, *sys.argv[1:]], cwd=os.path.dirname(
+                os.path.dirname(os.path.abspath(__file__))))
+            sys.exit(0)
+    except Exception:
+        pass
+    try:
+        sys.exit(main() or 0)
+    except SystemExit:
+        raise
+    except PermissionError as fehler:
+        # LESBAR STATT SPUR (1.12.2026, von der Ablaufprüfung gefunden): Bei einer
+        # schreibgeschützten Datei auf der Karte erschien ein Python-Stack mit
+        # »PermissionError: [Errno 13]«. Julius' Regel: eine Meldung, die man versteht.
+        print(T("Fehler: die Karte läßt sich nicht beschreiben (%s).") % (fehler.filename or
+                                                                         fehler.strerror))
+        print(T("  Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch"))
+        print(T("  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte"))
+        print(T("  auswerfen und neu einstecken — dann noch einmal versuchen."))
+        _absturz_protokoll(fehler)
+        sys.exit(1)
+    except BaseException as fehler:        # auch Strg+C beim Start
+        _absturz_protokoll(fehler)
+        raise
+
+# ---------------------------------------------------------------------------------
