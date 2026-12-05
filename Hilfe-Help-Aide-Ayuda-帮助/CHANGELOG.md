@@ -1,3 +1,11 @@
+## 3.145.63 — 2026-12-05
+
+- **Auswerfen nur noch für die JamMan-Karte.** »Karte auswerfen« hängt den ganzen
+  Datenträger aus (`diskutil eject`). Wurde ein Ordner auf einer anderen Platte als
+  »Karte« geöffnet, verschwand diese Platte aus dem Finder. Jetzt wird **nur** ein
+  Datenträger mit dem Ordner `JamManSoloXT` ausgeworfen — und zwar in **beiden** Wegen,
+  im Fenster und in der Befehlszeile; vorher fragt das Fenster nach.
+
 ## 3.145.62 — 2026-12-05
 
 - **Ganze Sicherungen zurückholen.** Neuer Knopf im Fenster »Pedal über USB«: er zeigt alle

@@ -85,7 +85,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.62 (05.12.2026)"
+FASSUNG = "3.145.63 (05.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -959,15 +959,15 @@ def auswerfen_datentraeger(karte, bestaetigen=None):
     if not os.path.isdir(wurzel):
         return False, "ist nicht eingelegt"
     ist_karte = os.path.isdir(os.path.join(wurzel, UNTERORDNER))
-    if bestaetigen is not None:
-        # NUR die JamMan-Karte wird ausgeworfen (5.12.2026, Julius: »sauber auswerfen
-        # soll das tool nur die sd karte«). Vorher hing es den ganzen Datenträger aus —
-        # einmal die Backup-Platte, weil ein Ordner darauf als »Karte« geöffnet war.
-        if not ist_karte:
-            return False, T("»%s« ist keine JamMan-Karte (kein Ordner JamManSoloXT). "
-                            "Es wird nichts ausgeworfen.") % wurzel
-        if not bestaetigen(wurzel, ist_karte):
-            return False, T("Abgebrochen — nichts ausgeworfen.")
+    # NUR die JamMan-Karte wird ausgeworfen — IMMER, auch in der Befehlszeile
+    # (5.12.2026, Julius: »sauber auswerfen soll das tool nur die sd karte«). Vorher
+    # hing es den ganzen Datenträger aus — einmal die Backup-Platte, weil ein Ordner
+    # darauf als »Karte« geöffnet war. Die Prüfung steht deshalb VOR der Rückfrage.
+    if not ist_karte:
+        return False, T("»%s« ist keine JamMan-Karte (kein Ordner JamManSoloXT). "
+                        "Es wird nichts ausgeworfen.") % wurzel
+    if bestaetigen is not None and not bestaetigen(wurzel, ist_karte):
+        return False, T("Abgebrochen — nichts ausgeworfen.")
 
     if MAC:
         r = subprocess.run(["diskutil", "eject", wurzel], capture_output=True, text=True)
