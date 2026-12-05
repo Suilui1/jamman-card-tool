@@ -16285,7 +16285,10 @@ def fenster_aufraeumen(ziel, haupfenster, sichern=None, karte=None):
 
     laeufe = _sicherungs_laeufe(ziel)
     if not laeufe:
-        messagebox.showinfo(T("Aufräumen"), T("Im Zielordner liegen keine Sicherungen."))
+        # Den Ordner nennen — sonst sucht man an der falschen Stelle (5.12.2026).
+        messagebox.showinfo(T("Aufräumen"),
+                            T("In diesem Ordner liegen keine Sicherungen:\n\n  %s")
+                            % ziel)
         return
 
     f = tk.Toplevel(haupfenster)
@@ -20193,13 +20196,17 @@ def gui(karte):
         Gefragt wird nur, wenn der gemerkte Ordner nicht mehr da ist und sich
         auch der Standardordner nicht anlegen lässt (19.11.2026).
         """
-        ziel = einstellung_lesen("sicherung_pfad")
-        if not ziel:
-            ziel = os.path.join(os.path.expanduser("~"), "JamMan-Sicherung")
-            try:
-                os.makedirs(ziel, exist_ok=True)
-            except OSError:
-                pass
+        # Derselbe Ort wie überall sonst (5.12.2026): SICHERUNG_WURZEL löst den
+        # Finder-Alias auf — also die Backup-Platte, wenn der Ordner ausgelagert ist.
+        # Vorher stand hier fest ~/JamMan-Sicherung, und der Knopf meldete »keine
+        # Sicherungen«, obwohl auf der Platte neun lagen (Julius' Bild 5.12.2026).
+        ziel = (einstellung_lesen("sicherung_pfad")
+                or SICHERUNG_WURZEL
+                or os.path.join(os.path.expanduser("~"), "JamMan-Sicherung"))
+        try:
+            os.makedirs(ziel, exist_ok=True)
+        except OSError:
+            pass
         if not os.path.isdir(ziel):
             ziel = ordner_waehlen(fenster, T("Ordner mit den Sicherungen"))
             if not ziel:
@@ -26733,6 +26740,14 @@ for _sprache, (_gross, _dtd) in _XML_TEXTE.items():
 # Sprachblöcken, damit die vorhandenen Tabellen unangetastet bleiben.
 ERGAENZUNG_512_TITEL = True
 _NEU_512 = {
+    "In diesem Ordner liegen keine Sicherungen:\n\n  %s": {
+        "en": "There are no backups in this folder:\n\n  %s",
+        "es": "En esta carpeta no hay copias de seguridad:\n\n  %s",
+        "fr": "Il n'y a pas de sauvegardes dans ce dossier :\n\n  %s",
+        "it": "In questa cartella non ci sono copie:\n\n  %s",
+        "ja": "このフォルダーにはバックアップがありません:\n\n  %s",
+        "pt": "Não há cópias de segurança nesta pasta:\n\n  %s",
+        "zh": "此文件夹中没有备份：\n\n  %s"},
     "Auswerfen": {
         "en": "Eject", "es": "Expulsar", "fr": "Éjecter", "it": "Espelli",
         "ja": "取り出し", "pt": "Ejetar", "zh": "弹出"},

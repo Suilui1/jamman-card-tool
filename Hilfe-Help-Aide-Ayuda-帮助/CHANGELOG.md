@@ -1,5 +1,9 @@
 ## 3.145.65 — 2026-12-05
 
+- **»Sicherungen verwalten« findet die Sicherungen wieder.** Der Knopf sah fest im
+  Benutzerordner nach und meldete »keine Sicherungen«, obwohl auf der ausgelagerten
+  Backup-Platte neun lagen. Er nimmt jetzt denselben Ort wie der Rest des Werkzeugs (der
+  Finder-Alias wird aufgelöst) und nennt den durchsuchten Ordner in der Meldung.
 - **Klarere Meldung beim Auswerfen.** Lag ein Ordner auf dem Rechner (eine Kopie) statt
   einer Karte im Leser, stand dort »kein Ordner JamManSoloXT« — obwohl der Ordner genau so
   hieß. Jetzt wird unterschieden: »… liegt auf dem Rechner — eine Kopie, keine Karte im
