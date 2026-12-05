@@ -85,7 +85,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.64 (05.12.2026)"
+FASSUNG = "3.145.65 (05.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -964,8 +964,17 @@ def auswerfen_datentraeger(karte, bestaetigen=None):
     # hing es den ganzen Datenträger aus — einmal die Backup-Platte, weil ein Ordner
     # darauf als »Karte« geöffnet war. Die Prüfung steht deshalb VOR der Rückfrage.
     if not ist_karte:
-        return False, T("»%s« ist keine JamMan-Karte (kein Ordner JamManSoloXT). "
-                        "Es wird nichts ausgeworfen.") % wurzel
+        # Zwei verschiedene Fälle, zwei verschiedene Sätze (5.12.2026): Vorher stand
+        # »kein Ordner JamManSoloXT« auch dann da, wenn der geöffnete Ordner genau so
+        # hieß und nur auf dem Rechner lag — das las sich wie ein Widerspruch.
+        _eltern = os.path.dirname(os.path.abspath(wurzel).rstrip(os.sep))
+        _ist_datentraeger = _eltern in ("/Volumes", os.sep, "/media", "/run/media",
+                                        "/mnt", "/media/" + os.environ.get("USER", ""))
+        if not _ist_datentraeger:
+            return False, T("»%s« liegt auf dem Rechner — eine Kopie, keine Karte im "
+                            "Leser. Nichts ausgeworfen.") % os.path.abspath(karte)
+        return False, T("Der Datenträger »%s« ist keine JamMan-Karte (kein Ordner "
+                        "JamManSoloXT darin). Nichts ausgeworfen.") % wurzel
     if bestaetigen is not None and not bestaetigen(wurzel, ist_karte):
         return False, T("Abgebrochen — nichts ausgeworfen.")
 
@@ -21567,7 +21576,11 @@ def gui(karte):
                               am_ende=(platz == "ende"))
             neu_laden()
         except SystemExit as e:
-            messagebox.showerror(T("Fehler"), str(e))
+            # Auswerfen-Sperre ist kein Fehler, sondern ein Schutz (5.12.2026).
+            if "ausgeworfen" in str(e) or "auswerfen" in str(e):
+                messagebox.showinfo(T("Auswerfen"), str(e))
+            else:
+                messagebox.showerror(T("Fehler"), str(e))
 
     def sichern():
         if not zustand["basis"]:
@@ -26720,6 +26733,28 @@ for _sprache, (_gross, _dtd) in _XML_TEXTE.items():
 # Sprachblöcken, damit die vorhandenen Tabellen unangetastet bleiben.
 ERGAENZUNG_512_TITEL = True
 _NEU_512 = {
+    "Auswerfen": {
+        "en": "Eject", "es": "Expulsar", "fr": "Éjecter", "it": "Espelli",
+        "ja": "取り出し", "pt": "Ejetar", "zh": "弹出"},
+    '»%s« liegt auf dem Rechner — eine Kopie, keine Karte im Leser. Nichts ausgeworfen.': {
+        'en': '»%s« is on the computer — a copy, not a card in the reader. Nothing ejected.',
+        'es': '»%s« está en el ordenador — una copia, no una tarjeta en el lector. No se expulsó nada.',
+        'fr': "»%s« se trouve sur l'ordinateur — une copie, pas une carte dans le lecteur. Rien n'a été éjecté.",
+        'it': '»%s« è sul computer — una copia, non una scheda nel lettore. Nulla espulso.',
+        'ja': '»%s« はコンピューター上にあります — コピーであり、リーダーのカードではありません。何も取り出していません。',
+        'pt': '»%s« está no computador — uma cópia, não um cartão no leitor. Nada foi ejetado.',
+        'zh': '»%s« 在电脑上 — 这是副本，不是读卡器中的存储卡。未弹出任何东西。',
+    },
+    'Der Datenträger »%s« ist keine JamMan-Karte (kein Ordner JamManSoloXT darin). Nichts ausgeworfen.': {
+        'en': 'The volume »%s« is not a JamMan card (no JamManSoloXT folder inside). Nothing ejected.',
+        'es': 'El volumen »%s« no es una tarjeta JamMan (no contiene la carpeta JamManSoloXT). No se expulsó nada.',
+        'fr': "Le volume »%s« n'est pas une carte JamMan (pas de dossier JamManSoloXT). Rien n'a été éjecté.",
+        'it': 'Il volume »%s« non è una scheda JamMan (manca la cartella JamManSoloXT). Nulla espulso.',
+        'ja': 'ボリューム »%s« は JamMan カードではありません（JamManSoloXT フォルダーがありません）。何も取り出していません。',
+        'pt': 'O volume »%s« não é um cartão JamMan (sem a pasta JamManSoloXT). Nada foi ejetado.',
+        'zh': '卷 »%s« 不是 JamMan 存储卡（其中没有 JamManSoloXT 文件夹）。未弹出任何东西。',
+    },
+
     "»%s« ist keine JamMan-Karte (kein Ordner JamManSoloXT). Es wird nichts ausgeworfen.": {
         "en": "»%s« is not a JamMan card (no JamManSoloXT folder). Nothing will be ejected.",
         "es": "»%s« no es una tarjeta JamMan (sin carpeta JamManSoloXT). No se expulsará nada.",

@@ -1,3 +1,11 @@
+## 3.145.65 — 2026-12-05
+
+- **Klarere Meldung beim Auswerfen.** Lag ein Ordner auf dem Rechner (eine Kopie) statt
+  einer Karte im Leser, stand dort »kein Ordner JamManSoloXT« — obwohl der Ordner genau so
+  hieß. Jetzt wird unterschieden: »… liegt auf dem Rechner — eine Kopie, keine Karte im
+  Leser. Nichts ausgeworfen.« bzw. »Der Datenträger … ist keine JamMan-Karte …«. Und die
+  Meldung erscheint als **Hinweis**, nicht als Fehler.
+
 ## 3.145.64 — 2026-12-05
 
 - **Alle neuen Texte erscheinen jetzt in jeder Sprache.** Die Texte der neuen
