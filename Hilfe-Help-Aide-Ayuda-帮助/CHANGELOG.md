@@ -1,3 +1,30 @@
+## 3.145.66 — 2026-12-05
+
+- **Taktart im Tempo-Fenster.** Neben Takten steht jetzt die **Taktart** (Zähler/Nenner,
+  z. B. 6/8). Angezeigt wird die Rechnung mit Taktart: »6/8 · 6 Schläge je Takt · 87,00 BPM«.
+  Geschrieben wird die Taktart als `BeatsPerMeasure` — vorher blieb dort immer der Wert der
+  Vorlage (4). Am Pedal-Patch »Peace Punchy 6/8« gegengeprüft: 4 Takte × 6 × 60 / 16,552 s
+  = 87,0 BPM, genau der Wert im XML.
+- **BPM beim Aufspielen.** Beim Anlegen eines Patches fragt das Werkzeug nach dem Tempo
+  (Vorschlag aus der Länge, mit Bestätigung) und schreibt es in die `phrase.xml` — vorher
+  erbte der neue Patch die BPM der Vorlage. Zusätzlich wird `BpmValidated` gesetzt.
+- **Neue Phrasen-Kennung beim Aufspielen.** Bisher erbte der neue Patch die `<ID>` der
+  Vorlage; zwei Patches trugen damit dieselbe Kennung. Jetzt bekommt jede neue Phrase eine
+  eigene.
+- **Grenze, gemessen (5.12.2026):** Der Vorschlag aus der Länge erkennt **nur Zweierpotenzen**
+  (1, 2, 4, 8, 16 Takte) sicher — bei 3, 5, 6, 7, 9 bis 15 Takten ergibt dieselbe Länge ein
+  anderes Tempo (3 Takte à 120 BPM = 2 Takte à 80 BPM). Der richtige Wert steht in der Liste,
+  die Taktzahl läßt sich auch eintippen; geraten wird nicht.
+- **Tempo aus der Länge berechnen.** Im Fenster »Beschreibung …« sitzt neben dem Tempo
+  ein Knopf **»aus Länge …«**: er zeigt die Länge der Aufnahme und Vorschläge für übliche
+  Taktzahlen (4, 8, 16 …) mit der jeweils errechneten BPM; daneben Felder für **Takte** und
+  **Schläge je Takt**. Übernommen wird der Wert ins Tempo-Feld und beim Speichern als
+  `BeatsPerMinute` geschrieben. Wunsch von thomaszieglerkri (Issue #5), weil das Pedal die
+  LED nur im Takt blinken läßt, wenn die BPM stimmt.
+- **Formel an einer echten Aufnahme geprüft:** 16,49632 s, 8 Takte, 4/4 → 116,3895 BPM;
+  genau dieser Wert steht im XML der Karte (116,3895492554).
+- **Selbsttest** prüft die Formel (8 Takte, 120 BPM, Länge 0, Vorschlagsliste).
+
 ## 3.145.65 — 2026-12-05
 
 - **»Sicherungen verwalten« findet die Sicherungen wieder.** Der Knopf sah fest im

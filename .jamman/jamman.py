@@ -85,7 +85,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.65 (05.12.2026)"
+FASSUNG = "3.145.66 (05.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -1672,6 +1672,68 @@ def patch_beschreibung_setzen(pfad, werte):
     return fehlend
 
 
+def bpm_aus_laenge(sekunden, takte, schlaege=4):
+    """BPM aus Länge und Taktzahl (5.12.2026, Wunsch von thomaszieglerkri, Issue #5).
+
+    Formel: BPM = Takte × Schläge je Takt × 60 / Sekunden.
+
+    Geprüft an einer echten Aufnahme: 16,4963 s, 8 Takte, 4/4
+    → 116,3895 BPM; genau dieser Wert steht im XML der Karte (116,3895492554).
+    """
+    takte = float(takte)
+    schlaege = float(schlaege or 4)
+    sekunden = float(sekunden)
+    if sekunden <= 0 or takte <= 0 or schlaege <= 0:
+        return None
+    return takte * schlaege * 60.0 / sekunden
+
+
+def bpm_vorschlag(sekunden, schlaege=4):
+    """Der plausibelste Vorschlag aus der Länge (5.12.2026).
+
+    Gesucht ist die Taktzahl, deren BPM einer ganzen Zahl am nächsten kommt und
+    im üblichen Bereich (60–180) liegt. Damit steht im Fenster gleich ein
+    sinnvoller Wert, statt daß der Nutzer die Liste durchprobiert.
+    """
+    beste = None
+    for takte, bpm, ueblich in bpm_kandidaten(sekunden, schlaege):
+        if not (60.0 <= bpm <= 180.0):
+            continue
+        # Erst eine GANZE BPM (bei Loops am wahrscheinlichsten), dann übliche
+        # Taktzahlen, dann die Nähe zu 120. Anlaß: bei 3, 5, 7 … Takten war der
+        # richtige Wert vorher auf Platz 4–12, die Vorauswahl daneben.
+        rang = (0 if ueblich else 1,
+                abs(bpm - round(bpm)) > 0.05,
+                abs(bpm - 120.0))
+        if beste is None or rang < beste[0]:
+            beste = (rang, takte, bpm)
+    return (beste[1], beste[2]) if beste else None
+
+
+def bpm_kandidaten(sekunden, schlaege=4, min_bpm=40.0, max_bpm=250.0):
+    """Mögliche BPM-Werte für verschiedene Taktzahlen, plausible zuerst.
+
+    Ohne die Taktzahl ist die BPM nicht eindeutig (dieselbe Aufnahme kann 4, 8 oder
+    16 Takte lang sein). Deshalb zeigt das Fenster die Kandidaten, statt zu raten.
+    Übliche Längen (1, 2, 4, 8, 16, 32, 64 Takte) stehen vorn.
+    """
+    ueblich = (1, 2, 4, 8, 16, 32, 64)
+    treffer = []
+    for takte in range(1, 129):
+        bpm = bpm_aus_laenge(sekunden, takte, schlaege)
+        if bpm is None or not (min_bpm <= bpm <= max_bpm):
+            continue
+        treffer.append((takte, bpm, takte in ueblich))
+    # Reihenfolge (5.12.2026): erst die Zahlen, die eine GANZE BPM ergeben (die
+    # sind bei Loops am wahrscheinlichsten), dann übliche Taktzahlen, dann die
+    # Nähe zu 120 — erst zuletzt die Taktzahl selbst.
+    treffer.sort(key=lambda e: (not e[2],
+                                abs(e[1] - round(e[1])) > 0.05,
+                                abs(e[1] - 120.0),
+                                e[0]))
+    return treffer
+
+
 def patch_einstellungen(pfad):
     """Stoppart, Rhythmus, Wiedergabe, rückwärts und Tempo eines Patches.
 
@@ -2992,10 +3054,47 @@ def befehl_teilen(basis, wav, name, schreiben, teile=None, laenge=None,
         shutil.rmtree(zwischer, ignore_errors=True)
 
 
+def phrase_mit_tempo(text, bpm, schlaege=None):
+    """BeatsPerMinute und BpmValidated in einer phrase.xml setzen (5.12.2026).
+
+    Fehlt BpmValidated in der Vorlage (auf echten Karten kommt beides vor), wird
+    es hinter BeatsPerMinute eingefügt — sonst sieht das Pedal den Wert als
+    ungeprüft an.
+    """
+    text, _ = setze_wert(text, "BeatsPerMinute", "%.10f" % float(bpm))
+    if schlaege:
+        # Taktart mitschreiben (5.12.2026): Das Pedal speichert den Zähler als
+        # BeatsPerMeasure; am Patch »Peace Punchy 6/8« gemessen (6 Schläge).
+        text, _hat_takt = setze_wert(text, "BeatsPerMeasure", str(int(schlaege)))
+        if "<BeatsPerMeasure>" not in text:
+            # Fehlt in der Vorlage: hinter BeatsPerMinute einfügen.
+            text = re.sub(r"(?m)^([ \t]*)<BeatsPerMinute>[^<]*</BeatsPerMinute>",
+                          lambda m: m.group(0) + "\n" + m.group(1)
+                          + "<BeatsPerMeasure>%d</BeatsPerMeasure>" % int(schlaege),
+                          text, count=1)
+    text, _hat = setze_wert(text, "BpmValidated", "1")
+    if "<BpmValidated>" not in text:
+        text = re.sub(r"(?m)^([ \t]*)<BeatsPerMinute>[^<]*</BeatsPerMinute>",
+                      lambda m: m.group(0) + "\n" + m.group(1)
+                      + "<BpmValidated>1</BpmValidated>", text, count=1)
+    return text
+
+
+def phrase_mit_neuer_kennung(text):
+    """ID bzw. PhraseUUID einer phrase.xml erneuern (5.12.2026).
+
+    Vorher erbte ein neuer Patch die Kennung der Vorlage — zwei Patches trugen
+    damit dieselbe Phrasen-Kennung.
+    """
+    return re.sub(r"<(ID|PhraseUUID)>[^<]*</\1>",
+                  lambda m: "<%s>%s</%s>" % (m.group(1), uuid.uuid4(), m.group(1)),
+                  text, count=1)
+
+
 def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
                       wiedergabe=None, fade=None, gain=None, normieren=False,
                       begrenzen=True, trotzdem=False, kuerzen=False,
-                      laenge=None, am_ende=None):
+                      laenge=None, am_ende=None, bpm=None, schlaege=None):
     wav = os.path.abspath(os.path.expanduser(wav))
     if not os.path.exists(wav):
         raise SystemExit(T("Fehler: '%s' gibt es nicht.") % wav)
@@ -3114,6 +3213,12 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
         phrase_text, vorhanden = setze_wert(phrase_text, "IsLoop", WIEDERGABE[wiedergabe])
         if not vorhanden:
             print(T("  Hinweis: Die Vorlage hatte kein Feld IsLoop - es wurde ergänzt."))
+    # Neu (5.12.2026, Wunsch aus Meldung #5): die bestätigte BPM kommt in die
+    # neue Phrase — vorher stand dort die BPM der Vorlage.
+    if bpm:
+        phrase_text = phrase_mit_tempo(phrase_text, bpm, schlaege)
+        print(T("  Tempo:        %.2f BPM (bestätigt)") % float(bpm))
+    phrase_text = phrase_mit_neuer_kennung(phrase_text)
     schreibe_text(os.path.join(zielpfad, "PhraseA", "phrase.xml"), phrase_text)
 
     # 3) patch.xml aus der Vorlage, Name und Kennung neu
@@ -13742,6 +13847,72 @@ def selbsttest(pfad=None):
                   % (len(_titel), _anzahl))
     except Exception as _f:
         print(T("    Sicherungen:                      FEHLER %s") % _f)
+    # Import: BPM schreiben, BpmValidated ergänzen, Kennung erneuern (5.12.2026).
+    try:
+        _ph = "<Phrase>\n    <BeatsPerMinute>120</BeatsPerMinute>\n    <PhraseUUID>alt</PhraseUUID>\n</Phrase>"
+        _neu = phrase_mit_tempo(_ph, 90, 6)
+        if ("<BeatsPerMinute>90.0000000000</BeatsPerMinute>" not in _neu
+                or "<BpmValidated>1</BpmValidated>" not in _neu
+                or "<BeatsPerMeasure>6</BeatsPerMeasure>" not in _neu):
+            print(T("    Import: Tempo schreiben:          FEHLER"))
+            _karten_befunde += 1
+        else:
+            _kenn = phrase_mit_neuer_kennung(_neu)
+            if ">alt<" in _kenn or _kenn.count("<PhraseUUID>") != 1:
+                print(T("    Import: neue Kennung:             FEHLER"))
+                _karten_befunde += 1
+            elif len(phrase_mit_neuer_kennung(_neu)) != len(_kenn):
+                print(T("    Import: neue Kennung:             FEHLER (Länge)"))
+                _karten_befunde += 1
+            elif abs(bpm_aus_laenge(16.552, 4, 6) - 87.0) > 0.01:
+                # 6/8 wie beim Pedal-Patch »Peace Punchy 6/8«: 4 Takte × 6 × 60/16,552
+                print(T("    Import: 6/8-Rechnung:             FEHLER"))
+                _karten_befunde += 1
+            else:
+                print(T("    Import: Tempo und Kennung:        ok"))
+    except Exception as _f:
+        print(T("    Import: Tempo und Kennung:        FEHLER %s") % _f)
+        _karten_befunde += 1
+    # Vorauswahl: die plausibelste Taktzahl aus der Länge (5.12.2026).
+    try:
+        _v1 = bpm_vorschlag(10.6667)      # Pedal-Patch01: 4 Takte, 90 BPM
+        _v2 = bpm_vorschlag(16.49632)     # importierter Patch: 8 Takte, 116,39 BPM
+        if (not _v1 or _v1[0] != 4 or abs(_v1[1] - 90.0) > 0.01
+                or not _v2 or _v2[0] != 8 or abs(_v2[1] - 116.3895) > 0.01):
+            print(T("    Tempo-Vorauswahl:                 FEHLER %s / %s") % (_v1, _v2))
+            _karten_befunde += 1
+        else:
+            print(T("    Tempo-Vorauswahl:                 ok (10,67 s → 4 Takte 90 BPM)"))
+    except Exception as _f:
+        print(T("    Tempo-Vorauswahl:                 FEHLER %s") % _f)
+        _karten_befunde += 1
+    # Tempo aus der Länge (5.12.2026, Wunsch Issue #5): Die Formel muß den Wert
+    # treffen, den das importierende Programm geschrieben hat (116,3895492554 im
+    # XML einer echten 16,49632-s-Aufnahme mit 8 Takten).
+    try:
+        _bpm = bpm_aus_laenge(16.49632, 8, 4)
+        _soll = 116.3895
+        if _bpm is None or abs(_bpm - _soll) > 0.01:
+            print(T("    Tempo aus Länge:                  FEHLER %s statt %s")
+                  % (_bpm, _soll))
+            _karten_befunde += 1
+        elif abs(bpm_aus_laenge(32.0, 16, 4) - 120.0) > 0.001:
+            print(T("    Tempo aus Länge:                  FEHLER bei 120 BPM"))
+            _karten_befunde += 1
+        elif bpm_aus_laenge(0, 8, 4) is not None:
+            print(T("    Tempo aus Länge:                  FEHLER bei Länge 0"))
+            _karten_befunde += 1
+        else:
+            _kand = [k for k in bpm_kandidaten(16.49632) if k[0] == 8]
+            if not _kand or abs(_kand[0][1] - _soll) > 0.01:
+                print(T("    Tempo aus Länge:                  FEHLER in den Vorschlägen"))
+                _karten_befunde += 1
+            else:
+                print(T("    Tempo aus Länge:                  ok (8 Takte = %.2f BPM)")
+                      % _bpm)
+    except Exception as _f:
+        print(T("    Tempo aus Länge:                  FEHLER %s") % _f)
+        _karten_befunde += 1
     try:
         _ort = str(SICHERUNG_WURZEL)
         _da = os.path.isdir(_ort)
@@ -16909,6 +17080,129 @@ def sperrbare_widgets(wurzel, ausnahmen=()):
     return treffer
 
 
+def frage_tempo_aus_laenge(eltern, sekunden):
+    """Fenster: Tempo aus der Länge berechnen (5.12.2026, Wunsch Issue #5).
+
+    Ohne Taktzahl ist die BPM nicht eindeutig; das Fenster zeigt Vorschläge für
+    übliche Längen (4, 8, 16 …) und Felder für eine genaue Angabe.
+    Rückgabe: BPM als Zahl oder None.
+    """
+    import tkinter as tk
+    antwort = {"wert": None}
+    f = tk.Toplevel(eltern)
+    f.title(T("Tempo aus der Länge"))
+    f.configure(bg=FARBE_HINTERGRUND)
+    f.resizable(False, False)
+    f.transient(eltern)
+
+    tk.Label(f, text=T("Aufnahme: %.2f s") % sekunden, bg=FARBE_HINTERGRUND,
+             fg=FARBE_SCHRIFT, font=schrift(11), anchor="w").pack(
+        fill="x", padx=16, pady=(14, 2))
+    tk.Label(f, text=T("Ohne die Taktzahl ist das Tempo nicht eindeutig — "
+                       "hier die üblichen Längen:"),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(10),
+             anchor="w", wraplength=420, justify="left").pack(fill="x", padx=16)
+
+    liste = tk.Listbox(f, bg=FARBE_LISTE, fg=FARBE_SCHRIFT, height=8,
+                       selectbackground=FARBE_AUSWAHL,
+                       selectforeground=FARBE_AUSWAHL_SCHRIFT,
+                       font=schrift(10), exportselection=False)
+    liste.pack(fill="both", expand=True, padx=16, pady=8)
+    kandidaten = bpm_kandidaten(sekunden)
+    for takte, bpm, ueblich in kandidaten:
+        liste.insert("end", T("%d Takte → %.1f BPM") % (takte, bpm)
+                     + ("" if ueblich else T("  (ungewöhnlich)")))
+    # Vorauswahl: der plausibelste Wert steht schon drin (5.12.2026).
+
+    zeile = tk.Frame(f, bg=FARBE_HINTERGRUND)
+    zeile.pack(fill="x", padx=16)
+    tk.Label(zeile, text=T("Taktart") + ":", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left")
+    # Zähler/Nenner (5.12.2026): Das Pedal zählt die Schläge je Takt = den Zähler
+    # der Taktart (am Patch »Peace Punchy 6/8« gemessen: BeatsPerMeasure 6,
+    # 4 Takte × 6 × 60/87 = 16,552 s). Der Nenner wird nur angezeigt — im XML
+    # steht allein der Zähler, 6/8 und 6/4 sind dort gleich.
+    zaehler_var = tk.StringVar(value="4")
+    ZAHL(zeile, from_=1, to=16, width=4, textvariable=zaehler_var,
+         bg=FARBE_LISTE, fg=FARBE_SCHRIFT, relief="flat",
+         insertbackground=FARBE_SCHRIFT).pack(side="left", padx=(6, 2))
+    tk.Label(zeile, text="/", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left")
+    nenner_var = tk.StringVar(value="4")
+    ZAHL(zeile, from_=2, to=16, width=3, textvariable=nenner_var,
+         bg=FARBE_LISTE, fg=FARBE_SCHRIFT, relief="flat",
+         insertbackground=FARBE_SCHRIFT).pack(side="left", padx=(2, 14))
+    tk.Label(zeile, text=T("Takte") + ":", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left")
+    takte_var = tk.StringVar(value="8")
+    ZAHL(zeile, from_=1, to=999, width=5, textvariable=takte_var,
+         bg=FARBE_LISTE, fg=FARBE_SCHRIFT, relief="flat",
+         insertbackground=FARBE_SCHRIFT).pack(side="left", padx=(6, 0))
+    # Vorauswahl: der plausibelste Wert steht schon drin (5.12.2026).
+    vorschlag = bpm_vorschlag(sekunden)
+    if vorschlag is not None:
+        takte_var.set(str(vorschlag[0]))
+
+    ergebnis = tk.Label(f, text="", bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                        font=schrift(11, fest=True), anchor="w")
+    ergebnis.pack(fill="x", padx=16, pady=(8, 0))
+
+    def rechnen(*_a):
+        try:
+            takte = int(float(takte_var.get().replace(",", ".")))
+            schlaege = int(float(zaehler_var.get().replace(",", ".")))
+            _nenner = int(float(nenner_var.get().replace(",", ".")) or 4)
+        except ValueError:
+            ergebnis.config(text=T("Bitte ganze Zahlen eingeben."))
+            return None
+        bpm = bpm_aus_laenge(sekunden, takte, schlaege)
+        if bpm is None:
+            ergebnis.config(text=T("Bitte ganze Zahlen eingeben."))
+            return None
+        ergebnis.config(text=T("%d/%d · %d Schläge je Takt · %.2f BPM")
+                        % (schlaege, _nenner, schlaege, bpm))
+        antwort["bpm"], antwort["schlaege"] = bpm, schlaege
+        return bpm
+
+    def aus_liste(*_a):
+        auswahl = liste.curselection()
+        if not auswahl:
+            return
+        takte = kandidaten[auswahl[0]][0]
+        takte_var.set(str(takte))
+        rechnen()
+
+    def uebernehmen():
+        bpm = rechnen()
+        if bpm is None:
+            return
+        antwort["wert"] = (antwort["bpm"], antwort["schlaege"])
+        f.destroy()
+
+    liste.bind("<<ListboxSelect>>", aus_liste)
+    takte_var.trace_add("write", rechnen)
+    zaehler_var.trace_add("write", rechnen)
+    nenner_var.trace_add("write", rechnen)
+
+    knopfzeile = tk.Frame(f, bg=FARBE_HINTERGRUND)
+    knopfzeile.pack(fill="x", padx=16, pady=(10, 14))
+    KNOPF(knopfzeile, text=T("Übernehmen"), command=uebernehmen).pack(side="right")
+    KNOPF(knopfzeile, text=T("Abbrechen"), command=f.destroy).pack(
+        side="right", padx=(0, 8))
+    f.bind("<Return>", lambda e: uebernehmen())
+    f.bind("<Escape>", lambda e: f.destroy())
+    rechnen()
+    try:
+        f.attributes("-topmost", True)
+        f.lift()
+        f.focus_force()
+        f.grab_set()
+    except Exception:
+        pass
+    eltern.wait_window(f)
+    return antwort["wert"]
+
+
 def beschreibung_fenster(haupfenster, pfad):
     """Name, Interpret, Genre, Bewertung, Stichwörter, Text und Tempo ändern.
 
@@ -16968,6 +17262,26 @@ def beschreibung_fenster(haupfenster, pfad):
     ZAHL(unten, from_=30, to=300, width=6, textvariable=tempo,
                bg=FARBE_LISTE, fg=FARBE_SCHRIFT, relief="flat",
                insertbackground=FARBE_SCHRIFT).pack(side="left", padx=(6, 18))
+
+    def tempo_aus_laenge():
+        """Tempo aus der Länge der Aufnahme vorschlagen (5.12.2026)."""
+        wav = phrase_wav(pfad)
+        if not wav or not os.path.exists(wav):
+            messagebox.showinfo(T("Hinweis"),
+                                T("Dieser Patch hat keine Aufnahme."),
+                                parent=fenster)
+            return
+        try:
+            dauer = wav_info(wav)[0]
+        except Exception as e:
+            messagebox.showerror(T("Fehler"), str(e), parent=fenster)
+            return
+        wert = frage_tempo_aus_laenge(fenster, dauer)
+        if wert is not None:
+            tempo.set("%.1f" % wert)
+
+    KNOPF(unten, text=T("aus Länge …"), command=tempo_aus_laenge).pack(
+        side="left", padx=(0, 18))
 
     def speichern():
         werte = {k: v.get().strip() for k, v in felder.items()}
@@ -21630,10 +21944,20 @@ def gui(karte):
                     return
                 if platz_merken:
                     einstellung_schreiben("patch_platz", platz)
+            # Tempo für den neuen Patch vorschlagen (5.12.2026): aus der Länge,
+            # mit Bestätigung — der Wert geht beim Anlegen in die phrase.xml.
+            neu_bpm, neu_schlaege = None, None
+            try:
+                _wahl = frage_tempo_aus_laenge(fenster, wav_info(datei)[0])
+                if _wahl:
+                    neu_bpm, neu_schlaege = _wahl
+            except Exception:
+                neu_bpm, neu_schlaege = None, None
             befehl_aufspielen(zustand["basis"], datei, None, True, st, rh, wg,
                               fade_wert, gain_wert, normieren,
                               begrenzen_var.get(), kuerzen=kuerzen,
-                              am_ende=(platz == "ende"))
+                              am_ende=(platz == "ende"), bpm=neu_bpm,
+                              schlaege=neu_schlaege)
             neu_laden()
         except SystemExit as e:
             # Auswerfen-Sperre ist kein Fehler, sondern ein Schutz (5.12.2026).
@@ -22977,6 +23301,11 @@ def main():
                    help=T("Laufwerk der Karte (Vorgabe: automatisch erkannt)"))
     p.add_argument("--ziel", default=SICHERUNG_WURZEL, help=T("Zielordner für 'sichern'"))
     p.add_argument("--wav", help=T("Audiodatei für 'aufspielen'"))
+    p.add_argument("--zaehler", type=int,
+                   help=T("Zähler der Taktart (Schläge je Takt, z. B. 6 bei 6/8)"))
+    p.add_argument("--bpm", type=float,
+                   help=T("Tempo (BPM) für den neuen Patch; wird in die phrase.xml "
+                          "geschrieben"))
     p.add_argument("--name", help=T("Name des Patches (Vorgabe: Dateiname)"))
     p.add_argument("--patch", type=int, help=T("Patch-Nummer"))
     p.add_argument("--nach", type=int, help=T("Zielplatz für 'verschieben'"))
@@ -23200,7 +23529,9 @@ def main():
         befehl_aufspielen(basis, a.wav, a.name, a.schreiben, a.stopp, a.rhythmus,
                           a.wiedergabe, a.fade, a.gain, a.normieren,
                           not a.ohne_begrenzung, a.trotzdem,
-                          a.kuerzen, a.laenge, am_ende=a.am_ende)
+                          a.kuerzen, a.laenge, am_ende=a.am_ende,
+                          bpm=getattr(a, "bpm", None),
+                          schlaege=getattr(a, "zaehler", None))
     elif a.befehl == "abspielen":
         if not a.patch:
             raise SystemExit(T("Fehler: --patch fehlt."))
@@ -26793,6 +27124,296 @@ for _sprache, (_gross, _dtd) in _XML_TEXTE.items():
 # Sprachblöcken, damit die vorhandenen Tabellen unangetastet bleiben.
 ERGAENZUNG_512_TITEL = True
 _NEU_512 = {
+    "    Import: 6/8-Rechnung:             FEHLER": {
+        "en": "    import: 6/8 calculation:           ERROR",
+        "es": "    importación: cálculo 6/8:          ERROR",
+        "fr": "    import : calcul 6/8 :              ERREUR",
+        "it": "    importazione: calcolo 6/8:         ERRORE",
+        "ja": "    読み込み: 6/8 の計算:              エラー",
+        "pt": "    importação: cálculo 6/8:           ERRO",
+        "zh": "    导入：6/8 计算：                   错误"},
+    'Taktart': {
+        'en': 'Time signature',
+        'es': 'Compás',
+        'fr': 'Mesure',
+        'it': 'Indicazione di tempo',
+        'ja': '拍子',
+        'pt': 'Compasso',
+        'zh': '拍号',
+    },
+    '%d/%d · %d Schläge je Takt · %.2f BPM': {
+        'en': '%d/%d · %d beats per bar · %.2f BPM',
+        'es': '%d/%d · %d pulsos por compás · %.2f BPM',
+        'fr': '%d/%d · %d temps par mesure · %.2f BPM',
+        'it': '%d/%d · %d battiti per battuta · %.2f BPM',
+        'ja': '%d/%d · 1小節 %d拍 · %.2f BPM',
+        'pt': '%d/%d · %d batidas por compasso · %.2f BPM',
+        'zh': '%d/%d · 每小节 %d 拍 · %.2f BPM',
+    },
+    'Zähler der Taktart (Schläge je Takt, z. B. 6 bei 6/8)': {
+        'en': 'Numerator of the time signature (beats per bar, e.g. 6 for 6/8)',
+        'es': 'Numerador del compás (pulsos por compás, p. ej. 6 en 6/8)',
+        'fr': 'Numérateur de la mesure (temps par mesure, p. ex. 6 pour 6/8)',
+        'it': 'Numeratore della metrica (battiti per battuta, es. 6 in 6/8)',
+        'ja': '拍子の分子（1小節の拍数。6/8 なら 6）',
+        'pt': 'Numerador do compasso (batidas por compasso, p. ex. 6 em 6/8)',
+        'zh': '拍号分子（每小节拍数，如 6/8 为 6）',
+    },
+
+    "Tempo (BPM) für den neuen Patch; wird in die phrase.xml geschrieben": {
+        "en": "Tempo (BPM) for the new patch; written into phrase.xml",
+        "es": "Tempo (BPM) para el nuevo patch; se escribe en phrase.xml",
+        "fr": "Tempo (BPM) du nouveau patch ; écrit dans phrase.xml",
+        "it": "Tempo (BPM) per il nuovo patch; scritto in phrase.xml",
+        "ja": "新しいパッチのテンポ（BPM）。phrase.xml に書き込みます",
+        "pt": "Tempo (BPM) para o novo patch; escrito em phrase.xml",
+        "zh": "新音色的速度（BPM）；写入 phrase.xml"},
+    '    Import: Tempo und Kennung:        ok': {
+        'en': '    import: tempo and ID:              ok',
+        'es': '    importación: tempo y ID:           ok',
+        'fr': '    import : tempo et identifiant :    ok',
+        'it': '    importazione: tempo e ID:          ok',
+        'ja': '    読み込み: テンポとID:              ok',
+        'pt': '    importação: tempo e ID:            ok',
+        'zh': '    导入：速度与 ID：                   ok',
+    },
+    '    Import: Tempo schreiben:          FEHLER': {
+        'en': '    import: writing the tempo:         ERROR',
+        'es': '    importación: escribir tempo:       ERROR',
+        'fr': '    import : écrire le tempo :         ERREUR',
+        'it': '    importazione: scrivere il tempo:   ERRORE',
+        'ja': '    読み込み: テンポ書き込み:          エラー',
+        'pt': '    importação: escrever o tempo:      ERRO',
+        'zh': '    导入：写入速度：                   错误',
+    },
+    '    Import: neue Kennung:             FEHLER': {
+        'en': '    import: new identifier:            ERROR',
+        'es': '    importación: identificador nuevo:  ERROR',
+        'fr': '    import : nouvel identifiant :      ERREUR',
+        'it': '    importazione: nuovo identific.:    ERRORE',
+        'ja': '    読み込み: 新しいID:                エラー',
+        'pt': '    importação: identificador novo:    ERRO',
+        'zh': '    导入：新的标识：                   错误',
+    },
+    '    Import: neue Kennung:             FEHLER (Länge)': {
+        'en': '    import: new identifier:            ERROR (length)',
+        'es': '    importación: identificador nuevo:  ERROR (longitud)',
+        'fr': '    import : nouvel identifiant :      ERREUR (longueur)',
+        'it': '    importazione: nuovo identific.:    ERRORE (lunghezza)',
+        'ja': '    読み込み: 新しいID:                エラー（長さ）',
+        'pt': '    importação: identificador novo:    ERRO (comprimento)',
+        'zh': '    导入：新的标识：                   错误（长度）',
+    },
+    '    Import: Tempo und Kennung:        FEHLER %s': {
+        'en': '    import: tempo and ID:              ERROR %s',
+        'es': '    importación: tempo y ID:           ERROR %s',
+        'fr': '    import : tempo et identifiant :    ERREUR %s',
+        'it': '    importazione: tempo e ID:          ERRORE %s',
+        'ja': '    読み込み: テンポとID:              エラー %s',
+        'pt': '    importação: tempo e ID:            ERRO %s',
+        'zh': '    导入：速度与 ID：                   错误 %s',
+    },
+
+    "  Tempo:        %.2f BPM (bestätigt)": {
+        "en": "  Tempo:        %.2f BPM (confirmed)",
+        "es": "  Tempo:        %.2f BPM (confirmado)",
+        "fr": "  Tempo :       %.2f BPM (confirmé)",
+        "it": "  Tempo:        %.2f BPM (confermato)",
+        "ja": "  テンポ:        %.2f BPM（確認済み）",
+        "pt": "  Tempo:        %.2f BPM (confirmado)",
+        "zh": "  速度：          %.2f BPM（已确认）"},
+    '    Tempo-Vorauswahl:                 ok (10,67 s → 4 Takte 90 BPM)': {
+        'en': '    tempo suggestion:                  ok (10.67 s → 4 bars 90 BPM)',
+        'es': '    propuesta de tempo:                ok (10,67 s → 4 compases 90 BPM)',
+        'fr': '    proposition de tempo :             ok (10,67 s → 4 mesures 90 BPM)',
+        'it': '    proposta di tempo:                 ok (10,67 s → 4 battute 90 BPM)',
+        'ja': '    テンポ候補:                        ok（10.67 秒 → 4小節 90 BPM）',
+        'pt': '    sugestão de tempo:                 ok (10,67 s → 4 compassos 90 BPM)',
+        'zh': '    速度建议：                          ok（10.67 秒 → 4 小节 90 BPM）',
+    },
+    '    Tempo-Vorauswahl:                 FEHLER %s / %s': {
+        'en': '    tempo suggestion:                  ERROR %s / %s',
+        'es': '    propuesta de tempo:                ERROR %s / %s',
+        'fr': '    proposition de tempo :             ERREUR %s / %s',
+        'it': '    proposta di tempo:                 ERRORE %s / %s',
+        'ja': '    テンポ候補:                        エラー %s / %s',
+        'pt': '    sugestão de tempo:                 ERRO %s / %s',
+        'zh': '    速度建议：                          错误 %s / %s',
+    },
+    '    Tempo-Vorauswahl:                 FEHLER %s': {
+        'en': '    tempo suggestion:                  ERROR %s',
+        'es': '    propuesta de tempo:                ERROR %s',
+        'fr': '    proposition de tempo :             ERREUR %s',
+        'it': '    proposta di tempo:                 ERRORE %s',
+        'ja': '    テンポ候補:                        エラー %s',
+        'pt': '    sugestão de tempo:                 ERRO %s',
+        'zh': '    速度建议：                          错误 %s',
+    },
+
+    '    Tempo aus Länge:                  ok (8 Takte = %.2f BPM)': {
+        'en': '    tempo from length:                 ok (8 bars = %.2f BPM)',
+        'es': '    tempo por duración:                ok (8 compases = %.2f BPM)',
+        'fr': "    tempo d'après la durée :           ok (8 mesures = %.2f BPM)",
+        'it': '    tempo dalla durata:                ok (8 battute = %.2f BPM)',
+        'ja': '    長さからテンポ:                     ok（8小節 = %.2f BPM）',
+        'pt': '    tempo pela duração:                ok (8 compassos = %.2f BPM)',
+        'zh': '    按长度计算速度：                    ok（8 小节 = %.2f BPM）',
+    },
+    '    Tempo aus Länge:                  FEHLER %s statt %s': {
+        'en': '    tempo from length:                 ERROR %s instead of %s',
+        'es': '    tempo por duración:                ERROR %s en vez de %s',
+        'fr': "    tempo d'après la durée :           ERREUR %s au lieu de %s",
+        'it': '    tempo dalla durata:                ERRORE %s invece di %s',
+        'ja': '    長さからテンポ:                     エラー %s（期待 %s）',
+        'pt': '    tempo pela duração:                ERRO %s em vez de %s',
+        'zh': '    按长度计算速度：                    错误 %s（应为 %s）',
+    },
+    '    Tempo aus Länge:                  FEHLER bei 120 BPM': {
+        'en': '    tempo from length:                 ERROR at 120 BPM',
+        'es': '    tempo por duración:                ERROR con 120 BPM',
+        'fr': "    tempo d'après la durée :           ERREUR à 120 BPM",
+        'it': '    tempo dalla durata:                ERRORE a 120 BPM',
+        'ja': '    長さからテンポ:                     120 BPM でエラー',
+        'pt': '    tempo pela duração:                ERRO a 120 BPM',
+        'zh': '    按长度计算速度：                    120 BPM 处错误',
+    },
+    '    Tempo aus Länge:                  FEHLER bei Länge 0': {
+        'en': '    tempo from length:                 ERROR at length 0',
+        'es': '    tempo por duración:                ERROR con duración 0',
+        'fr': "    tempo d'après la durée :           ERREUR à durée 0",
+        'it': '    tempo dalla durata:                ERRORE con durata 0',
+        'ja': '    長さからテンポ:                     長さ0でエラー',
+        'pt': '    tempo pela duração:                ERRO com duração 0',
+        'zh': '    按长度计算速度：                    长度为 0 时错误',
+    },
+    '    Tempo aus Länge:                  FEHLER in den Vorschlägen': {
+        'en': '    tempo from length:                 ERROR in the suggestions',
+        'es': '    tempo por duración:                ERROR en las propuestas',
+        'fr': "    tempo d'après la durée :           ERREUR dans les propositions",
+        'it': '    tempo dalla durata:                ERRORE nei suggerimenti',
+        'ja': '    長さからテンポ:                     候補にエラー',
+        'pt': '    tempo pela duração:                ERRO nas sugestões',
+        'zh': '    按长度计算速度：                    建议中有错误',
+    },
+    '    Tempo aus Länge:                  FEHLER %s': {
+        'en': '    tempo from length:                 ERROR %s',
+        'es': '    tempo por duración:                ERROR %s',
+        'fr': "    tempo d'après la durée :           ERREUR %s",
+        'it': '    tempo dalla durata:                ERRORE %s',
+        'ja': '    長さからテンポ:                     エラー %s',
+        'pt': '    tempo pela duração:                ERRO %s',
+        'zh': '    按长度计算速度：                    错误 %s',
+    },
+
+    'aus Länge …': {
+        'en': 'from length …',
+        'es': 'por duración …',
+        'fr': "d'après la durée …",
+        'it': 'dalla durata …',
+        'ja': '長さから …',
+        'pt': 'pela duração …',
+        'zh': '按长度 …',
+    },
+    'Tempo aus der Länge': {
+        'en': 'Tempo from the length',
+        'es': 'Tempo por la duración',
+        'fr': "Tempo d'après la durée",
+        'it': 'Tempo dalla durata',
+        'ja': '長さからテンポ',
+        'pt': 'Tempo pela duração',
+        'zh': '按长度计算速度',
+    },
+    'Aufnahme: %.2f s': {
+        'en': 'Recording: %.2f s',
+        'es': 'Grabación: %.2f s',
+        'fr': 'Enregistrement : %.2f s',
+        'it': 'Registrazione: %.2f s',
+        'ja': '録音: %.2f 秒',
+        'pt': 'Gravação: %.2f s',
+        'zh': '录音：%.2f 秒',
+    },
+    'Ohne die Taktzahl ist das Tempo nicht eindeutig — hier die üblichen Längen:': {
+        'en': 'Without the number of bars the tempo is not unique — here are the usual lengths:',
+        'es': 'Sin el número de compases el tempo no es único — aquí las longitudes habituales:',
+        'fr': "Sans le nombre de mesures, le tempo n'est pas unique — voici les longueurs habituelles :",
+        'it': 'Senza il numero di battute il tempo non è univoco — ecco le lunghezze usuali:',
+        'ja': '小節数がないとテンポは一意に決まりません — よくある長さはこちら:',
+        'pt': 'Sem o número de compassos o tempo não é único — aqui estão as durações habituais:',
+        'zh': '没有小节数，速度并不唯一 — 以下是常见的长度：',
+    },
+    '%d Takte → %.1f BPM': {
+        'en': '%d bars → %.1f BPM',
+        'es': '%d compases → %.1f BPM',
+        'fr': '%d mesures → %.1f BPM',
+        'it': '%d battute → %.1f BPM',
+        'ja': '%d 小節 → %.1f BPM',
+        'pt': '%d compassos → %.1f BPM',
+        'zh': '%d 小节 → %.1f BPM',
+    },
+    '  (ungewöhnlich)': {
+        'en': '  (unusual)',
+        'es': '  (poco habitual)',
+        'fr': '  (inhabituel)',
+        'it': '  (insolito)',
+        'ja': '  （珍しい）',
+        'pt': '  (incomum)',
+        'zh': '  （不常见）',
+    },
+    'Takte': {
+        'en': 'Bars',
+        'es': 'Compases',
+        'fr': 'Mesures',
+        'it': 'Battute',
+        'ja': '小節',
+        'pt': 'Compassos',
+        'zh': '小节',
+    },
+    'Schläge je Takt': {
+        'en': 'Beats per bar',
+        'es': 'Pulsos por compás',
+        'fr': 'Temps par mesure',
+        'it': 'Battiti per battuta',
+        'ja': '1小節の拍数',
+        'pt': 'Batidas por compasso',
+        'zh': '每小节拍数',
+    },
+    'Ergibt %.2f BPM': {
+        'en': 'Gives %.2f BPM',
+        'es': 'Resulta %.2f BPM',
+        'fr': 'Donne %.2f BPM',
+        'it': 'Risulta %.2f BPM',
+        'ja': '%.2f BPM になります',
+        'pt': 'Resulta %.2f BPM',
+        'zh': '得出 %.2f BPM',
+    },
+    'Bitte ganze Zahlen eingeben.': {
+        'en': 'Please enter whole numbers.',
+        'es': 'Introduce números enteros.',
+        'fr': 'Veuillez saisir des nombres entiers.',
+        'it': 'Inserisci numeri interi.',
+        'ja': '整数を入力してください。',
+        'pt': 'Introduza números inteiros.',
+        'zh': '请输入整数。',
+    },
+    'Dieser Patch hat keine Aufnahme.': {
+        'en': 'This patch has no recording.',
+        'es': 'Este patch no tiene grabación.',
+        'fr': "Ce patch n'a pas d'enregistrement.",
+        'it': 'Questo patch non ha registrazione.',
+        'ja': 'このパッチには録音がありません。',
+        'pt': 'Este patch não tem gravação.',
+        'zh': '该音色没有录音。',
+    },
+    'Übernehmen': {
+        'en': 'Apply',
+        'es': 'Aplicar',
+        'fr': 'Appliquer',
+        'it': 'Applica',
+        'ja': '適用',
+        'pt': 'Aplicar',
+        'zh': '应用',
+    },
+
     'schreibbar': {
         'en': 'writable',
         'es': 'escribible',
