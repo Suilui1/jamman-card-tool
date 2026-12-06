@@ -3819,6 +3819,8 @@ TEXTE = {
     "de": {},          # Deutsch ist die Quelle
 
     "en": {
+        "Zoom": "Zoom",
+        "Einstellungen": "Settings",
         'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
          'Error: slot %d is taken — this device accepts no more than %d patches per storage. Delete a patch or choose the first free slot.',
         'Achtung: %s':
@@ -5491,6 +5493,8 @@ TEXTE = {
         "Sicherung beim Start: %s": "Backup on start: %s",
     },
     "fr": {
+        "Zoom": "Zoom",
+        "Einstellungen": "Réglages",
         'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
          "Erreur : la place %d est occupée — cet appareil n'accepte pas plus de %d patches par mémoire. Supprimez un patch ou choisissez la première place libre.",
         'Achtung: %s':
