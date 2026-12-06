@@ -17828,61 +17828,90 @@ def frage_ja_nein_mit_haken(haupfenster, titel, text, haken_text, haken_wert):
     return antwort["ja"], bool(var.get())
 
 
-def frage_patch_platz(haupfenster, vorgabe="erste-freie"):
-    """Wohin der neue Patch soll — Lücke füllen oder am Ende anhängen.
+def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende"):
+    """EIN Fenster fürs Aufspielen (6.12.2026, Thomas' Kritik).
 
-    Bitte von thomaszieglerkl (Meldung #5, 4.12.2026): Beim Aufspielen landet der neue
-    Patch bisher im ersten freien Platz; hat die Karte Lücken, steht er mitten in der
-    Liste und muß gesucht werden. Er möchte ihn am Ende haben.
-
-    Rückgabe: ("erste-freie" | "ende" | None, merken)
+    Vorher: Datei wählen → »Fortfahren?« → »Wohin?« → »Tempo aus der Länge?«.
+    Jetzt: Datei, Wohin, Tempo und EIN Hauptknopf auf einer Seite.
+    Rückgabe: (platz, merken, bpm, schlaege) oder None.
     """
     import tkinter as tk
 
-    fenster = tk.Toplevel(haupfenster)
-    fenster.title(T("Wohin soll der neue Patch?"))
+    fenster = tk.Toplevel(eltern)
+    fenster.title(T("Aufspielen"))
     fenster.configure(bg=FARBE_HINTERGRUND)
     fenster.resizable(False, False)
-    wahl = tk.StringVar(value=vorgabe)
+    wahl = tk.StringVar(value=vorgabe if vorgabe in ("ende", "erste-freie") else "ende")
     merken = tk.BooleanVar(value=True)
-    antwort = {"platz": None}
+    antwort = {"wert": None}
+    vorschlag = bpm_vorschlag(sekunden)
+    tempo = {"bpm": vorschlag[1] if vorschlag else None, "schlaege": 4}
 
-    tk.Label(fenster,
-             text=T("Der neue Patch kann in die erste freie Lücke gelegt werden oder "
-                    "hinter den letzten Patch. Beides ändert keinen vorhandenen Patch."),
+    tk.Label(fenster, text=os.path.basename(datei), bg=FARBE_HINTERGRUND,
+             fg=FARBE_SCHRIFT, font=schrift(12), anchor="w").pack(
+        fill="x", padx=18, pady=(16, 2))
+    tk.Label(fenster, text=T("Aufnahme: %.2f s") % sekunden, bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE, font=schrift(10), anchor="w").pack(fill="x", padx=18)
+
+    tk.Label(fenster, text=T("Wohin soll der neue Patch?"),
              bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT, font=schrift(11),
-             wraplength=520, justify="left").pack(padx=18, pady=(18, 10))
+             anchor="w").pack(fill="x", padx=18, pady=(12, 4))
     for wert, beschriftung in (
-            ("erste-freie", T("Erster freier Platz (Lücke füllen)")),
-            ("ende", T("Am Ende anhängen (höchste Nummer + 1)"))):
+            ("ende", T("Am Ende anhängen (höchste Nummer + 1)")),
+            ("erste-freie", T("Erster freier Platz (Lücke füllen)"))):
         tk.Radiobutton(fenster, text=beschriftung, variable=wahl, value=wert,
                        bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
                        activebackground=FARBE_HINTERGRUND,
                        activeforeground=FARBE_SCHRIFT,
                        selectcolor=FARBE_HINTERGRUND,
-                       font=schrift(11), anchor="w").pack(fill="x", padx=18, pady=2)
+                       font=schrift(11), anchor="w",
+                       wraplength=520, justify="left").pack(
+                           fill="x", padx=18, pady=2)
+
+    tempo_label = tk.Label(fenster, text="", bg=FARBE_HINTERGRUND,
+                           fg=FARBE_LEISE, font=schrift(10), anchor="w")
+    tempo_label.pack(fill="x", padx=18, pady=(10, 0))
+
+    def tempo_anzeigen():
+        if tempo["bpm"]:
+            tempo_label.config(text=T("Tempo aus der Länge") + ": %d BPM"
+                               % int(round(tempo["bpm"])))
+        else:
+            tempo_label.config(text=T("Tempo aus der Länge"))
+
+    def tempo_aendern():
+        gewaehlt = frage_tempo_aus_laenge(fenster, sekunden)
+        if gewaehlt:
+            tempo["bpm"], tempo["schlaege"] = gewaehlt
+            tempo_anzeigen()
+
+    tempo_anzeigen()
+    KNOPF(fenster, text=T("Tempo aus der Länge") + " …",
+          command=tempo_aendern).pack(anchor="w", padx=18, pady=(2, 0))
     HAKEN(fenster, text=T("Diese Wahl merken"), variable=merken,
           bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
           activebackground=FARBE_HINTERGRUND, activeforeground=FARBE_SCHRIFT,
-          selectcolor=FARBE_HINTERGRUND).pack(anchor="w", padx=18, pady=(12, 12))
+          selectcolor=FARBE_HINTERGRUND).pack(anchor="w", padx=18, pady=(10, 10))
 
-    def schliessen(platz):
-        antwort["platz"] = platz
+    def schliessen(wert):
+        antwort["wert"] = wert
         fenster.destroy()
 
     leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     leiste.pack(fill="x", padx=18, pady=(0, 16))
     KNOPF(leiste, text=T("Abbrechen"), command=lambda: schliessen(None)).pack(side="right")
     KNOPF(leiste, haupt=True, text=T("Aufspielen"), width=16,
-          command=lambda: schliessen(wahl.get())).pack(side="right", padx=(0, 8))
+          command=lambda: schliessen((wahl.get(), bool(merken.get()),
+                                      tempo["bpm"], tempo["schlaege"]))).pack(
+        side="right", padx=(0, 8))
     fenster.bind("<Escape>", lambda e: schliessen(None))
     try:
         fenster.grab_set()
-        fenster.transient(haupfenster)
+        fenster.transient(eltern)
         fenster.wait_window()
-    except Exception:          # bewusst: ohne Fenstersystem gilt die Vorgabe
+    except Exception:
         pass
-    return antwort["platz"], bool(merken.get())
+    return antwort["wert"]
 
 
 def frage_selbsttest(haupfenster, text, haken_text, haken_wert):
@@ -22265,10 +22294,6 @@ def gui(karte):
                 return
             kuerzen = True
 
-        if not frage_ja_nein(fenster, "Aufspielen",
-                "Die Karte wird verändert:\n\n%s\n\nFortfahren?"
-                % os.path.basename(datei)):
-            return
         try:
             gain_wert, normieren = pegel_lesen()
         except ValueError:
@@ -22290,24 +22315,15 @@ def gui(karte):
                     return
                 if fade_wert <= 0:
                     fade_wert = None
-            # Wohin der neue Patch soll (4.12.2026, Bitte aus Meldung #5):
-            # einmal fragen, dann merken — sonst nie wieder.
-            platz = einstellung_lesen("patch_platz", "")
-            if platz not in ("ende", "erste-freie"):
-                platz, platz_merken = frage_patch_platz(fenster, "erste-freie")
-                if platz is None:
-                    return
-                if platz_merken:
-                    einstellung_schreiben("patch_platz", platz)
-            # Tempo für den neuen Patch vorschlagen (5.12.2026): aus der Länge,
-            # mit Bestätigung — der Wert geht beim Anlegen in die phrase.xml.
-            neu_bpm, neu_schlaege = None, None
-            try:
-                _wahl = frage_tempo_aus_laenge(fenster, wav_info(datei)[0])
-                if _wahl:
-                    neu_bpm, neu_schlaege = _wahl
-            except Exception:
-                neu_bpm, neu_schlaege = None, None
+            # EIN Fenster statt drei (6.12.2026, Thomas' Kritik): Datei, Wohin,
+            # Tempo und ein Hauptknopf. Die gemerkte Wahl ist vorausgewählt.
+            _wahl = frage_aufs_pedal(fenster, datei, dauer_datei,
+                                     einstellung_lesen("patch_platz", "ende"))
+            if _wahl is None:
+                return
+            platz, platz_merken, neu_bpm, neu_schlaege = _wahl
+            if platz_merken:
+                einstellung_schreiben("patch_platz", platz)
             befehl_aufspielen(zustand["basis"], datei, None, True, st, rh, wg,
                               fade_wert, gain_wert, normieren,
                               begrenzen_var.get(), kuerzen=kuerzen,
