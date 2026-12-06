@@ -88,3 +88,41 @@ class TestUebersetzung:
     def test_bekannter_text_wird_uebersetzt(self):
         """»Neu« steht im Katalog; irgendeine Sprache muß einen Wert liefern."""
         assert isinstance(j.T("Neu"), str) and j.T("Neu")
+
+
+# --- Dateisystem-Erkennung (6.12.2026, Issue #5) -------------------------------
+# Anlaß: Eine IM PEDAL formatierte Karte wurde für falsch erklärt, weil Linux FAT32
+# »msdos« nennt und die Prüfung nur nach »fat« suchte.
+
+def test_msdos_ist_fat():
+    for name in ("msdos", "vfat", "msdosfs", "FAT32", "fat"):
+        assert j.ist_fat(name), name
+
+
+def test_exfat_ist_nicht_fat():
+    for name in ("exfat", "EXFAT"):
+        assert not j.ist_fat(name), name
+
+
+def test_andere_dateisysteme_sind_nicht_fat():
+    for name in ("ntfs", "ext4", "apfs", "hfs"):
+        assert not j.ist_fat(name), name
+
+
+# --- Startsicherung (6.12.2026) ------------------------------------------------
+# Anlaß: Ein Prüflauf sicherte die Demo-Karte in den ECHTEN Sicherungsordner und
+# löschte dort die älteste Sicherung. Karten unter dem Temp-Verzeichnis dürfen nie
+# gesichert werden.
+
+def test_pruef_karte_unter_temp_wird_nicht_gesichert(tmp_path, monkeypatch):
+    karte = tmp_path / "JamManSoloXT" / "Patch01" / "PhraseA"
+    karte.mkdir(parents=True)
+    (karte.parent / "patch.xml").write_text("<x/>", encoding="utf-8")
+    (karte / "phrase.xml").write_text("<Phrase><IsLoop>1</IsLoop></Phrase>",
+                                      encoding="utf-8")
+    assert j.karte_pruefen(str(tmp_path / "JamManSoloXT"))
+    ziel = tmp_path / "Sicherungen"
+    ziel.mkdir()
+    monkeypatch.setattr(j, "SICHERUNG_WURZEL", str(ziel))
+    j.beim_start_sichern(str(tmp_path / "JamManSoloXT"))
+    assert list(ziel.iterdir()) == []

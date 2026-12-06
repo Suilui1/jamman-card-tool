@@ -85,7 +85,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.69 (06.12.2026)"
+FASSUNG = "3.145.70 (06.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -1508,6 +1508,21 @@ def datentraeger_info(basis):
     return info
 
 
+def ist_fat(dateisystem):
+    """Ist das Dateisystem FAT (so daß das Pedal die Karte lesen kann)?
+
+    Anlaß 6.12.2026 (Nutzer thomaszieglerkri, Issue #5): Er hat die Karte IM PEDAL
+    formatiert und bekam die Warnung »Dateisystem: msdos — das Pedal liest nur FAT«.
+    Linux nennt FAT32 aber »msdos« (`stat -f -c %T`) — die Prüfung suchte nur nach
+    »fat« und hielt eine völlig richtige Karte für falsch. Gemessen an den Namen, die
+    die Systeme liefern: Linux »msdos«/»vfat«, macOS »msdos«, Windows »FAT32«/»FAT«.
+    """
+    name = (dateisystem or "").lower().replace(" ", "")
+    if "exfat" in name:          # exFAT enthält auch »fat« — das Pedal liest es NICHT.
+        return False
+    return "fat" in name or name in ("msdos", "msdosfs", "vfat")
+
+
 def karten_pruefung(basis):
     """Prüft eine Karte auf Abweichungen, die das Pedal stören können.
 
@@ -1520,13 +1535,12 @@ def karten_pruefung(basis):
     info = datentraeger_info(basis)
     fs = (info.get("dateisystem") or "").lower().replace(" ", "")
     if fs:
-        # exFAT enthält auch »fat« — deshalb ausdrücklich unterscheiden.
-        if "exfat" in fs:
+        if ist_fat(fs):
+            ergebnis.append(("ok", T("Dateisystem: %s") % info["dateisystem"]))
+        elif "exfat" in fs:
             ergebnis.append(("warnung",
                              T("Dateisystem: %s — exFAT liest das Pedal nicht. Die Karte "
                                "im Pedal formatieren (oder als FAT32).") % info["dateisystem"]))
-        elif "fat" in fs:
-            ergebnis.append(("ok", T("Dateisystem: %s") % info["dateisystem"]))
         else:
             ergebnis.append(("warnung",
                              T("Dateisystem: %s — das Pedal liest nur FAT. Eine Karte "
@@ -2205,6 +2219,15 @@ def beim_start_sichern(basis, behalten=3, still=False):
     try:
         basis = karte_pruefen(basis)      # immer der Ordner JamManSoloXT
     except SystemExit:
+        return None
+    # PRÜF-/DEMO-KARTEN SICHERN NICHT (6.12.2026): Ein Prüflauf sicherte die Demo-Karte
+    # in den ECHTEN Sicherungsordner und räumte dort die älteste Sicherung weg
+    # (Start_2026-12-05_16-37-23). Karten unter dem Temp-Verzeichnis sind Prüfkarten
+    # und werden nie gesichert; der echte Ordner bleibt unangetastet.
+    import tempfile as _temp
+    if os.path.realpath(basis).startswith(os.path.realpath(_temp.gettempdir()) + os.sep):
+        # Prüf-/Demo-Karte: still nichts sichern. Keine Meldung — sie erscheint nur in
+        # Prüfläufen und bräuchte sonst einen Katalogeintrag in allen acht Sprachen.
         return None
     stand = karten_stand(basis)
     vorher = einstellung_lesen("letzter_stand")
@@ -20005,7 +20028,9 @@ def gui(karte):
     print()
     # Sicherung beim Start - vor dem Fenster, damit man den Fortschritt
     # im Terminal sieht und das Fenster nicht einfriert.
-    if einstellung_lesen("start_sichern") == "ja":
+    # PRUEFLAUF (6.12.2026): Prüf- und Sichtprüfungen setzen JAMMAN_PRUEFLAUF=1 —
+    # dann wird NIE in den echten Sicherungsordner geschrieben.
+    if os.environ.get("JAMMAN_PRUEFLAUF") != "1" and einstellung_lesen("start_sichern") == "ja":
         beim_start_sichern(karte or karte_finden())
 
     import tkinter as tk

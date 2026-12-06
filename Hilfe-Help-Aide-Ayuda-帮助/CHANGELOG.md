@@ -1,3 +1,14 @@
+## 3.145.70 — 2026-12-06
+
+- **Dateisystem-Prüfung: FAT32 wird auch unter Linux erkannt.** Linux nennt FAT32 in
+  `stat -f -c %T` »msdos«; die Prüfung suchte nur nach »fat« und erklärte eine im Pedal
+  formatierte Karte fälschlich für falsch (Meldung #5). Jetzt gelten »msdos«, »vfat«,
+  »msdosfs« und alle »fat«-Namen als FAT; exFAT bleibt ausdrücklich ausgenommen.
+- **Prüf- und Demo-Karten lösen keine Startsicherung mehr aus.** Ein Prüflauf sicherte die
+  Demo-Karte in den echten Sicherungsordner und räumte dort die älteste Sicherung weg.
+  Karten unter dem Temp-Verzeichnis werden jetzt nicht gesichert; Prüfläufe setzen
+  `JAMMAN_PRUEFLAUF=1`.
+
 ## 3.145.69 — 2026-12-06
 
 - **Größe und freier Platz der Karte werden richtig gemessen.** Am Mac standen dort
