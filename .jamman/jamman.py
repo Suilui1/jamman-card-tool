@@ -7072,6 +7072,8 @@ TEXTE = {
         "Sicherung beim Start: %s": "Sauvegarde au démarrage : %s",
     },
     "es": {
+        "Zoom": "Zoom",
+        "Einstellungen": "Ajustes",
         'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
          'Error: la posición %d está ocupada — este dispositivo no admite más de %d patches por memoria. Borra un patch o elige el primer hueco libre.',
         'Achtung: %s':
@@ -24042,6 +24044,8 @@ def _absturz_protokoll(fehler):
 # ---------------------------------------------------------------- Italiano
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["it"] = {
+        'Zoom': 'Zoom',
+        'Einstellungen': 'Impostazioni',
         'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
          'Errore: il posto %d è occupato — questo dispositivo non accetta più di %d patch per memoria. Elimina un patch o scegli il primo posto libero.',
         'Achtung: %s':
