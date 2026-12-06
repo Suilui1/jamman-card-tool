@@ -421,7 +421,7 @@ def pegel_anpassen(pfad, db=None, ziel_spitze_db=None, begrenzen=True,
     Spitzenpegel normieren.
 
     begrenzen=True hält die Spitze unter grenze_db (Vorgabe 0 dBFS):
-    Statt zu übersteuern wird die Anhebung zurückgenommen. Sonst würde
+    Statt zu übersteuern wird die Verstärkung zurückgenommen. Sonst würde
     alles über 0 dBFS abgeschnitten - das hört man als Kratzen.
     Gibt ein Wörterbuch mit vorher, nachher, geklippt, begrenzt zurück.
     """
@@ -594,7 +594,7 @@ def print_pegel(ergebnis):
     print(T("  Pegel:        %.1f dB → %.1f dB Spitze") % (
         ergebnis["vorher"], ergebnis["nachher"]))
     if ergebnis["begrenzt"]:
-        print(T("                Die Anhebung wurde begrenzt, damit nichts"))
+        print(T("                Die Verstärkung wurde begrenzt, damit nichts"))
         print(T("                über 0 dBFS geht (sonst würde übersteuert)."))
     if ergebnis["geklippt"]:
         print(T("                Achtung: %d Werte liegen an der Grenze.") % ergebnis["geklippt"])
@@ -1063,7 +1063,7 @@ NUR_LESEN = False
 def knopf_text(text, grenze=22):
     """Lange Knopftexte auf zwei Zeilen umbrechen.
 
-    Anlaß (19.11.2026): „Pegeländerung zurücknehmen …" war deutsch und
+    Anlaß (19.11.2026): „Lautstärke rückgängig …" war deutsch und
     französisch abgeschnitten. Statt die Schrift zu verkleinern, bricht der
     Text an einer sinnvollen Stelle um — die Knopfreihe wird dadurch nicht
     breiter als der Bildschirm.
@@ -1215,7 +1215,7 @@ def herausgeben(basis, ziel=None, melden=None):
             except Exception:
                 pass
 
-    kopf = [T("Platz"), T("Name"), T("Datei"), T("Dauer"), T("Stoppart"),
+    kopf = [T("Platz"), T("Name"), T("Datei"), T("Dauer"), T("Ende"),
             T("Wiedergabe"), T("Tempo (BPM)"), T("Rhythmus")]
     with open(os.path.join(ziel, "karte.csv"), "w", encoding="utf-8-sig",
               newline="") as f:
@@ -1233,7 +1233,7 @@ def herausgeben(basis, ziel=None, melden=None):
                   "WAV-Dateien, benannt nach ihrem Platz und ihrem Namen in der "
                   "Karte. %d Plätze hatten keinen Ton.") % (anzahl, ohne_ton) + "\n\n")
         f.write(T("karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, "
-                  "Stoppart, Wiedergabe, Tempo und Rhythmus. Semikolon als "
+                  "Ende, Wiedergabe, Tempo und Rhythmus. Semikolon als "
                   "Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.") + "\n\n")
         f.write(T("Diese Dateien brauchen das Werkzeug nicht: ein WAV ist ein WAV, "
                   "und die Liste ist Text. Wer später ein anderes Gerät oder "
@@ -1908,7 +1908,7 @@ def bpm_kandidaten(sekunden, schlaege=4, min_bpm=40.0, max_bpm=250.0):
 
 
 def patch_einstellungen(pfad):
-    """Stoppart, Rhythmus, Wiedergabe, rückwärts und Tempo eines Patches.
+    """Ende, Rhythmus, Wiedergabe, rückwärts und Tempo eines Patches.
 
     Rückgabe: (stop, rhy, loop, rueck, bpm) — rueck ist True/False, bpm eine
     Zahl oder None. Am 18.11.2026 ergänzt: rückwärts (IsReversed) und Tempo
@@ -3760,9 +3760,9 @@ BEFEHLE = {
     "platzieren": ("Put a patch on a free slot", "Patch auf freien Platz legen"),
     "zuruecknehmen": ("Restore from a backup", "Aus Sicherung zurückholen"),
     "alle-normieren": ("Normalise all patches", "Alle Patches normieren"),
-    "pegel-umkehren": ("Undo a level change", "Pegeländerung zurücknehmen"),
+    "pegel-umkehren": ("Undo a level change", "Lautstärke rückgängig"),
     "teilen": ("Split a file into several patches", "Datei in mehrere Patches teilen"),
-    "aendern": ("Change name, stop mode, playback", "Name, Stoppart, Wiedergabe ändern"),
+    "aendern": ("Change name, stop mode, playback", "Name, Ende, Wiedergabe ändern"),
     "saeubern": ("Remove macOS clutter files", "macOS-Begleitdateien entfernen"),
     "auswerfen": ("Eject the card", "Karte auswerfen"),
     "aktualisieren": ("Download the newest version", "Neueste Fassung holen"),
@@ -3864,7 +3864,7 @@ TEXTE = {
         'Die neue Fassung %s liegt in »Downloads« und ist im Finder geöffnet.': 'Version %s is in “Downloads” and has been opened in Finder.',
         'So geht es von Hand:': 'How to do it by hand:',
         'Das Laden der neuen Fassung ist gescheitert: %s': 'Loading the new version failed: %s',
-        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': 'The tool tests itself — without a card and without the pedal.\n\nSimple: builds the window, presses every button, runs the file commands on a test card.\nWith audio test: seven further measurements on self-generated tones (length, cutting, normalising, shortening, converting, MP3, splitting).\n\nSpace: at most 10 MB in the temporary folder — it is emptied afterwards, nothing is left behind.\nYour cards and your files are not changed.\n\nDuration: about 5 seconds simple, about 10 seconds with the audio test.',
+        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': 'The tool tests itself — without a card and without the pedal.\n\nSimple: builds the window, presses every button, runs the file commands on a test card.\nWith audio test: seven further measurements on self-generated tones (length, cutting, normalising, shortening, converting, MP3, splitting).\n\nSpace: at most 10 MB in the temporary folder — it is emptied afterwards, nothing is left behind.\nYour cards and your files are not changed.\n\nDuration: about 5 seconds simple, about 10 seconds with the audio test.',
         'Einfach (ohne Audio)': 'Simple (without audio)',
         'Mit Audiotest (genauer)': 'With audio test (more thorough)',
         'Selbsttest ohne Audioprüfung (schneller)': 'self-test without the audio check (faster)',
@@ -3875,7 +3875,7 @@ TEXTE = {
         '  Kürzen:           %.3f s, Ende auf %d   %s': '  Shorten:          %.3f s, end at %d   %s',
         '  MP3 lesen:        %.3f s (soll 3,000)   %s': '  Read MP3:         %.3f s (should be 3.000)   %s',
         '  MP3/FLAC:         ffmpeg fehlt — nicht prüfbar': '  MP3/FLAC:         ffmpeg missing — cannot test',
-        '  Normieren:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  Normalise:        peak %.3f dBFS (target -1.000)   %s',
+        '  Angleichen:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  Normalise:        peak %.3f dBFS (target -1.000)   %s',
         '  Schneiden:        %.3f s, Inhalt %s   %s': '  Cut:              %.3f s, content %s   %s',
         '  Teilen:           %d Teile statt 2   FEHLER': '  Split:            %d parts instead of 2   ERROR',
         '  Teilen:           %d Teile, Zusammensetzung %s, Naht %d LSB   %s': '  Split:            %d parts, reassembly %s, seam %d LSB   %s',
@@ -4008,7 +4008,7 @@ TEXTE = {
          'Tool: %s',
         'In diesem Ordner liegen %d Tonspuren als gewöhnliche WAV-Dateien, benannt nach ihrem Platz und ihrem Namen in der Karte. %d Plätze hatten keinen Ton.':
          'This folder holds %d tracks as ordinary WAV files, named after their slot and their name on the card. %d slots had no audio.',
-        'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Stoppart, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.':
+        'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Ende, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.':
          'karte.csv lists for every track: slot, name, file, length, stop mode, playback, tempo and rhythm. Semicolon separated so Excel and LibreOffice open it directly.',
         'Diese Dateien brauchen das Werkzeug nicht: ein WAV ist ein WAV, und die Liste ist Text. Wer später ein anderes Gerät oder Programm benutzt, kann damit weiterarbeiten. Die Karte selbst wurde nur gelesen, nicht verändert.':
          'These files do not need the tool: a WAV is a WAV, and the list is plain text. Whoever moves to another device or program later can keep working with them. The card itself was only read, never changed.',
@@ -4148,7 +4148,7 @@ TEXTE = {
          'A task is still running. Cancel it and close the window?\n\nThe unfinished file will be deleted.',
         '%d von %d Patches gelesen':
          '%d of %d patches read',
-        'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.':
+        'Patch%d: Name, Ende, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.':
          'Patch %d: bring name, stop mode, rhythm and playback back from this backup?\n\n  %s\n\nThe recording stays as it is. The current state is saved first.',
         'Patch%d aus dieser Sicherung wiederherstellen?\n\n  %s\n\nDamit lässt sich zum Beispiel ein Fade zurücknehmen. Der jetzige Stand wird vorher gesichert.':
          'Restore patch %d from this backup?\n\n  %s\n\nThis can undo a fade, for example. The current state is saved first.',
@@ -4172,7 +4172,7 @@ TEXTE = {
          '%d of %d deleted',
         '%d von %d gelöscht: %s':
          '%d of %d deleted: %s',
-        'Alle normieren':
+        'Alle angleichen':
          'Normalise all',
         '%d von %d Patches: %s':
          '%d of %d patches: %s',
@@ -4196,7 +4196,7 @@ TEXTE = {
          'All are marked — click to unmark single ones.',
         'betrifft Platz: %s':
          'affects slot: %s',
-        'Pegeländerung zurücknehmen':
+        'Lautstärke rückgängig':
          'Undo level change',
         'Es gibt noch keine Pegelprotokolle.':
          'There are no level logs yet.',
@@ -4214,7 +4214,7 @@ TEXTE = {
          '%d patches',
         '%s aus diesem Protokoll werden umgekehrt:\n\n%s\n\nNur diese Patches werden vorher gesichert. Fortfahren?':
          '%s from this log are reversed:\n\n%s\n\nOnly those patches are backed up first. Continue?',
-        'Pegeländerung zurücknehmen …':
+        'Lautstärke rückgängig …':
          'Undo level change …',
         '  Trockenlauf — nichts geändert.':
          '  Dry run — nothing changed.',
@@ -4222,7 +4222,7 @@ TEXTE = {
          '  Current state saved: %s',
         '  Einstellungen von Patch%d zurückgeholt.':
          '  Settings of patch %d restored.',
-        'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.':
+        'Patch%d: Name, Ende, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.':
          'Patch %d: name, stop mode, rhythm and playback come back from this backup:\n\n  %s\n\nThe recording is left alone — it was not part of this backup.\nThe current state is saved first.',
         'Patch%d wird aus dieser Sicherung wiederhergestellt:\n\n  %s\n\nDamit lässt sich zum Beispiel ein Fade zurücknehmen.\nDer jetzige Stand wird vorher gesichert.':
          'Patch %d is restored from this backup:\n\n  %s\n\nThis can undo a fade, for example.\nThe current state is saved first.',
@@ -4244,13 +4244,13 @@ TEXTE = {
          'Undo normalisation …',
         'auf -1 dB Spitze normalisieren':
          'normalise to -1 dB peak',
-        'Anhebung höchstens auf 0 dB':
+        'Verstärkung höchstens auf 0 dB':
          'limit boost to 0 dB at most',
         'Sicherungen verwalten …':
          'Manage backups …',
-        'Lücken bei den Plätzen %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.':
+        'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
          'Gaps at slots %s%s — “Close the gaps” moves the following slots forward.',
-        'Zurücknehmen (letzter Schritt)':
+        'Rückgängig':
          'Undo (last step)',
         'Zurücknehmen':
          'Undo',
@@ -4286,11 +4286,11 @@ TEXTE = {
          'Done. Folder:\n%s',
         'Alte Sicherungen in diesem Ordner ansehen und löschen?':
          'Look at the older backups in this folder and delete some?',
-        'Lücke bei Platz %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.':
+        'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
          'Gap at slot %s%s — “Close the gaps” moves the following slots forward.',
         'Platz %s ist nicht belegt — die Liste hat eine Lücke.':
          'Slot %s is not occupied — there is a gap in the list.',
-        'Lücken schließen':
+        'Lücken entfernen':
          'Close the gaps',
         'Patch%d → Patch%d':
          'Patch%d → Patch%d',
@@ -4658,7 +4658,7 @@ TEXTE = {
          'No card found in the computer.',
         'Karte im Rechner:  „Karte wählen“ drücken.':
          'Card in the computer:  press “Choose card”.',
-        'Karte im Pedal:    oben rechts „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.':
+        'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.':
          'Card in the pedal:  top right “Pedal over USB” — the card and the internal memory are reachable there.',
         'Speicherkarte': 'Memory card',
         'Kopie vom Pedal': 'copy from the pedal',
@@ -4871,8 +4871,9 @@ TEXTE = {
         "Speicherkarte des JamMan Solo XT": "JamMan Solo XT memory card",
         "keine Karte gefunden": "no card found",
         "Ordner": "Folder", "Name": "Name", "Dauer": "Length",
-        "Stoppart": "Stop", "Wdg.": "Play", "Rhythmus": "Rhythm",
+        "Ende": "Stop", "Wiedergabe": "Play", "Rhythmus": "Rhythm",
         "Wiedergabe": "Playback",
+        "Bearbeiten": "Edit",
         "Sicherung": "Backup",
         "Aufspielen": "Import",
         'Der Name darf nicht leer sein. Bitte einen Namen eintragen.': 'The name must not be empty. Please enter a name.',
@@ -4908,7 +4909,7 @@ TEXTE = {
             "Please enter a whole number of parts.",
         "Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3).":
             "Enter a level in dB (e.g. -3).",
-        "Bei Fade am Ende bitte eine Zahl in Sekunden eintragen.":
+        "Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.":
             "Enter the fade length in seconds.",
         "Anleitung in die Zwischenablage kopiert": "Instructions copied to the clipboard",
         "Ende der Liste erreicht": "end of list reached",
@@ -4941,6 +4942,7 @@ TEXTE = {
         "Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.":
             "Dry run — nothing deleted. Run with --schreiben to apply.",
         "Keine Patches auf der Karte.": "No patches on the card.",
+        "Noch kein Platz vorhanden — zuerst eine Datei aufs Pedal.": "No slot yet — import a file first.",
         "Suche musikalisch brauchbare Schnittstellen …":
             "Looking for musically usable cut points …",
         "Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben":
@@ -4952,7 +4954,7 @@ TEXTE = {
         "Nichts zu tun.": "Nothing to do.",
         "1  Patches auflisten": "1  List patches",
         "2  Patch anhören": "2  Play a patch",
-        "3  Datei aufspielen": "3  Import a file",
+        "3  Datei aufs Pedal": "3  Import a file",
         "4  Patch ändern (Stopp, Wiedergabe, Name)": "4  Change a patch (stop, playback, name)",
         "5  Patch verschieben": "5  Move a patch",
         "6  Patch löschen": "6  Delete a patch",
@@ -5006,11 +5008,11 @@ TEXTE = {
         "zu lange Datei auf diese Länge kürzen": "shorten the file to this length",
         "auch Loops über 10 Minuten schreiben (Pedal nimmt sie nicht an)":
             "also write loops over 10 minutes (the pedal rejects them)",
-        "Fade am Ende der Datei einrechnen (z. B. 3)":
+        "Ausblenden am Ende der Datei einrechnen (z. B. 3)":
             "include a fade at the end of the file (e.g. 3)",
         "Lautstärke um DB ändern (z. B. -3 oder +2)":
             "change the volume by DB (e.g. -3 or +2)",
-        "Anhebung NICHT auf 0 dBFS begrenzen (kann übersteuern)":
+        "Verstärkung NICHT auf 0 dBFS begrenzen (kann übersteuern)":
             "do NOT limit the boost to 0 dBFS (may clip)",
         "auf -1 dB Spitzenpegel normieren": "normalise to -1 dB peak",
         "Stopp-Verhalten des neuen Patches (ohne Angabe: wie Vorlage)":
@@ -5119,7 +5121,7 @@ TEXTE = {
         "    %-10s %+6.1f → %+6.1f dB": "      %-10s %+6.1f → %+6.1f dB",
         "  Zurückgerechnet: %d Patches. Sicherung davor: %s": "    Recalculated: %d patches. Backup before: %s",
         "  Pegel:        %.1f dB → %.1f dB Spitze": "    Level:        %.1f dB → %.1f dB peak",
-        "                Die Anhebung wurde begrenzt, damit nichts": "                The boost was limited so that nothing",
+        "                Die Verstärkung wurde begrenzt, damit nichts": "                The boost was limited so that nothing",
         "                über 0 dBFS geht (sonst würde übersteuert).": "                goes above 0 dBFS (that would clip).",
         "                Achtung: %d Werte liegen an der Grenze.": "                Note: %d values sit at the limit.",
         "  Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.": "    Note: unknown WAV format 0x%04X — left untouched.",
@@ -5225,7 +5227,7 @@ TEXTE = {
         "  Karte: %s": "    Card: %s",
         "  1  Patches auflisten": "    1  List patches",
         "  2  Patch anhören": "    2  Listen to a patch",
-        "  3  Datei aufspielen": "    3  Import a file",
+        "  3  Datei aufs Pedal": "    3  Import a file",
         "  4  Patch ändern (Stopp, Wiedergabe, Name)": "    4  Change a patch (stop, playback, name)",
         "  5  Patch verschieben": "    5  Move a patch",
         "  6  Patch löschen": "    6  Delete a patch",
@@ -5387,9 +5389,9 @@ TEXTE = {
         "vormerken": "cue",
         "vorgemerkt %d": "cued %d",
         "Einstellungen:": "Settings:",
-        "Fade am Ende": "Fade at end",
+        "Ausblenden am Ende": "Fade at end",
         "Karte wählen": "Choose card",
-        "Datei aufspielen": "Import file",
+        "Datei aufs Pedal": "Import file",
         "Alles sichern": "Back up all",
         "Neu laden": "Reload",
         "Anhören": "Play",
@@ -5429,7 +5431,7 @@ TEXTE = {
         "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Backup folder: %d demo-card copies inside (test data, worthless) — remove with: aufraeumen --ziel <folder> --schreiben",
         "  Sicherungsordner: leerer Ordner wieder entfernt": "  Backup folder: empty folder removed again",
         "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   controls: %d selections, %d entries, %d wave clicks, %d shortcuts, %d drags, %d right-clicks",
-        "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "The tool tests itself — without a card and without the pedal.\n\nSimple: window, buttons, text fields, waveform, file commands.\nWith audio test: eight further sound measurements (length, cutting, normalising, shortening, converting, MP3, splitting, import).\nAll languages: the same run in eight languages — about a minute.\n\nSpace: at most 10 MB in the temporary folder, emptied afterwards.\nYour cards and your files are not changed.\n\nDuration: about 8 s simple, about 10 s with audio.",
+        "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "The tool tests itself — without a card and without the pedal.\n\nSimple: window, buttons, text fields, waveform, file commands.\nWith audio test: eight further sound measurements (length, cutting, normalising, shortening, converting, MP3, splitting, import).\nAll languages: the same run in eight languages — about a minute.\n\nSpace: at most 10 MB in the temporary folder, emptied afterwards.\nYour cards and your files are not changed.\n\nDuration: about 8 s simple, about 10 s with audio.",
         "Alle Sprachen (mit Audio)": "All languages (with audio)",
         "  Import:           nicht prüfbar: %s": "  Import:           not checkable: %s",
         "  Import:           keine Datei angelegt   FEHLER": "  Import:           no file created   ERROR",
@@ -5462,11 +5464,11 @@ TEXTE = {
         "▼ nach unten": "▼ move down",
         "Löschen": "Delete",
         "Karte auswerfen": "Eject card",
-        "Pegel": "Level",
+        "Lautstärke": "Level",
         "auf -1 dB Spitze normieren": "normalise to -1 dB peak",
         "Teile": "Parts",
         "an Pausen schneiden": "cut at pauses",
-        "Anhebung auf 0 dB begrenzen": "limit boost to 0 dB",
+        "Verstärkung auf 0 dB begrenzen": "limit boost to 0 dB",
         "Doppelklick spielt · Ziehen ordnet um · ⌘ für zwei Markierungen, dann Tauschen · Esc hält an.":
             "Double-click plays · drag reorders · ⌘ for two selections, then swap · Esc stops.",
         "vorgemerkt: Platz %d": "cued: slot %d",
@@ -5533,7 +5535,7 @@ TEXTE = {
         'Die neue Fassung %s liegt in »Downloads« und ist im Finder geöffnet.': 'La nouvelle version %s se trouve dans « Téléchargements » et a été ouverte dans le Finder.',
         'So geht es von Hand:': 'Comment faire à la main :',
         'Das Laden der neuen Fassung ist gescheitert: %s': 'Le téléchargement de la nouvelle version a échoué : %s',
-        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': "L'outil se teste lui-même — sans carte et sans pédale.\n\nSimple : construit la fenêtre, presse chaque bouton, exécute les commandes de fichier sur une carte de test.\nAvec test audio : sept mesures supplémentaires sur des sons générés (durée, coupe, normalisation, raccourcissement, conversion, MP3, division).\n\nEspace : au plus 10 Mo dans le dossier temporaire — il est vidé ensuite, il ne reste rien.\nVos cartes et vos fichiers ne sont pas modifiés.\n\nDurée : environ 5 secondes en simple, environ 10 secondes avec le test audio.",
+        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': "L'outil se teste lui-même — sans carte et sans pédale.\n\nSimple : construit la fenêtre, presse chaque bouton, exécute les commandes de fichier sur une carte de test.\nAvec test audio : sept mesures supplémentaires sur des sons générés (durée, coupe, normalisation, raccourcissement, conversion, MP3, division).\n\nEspace : au plus 10 Mo dans le dossier temporaire — il est vidé ensuite, il ne reste rien.\nVos cartes et vos fichiers ne sont pas modifiés.\n\nDurée : environ 5 secondes en simple, environ 10 secondes avec le test audio.",
         'Einfach (ohne Audio)': 'Simple (sans audio)',
         'Mit Audiotest (genauer)': 'Avec test audio (plus précis)',
         'Selbsttest ohne Audioprüfung (schneller)': 'autotest sans vérification audio (plus rapide)',
@@ -5544,7 +5546,7 @@ TEXTE = {
         '  Kürzen:           %.3f s, Ende auf %d   %s': '  Raccourcir :      %.3f s, fin à %d   %s',
         '  MP3 lesen:        %.3f s (soll 3,000)   %s': '  Lire MP3 :        %.3f s (attendu 3,000)   %s',
         '  MP3/FLAC:         ffmpeg fehlt — nicht prüfbar': '  MP3/FLAC :        ffmpeg manque — non testable',
-        '  Normieren:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  Normaliser :      crête %.3f dBFS (cible -1,000)   %s',
+        '  Angleichen:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  Normaliser :      crête %.3f dBFS (cible -1,000)   %s',
         '  Schneiden:        %.3f s, Inhalt %s   %s': '  Couper :          %.3f s, contenu %s   %s',
         '  Teilen:           %d Teile statt 2   FEHLER': '  Diviser :         %d parties au lieu de 2   ERREUR',
         '  Teilen:           %d Teile, Zusammensetzung %s, Naht %d LSB   %s': '  Diviser :         %d parties, recomposition %s, joint %d LSB   %s',
@@ -5677,7 +5679,7 @@ TEXTE = {
          'Outil : %s',
         'In diesem Ordner liegen %d Tonspuren als gewöhnliche WAV-Dateien, benannt nach ihrem Platz und ihrem Namen in der Karte. %d Plätze hatten keinen Ton.':
          "Ce dossier contient %d pistes en fichiers WAV ordinaires, nommées d'après leur emplacement et leur nom sur la carte. %d emplacements n'avaient pas de son.",
-        'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Stoppart, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.':
+        'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Ende, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.':
          "karte.csv donne pour chaque piste : emplacement, nom, fichier, durée, mode d'arrêt, lecture, tempo et rythme. Séparé par des points-virgules pour qu'Excel et LibreOffice l'ouvrent directement.",
         'Diese Dateien brauchen das Werkzeug nicht: ein WAV ist ein WAV, und die Liste ist Text. Wer später ein anderes Gerät oder Programm benutzt, kann damit weiterarbeiten. Die Karte selbst wurde nur gelesen, nicht verändert.':
          "Ces fichiers n'ont pas besoin de l'outil : un WAV reste un WAV, et la liste est du texte. Qui passe plus tard à un autre appareil ou logiciel peut continuer avec. La carte elle-même a seulement été lue, jamais modifiée.",
@@ -5817,7 +5819,7 @@ TEXTE = {
          "Une tâche est encore en cours. L'annuler et fermer la fenêtre ?\n\nLe fichier inachevé sera supprimé.",
         '%d von %d Patches gelesen':
          '%d sur %d patchs lus',
-        'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.':
+        'Patch%d: Name, Ende, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.':
          "Patch %d : restaurer nom, mode d'arrêt, rythme et lecture depuis cette sauvegarde ?\n\n  %s\n\nL'enregistrement reste tel quel. L'état actuel est sauvegardé avant.",
         'Patch%d aus dieser Sicherung wiederherstellen?\n\n  %s\n\nDamit lässt sich zum Beispiel ein Fade zurücknehmen. Der jetzige Stand wird vorher gesichert.':
          "Restaurer le patch %d depuis cette sauvegarde ?\n\n  %s\n\nCela permet par exemple d'annuler un fondu. L'état actuel est sauvegardé avant.",
@@ -5841,7 +5843,7 @@ TEXTE = {
          '%d sur %d supprimés',
         '%d von %d gelöscht: %s':
          '%d sur %d supprimés : %s',
-        'Alle normieren':
+        'Alle angleichen':
          'Tout normaliser',
         '%d von %d Patches: %s':
          '%d sur %d patchs : %s',
@@ -5865,7 +5867,7 @@ TEXTE = {
          'Tous sont sélectionnés — cliquez pour en désélectionner.',
         'betrifft Platz: %s':
          "concerne l'emplacement : %s",
-        'Pegeländerung zurücknehmen':
+        'Lautstärke rückgängig':
          'Annuler le changement de niveau',
         'Es gibt noch keine Pegelprotokolle.':
          "Il n'y a pas encore de journaux de niveau.",
@@ -5883,7 +5885,7 @@ TEXTE = {
          '%d patchs',
         '%s aus diesem Protokoll werden umgekehrt:\n\n%s\n\nNur diese Patches werden vorher gesichert. Fortfahren?':
          '%s de ce journal sont inversés :\n\n%s\n\nSeuls ces patchs sont sauvegardés avant. Continuer ?',
-        'Pegeländerung zurücknehmen …':
+        'Lautstärke rückgängig …':
          'Annuler le changement de niveau …',
         '  Trockenlauf — nichts geändert.':
          '  Essai à blanc — rien de modifié.',
@@ -5891,7 +5893,7 @@ TEXTE = {
          '  État actuel sauvegardé : %s',
         '  Einstellungen von Patch%d zurückgeholt.':
          '  Réglages du patch %d restaurés.',
-        'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.':
+        'Patch%d: Name, Ende, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.':
          "Patch %d : nom, mode d'arrêt, rythme et lecture reviennent de cette sauvegarde :\n\n  %s\n\nL'enregistrement reste intact — il ne faisait pas partie de cette sauvegarde.\nL'état actuel est sauvegardé avant.",
         'Patch%d wird aus dieser Sicherung wiederhergestellt:\n\n  %s\n\nDamit lässt sich zum Beispiel ein Fade zurücknehmen.\nDer jetzige Stand wird vorher gesichert.':
          "Le patch %d est restauré depuis cette sauvegarde :\n\n  %s\n\nCela permet par exemple d'annuler un fondu.\nL'état actuel est sauvegardé avant.",
@@ -5913,13 +5915,13 @@ TEXTE = {
          'Annuler la normalisation …',
         'auf -1 dB Spitze normalisieren':
          'normaliser à -1 dB crête',
-        'Anhebung höchstens auf 0 dB':
+        'Verstärkung höchstens auf 0 dB':
          "limiter l'amplification à 0 dB au plus",
         'Sicherungen verwalten …':
          'Gérer les sauvegardes …',
-        'Lücken bei den Plätzen %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.':
+        'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
          'Lacunes aux emplacements %s%s — « Combler les lacunes » fait avancer les emplacements suivants.',
-        'Zurücknehmen (letzter Schritt)':
+        'Rückgängig':
          'Annuler (dernière étape)',
         'Zurücknehmen':
          'Annuler',
@@ -5955,11 +5957,11 @@ TEXTE = {
          'Terminé. Dossier :\n%s',
         'Alte Sicherungen in diesem Ordner ansehen und löschen?':
          'Voir les anciennes sauvegardes dans ce dossier et en supprimer ?',
-        'Lücke bei Platz %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.':
+        'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
          "Lacune à l'emplacement %s%s — « Combler les lacunes » fait avancer les emplacements suivants.",
         'Platz %s ist nicht belegt — die Liste hat eine Lücke.':
          "L'emplacement %s n'est pas occupé — la liste a une lacune.",
-        'Lücken schließen':
+        'Lücken entfernen':
          'Combler les lacunes',
         'Patch%d → Patch%d':
          'Patch%d → Patch%d',
@@ -6325,7 +6327,7 @@ TEXTE = {
          'Aucune carte trouvée dans l\'ordinateur.',
         'Karte im Rechner:  „Karte wählen“ drücken.':
          'Carte dans l\'ordinateur : appuyez sur « Choisir la carte ».',
-        'Karte im Pedal:    oben rechts „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.':
+        'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.':
          'Carte dans la pédale : en haut à droite « Pédale par USB » — la carte et la mémoire interne y sont accessibles.',
         'Speicherkarte': 'Carte mémoire',
         'Kopie vom Pedal': 'copie de la pédale',
@@ -6554,7 +6556,7 @@ TEXTE = {
         'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), oder das Feld leer lassen.': 'Entrer un niveau en dB (par ex. -3), ou laisser le champ vide.',
         'Bei Teile bitte eine ganze Zahl eintragen.': 'Indiquer un nombre entier de parties.',
         'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3).': 'Entrer un niveau en dB (par ex. -3).',
-        'Bei Fade am Ende bitte eine Zahl in Sekunden eintragen.': 'Indiquer la durée du fondu en secondes.',
+        'Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': 'Indiquer la durée du fondu en secondes.',
         'Pegel zurückgerechnet': 'niveau annulé',
         'alle Patches normiert': 'tous les patches normalisés',
         'Fertig.': 'Terminé.',
@@ -6574,6 +6576,8 @@ TEXTE = {
         'Trockenlauf — nichts getauscht. Mit --schreiben ausführen.': 'Simulation — rien échangé. Exécuter avec --schreiben.',
         'Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.': 'Simulation — rien supprimé. Exécuter avec --schreiben.',
         'Keine Patches auf der Karte.': 'Aucun patch sur la carte.',
+        'Noch kein Platz vorhanden — zuerst eine Datei aufs Pedal.':
+            "Aucun emplacement pour l'instant — importez d'abord un fichier.",
         'Suche musikalisch brauchbare Schnittstellen …': 'Recherche de points de coupe musicaux …',
         'Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben': 'En-tête : en-tête WAV réécrit en PCM simple',
         'Alle Ordner heißen schon so. Nichts zu tun.': 'Tous les dossiers portent déjà ce nom. Rien à faire.',
@@ -6581,7 +6585,7 @@ TEXTE = {
         'Nichts zu tun.': 'Rien à faire.',
         '1  Patches auflisten': '1  Lister les patches',
         '2  Patch anhören': '2  Écouter un patch',
-        '3  Datei aufspielen': '3  Importer un fichier',
+        '3  Datei aufs Pedal': '3  Importer un fichier',
         '4  Patch ändern (Stopp, Wiedergabe, Name)': '4  Modifier un patch (arrêt, lecture, nom)',
         '5  Patch verschieben': '5  Déplacer un patch',
         '6  Patch löschen': '6  Supprimer un patch',
@@ -6727,7 +6731,7 @@ TEXTE = {
         "    %-10s %+6.1f → %+6.1f dB": "      %-10s %+6.1f → %+6.1f dB",
         "  Zurückgerechnet: %d Patches. Sicherung davor: %s": "    Recalculé : %d patches. Sauvegarde avant : %s",
         "  Pegel:        %.1f dB → %.1f dB Spitze": "    Niveau :      %.1f dB → %.1f dB de crête",
-        "                Die Anhebung wurde begrenzt, damit nichts": "                L'augmentation a été limitée pour que rien",
+        "                Die Verstärkung wurde begrenzt, damit nichts": "                L'augmentation a été limitée pour que rien",
         "                über 0 dBFS geht (sonst würde übersteuert).": "                ne dépasse 0 dBFS (sinon saturation).",
         "                Achtung: %d Werte liegen an der Grenze.": "                Attention : %d valeurs sont à la limite.",
         "  Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.": "    Remarque : format WAV inconnu 0x%04X — non modifié.",
@@ -6833,7 +6837,7 @@ TEXTE = {
         "  Karte: %s": "    Carte : %s",
         "  1  Patches auflisten": "    1  Lister les patches",
         "  2  Patch anhören": "    2  Écouter un patch",
-        "  3  Datei aufspielen": "    3  Importer un fichier",
+        "  3  Datei aufs Pedal": "    3  Importer un fichier",
         "  4  Patch ändern (Stopp, Wiedergabe, Name)": "    4  Modifier un patch (arrêt, lecture, nom)",
         "  5  Patch verschieben": "    5  Déplacer un patch",
         "  6  Patch löschen": "    6  Supprimer un patch",
@@ -6899,9 +6903,9 @@ TEXTE = {
         "Datei in N gleich lange Patches aufteilen": "diviser le fichier en N patches de même longueur",
         "zu lange Datei auf diese Länge kürzen": "raccourcir le fichier trop long à cette longueur",
         "auch Loops über 10 Minuten schreiben (Pedal nimmt sie nicht an)": "écrire aussi des boucles de plus de 10 minutes (la pédale les refuse)",
-        "Fade am Ende der Datei einrechnen (z. B. 3)": "tenir compte du fondu en fin de fichier (p. ex. 3)",
+        "Ausblenden am Ende der Datei einrechnen (z. B. 3)": "tenir compte du fondu en fin de fichier (p. ex. 3)",
         "Lautstärke um DB ändern (z. B. -3 oder +2)": "modifier le volume de DB (p. ex. -3 ou +2)",
-        "Anhebung NICHT auf 0 dBFS begrenzen (kann übersteuern)": "ne PAS limiter l'augmentation à 0 dBFS (risque de saturation)",
+        "Verstärkung NICHT auf 0 dBFS begrenzen (kann übersteuern)": "ne PAS limiter l'augmentation à 0 dBFS (risque de saturation)",
         "auf -1 dB Spitzenpegel normieren": "normaliser à -1 dB de crête",
         "Stopp-Verhalten des neuen Patches (ohne Angabe: wie Vorlage)": "comportement d'arrêt du nouveau patch (sans indication : comme le modèle)",
         "Loop oder Single (IsLoop in phrase.xml; ohne Angabe: wie Vorlage)": "boucle ou single (IsLoop dans phrase.xml ; sans indication : comme le modèle)",
@@ -6945,8 +6949,9 @@ TEXTE = {
         "Speicherkarte des JamMan Solo XT": "Carte mémoire du JamMan Solo XT",
         "keine Karte gefunden": "aucune carte trouvée",
         "Ordner": "Dossier", "Name": "Nom", "Dauer": "Durée",
-        "Stoppart": "Arrêt", "Wdg.": "Lecture", "Rhythmus": "Rythme",
+        "Ende": "Arrêt", "Wiedergabe": "Lecture", "Rhythmus": "Rythme",
         "Wiedergabe": "Lecture",
+        "Bearbeiten": "Modifier",
         "Patch markieren — dann hier klicken zum Springen":
             "Choisir un patch — puis cliquer ici pour y aller",
         "kein Patch gewählt": "aucun patch sélectionné",
@@ -6958,9 +6963,9 @@ TEXTE = {
         "vorgemerkt %d": "préparé %d",
         "Einstellungen:": "Réglages :",
         "wie Vorlage": "comme le modèle",
-        "Fade am Ende": "Fondu à la fin",
+        "Ausblenden am Ende": "Fondu à la fin",
         "Karte wählen": "Choisir la carte",
-        "Datei aufspielen": "Importer un fichier",
+        "Datei aufs Pedal": "Importer un fichier",
         "Alles sichern": "Tout sauvegarder",
         "Pegel zurückrechnen": "Annuler le niveau",
         "Neu laden": "Recharger",
@@ -7001,7 +7006,7 @@ TEXTE = {
         "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Dossier de sauvegarde : %d copies de la carte de démonstration (données de test, sans valeur) — supprimer avec : aufraeumen --ziel <dossier> --schreiben",
         "  Sicherungsordner: leerer Ordner wieder entfernt": "  Dossier de sauvegarde : dossier vide supprimé",
         "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   commandes : %d sélections, %d saisies, %d clics sur l’onde, %d raccourcis, %d glissers, %d clics droits",
-        "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "L’outil se teste lui-même — sans carte et sans pédale.\n\nSimple : fenêtre, boutons, champs, forme d’onde, commandes de fichier.\nAvec test audio : huit mesures de son en plus (durée, coupe, normalisation, raccourcissement, conversion, MP3, division, import).\nToutes les langues : le même essai en huit langues — environ une minute.\n\nEspace : au plus 10 Mo dans le dossier temporaire, vidé ensuite.\nVos cartes et vos fichiers ne sont pas modifiés.\n\nDurée : environ 8 s en simple, environ 10 s avec le son.",
+        "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "L’outil se teste lui-même — sans carte et sans pédale.\n\nSimple : fenêtre, boutons, champs, forme d’onde, commandes de fichier.\nAvec test audio : huit mesures de son en plus (durée, coupe, normalisation, raccourcissement, conversion, MP3, division, import).\nToutes les langues : le même essai en huit langues — environ une minute.\n\nEspace : au plus 10 Mo dans le dossier temporaire, vidé ensuite.\nVos cartes et vos fichiers ne sont pas modifiés.\n\nDurée : environ 8 s en simple, environ 10 s avec le son.",
         "Alle Sprachen (mit Audio)": "Toutes les langues (avec audio)",
         "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel": "  [ok]   commandes : %d sélections, %d saisies, %d clics sur l’onde, %d raccourcis",
         "  Import:           nicht prüfbar: %s": "  Import :          non vérifiable : %s",
@@ -7039,11 +7044,11 @@ TEXTE = {
         "Datei teilen": "Diviser le fichier",
         "Löschen": "Supprimer",
         "Karte auswerfen": "Éjecter la carte",
-        "Pegel": "Niveau",
+        "Lautstärke": "Niveau",
         "auf -1 dB Spitze normieren": "normaliser à -1 dB crête",
         "Teile": "Parties",
         "an Pausen schneiden": "couper aux silences",
-        "Anhebung auf 0 dB begrenzen": "limiter la hausse à 0 dB",
+        "Verstärkung auf 0 dB begrenzen": "limiter la hausse à 0 dB",
         "Doppelklick spielt · Ziehen ordnet um · ⌘ für zwei Markierungen, dann Tauschen · Esc hält an.":
             "Double-clic lecture · glisser réordonne · ⌘ pour deux sélections, puis échanger · Échap arrête.",
         "vorgemerkt: Platz %d": "préparé : emplacement %d",
@@ -7111,7 +7116,7 @@ TEXTE = {
         'Die neue Fassung %s liegt in »Downloads« und ist im Finder geöffnet.': 'La nueva versión %s está en «Descargas» y se ha abierto en el Finder.',
         'So geht es von Hand:': 'Cómo hacerlo a mano:',
         'Das Laden der neuen Fassung ist gescheitert: %s': 'Falló la carga de la nueva versión: %s',
-        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': 'La herramienta se comprueba a sí misma — sin tarjeta y sin pedal.\n\nSimple: construye la ventana, pulsa cada botón, ejecuta los comandos de archivo en una tarjeta de prueba.\nCon prueba de audio: siete mediciones más sobre tonos generados (duración, corte, normalización, acortar, convertir, MP3, dividir).\n\nEspacio: como máximo 10 MB en la carpeta temporal — se vacía después, no queda nada.\nSus tarjetas y sus archivos no se modifican.\n\nDuración: unos 5 segundos en simple, unos 10 segundos con la prueba de audio.',
+        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': 'La herramienta se comprueba a sí misma — sin tarjeta y sin pedal.\n\nSimple: construye la ventana, pulsa cada botón, ejecuta los comandos de archivo en una tarjeta de prueba.\nCon prueba de audio: siete mediciones más sobre tonos generados (duración, corte, normalización, acortar, convertir, MP3, dividir).\n\nEspacio: como máximo 10 MB en la carpeta temporal — se vacía después, no queda nada.\nSus tarjetas y sus archivos no se modifican.\n\nDuración: unos 5 segundos en simple, unos 10 segundos con la prueba de audio.',
         'Einfach (ohne Audio)': 'Simple (sin audio)',
         'Mit Audiotest (genauer)': 'Con prueba de audio (más preciso)',
         'Selbsttest ohne Audioprüfung (schneller)': 'autocomprobación sin prueba de audio (más rápida)',
@@ -7122,7 +7127,7 @@ TEXTE = {
         '  Kürzen:           %.3f s, Ende auf %d   %s': '  Acortar:          %.3f s, final en %d   %s',
         '  MP3 lesen:        %.3f s (soll 3,000)   %s': '  Leer MP3:         %.3f s (debería 3,000)   %s',
         '  MP3/FLAC:         ffmpeg fehlt — nicht prüfbar': '  MP3/FLAC:         falta ffmpeg — no comprobable',
-        '  Normieren:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  Normalizar:       pico %.3f dBFS (objetivo -1,000)   %s',
+        '  Angleichen:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  Normalizar:       pico %.3f dBFS (objetivo -1,000)   %s',
         '  Schneiden:        %.3f s, Inhalt %s   %s': '  Cortar:           %.3f s, contenido %s   %s',
         '  Teilen:           %d Teile statt 2   FEHLER': '  Dividir:          %d partes en vez de 2   ERROR',
         '  Teilen:           %d Teile, Zusammensetzung %s, Naht %d LSB   %s': '  Dividir:          %d partes, recomposición %s, unión %d LSB   %s',
@@ -7255,7 +7260,7 @@ TEXTE = {
          'Herramienta: %s',
         'In diesem Ordner liegen %d Tonspuren als gewöhnliche WAV-Dateien, benannt nach ihrem Platz und ihrem Namen in der Karte. %d Plätze hatten keinen Ton.':
          'Esta carpeta contiene %d pistas como archivos WAV normales, nombradas según su posición y su nombre en la tarjeta. %d posiciones no tenían sonido.',
-        'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Stoppart, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.':
+        'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Ende, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.':
          'karte.csv indica por pista: posición, nombre, archivo, duración, modo de parada, reproducción, tempo y ritmo. Separado por puntos y coma para que Excel y LibreOffice lo abran directamente.',
         'Diese Dateien brauchen das Werkzeug nicht: ein WAV ist ein WAV, und die Liste ist Text. Wer später ein anderes Gerät oder Programm benutzt, kann damit weiterarbeiten. Die Karte selbst wurde nur gelesen, nicht verändert.':
          'Estos archivos no necesitan la herramienta: un WAV es un WAV y la setlist es texto. Quien pase después a otro dispositivo o programa puede seguir trabajando con ellos. La tarjeta solo se leyó, nunca se modificó.',
@@ -7395,7 +7400,7 @@ TEXTE = {
          'Todavía hay una tarea en marcha. ¿Cancelarla y cerrar la ventana?\n\nEl archivo inacabado se borrará.',
         '%d von %d Patches gelesen':
          '%d de %d parches leídos',
-        'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.':
+        'Patch%d: Name, Ende, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.':
          'Parche %d: ¿recuperar nombre, modo de parada, ritmo y reproducción de esta copia?\n\n  %s\n\nLa grabación queda como está. El estado actual se guarda antes.',
         'Patch%d aus dieser Sicherung wiederherstellen?\n\n  %s\n\nDamit lässt sich zum Beispiel ein Fade zurücknehmen. Der jetzige Stand wird vorher gesichert.':
          '¿Restaurar el parche %d desde esta copia?\n\n  %s\n\nAsí se puede deshacer un fundido, por ejemplo. El estado actual se guarda antes.',
@@ -7419,7 +7424,7 @@ TEXTE = {
          '%d de %d borrados',
         '%d von %d gelöscht: %s':
          '%d de %d borrados: %s',
-        'Alle normieren':
+        'Alle angleichen':
          'Normalizar todo',
         '%d von %d Patches: %s':
          '%d de %d parches: %s',
@@ -7443,7 +7448,7 @@ TEXTE = {
          'Todos están marcados — haz clic para desmarcar alguno.',
         'betrifft Platz: %s':
          'afecta a la plaza: %s',
-        'Pegeländerung zurücknehmen':
+        'Lautstärke rückgängig':
          'Deshacer cambio de nivel',
         'Es gibt noch keine Pegelprotokolle.':
          'Todavía no hay registros de nivel.',
@@ -7461,7 +7466,7 @@ TEXTE = {
          '%d parches',
         '%s aus diesem Protokoll werden umgekehrt:\n\n%s\n\nNur diese Patches werden vorher gesichert. Fortfahren?':
          '%s de este registro se invierten:\n\n%s\n\nSólo esos parches se guardan antes. ¿Continuar?',
-        'Pegeländerung zurücknehmen …':
+        'Lautstärke rückgängig …':
          'Deshacer cambio de nivel …',
         '  Trockenlauf — nichts geändert.':
          '  Prueba en seco — nada cambiado.',
@@ -7469,7 +7474,7 @@ TEXTE = {
          '  Estado actual guardado: %s',
         '  Einstellungen von Patch%d zurückgeholt.':
          '  Ajustes del parche %d restaurados.',
-        'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.':
+        'Patch%d: Name, Ende, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.':
          'Parche %d: nombre, modo de parada, ritmo y reproducción vuelven de esta copia:\n\n  %s\n\nLa grabación no se toca — no formaba parte de esta copia.\nEl estado actual se guarda antes.',
         'Patch%d wird aus dieser Sicherung wiederhergestellt:\n\n  %s\n\nDamit lässt sich zum Beispiel ein Fade zurücknehmen.\nDer jetzige Stand wird vorher gesichert.':
          'El parche %d se restaura desde esta copia:\n\n  %s\n\nAsí se puede deshacer un fundido, por ejemplo.\nEl estado actual se guarda antes.',
@@ -7491,13 +7496,13 @@ TEXTE = {
          'Deshacer normalización …',
         'auf -1 dB Spitze normalisieren':
          'normalizar a -1 dB de pico',
-        'Anhebung höchstens auf 0 dB':
+        'Verstärkung höchstens auf 0 dB':
          'limitar el aumento a 0 dB como máximo',
         'Sicherungen verwalten …':
          'Gestionar copias …',
-        'Lücken bei den Plätzen %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.':
+        'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
          'Huecos en las plazas %s%s — «Cerrar los huecos» adelanta las plazas siguientes.',
-        'Zurücknehmen (letzter Schritt)':
+        'Rückgängig':
          'Deshacer (último paso)',
         'Zurücknehmen':
          'Deshacer',
@@ -7533,11 +7538,11 @@ TEXTE = {
          'Listo. Carpeta:\n%s',
         'Alte Sicherungen in diesem Ordner ansehen und löschen?':
          '¿Ver las copias antiguas de esta carpeta y borrar alguna?',
-        'Lücke bei Platz %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.':
+        'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
          'Hueco en la plaza %s%s — «Cerrar los huecos» adelanta las plazas siguientes.',
         'Platz %s ist nicht belegt — die Liste hat eine Lücke.':
          'La plaza %s no está ocupada — la setlist tiene un hueco.',
-        'Lücken schließen':
+        'Lücken entfernen':
          'Cerrar los huecos',
         'Patch%d → Patch%d':
          'Patch%d → Patch%d',
@@ -7905,7 +7910,7 @@ TEXTE = {
          'No se ha encontrado ninguna tarjeta en el ordenador.',
         'Karte im Rechner:  „Karte wählen“ drücken.':
          'Tarjeta en el ordenador: pulsa «Elegir tarjeta».',
-        'Karte im Pedal:    oben rechts „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.':
+        'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.':
          'Tarjeta en el pedal: arriba a la derecha «Pedal por USB» — allí se accede a la tarjeta y a la memoria interna.',
         'Speicherkarte': 'Tarjeta de memoria',
         'Kopie vom Pedal': 'copia del pedal',
@@ -8132,7 +8137,7 @@ TEXTE = {
         'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), oder das Feld leer lassen.': 'Introduce un nivel en dB (p. ej. -3) o deja el campo vacío.',
         'Bei Teile bitte eine ganze Zahl eintragen.': 'Introduce un número entero de partes.',
         'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3).': 'Introduce un nivel en dB (p. ej. -3).',
-        'Bei Fade am Ende bitte eine Zahl in Sekunden eintragen.': 'Introduce la duración del fundido en segundos.',
+        'Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': 'Introduce la duración del fundido en segundos.',
         'Pegel zurückgerechnet': 'nivel deshecho',
         'alle Patches normiert': 'todos los patches normalizados',
         'Fertig.': 'Hecho.',
@@ -8152,6 +8157,8 @@ TEXTE = {
         'Trockenlauf — nichts getauscht. Mit --schreiben ausführen.': 'Simulación — nada intercambiado. Ejecuta con --schreiben.',
         'Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.': 'Simulación — nada borrado. Ejecuta con --schreiben.',
         'Keine Patches auf der Karte.': 'No hay patches en la tarjeta.',
+        'Noch kein Platz vorhanden — zuerst eine Datei aufs Pedal.':
+            'Todavía no hay ningún espacio — importa primero un archivo.',
         'Suche musikalisch brauchbare Schnittstellen …': 'Buscando puntos de corte musicales …',
         'Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben': 'Cabecera:     cabecera WAV reescrita a PCM simple',
         'Alle Ordner heißen schon so. Nichts zu tun.': 'Todas las carpetas ya se llaman así. Nada que hacer.',
@@ -8159,7 +8166,7 @@ TEXTE = {
         'Nichts zu tun.': 'Nada que hacer.',
         '1  Patches auflisten': '1  Listar patches',
         '2  Patch anhören': '2  Escuchar un patch',
-        '3  Datei aufspielen': '3  Importar un archivo',
+        '3  Datei aufs Pedal': '3  Importar un archivo',
         '4  Patch ändern (Stopp, Wiedergabe, Name)': '4  Cambiar un patch (parada, reproducción, nombre)',
         '5  Patch verschieben': '5  Mover un patch',
         '6  Patch löschen': '6  Borrar un patch',
@@ -8305,7 +8312,7 @@ TEXTE = {
         "    %-10s %+6.1f → %+6.1f dB": "      %-10s %+6.1f → %+6.1f dB",
         "  Zurückgerechnet: %d Patches. Sicherung davor: %s": "    Recalculado: %d patches. Copia previa: %s",
         "  Pegel:        %.1f dB → %.1f dB Spitze": "    Nivel:        %.1f dB → %.1f dB de pico",
-        "                Die Anhebung wurde begrenzt, damit nichts": "                La subida se limitó para que nada",
+        "                Die Verstärkung wurde begrenzt, damit nichts": "                La subida se limitó para que nada",
         "                über 0 dBFS geht (sonst würde übersteuert).": "                supere 0 dBFS (si no, saturaría).",
         "                Achtung: %d Werte liegen an der Grenze.": "                Atención: %d valores están en el límite.",
         "  Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.": "    Nota: formato WAV desconocido 0x%04X — sin tocar.",
@@ -8411,7 +8418,7 @@ TEXTE = {
         "  Karte: %s": "    Tarjeta: %s",
         "  1  Patches auflisten": "    1  Listar patches",
         "  2  Patch anhören": "    2  Escuchar un patch",
-        "  3  Datei aufspielen": "    3  Cargar un archivo",
+        "  3  Datei aufs Pedal": "    3  Cargar un archivo",
         "  4  Patch ändern (Stopp, Wiedergabe, Name)": "    4  Cambiar un patch (parada, reproducción, nombre)",
         "  5  Patch verschieben": "    5  Mover un patch",
         "  6  Patch löschen": "    6  Eliminar un patch",
@@ -8477,9 +8484,9 @@ TEXTE = {
         "Datei in N gleich lange Patches aufteilen": "dividir el archivo en N patches de igual duración",
         "zu lange Datei auf diese Länge kürzen": "acortar el archivo demasiado largo a esta duración",
         "auch Loops über 10 Minuten schreiben (Pedal nimmt sie nicht an)": "escribir también loops de más de 10 minutos (el pedal no los acepta)",
-        "Fade am Ende der Datei einrechnen (z. B. 3)": "tener en cuenta el fundido al final del archivo (p. ej. 3)",
+        "Ausblenden am Ende der Datei einrechnen (z. B. 3)": "tener en cuenta el fundido al final del archivo (p. ej. 3)",
         "Lautstärke um DB ändern (z. B. -3 oder +2)": "cambiar el volumen en DB (p. ej. -3 o +2)",
-        "Anhebung NICHT auf 0 dBFS begrenzen (kann übersteuern)": "NO limitar la subida a 0 dBFS (puede saturar)",
+        "Verstärkung NICHT auf 0 dBFS begrenzen (kann übersteuern)": "NO limitar la subida a 0 dBFS (puede saturar)",
         "auf -1 dB Spitzenpegel normieren": "normalizar a -1 dB de pico",
         "Stopp-Verhalten des neuen Patches (ohne Angabe: wie Vorlage)": "comportamiento de parada del nuevo patch (sin indicación: como la plantilla)",
         "Loop oder Single (IsLoop in phrase.xml; ohne Angabe: wie Vorlage)": "loop o single (IsLoop en phrase.xml; sin indicación: como la plantilla)",
@@ -8523,8 +8530,9 @@ TEXTE = {
         "Speicherkarte des JamMan Solo XT": "Tarjeta de memoria del JamMan Solo XT",
         "keine Karte gefunden": "no se encontró tarjeta",
         "Ordner": "Carpeta", "Name": "Nombre", "Dauer": "Duración",
-        "Stoppart": "Parada", "Wdg.": "Reproducción", "Rhythmus": "Ritmo",
+        "Ende": "Parada", "Wiedergabe": "Reproducción", "Rhythmus": "Ritmo",
         "Wiedergabe": "Reproducción",
+        "Bearbeiten": "Editar",
         "Patch markieren — dann hier klicken zum Springen":
             "Elige un patch — luego haz clic aquí para ir",
         "kein Patch gewählt": "ningún patch elegido",
@@ -8536,9 +8544,9 @@ TEXTE = {
         "vorgemerkt %d": "preparado %d",
         "Einstellungen:": "Ajustes:",
         "wie Vorlage": "como plantilla",
-        "Fade am Ende": "Fundido al final",
+        "Ausblenden am Ende": "Fundido al final",
         "Karte wählen": "Elegir tarjeta",
-        "Datei aufspielen": "Importar archivo",
+        "Datei aufs Pedal": "Importar archivo",
         "Alles sichern": "Copiar todo",
         "Pegel zurückrechnen": "Deshacer nivel",
         "Neu laden": "Recargar",
@@ -8579,7 +8587,7 @@ TEXTE = {
         "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Carpeta de seguridad: %d copias de la tarjeta de demostración (datos de prueba, sin valor) — quitar con: aufraeumen --ziel <carpeta> --schreiben",
         "  Sicherungsordner: leerer Ordner wieder entfernt": "  Carpeta de seguridad: carpeta vacía eliminada",
         "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   controles: %d selecciones, %d entradas, %d clics en la onda, %d atajos, %d arrastres, %d clics derechos",
-        "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "La herramienta se comprueba a sí misma — sin tarjeta y sin pedal.\n\nSimple: ventana, botones, campos, forma de onda, comandos de archivo.\nCon prueba de audio: ocho mediciones más (duración, corte, normalizar, acortar, convertir, MP3, dividir, importar).\nTodos los idiomas: la misma prueba en ocho idiomas — alrededor de un minuto.\n\nEspacio: como máximo 10 MB en la carpeta temporal, se vacía después.\nSus tarjetas y archivos no se modifican.\n\nDuración: unos 8 s simple, unos 10 s con audio.",
+        "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "La herramienta se comprueba a sí misma — sin tarjeta y sin pedal.\n\nSimple: ventana, botones, campos, forma de onda, comandos de archivo.\nCon prueba de audio: ocho mediciones más (duración, corte, normalizar, acortar, convertir, MP3, dividir, importar).\nTodos los idiomas: la misma prueba en ocho idiomas — alrededor de un minuto.\n\nEspacio: como máximo 10 MB en la carpeta temporal, se vacía después.\nSus tarjetas y archivos no se modifican.\n\nDuración: unos 8 s simple, unos 10 s con audio.",
         "Alle Sprachen (mit Audio)": "Todos los idiomas (con audio)",
         "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel": "  [ok]   controles: %d selecciones, %d entradas, %d clics en la onda, %d atajos",
         "  Import:           nicht prüfbar: %s": "  Importar:         no comprobable: %s",
@@ -8617,11 +8625,11 @@ TEXTE = {
         "Datei teilen": "Dividir archivo",
         "Löschen": "Borrar",
         "Karte auswerfen": "Expulsar tarjeta",
-        "Pegel": "Nivel",
+        "Lautstärke": "Nivel",
         "auf -1 dB Spitze normieren": "normalizar a -1 dB pico",
         "Teile": "Partes",
         "an Pausen schneiden": "cortar en pausas",
-        "Anhebung auf 0 dB begrenzen": "limitar subida a 0 dB",
+        "Verstärkung auf 0 dB begrenzen": "limitar subida a 0 dB",
         "Doppelklick spielt · Ziehen ordnet um · ⌘ für zwei Markierungen, dann Tauschen · Esc hält an.":
             "Doble clic reproduce · arrastrar reordena · ⌘ para dos selecciones, luego intercambiar · Esc detiene.",
         "vorgemerkt: Platz %d": "preparado: posición %d",
@@ -8689,7 +8697,7 @@ TEXTE = {
         'Die neue Fassung %s liegt in »Downloads« und ist im Finder geöffnet.': '新版本 %s 已存放在“下载”中，并已在 Finder 中打开。',
         'So geht es von Hand:': '手动操作步骤：',
         'Das Laden der neuen Fassung ist gescheitert: %s': '加载新版本失败：%s',
-        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': '该工具会自我检查——不用存储卡，也不用踏板。\n\n简单：构建窗口、按下每个按钮，并在测试卡上执行文件命令。\n含音频测试：在自建音频上再做七项测量（时长、剪切、归一化、缩短、转换、MP3、拆分）。\n\n占用：临时文件夹中最多 10 MB —— 之后会清空，不留残留。\n您的存储卡和文件不会被改动。\n\n耗时：简单约 5 秒，含音频测试约 10 秒。',
+        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': '该工具会自我检查——不用存储卡，也不用踏板。\n\n简单：构建窗口、按下每个按钮，并在测试卡上执行文件命令。\n含音频测试：在自建音频上再做七项测量（时长、剪切、归一化、缩短、转换、MP3、拆分）。\n\n占用：临时文件夹中最多 10 MB —— 之后会清空，不留残留。\n您的存储卡和文件不会被改动。\n\n耗时：简单约 5 秒，含音频测试约 10 秒。',
         'Einfach (ohne Audio)': '简单（不含音频）',
         'Mit Audiotest (genauer)': '含音频测试（更精确）',
         'Selbsttest ohne Audioprüfung (schneller)': '自我检查但不做音频测试（更快）',
@@ -8700,7 +8708,7 @@ TEXTE = {
         '  Kürzen:           %.3f s, Ende auf %d   %s': '  缩短：            %.3f 秒，结尾为 %d   %s',
         '  MP3 lesen:        %.3f s (soll 3,000)   %s': '  读取 MP3：        %.3f 秒（应为 3,000）   %s',
         '  MP3/FLAC:         ffmpeg fehlt — nicht prüfbar': '  MP3/FLAC：        缺少 ffmpeg —— 无法测试',
-        '  Normieren:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  归一化：          峰值 %.3f dBFS（目标 -1,000）   %s',
+        '  Angleichen:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  归一化：          峰值 %.3f dBFS（目标 -1,000）   %s',
         '  Schneiden:        %.3f s, Inhalt %s   %s': '  剪切：            %.3f 秒，内容 %s   %s',
         '  Teilen:           %d Teile statt 2   FEHLER': '  拆分：            %d 段而非 2 段   错误',
         '  Teilen:           %d Teile, Zusammensetzung %s, Naht %d LSB   %s': '  拆分：            %d 段，拼合 %s，接缝 %d LSB   %s',
@@ -8833,7 +8841,7 @@ TEXTE = {
          '工具：%s',
         'In diesem Ordner liegen %d Tonspuren als gewöhnliche WAV-Dateien, benannt nach ihrem Platz und ihrem Namen in der Karte. %d Plätze hatten keinen Ton.':
          '此文件夹包含 %d 条音轨，均为普通 WAV 文件，按位置和卡中的名称命名。%d 个位置没有音频。',
-        'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Stoppart, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.':
+        'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Ende, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.':
          'karte.csv 列出每条音轨：位置、名称、文件、时长、停止方式、播放、速度和节奏。以分号分隔，Excel 和 LibreOffice 可直接打开。',
         'Diese Dateien brauchen das Werkzeug nicht: ein WAV ist ein WAV, und die Liste ist Text. Wer später ein anderes Gerät oder Programm benutzt, kann damit weiterarbeiten. Die Karte selbst wurde nur gelesen, nicht verändert.':
          '这些文件不需要本工具：WAV 就是 WAV，清单是纯文本。日后改用其他设备或程序也能继续使用。存储卡本身仅被读取，未被修改。',
@@ -8973,7 +8981,7 @@ TEXTE = {
          '还有任务在运行。要取消并关闭窗口吗？\n\n未完成的文件将被删除。',
         '%d von %d Patches gelesen':
          '已读取 %d / %d 个音色',
-        'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.':
+        'Patch%d: Name, Ende, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.':
          '%d 号音色：从该备份恢复名称、停止方式、节奏和播放方式？\n\n  %s\n\n录音保持不变。当前状态会事先备份。',
         'Patch%d aus dieser Sicherung wiederherstellen?\n\n  %s\n\nDamit lässt sich zum Beispiel ein Fade zurücknehmen. Der jetzige Stand wird vorher gesichert.':
          '从该备份恢复 %d 号音色？\n\n  %s\n\n例如可以撤销淡出。当前状态会事先备份。',
@@ -8997,7 +9005,7 @@ TEXTE = {
          '已删除 %d / %d',
         '%d von %d gelöscht: %s':
          '已删除 %d / %d：%s',
-        'Alle normieren':
+        'Alle angleichen':
          '全部标准化',
         '%d von %d Patches: %s':
          '%d / %d 个音色：%s',
@@ -9021,7 +9029,7 @@ TEXTE = {
          '已全部选中 —— 单击可取消选择。',
         'betrifft Platz: %s':
          '涉及位置：%s',
-        'Pegeländerung zurücknehmen':
+        'Lautstärke rückgängig':
          '撤销电平改动',
         'Es gibt noch keine Pegelprotokolle.':
          '还没有电平记录。',
@@ -9039,7 +9047,7 @@ TEXTE = {
          '%d 个音色',
         '%s aus diesem Protokoll werden umgekehrt:\n\n%s\n\nNur diese Patches werden vorher gesichert. Fortfahren?':
          '将反转此记录中的 %s：\n\n%s\n\n只备份这些音色。继续吗？',
-        'Pegeländerung zurücknehmen …':
+        'Lautstärke rückgängig …':
          '撤销电平改动 …',
         '  Trockenlauf — nichts geändert.':
          '  试运行 —— 未做改动。',
@@ -9047,7 +9055,7 @@ TEXTE = {
          '  当前状态已备份：%s',
         '  Einstellungen von Patch%d zurückgeholt.':
          '  已恢复 %d 号音色的设置。',
-        'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.':
+        'Patch%d: Name, Ende, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.':
          '%d 号音色：名称、停止方式、节奏和播放方式将从该备份恢复：\n\n  %s\n\n录音不受影响 —— 该备份中不含录音。\n当前状态会事先备份。',
         'Patch%d wird aus dieser Sicherung wiederhergestellt:\n\n  %s\n\nDamit lässt sich zum Beispiel ein Fade zurücknehmen.\nDer jetzige Stand wird vorher gesichert.':
          '%d 号音色将从该备份恢复：\n\n  %s\n\n例如可以撤销淡出。\n当前状态会事先备份。',
@@ -9069,13 +9077,13 @@ TEXTE = {
          '撤销标准化 …',
         'auf -1 dB Spitze normalisieren':
          '标准化到 -1 dB 峰值',
-        'Anhebung höchstens auf 0 dB':
+        'Verstärkung höchstens auf 0 dB':
          '提升最多到 0 dB',
         'Sicherungen verwalten …':
          '管理备份 …',
-        'Lücken bei den Plätzen %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.':
+        'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
          '位置 %s%s 处有空缺 —— “补齐空位”会把后面的位置前移。',
-        'Zurücknehmen (letzter Schritt)':
+        'Rückgängig':
          '撤销（上一步）',
         'Zurücknehmen':
          '撤销',
@@ -9111,11 +9119,11 @@ TEXTE = {
          '完成。文件夹：\n%s',
         'Alte Sicherungen in diesem Ordner ansehen und löschen?':
          '是否查看此文件夹中的旧备份并删除？',
-        'Lücke bei Platz %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.':
+        'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
          '位置 %s%s 处有空缺 —— “补齐空位”会把后面的位置前移。',
         'Platz %s ist nicht belegt — die Liste hat eine Lücke.':
          '位置 %s 未占用 —— Setlist中有空缺。',
-        'Lücken schließen':
+        'Lücken entfernen':
          '补齐空位',
         'Patch%d → Patch%d':
          'Patch%d → Patch%d',
@@ -9481,7 +9489,7 @@ TEXTE = {
          '在电脑中未找到卡。',
         'Karte im Rechner:  „Karte wählen“ drücken.':
          '卡在电脑里：按“选择卡”。',
-        'Karte im Pedal:    oben rechts „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.':
+        'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.':
          '卡在踏板里：右上角“通过 USB 连接踏板”——在那里可以访问卡和内部存储。',
         'Speicherkarte': '存储卡',
         'Kopie vom Pedal': '来自踏板的副本',
@@ -9710,7 +9718,7 @@ TEXTE = {
         'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), oder das Feld leer lassen.': '请输入音量（dB，例如 -3），或留空。',
         'Bei Teile bitte eine ganze Zahl eintragen.': '请输入整数段数。',
         'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3).': '请输入音量（dB，例如 -3）。',
-        'Bei Fade am Ende bitte eine Zahl in Sekunden eintragen.': '请输入结尾淡出的秒数。',
+        'Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': '请输入结尾淡出的秒数。',
         'Pegel zurückgerechnet': '音量已撤销',
         'alle Patches normiert': '全部音色已标准化',
         'Fertig.': '完成。',
@@ -9730,6 +9738,7 @@ TEXTE = {
         'Trockenlauf — nichts getauscht. Mit --schreiben ausführen.': '试运行 — 未交换任何内容。请加 --schreiben 执行。',
         'Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.': '试运行 — 未删除任何内容。请加 --schreiben 执行。',
         'Keine Patches auf der Karte.': '卡上没有音色。',
+        'Noch kein Platz vorhanden — zuerst eine Datei aufs Pedal.': '还没有位置 — 请先导入一个文件。',
         'Suche musikalisch brauchbare Schnittstellen …': '正在寻找合适的切分点 …',
         'Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben': '文件头：      WAV 头已改写为简单 PCM',
         'Alle Ordner heißen schon so. Nichts zu tun.': '所有文件夹已经是这种写法。无需操作。',
@@ -9737,7 +9746,7 @@ TEXTE = {
         'Nichts zu tun.': '无需操作。',
         '1  Patches auflisten': '1  列出音色',
         '2  Patch anhören': '2  试听音色',
-        '3  Datei aufspielen': '3  导入文件',
+        '3  Datei aufs Pedal': '3  导入文件',
         '4  Patch ändern (Stopp, Wiedergabe, Name)': '4  修改音色（停止、播放、名称）',
         '5  Patch verschieben': '5  移动音色',
         '6  Patch löschen': '6  删除音色',
@@ -9883,7 +9892,7 @@ TEXTE = {
         "    %-10s %+6.1f → %+6.1f dB": "      %-10s %+6.1f → %+6.1f dB",
         "  Zurückgerechnet: %d Patches. Sicherung davor: %s": "    已还原：%d 个音色。之前的备份：%s",
         "  Pegel:        %.1f dB → %.1f dB Spitze": "    电平：        %.1f dB → %.1f dB 峰值",
-        "                Die Anhebung wurde begrenzt, damit nichts": "                提升已受限，以免任何",
+        "                Die Verstärkung wurde begrenzt, damit nichts": "                提升已受限，以免任何",
         "                über 0 dBFS geht (sonst würde übersteuert).": "                超过 0 dBFS（否则会削波）。",
         "                Achtung: %d Werte liegen an der Grenze.": "                注意：%d 个值达到上限。",
         "  Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.": "    提示：未知的 WAV 格式 0x%04X — 未处理。",
@@ -9989,7 +9998,7 @@ TEXTE = {
         "  Karte: %s": "    存储卡：%s",
         "  1  Patches auflisten": "    1  列出音色",
         "  2  Patch anhören": "    2  试听音色",
-        "  3  Datei aufspielen": "    3  导入文件",
+        "  3  Datei aufs Pedal": "    3  导入文件",
         "  4  Patch ändern (Stopp, Wiedergabe, Name)": "    4  修改音色（停止、播放、名称）",
         "  5  Patch verschieben": "    5  移动音色",
         "  6  Patch löschen": "    6  删除音色",
@@ -10055,9 +10064,9 @@ TEXTE = {
         "Datei in N gleich lange Patches aufteilen": "把文件分成 N 个等长音色",
         "zu lange Datei auf diese Länge kürzen": "把过长的文件截到这个长度",
         "auch Loops über 10 Minuten schreiben (Pedal nimmt sie nicht an)": "也写入超过 10 分钟的循环（踏板不接受）",
-        "Fade am Ende der Datei einrechnen (z. B. 3)": "计入文件末尾的淡出（例如 3）",
+        "Ausblenden am Ende der Datei einrechnen (z. B. 3)": "计入文件末尾的淡出（例如 3）",
         "Lautstärke um DB ändern (z. B. -3 oder +2)": "按 DB 改变音量（例如 -3 或 +2）",
-        "Anhebung NICHT auf 0 dBFS begrenzen (kann übersteuern)": "提升时不要限制在 0 dBFS（可能削波）",
+        "Verstärkung NICHT auf 0 dBFS begrenzen (kann übersteuern)": "提升时不要限制在 0 dBFS（可能削波）",
         "auf -1 dB Spitzenpegel normieren": "标准化到 -1 dB 峰值",
         "Stopp-Verhalten des neuen Patches (ohne Angabe: wie Vorlage)": "新音色的停止方式（不填：同模板）",
         "Loop oder Single (IsLoop in phrase.xml; ohne Angabe: wie Vorlage)": "循环或单次（phrase.xml 中的 IsLoop；不填：同模板）",
@@ -10101,8 +10110,9 @@ TEXTE = {
         "Speicherkarte des JamMan Solo XT": "JamMan Solo XT 存储卡",
         "keine Karte gefunden": "未找到存储卡",
         "Ordner": "文件夹", "Name": "名称", "Dauer": "时长",
-        "Stoppart": "停止方式", "Wdg.": "播放", "Rhythmus": "节奏",
+        "Ende": "停止方式", "Wiedergabe": "播放", "Rhythmus": "节奏",
         "Wiedergabe": "播放",
+        "Bearbeiten": "编辑",
         "Patch markieren — dann hier klicken zum Springen":
             "先选择音色，再点击此处跳转",
         "kein Patch gewählt": "未选择音色",
@@ -10114,9 +10124,9 @@ TEXTE = {
         "vorgemerkt %d": "已预定 %d",
         "Einstellungen:": "设置：",
         "wie Vorlage": "同模板",
-        "Fade am Ende": "结尾淡出",
+        "Ausblenden am Ende": "结尾淡出",
         "Karte wählen": "选择存储卡",
-        "Datei aufspielen": "导入文件",
+        "Datei aufs Pedal": "导入文件",
         "Alles sichern": "全部备份",
         "Pegel zurückrechnen": "撤销音量",
         "Neu laden": "重新载入",
@@ -10157,7 +10167,7 @@ TEXTE = {
         "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  备份文件夹：内有演示卡副本 %d 个（测试数据，无价值）— 删除：aufraeumen --ziel <文件夹> --schreiben",
         "  Sicherungsordner: leerer Ordner wieder entfernt": "  备份文件夹：已删除空文件夹",
         "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   控件：%d 次选择、%d 次输入、%d 次波形点击、%d 个快捷键、%d 次拖动、%d 次右键",
-        "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "该工具自检 — 无需存储卡和踏板。\n\n简单：窗口、按钮、输入框、波形、文件命令。\n含音频测试：另加八项声音测量（时长、剪切、归一化、缩短、转换、MP3、分割、导入）。\n所有语言：同样的检查用八种语言 — 约一分钟。\n\n占用：临时文件夹中最多 10 MB，结束后清空。\n您的存储卡和文件不会被修改。\n\n时长：简单约 8 秒，含音频约 10 秒。",
+        "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "该工具自检 — 无需存储卡和踏板。\n\n简单：窗口、按钮、输入框、波形、文件命令。\n含音频测试：另加八项声音测量（时长、剪切、归一化、缩短、转换、MP3、分割、导入）。\n所有语言：同样的检查用八种语言 — 约一分钟。\n\n占用：临时文件夹中最多 10 MB，结束后清空。\n您的存储卡和文件不会被修改。\n\n时长：简单约 8 秒，含音频约 10 秒。",
         "Alle Sprachen (mit Audio)": "所有语言（含音频）",
         "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel": "  [ok]   控件：%d 次选择、%d 次输入、%d 次波形点击、%d 个快捷键",
         "  Import:           nicht prüfbar: %s": "  导入：            无法检查：%s",
@@ -10195,11 +10205,11 @@ TEXTE = {
         "Datei teilen": "分割文件",
         "Löschen": "删除",
         "Karte auswerfen": "弹出存储卡",
-        "Pegel": "音量",
+        "Lautstärke": "音量",
         "auf -1 dB Spitze normieren": "标准化到 -1 dB 峰值",
         "Teile": "段数",
         "an Pausen schneiden": "在停顿处切分",
-        "Anhebung auf 0 dB begrenzen": "提升限制在 0 dB",
+        "Verstärkung auf 0 dB begrenzen": "提升限制在 0 dB",
         "Doppelklick spielt · Ziehen ordnet um · ⌘ für zwei Markierungen, dann Tauschen · Esc hält an.":
             "双击播放 · 拖动排序 · ⌘ 选两个后交换 · Esc 停止。",
         "vorgemerkt: Platz %d": "已预定：位置 %d",
@@ -10451,7 +10461,7 @@ def zuruecknehmen_kandidaten(ordner, nummer):
                 if not os.path.isdir(k):
                     continue
                 # Auch Sicherungen, die nur patch.xml und phrase.xml enthalten
-                # (Name, Stoppart, Wiedergabe/Rückwärts) sind Undo-Punkte —
+                # (Name, Ende, Wiedergabe/Rückwärts) sind Undo-Punkte —
                 # bisher fielen sie heraus, weil die Aufnahme fehlte. Anlaß
                 # (19.11.2026): Nach dem Umkehren bot „Zurücknehmen" deshalb
                 # eine alte Sicherung an.
@@ -10856,7 +10866,7 @@ def ist_einstellungssicherung(pfad):
 
 
 def befehl_zuruecknehmen_einstellungen(basis, nummer, schreiben, quelle, wurzel=None):
-    """Name, Stoppart, Rhythmus und Wiedergabe aus einer Sicherung zurückholen.
+    """Name, Ende, Rhythmus und Wiedergabe aus einer Sicherung zurückholen.
 
     Die Aufnahme bleibt dabei unberührt — sie war in dieser Sicherung nicht
     enthalten. Damit lässt sich zum Beispiel ein Rückwärts-Lauf zurücknehmen
@@ -11204,7 +11214,7 @@ def menu(karte):
         print(T("  Karte: %s") % karte)
         print(T("  1  Patches auflisten"))
         print(T("  2  Patch anhören"))
-        print(T("  3  Datei aufspielen"))
+        print(T("  3  Datei aufs Pedal"))
         print(T("  4  Patch ändern (Stopp, Wiedergabe, Name)"))
         print(T("  5  Patch verschieben"))
         print(T("  6  Patch löschen"))
@@ -11339,7 +11349,7 @@ class RunderKnopf:
         # Mehrzeilige Beschriftungen (knopf_text bricht lange Texte um): Höhe aus der
         # Zeilenzahl, Breite aus der LÄNGSTEN Zeile. Vorher wurde die ganze Zeichenkette
         # gemessen und die Höhe blieb bei einer Zeile — dadurch stand
-        # „Zurücknehmen (letzter Schritt)" über den Rand (Julius, 29.11.2026: „die Klammern
+        # „Rückgängig" über den Rand (Julius, 29.11.2026: „die Klammern
         # sind zu eng").
         zeilen = (self._text or "").split("\n")
         try:
@@ -12511,7 +12521,7 @@ def deutsche_reste(text):
     """
     treffer = []
     for wort in ("sofort", "ohne", "klick", "Lücke", "Sicherung",
-                 "Zurücknehmen", "Löschen", "Anhören", "Stoppart",
+                 "Zurücknehmen", "Löschen", "Anhören", "Ende",
                  "Wiedergabe", "Rhythmus", "Spur", "Datei", "Platz ändern"):
         if wort in text:
             treffer.append(wort)
@@ -13046,7 +13056,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         os.makedirs(pfad)
         with open(os.path.join(basis, "Patch%02d" % n, "patch.xml"), "w",
                   encoding="utf-8") as f:
-            # Stoppart und Rhythmus mitgeben, damit die Liste Wörter zeigt:
+            # Ende und Rhythmus mitgeben, damit die Liste Wörter zeigt:
             # ohne sie stand dort „?" und die Sprachprüfung im Fenstertest
             # hatte nichts zu lesen (19.11.2026).
             f.write("<JamManPatch><PatchName>Testpatch %d</PatchName>"
@@ -13090,7 +13100,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         os.makedirs(pfad)
         with open(os.path.join(basis, "Patch%02d" % n, "patch.xml"), "w",
                   encoding="utf-8") as f:
-            # Stoppart und Rhythmus mitgeben, damit die Liste Wörter zeigt:
+            # Ende und Rhythmus mitgeben, damit die Liste Wörter zeigt:
             # ohne sie stand dort „?" und die Sprachprüfung im Fenstertest
             # hatte nichts zu lesen (19.11.2026).
             f.write("<JamManPatch><PatchName>Testpatch %d</PatchName>"
@@ -13181,7 +13191,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                       ("Patch200", "x", "0:00.9", T("sofort"), T("single"),
                        "95 BPM", T("klick"))]
             kopf, zeilen = spalten_layout(
-                [T("Ordner"), T("Name"), T("Dauer"), T("Stoppart"), T("Wdg."),
+                [T("Ordner"), T("Name"), T("Dauer"), T("Ende"), T("Wiedergabe"),
                  T("Tempo"), T("Rhythmus")], felder)
             # Bündigkeit: die Zeilen müssen so viele Spalten haben wie Felder
             if not kopf or len(zeilen) != len(felder):
@@ -13283,7 +13293,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                         pass
 
                 # Breiten prüfen: wird eine Beschriftung abgeschnitten?
-                # Anlaß (19.11.2026): „Pegeländerung zurücknehmen …" war
+                # Anlaß (19.11.2026): „Lautstärke rückgängig …" war
                 # deutsch und französisch abgeschnitten; gefunden hat es der
                 # Nutzer mit dem Auge, nicht der Test. Jetzt mißt er mit.
                 try:
@@ -13712,7 +13722,7 @@ def audiotest(basis=None, ausgeben=True):
             % (n / r, T("identisch") if ok else T("abweichend"),
                "ok" if ok else "FEHLER"), ok)
 
-        # 3) Normieren über den Weg der Karte (Tempkarte)
+        # 3) Angleichen über den Weg der Karte (Tempkarte)
         karte = os.path.join(ordner, "karte", "JamManSoloXT")
         os.makedirs(os.path.join(karte, "Patch01", "PhraseA"), exist_ok=True)
         import uuid as _uuid
@@ -13740,7 +13750,7 @@ def audiotest(basis=None, ausgeben=True):
         db = 20 * math.log10(spitze / 32767.0) if spitze else -999
         ok = abs(db + 1.0) < 0.05
         gut &= ok
-        sag(T("  Normieren:        Spitze %.3f dBFS (Ziel -1,000)   %s")
+        sag(T("  Angleichen:        Spitze %.3f dBFS (Ziel -1,000)   %s")
             % (db, "ok" if ok else "FEHLER"), ok)
 
         # 4) Kürzen mit Ausblenden
@@ -14330,7 +14340,7 @@ def spalten_layout(kopf, felder, mindest=None, schrift_obj=None, gesamt=0,
         anzahl = max(anzahl, len(kopf))
     if mindest is None:
         # Breitere Vorgaben (1.12.2026, Julius): »unterhalb der Versionsnummer ist viel
-        # Raum, wenn Dauer, Stoppart … sich nach rechts verteilen, wäre auch Platz für
+        # Raum, wenn Dauer, Ende … sich nach rechts verteilen, wäre auch Platz für
         # lange Titel«. Die Tabelle füllt jetzt die Fensterbreite; die Namensspalte hat
         # 46 Zeichen Raum (vorher 20).
         mindest = [8, 40, 10, 12, 10, 10, 10]
@@ -16715,12 +16725,12 @@ def fenster_pegelprotokolle(ordner, haupfenster):
 
     protokolle = pegelprotokolle_auflisten(ordner)
     if not protokolle:
-        messagebox.showinfo(T("Pegeländerung zurücknehmen"),
+        messagebox.showinfo(T("Lautstärke rückgängig"),
                             T("Es gibt noch keine Pegelprotokolle."))
         return ""
 
     f = tk.Toplevel(haupfenster)
-    f.title(T("Pegeländerung zurücknehmen"))
+    f.title(T("Lautstärke rückgängig"))
     f.configure(bg=FARBE_HINTERGRUND)
     f.geometry("660x460+%d+%d" % (haupfenster.winfo_rootx() + 60,
                                   haupfenster.winfo_rooty() + 60))
@@ -20491,7 +20501,7 @@ def gui(karte):
             fenster,
             T("Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\n"
               "Einfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\n"
-              "Mit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, "
+              "Mit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, "
               "Kürzen, Umwandeln, MP3, Teilen, Import).\n"
               "Alle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\n"
               "Platz: höchstens 10 MB im temporären Ordner, danach geleert.\n"
@@ -21393,9 +21403,7 @@ def gui(karte):
             liste_setzen([
                 {"text": "  " + T("Keine Karte im Rechner gefunden.")},
                 {"text": ""},
-                {"text": "  " + T("Karte im Rechner:  „Karte wählen“ drücken.")},
-                {"text": "  " + T("Karte im Pedal:    oben rechts „Pedal über USB“ — "
-                                  "dort sind Karte und interner Speicher erreichbar.")},
+                {"text": "  " + T("Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.")},
             ])
             fenster.title(T("JamMan Card Tool") + " — " + T("keine Karte"))
             zeilen_anwenden()
@@ -21452,7 +21460,7 @@ def gui(karte):
         except Exception:
             _mess = None
         kopfzeile, gesetzt = spalten_layout(
-            [T("Ordner"), T("Name"), T("Dauer"), T("Stoppart"), T("Wdg."),
+            [T("Ordner"), T("Name"), T("Dauer"), T("Ende"), T("Wiedergabe"),
              T("Tempo"), T("Rhythmus")], felder, schrift_obj=_mess,
             # Feste Näherung statt winfo_width(): Beim Aufbau ist die Liste noch
             # nicht gezeichnet (Breite 0), dann bliebe der Platz ungenutzt.
@@ -21490,10 +21498,10 @@ def gui(karte):
             if luecken:
                 anzeige_luecken = ", ".join(str(n) for n in luecken[:6])
                 mehr = " …" if len(luecken) > 6 else ""
-                schluessel = ("Lücke bei Platz %s%s — „Lücken schließen“ "
+                schluessel = ("Lücke bei Platz %s%s — „Lücken entfernen“ "
                               "rückt die folgenden Plätze nach vorn."
                               if len(luecken) == 1 else
-                              "Lücken bei den Plätzen %s%s — „Lücken schließen“ "
+                              "Lücken bei den Plätzen %s%s — „Lücken entfernen“ "
                               "rückt die folgenden Plätze nach vorn.")
                 status_var.set(T(schluessel) % (anzeige_luecken, mehr))
         except Exception:
@@ -21525,9 +21533,8 @@ def gui(karte):
             # Wellenform stehen bleiben (am 10.11.2026 gesehen).
             welle_laden()
         else:
-            fenster.title("JamMan Solo XT — keine Patches")
-            liste_setzen([{"text": "  Keine Patches im Ordner %s"
-                                    % os.path.basename(zustand["basis"])}])
+            fenster.title("JamMan Solo XT — Karte ist leer")
+            liste_setzen([{"text": "  " + T("Keine Patches auf der Karte.")}])
             zustand["welle"] = []
             zustand["dauer"] = 0.0
             zustand["marke"] = None
@@ -21622,8 +21629,15 @@ def gui(karte):
         leinwand.delete("all")
         zustand["marke_id"] = None
         if not zustand["welle"]:
-            leinwand.create_text(10, hoehe//2, anchor="w", fill=FARBE_LEISE,
-                                 text=T("Patch markieren — dann hier klicken zum Springen"))
+            # ERSTER START (6.12.2026): Ohne Karte ist »Patch markieren« irreführend —
+            # es gibt nichts zu markieren. Dann steht dort der nächste Schritt.
+            if not zustand.get("basis"):
+                text = T("Erst eine Karte wählen.")
+            elif not zustand.get("alle"):
+                text = T("Noch kein Platz vorhanden — zuerst eine Datei aufs Pedal.")
+            else:
+                text = T("Patch markieren — dann hier klicken zum Springen")
+            leinwand.create_text(10, hoehe//2, anchor="w", fill=FARBE_LEISE, text=text)
             return
         werte = zustand["welle"]
         mitte = hoehe // 2
@@ -22274,7 +22288,7 @@ def gui(karte):
                 try:
                     fade_wert = float(roh)
                 except ValueError:
-                    messagebox.showerror(T("Fehler"), T("Bei Fade am Ende bitte eine Zahl in Sekunden eintragen."))
+                    messagebox.showerror(T("Fehler"), T("Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen."))
                     return
                 if fade_wert <= 0:
                     fade_wert = None
@@ -22445,7 +22459,7 @@ def gui(karte):
                           "zurückholen?") % stand):
                     return
         if nur_einstellungen:
-            frage = T("Patch%d: Name, Stoppart, Rhythmus und Wiedergabe "
+            frage = T("Patch%d: Name, Ende, Rhythmus und Wiedergabe "
                       "aus dieser Sicherung zurückholen?\n\n  %s\n\n"
                       "Die Aufnahme bleibt, wie sie ist. Der jetzige Stand "
                       "wird vorher gesichert.") % (n, stand)
@@ -22490,7 +22504,7 @@ def gui(karte):
             was = T("Ein Patch (Platz %s)") % eintraege[0]["ordner"].replace("Patch", "")
         else:
             was = T("%d Patches") % len(eintraege)
-        if not frage_ja_nein(fenster, "Pegeländerung zurücknehmen",
+        if not frage_ja_nein(fenster, "Lautstärke rückgängig",
                 T("%s aus diesem Protokoll werden umgekehrt:\n\n%s\n\n"
                   "Nur diese Patches werden vorher gesichert. Fortfahren?")
                 % (was, os.path.basename(datei))):
@@ -22549,7 +22563,7 @@ def gui(karte):
                 "übrigen werden vorher gesichert und neu geschrieben.\n\n"
                 "Fortfahren?"):
             return
-        balken = Fortschritt(fenster, T("Alle normieren"))
+        balken = Fortschritt(fenster, T("Alle angleichen"))
         def melde(anteil, text=""):
             if isinstance(anteil, str):
                 status_var.set(anteil)
@@ -22605,7 +22619,7 @@ def gui(karte):
         beispiele = ", ".join(T("Patch%d → Patch%d") % (a, b) for a, b in zuege[:4])
         weitere = "" if len(zuege) <= 4 else " …"
         if not frage_ja_nein(
-                fenster, T("Lücken schließen"),
+                fenster, T("Lücken entfernen"),
                 T("%d Patches rücken nach vorn: %s%s\n\n"
                   "Die Reihenfolge bleibt, nur die Platznummern ändern sich. "
                   "Die Zuordnung wird vorher gesichert. Setlist-Dateien, die auf "
@@ -22696,7 +22710,7 @@ def gui(karte):
             try:
                 fade_wert = float(roh)
             except ValueError:
-                messagebox.showerror(T("Fehler"), T("Bei Fade am Ende bitte eine Zahl in Sekunden eintragen."))
+                messagebox.showerror(T("Fehler"), T("Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen."))
                 return
             if fade_wert <= 0:
                 fade_wert = None
@@ -22802,7 +22816,7 @@ def gui(karte):
     # --- Auswahlfelder -----------------------------------------------------
     wahl = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     wahl.pack(pady=(4, 2))
-    # Gilt für beide Wege: "Datei aufspielen" und "Einstellungen anwenden".
+    # Gilt für beide Wege: "Datei aufs Pedal" und "Einstellungen anwenden".
     # "Beim Aufspielen" war irreführend, weil dieselben Felder auch einen
     # vorhandenen Patch ändern.
     tk.Label(wahl, text=T("Einstellungen:"), bg=FARBE_HINTERGRUND,
@@ -22810,7 +22824,7 @@ def gui(karte):
     # Angezeigt wird dasselbe Wort wie in der Liste (17.11.2026: dort stand
     # „sofort“, im Feld „instant“ — das verwirrte zu Recht).
     for beschriftung, werte in (
-            ("Stoppart", ("wie Vorlage", "fade", "sofort", "ende")),
+            ("Ende", ("wie Vorlage", "fade", "sofort", "ende")),
             ("Rhythmus", ("wie Vorlage", "ohne", "klick")),
             ("Wiedergabe", ("wie Vorlage", "loop", "single",
                             "loop \u21ba",
@@ -22821,7 +22835,7 @@ def gui(karte):
         anzeige = [T(w) for w in werte]
         var = tk.StringVar(value=T("wie Vorlage"))
         AUSWAHL(wahl, var, *anzeige).pack(side="left", padx=(2, 14))
-        if beschriftung == "Stoppart":
+        if beschriftung == "Ende":
             stopp_wahl = var
         elif beschriftung == "Rhythmus":
             rhythmus_wahl = var
@@ -22851,24 +22865,41 @@ def gui(karte):
 
     knopf_refs = {}
 
-    def baue_reihe(nummer, eintraege):
-        rahmen3 = knopfreihe(nummer)
-        for spalte, (beschriftung, befehl) in enumerate(eintraege):
-            knopf = KNOPF(rahmen3, text=knopf_text(T(beschriftung),
-                                                       grenze=22 if knopf_groesse > 9 else 17),
-                              command=befehl, font=schrift(knopf_groesse))
-            knopf_refs[beschriftung] = knopf
-            knopf.grid(row=0, column=spalte, sticky="ew", padx=3)
-            # Ohne `uniform`: die Spalte bekommt mindestens die Breite ihrer
-            # Beschriftung und erst danach den zusätzlichen Platz. Mit
-            # gleichbreiten Spalten wurden lange Texte abgeschnitten.
-            rahmen3.grid_columnconfigure(spalte, weight=1)
-        return rahmen3
+    def baue_zeile(gruppen):
+        """Eine Zeile mit beschrifteten Knopf-Gruppen (6.12.2026).
+
+        Anlaß: 21 Knöpfe in drei Reihen ohne Ordnung — niemand fand den Hauptweg.
+        Jetzt: Wiedergabe · Bearbeiten · Karte · Sicherung · Sortierung, und der
+        Hauptweg (Anhören, Datei aufs Pedal) ist hervorgehoben.
+        """
+        nonlocal knopf_stopp
+        rahmen = knopfreihe(0)
+        spalte = 0
+        for ueberschrift, eintraege, haupt in gruppen:
+            # Überschrift NICHT als eigene Spalte (6.12.2026): Sie trieb das Fenster
+            # über die Bildschirmbreite. Die Gruppen trennt die Linie; die Hauptwege
+            # sind hervorgehoben.
+            if ueberschrift != gruppen[0][0]:
+                tk.Frame(rahmen, width=1, bg=FARBE_LEISE).grid(
+                    row=0, column=spalte, sticky="ns", padx=6)
+                spalte += 1
+            for beschriftung, befehl in eintraege:
+                knopf = KNOPF(rahmen, text=knopf_text(T(beschriftung),
+                                                      grenze=22 if knopf_groesse > 9 else 17),
+                              command=befehl, font=schrift(knopf_groesse),
+                              haupt=(beschriftung == haupt))
+                knopf_refs[beschriftung] = knopf
+                knopf.grid(row=0, column=spalte, sticky="ew", padx=1)
+                rahmen.grid_columnconfigure(spalte, weight=1)
+                spalte += 1
+                if beschriftung == "Stopp":
+                    knopf_stopp = knopf
+        return rahmen
 
     # Knopfschrift richtet sich nach der Bildschirmbreite (19.11.2026):
     # Auf einem 1280er Bildschirm wurden lange französische Beschriftungen
     # sonst abgeschnitten.
-    knopf_groesse = 11
+    knopf_groesse = 10
     try:
         _breite = fenster.winfo_screenwidth()
         if _breite < 1300:
@@ -22878,56 +22909,42 @@ def gui(karte):
     except Exception:
         pass
 
-    baue_reihe(1, (# Karte: wählen, neu lesen
-                   ("Karte wählen", karte_waehlen),
+    # GRUPPEN STATT REIHEN (6.12.2026, DAU-Vorgabe): Jeder Knopf sitzt bei seinesgleichen.
+    baue_zeile([
+        ("Wiedergabe", [("Anhören", abspielen), ("Stopp", stoppen)], "Anhören"),
+        ("Bearbeiten", [("Umbenennen", umbenennen),
+                        ("Platz ändern", platz_aendern),
+                        ("Lücken entfernen", luecken_schliessen),
+                        ("Einstellungen anwenden", einstellungen_anwenden),
+                        ("Beschreibung …", beschreibung_aendern),
+                        ("Löschen", loeschen)], ""),
+    ])
+    baue_zeile([
+        ("Karte", [("Karte wählen", karte_waehlen),
                    ("Neu laden", neu_laden),
-                   # Hinein: Datei aufspielen
-                   ("Datei aufspielen", aufspielen),
-                   # Sicherheit: Verwalten und einen Schritt zurück
-                   ("Sicherungen verwalten …", sicherungen_aufraeumen),
-                   ("Sicherung zurückholen …", sicherung_zurueckholen),
-                   ("Zurücknehmen (letzter Schritt)", zuruecknehmen),
-                   # Werkzeug: Pegel. Die Suche steht im Feld darüber;
-                   # den Dialog gibt es weiter über Cmd/Strg+F (19.11.2026).
-                   ("Pegeländerung zurücknehmen …", pegel_zurueck)))
-
-    reihe2 = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
-    reihe2.pack(fill="x", padx=14, pady=2)
-    for spalte, (beschriftung, befehl) in enumerate(
-            (("Anhören", abspielen),
-             ("Stopp", stoppen),
-             ("Umbenennen", umbenennen),
-             ("Platz ändern", platz_aendern),
-             ("Lücken schließen", luecken_schliessen),
-             ("Einstellungen anwenden", einstellungen_anwenden),
-             ("Beschreibung …", beschreibung_aendern))):
-        knopf = KNOPF(reihe2, text=knopf_text(T(beschriftung),
-                                                  grenze=22 if knopf_groesse > 9 else 17),
-                          command=befehl, font=schrift(knopf_groesse))
-        knopf_refs[beschriftung] = knopf
-        knopf.grid(row=0, column=spalte, sticky="ew", padx=3)
-        reihe2.grid_columnconfigure(spalte, weight=1)
-        if beschriftung == "Stopp":
-            knopf_stopp = knopf
-
-    baue_reihe(3, (("▲ nach oben", lambda: verschieben(-1)),
-                   ("▼ nach unten", lambda: verschieben(1)),
-                   ("Tauschen", tauschen),
-                   ("Datei teilen", datei_teilen),
-                   ("Alle normieren", alle_normieren),
-                   # „Löschen" steht am Rand, nicht mehr zwischen zwei
-                   # harmlosen Knöpfen (19.11.2026).
-                   ("Karte auswerfen", karte_auswerfen),
-                   ("Löschen", loeschen)))
+                   ("Datei aufs Pedal", aufspielen),
+                   ("Karte auswerfen", karte_auswerfen)], "Datei aufs Pedal"),
+        ("Sicherung", [("Sicherungen verwalten …", sicherungen_aufraeumen),
+                       ("Sicherung zurückholen …", sicherung_zurueckholen),
+                       ("Rückgängig", zuruecknehmen),
+                       ("Lautstärke rückgängig …", pegel_zurueck)], ""),
+    ])
+    baue_zeile([
+        ("Sortierung", [("▲ nach oben", lambda: verschieben(-1)),
+                        ("▼ nach unten", lambda: verschieben(1)),
+                        ("Tauschen", tauschen),
+                        ("Datei teilen", datei_teilen),
+                        ("Alle angleichen", alle_normieren)], ""),
+    ])
 
     # Diese Knöpfe SCHREIBEN — bei einem unbekannten Gerät sind sie gesperrt
     # (Nur-Lesen-Modus, 20.11.2026).
     schreibend = ("Umbenennen", "Platz ändern", "Tauschen", "Löschen",
                   "Datei teilen", "▲ nach oben", "▼ nach unten",
                   "Einstellungen anwenden", "Beschreibung …",
-                  "Datei aufspielen", "Alle normieren",
-                  "Lücken schließen", "Zurücknehmen (letzter Schritt)",
-                  "Pegeländerung zurücknehmen …", "Karte auswerfen")
+                  "Datei aufs Pedal", "Alle angleichen",
+                  "Lücken entfernen", "Rückgängig",
+                  "Lautstärke rückgängig …", "Karte auswerfen")
     # 21.11.2026: „Datei teilen" braucht KEINEN gewählten Patch - die Datei wird
     # im Fenster ausgesucht. Vorher war der Knopf ohne Auswahl gesperrt, obwohl
     # Teilen nichts mit dem gewählten Platz zu tun hat.
@@ -22939,13 +22956,13 @@ def gui(karte):
                        # 19.11.2026: „Zurücknehmen" und „Beschreibung …" brauchten
                        # ebenfalls einen gewählten Patch, blieben aber anklickbar
                        # und antworteten mit „Erst einen Patch wählen".
-                       "Zurücknehmen (letzter Schritt)")
+                       "Rückgängig")
 
     # Ohne Karte sind auch diese Knöpfe sinnlos — sie würden nur melden
     # „Erst eine Karte wählen" (21.11.2026).
-    braucht_karte = ("Neu laden", "Datei aufspielen", "Datei teilen",
-                     "Alle normieren", "Lücken schließen", "Karte auswerfen",
-                     "Pegeländerung zurücknehmen …", "Zurücknehmen (letzter Schritt)",
+    braucht_karte = ("Neu laden", "Datei aufs Pedal", "Datei teilen",
+                     "Alle angleichen", "Lücken entfernen", "Karte auswerfen",
+                     "Lautstärke rückgängig …", "Rückgängig",
                      "Anhören", "Stopp")
 
     def knopf_zustand():
@@ -22967,7 +22984,7 @@ def gui(karte):
                 if k is not None:
                     k.config(state="disabled")
 
-    tk.Label(wahl, text=T("Fade am Ende"), bg=FARBE_HINTERGRUND,
+    tk.Label(wahl, text=T("Ausblenden am Ende"), bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left", padx=(10, 2))
     fade_eingabe = FELD(wahl, width=5, justify="center",
                             bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
@@ -22978,7 +22995,7 @@ def gui(karte):
 
     wahl2 = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     wahl2.pack(pady=(2, 0))
-    tk.Label(wahl2, text=T("Pegel"), bg=FARBE_HINTERGRUND,
+    tk.Label(wahl2, text=T("Lautstärke"), bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left", padx=(0, 4))
     pegel_eingabe = FELD(wahl2, width=6, justify="center",
                              bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
@@ -22993,7 +23010,7 @@ def gui(karte):
                    activeforeground=FARBE_SCHRIFT,
                    selectcolor=FARBE_HINTERGRUND).pack(side="left", padx=(0, 16))
     begrenzen_var = tk.BooleanVar(value=True)
-    HAKEN(wahl2, text=T("Anhebung höchstens auf 0 dB"),
+    HAKEN(wahl2, text=T("Verstärkung höchstens auf 0 dB"),
                    variable=begrenzen_var, bg=FARBE_HINTERGRUND,
                    fg=FARBE_LEISE, activebackground=FARBE_HINTERGRUND,
                    activeforeground=FARBE_SCHRIFT,
@@ -23126,7 +23143,7 @@ def gui(karte):
     def fokus_zurueck(e=None):
         """Fokus zurück an die Liste - aber NICHT aus Eingabefeldern.
 
-        Sonst kann man in "Platz", "Pegel", "Fade" oder "Teile" nichts
+        Sonst kann man in "Platz", "Lautstärke", "Fade" oder "Teile" nichts
         eintippen (am 10.11.2026 gemeldet).
         """
         try:
@@ -23687,11 +23704,11 @@ def main():
     p.add_argument("--trotzdem", action="store_true",
                    help=T("auch Loops über 10 Minuten schreiben (Pedal nimmt sie nicht an)"))
     p.add_argument("--fade", type=float, metavar="SEKUNDEN",
-                   help=T("Fade am Ende der Datei einrechnen (z. B. 3)"))
+                   help=T("Ausblenden am Ende der Datei einrechnen (z. B. 3)"))
     p.add_argument("--gain", type=float, metavar="DB",
                    help=T("Lautstärke um DB ändern (z. B. -3 oder +2)"))
     p.add_argument("--ohne-begrenzung", action="store_true",
-                   help=T("Anhebung NICHT auf 0 dBFS begrenzen (kann übersteuern)"))
+                   help=T("Verstärkung NICHT auf 0 dBFS begrenzen (kann übersteuern)"))
     p.add_argument("--normieren", action="store_true",
                    help=T("auf -1 dB Spitzenpegel normieren"))
     p.add_argument("--stopp", choices=["fade", "instant", "finish"],
@@ -24027,7 +24044,7 @@ TEXTE["it"] = {
         'Die neue Fassung %s liegt in »Downloads« und ist im Finder geöffnet.': 'La nuova versione %s è in «Download» ed è stata aperta nel Finder.',
         'So geht es von Hand:': 'Come procedere a mano:',
         'Das Laden der neuen Fassung ist gescheitert: %s': 'Il caricamento della nuova versione è fallito: %s',
-        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': 'Lo strumento verifica se stesso — senza scheda e senza pedale.\n\nSemplice: costruisce la finestra, preme ogni pulsante, esegue i comandi di file su una scheda di prova.\nCon test audio: sette misure in più su toni generati (durata, taglio, normalizzazione, accorciamento, conversione, MP3, divisione).\n\nSpazio: al massimo 10 MB nella cartella temporanea — viene svuotata dopo, non resta nulla.\nLe sue schede e i suoi file non vengono modificati.\n\nDurata: circa 5 secondi in semplice, circa 10 secondi con il test audio.',
+        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': 'Lo strumento verifica se stesso — senza scheda e senza pedale.\n\nSemplice: costruisce la finestra, preme ogni pulsante, esegue i comandi di file su una scheda di prova.\nCon test audio: sette misure in più su toni generati (durata, taglio, normalizzazione, accorciamento, conversione, MP3, divisione).\n\nSpazio: al massimo 10 MB nella cartella temporanea — viene svuotata dopo, non resta nulla.\nLe sue schede e i suoi file non vengono modificati.\n\nDurata: circa 5 secondi in semplice, circa 10 secondi con il test audio.',
         'Einfach (ohne Audio)': 'Semplice (senza audio)',
         'Mit Audiotest (genauer)': 'Con test audio (più preciso)',
         'Selbsttest ohne Audioprüfung (schneller)': 'autotest senza verifica audio (più veloce)',
@@ -24038,7 +24055,7 @@ TEXTE["it"] = {
         '  Kürzen:           %.3f s, Ende auf %d   %s': '  Accorciare:       %.3f s, fine a %d   %s',
         '  MP3 lesen:        %.3f s (soll 3,000)   %s': '  Leggere MP3:      %.3f s (atteso 3,000)   %s',
         '  MP3/FLAC:         ffmpeg fehlt — nicht prüfbar': '  MP3/FLAC:         manca ffmpeg — non verificabile',
-        '  Normieren:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  Normalizzare:     picco %.3f dBFS (obiettivo -1,000)   %s',
+        '  Angleichen:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  Normalizzare:     picco %.3f dBFS (obiettivo -1,000)   %s',
         '  Schneiden:        %.3f s, Inhalt %s   %s': '  Tagliare:         %.3f s, contenuto %s   %s',
         '  Teilen:           %d Teile statt 2   FEHLER': '  Dividere:         %d parti invece di 2   ERRORE',
         '  Teilen:           %d Teile, Zusammensetzung %s, Naht %d LSB   %s': '  Dividere:         %d parti, ricomposizione %s, giunto %d LSB   %s',
@@ -24064,7 +24081,7 @@ TEXTE["it"] = {
     '                 (Fenster geht mit diesem Python nicht;': '                 (la finestra non funziona con questo Python;',
     '                (verändert die Audiodatei; vorher wird gesichert)': '                (modifica il file audio; prima viene salvato)',
     '                Achtung: %d Werte liegen an der Grenze.': '                Attenzione: %d valori sono al limite.',
-    '                Die Anhebung wurde begrenzt, damit nichts': "                L'aumento è stato limitato, perché nulla",
+    '                Die Verstärkung wurde begrenzt, damit nichts': "                L'aumento è stato limitato, perché nulla",
     '                über 0 dBFS geht (sonst würde übersteuert).': '                superi 0 dBFS (altrimenti si va in saturazione).',
     '           %s': '           %s',
     '           Der JamMan sortiert nach Namen - der Patch landet dann': '           Il JamMan ordina per nome - il Patch finisce quindi',
@@ -24117,7 +24134,7 @@ TEXTE["it"] = {
     '  0  Beenden': '  0  Esci',
     '  1  Patches auflisten': '  1  Elenca i Patch',
     '  2  Patch anhören': '  2  Ascolta il Patch',
-    '  3  Datei aufspielen': '  3  Carica file',
+    '  3  Datei aufs Pedal': '  3  Carica file',
     '  4  Patch ändern (Stopp, Wiedergabe, Name)': '  4  Modifica Patch (stop, riproduzione, nome)',
     '  5  Patch verschieben': '  5  Sposta Patch',
     '  6  Patch löschen': '  6  Elimina Patch',
@@ -24318,7 +24335,7 @@ TEXTE["it"] = {
     '0  Beenden': '0  Esci',
     '1  Patches auflisten': '1  Elenca i Patch',
     '2  Patch anhören': '2  Ascolta Patch',
-    '3  Datei aufspielen': '3  Carica file',
+    '3  Datei aufs Pedal': '3  Carica file',
     '4  Patch ändern (Stopp, Wiedergabe, Name)': '4  Modifica Patch (stop, riproduzione, nome)',
     '5  Patch verschieben': '5  Sposta Patch',
     '6  Patch löschen': '6  Elimina Patch',
@@ -24342,7 +24359,7 @@ TEXTE["it"] = {
     'Alle Pausen als Marken': 'Tutte le pause come marcatori',
     'Alle auswählen': 'Seleziona tutto',
     'Alle ins Hauptfenster holen …': 'Porta tutto nella finestra principale …',
-    'Alle normieren': 'Normalizza tutti',
+    'Alle angleichen': 'Normalizza tutti',
     'Alle sind markiert — einzelne mit Klick abwählen.': 'Tutti sono selezionati — deseleziona i singoli con un clic.',
     'Alles herausgeben …': 'Estrai tutto …',
     'Alles kopieren': 'Copia tutto',
@@ -24354,9 +24371,9 @@ TEXTE["it"] = {
     'Alte Sicherungen in diesem Ordner ansehen und löschen?': 'Vedere ed eliminare i vecchi backup in questa cartella?',
     'Anderer Ordner …': 'Altra cartella …',
     'Angehalten.': 'Fermato.',
-    'Anhebung NICHT auf 0 dBFS begrenzen (kann übersteuern)': 'NON limitare il guadagno a 0 dBFS (può distorcere)',
-    'Anhebung auf 0 dB begrenzen': 'Limita il guadagno a 0 dB',
-    'Anhebung höchstens auf 0 dB': 'Guadagno massimo 0 dB',
+    'Verstärkung NICHT auf 0 dBFS begrenzen (kann übersteuern)': 'NON limitare il guadagno a 0 dBFS (può distorcere)',
+    'Verstärkung auf 0 dB begrenzen': 'Limita il guadagno a 0 dB',
+    'Verstärkung höchstens auf 0 dB': 'Guadagno massimo 0 dB',
     'Anhören': 'Ascolta',
     "Audio: %s": "Audio: %s",
     "Audio: Tonprüfungen mit Fehler": "Audio: controlli del suono con errori",
@@ -24395,7 +24412,7 @@ TEXTE["it"] = {
     '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Cartella di backup: %d copie della scheda demo (dati di prova, senza valore) — rimuovere con: aufraeumen --ziel <cartella> --schreiben',
     '  Sicherungsordner: leerer Ordner wieder entfernt': '  Cartella di backup: cartella vuota rimossa',
     '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   comandi: %d selezioni, %d immissioni, %d clic sull’onda, %d scorciatoie, %d trascinamenti, %d clic destri',
-    'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.': 'Lo strumento verifica se stesso — senza scheda e senza pedale.\n\nSemplice: finestra, pulsanti, campi, forma d’onda, comandi di file.\nCon test audio: otto misurazioni in più (durata, taglio, normalizzazione, accorciamento, conversione, MP3, divisione, importazione).\nTutte le lingue: la stessa prova in otto lingue — circa un minuto.\n\nSpazio: al massimo 10 MB nella cartella temporanea, svuotata dopo.\nLe sue schede e i suoi file non vengono modificati.\n\nDurata: circa 8 s semplice, circa 10 s con l’audio.',
+    'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.': 'Lo strumento verifica se stesso — senza scheda e senza pedale.\n\nSemplice: finestra, pulsanti, campi, forma d’onda, comandi di file.\nCon test audio: otto misurazioni in più (durata, taglio, normalizzazione, accorciamento, conversione, MP3, divisione, importazione).\nTutte le lingue: la stessa prova in otto lingue — circa un minuto.\n\nSpazio: al massimo 10 MB nella cartella temporanea, svuotata dopo.\nLe sue schede e i suoi file non vengono modificati.\n\nDurata: circa 8 s semplice, circa 10 s con l’audio.',
     'Alle Sprachen (mit Audio)': 'Tutte le lingue (con audio)',
     '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel': '  [ok]   comandi: %d selezioni, %d immissioni, %d clic sull’onda, %d scorciatoie',
     '  Import:           nicht prüfbar: %s': '  Importa:          non verificabile: %s',
@@ -24448,7 +24465,7 @@ TEXTE["it"] = {
     'Automatisch': 'Automatico',
     'BEFEHL': 'COMANDO',
     'Beenden': 'Esci',
-    'Bei Fade am Ende bitte eine Zahl in Sekunden eintragen.': 'Per il fade finale inserire un numero in secondi.',
+    'Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': 'Per il fade finale inserire un numero in secondi.',
     'Bei Teile bitte eine ganze Zahl eintragen.': 'Per le parti inserire un numero intero.',
     'Beim JamMan Solo XT behält der FS3X seine Grundfunktionen. Eine eigene Belegung speichert das Pedal zwar, wertet sie aber nicht aus — deshalb wird sie hier nicht angeboten.': 'Nel JamMan Solo XT il FS3X mantiene le sue funzioni di base. Il pedale memorizza una configurazione personalizzata, ma non la utilizza — per questo non viene offerta qui.',
     'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), oder das Feld leer lassen.': 'Per il livello inserire un numero in dB (ad es. -3), oppure lasciare vuoto il campo.',
@@ -24478,7 +24495,7 @@ TEXTE["it"] = {
     'Das Werkzeug wurde unerwartet beendet.': 'Lo strumento è stato chiuso in modo imprevisto.',
     'Das ist kein Fehler des Werkzeugs - die Karte oder': 'Non è un errore dello strumento - la scheda o',
     'Datei': 'File',
-    'Datei aufspielen': 'Carica file',
+    'Datei aufs Pedal': 'Carica file',
     'Datei in N gleich lange Patches aufteilen': 'Dividi il file in N Patch di uguale durata',
     'Datei teilen': 'Dividi file',
     'Datei zu lang. Bitte eine kürzere Aufnahme wählen.': 'File troppo lungo. Scegli una registrazione più breve.',
@@ -24556,8 +24573,8 @@ TEXTE["it"] = {
     'Es wird an %d gesetzten Marken geschnitten.': 'Il taglio avverrà in corrispondenza di %d marcatori impostati.',
     'Es wird an allen %d gefundenen Pausen geschnitten.': 'Il taglio avverrà in tutte le %d pause trovate.',
     'Es wurde kein Zielplatz eingegeben.': 'Non è stata inserita alcuna posto di destinazione.',
-    'Fade am Ende': 'Fade finale',
-    'Fade am Ende der Datei einrechnen (z. B. 3)': 'Includi fade alla fine del file (es. 3)',
+    'Ausblenden am Ende': 'Fade finale',
+    'Ausblenden am Ende der Datei einrechnen (z. B. 3)': 'Includi fade alla fine del file (es. 3)',
     'Fade an jeder Naht in Millisekunden (Vorgabe 0)': 'Fade su ogni giunzione in millisecondi (predefinito 0)',
     'Fade bitte als Zahl zwischen 0 und 50.': 'Inserisci il fade come numero tra 0 e 50.',
     'Fade ms': 'Fade ms',
@@ -24711,7 +24728,7 @@ TEXTE["it"] = {
     'Karte auswerfen? Danach kann sie abgezogen werden.': 'Espellere la scheda? Poi può essere rimossa.',
     'Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.': 'Inserisci la scheda e premi «Scegli scheda» oppure «Ricarica».',
     'Karte erkannt:': 'Scheda riconosciuta:',
-    'Karte im Pedal:    oben rechts „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'Scheda nel pedale:    in alto a destra «Pedale via USB» — da lì sono accessibili la scheda e la memoria interna.',
+    'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'Scheda nel pedale:    in alto a destra «Pedale via USB» — da lì sono accessibili la scheda e la memoria interna.',
     'Karte im Rechner:  „Karte wählen“ drücken.': 'Scheda nel computer:  premi «Scegli scheda».',
     'Karte nicht lesbar': 'Scheda non leggibile',
     'Karte und interner Speicher': 'Scheda e memoria interna',
@@ -24727,6 +24744,7 @@ TEXTE["it"] = {
     'Keine Karte gefunden unter %s.': 'Nessuna scheda trovata in %s.',
     'Keine Karte im Rechner gefunden.': 'Nessuna scheda trovata sul computer.',
     'Keine Patches auf der Karte.': 'Nessun Patch sulla scheda.',
+    'Noch kein Platz vorhanden — zuerst eine Datei aufs Pedal.': 'Nessuno spazio ancora — importa prima un file.',
     'Keine Pause gefunden.': 'Nessuna pausa trovata.',
     'Keine Setlist nannte einen bewegten Platz.': 'Nessuna setlist indicava un posto spostato.',
     'Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben': 'Intestazione:         intestazione WAV riscritta in PCM semplice',
@@ -24752,9 +24770,9 @@ TEXTE["it"] = {
     'Länge': 'Durata',
     'Lösche': 'Elimina',
     'Löschen': 'Elimina',
-    'Lücke bei Platz %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.': 'Vuoto nel posto %s%s — «Chiudi i vuoti» sposta in avanti i posti successivi.',
-    'Lücken bei den Plätzen %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.': 'Vuoti nei posti %s%s — «Chiudi i vuoti» sposta in avanti i posti successivi.',
-    'Lücken schließen': 'Chiudi i vuoti',
+    'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'Vuoto nel posto %s%s — «Chiudi i vuoti» sposta in avanti i posti successivi.',
+    'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'Vuoti nei posti %s%s — «Chiudi i vuoti» sposta in avanti i posti successivi.',
+    'Lücken entfernen': 'Chiudi i vuoti',
     'MP3 und M4A brauchen ffmpeg -': 'MP3 e M4A richiedono ffmpeg -',
     'Mail im Mailprogramm vorbereitet — abschicken müssen Sie selbst.': "Mail preparata nel programma di posta — l'invio spetta a te.",
     'Mailprogramm ließ sich nicht öffnen.': 'Impossibile aprire il programma di posta.',
@@ -24819,8 +24837,8 @@ TEXTE["it"] = {
     'Patch%d wird von der Karte entfernt. Vorher wird er auf dem Rechner gesichert. Fortfahren?': 'Patch%d viene rimosso dalla scheda. Prima viene salvato sul computer. Continuare?',
     'Patch%d zurückgeholt': 'Patch%d ripristinato',
     'Patch%d → Patch%d': 'Patch%d → Patch%d',
-    'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.': "Patch%d: ripristinare da questo backup nome, modo di arresto, ritmo e riproduzione?\n\n  %s\n\nLa registrazione resta com'è. Lo stato attuale viene salvato prima.",
-    'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.': 'Patch%d: nome, modo di arresto, ritmo e riproduzione tornano da questo backup:\n\n  %s\n\nLa registrazione resta intatta — non era contenuta in questo backup.\nLo stato attuale viene salvato prima.',
+    'Patch%d: Name, Ende, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.': "Patch%d: ripristinare da questo backup nome, modo di arresto, ritmo e riproduzione?\n\n  %s\n\nLa registrazione resta com'è. Lo stato attuale viene salvato prima.",
+    'Patch%d: Name, Ende, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.': 'Patch%d: nome, modo di arresto, ritmo e riproduzione tornano da questo backup:\n\n  %s\n\nLa registrazione resta intatta — non era contenuta in questo backup.\nLo stato attuale viene salvato prima.',
     'Patch-Nummer': 'Numero del Patch',
     'Patch-Ordner aufs Pedal …': 'Cartella dei Patch sul pedale …',
     'Patch:        %s  (%s)': 'Patch:        %s  (%s)',
@@ -24847,8 +24865,8 @@ TEXTE["it"] = {
     "Pegelprotokoll für 'pegel-umkehren'": "Registro dei livelli per 'pegel-umkehren'",
     'Pegelprotokoll wählen': 'Scegli il registro dei livelli',
     'Pegelprotokolle': 'Registri dei livelli',
-    'Pegeländerung zurücknehmen': 'Annulla la modifica di livello',
-    'Pegeländerung zurücknehmen …': 'Annulla la modifica di livello …',
+    'Lautstärke rückgängig': 'Annulla la modifica di livello',
+    'Lautstärke rückgängig …': 'Annulla la modifica di livello …',
     'Per E-Mail senden': 'Invia per e-mail',
     'Platz': 'Posto',
     'Platz %d gibt es auf dieser Karte nicht.': 'Il posto %d non esiste su questa scheda.',
@@ -24951,7 +24969,7 @@ TEXTE["it"] = {
     'Stopp-Verhalten des neuen Patches (ohne Angabe: wie Vorlage)': 'Comportamento di arresto del nuovo Patch (se non indicato: come il modello)',
     'Stopp:        %s': 'Stop:         %s',
     'Stopp:        %s (%s)': 'Stop:         %s (%s)',
-    'Stoppart': 'Arresto',
+    'Ende': 'Arresto',
     'Strukturbericht': 'Rapporto sulla struttura',
     'Suche fehlgeschlagen: %s': 'Ricerca non riuscita: %s',
     'Suche musikalisch brauchbare Schnittstellen …': 'Ricerca di punti di taglio musicalmente validi …',
@@ -25002,13 +25020,14 @@ TEXTE["it"] = {
     'WAV-Format': 'Formato WAV',
     'Wandle die Datei …': 'Conversione del file …',
     'Warte auf das Ende des laufenden Vorgangs …': "Attendi la fine dell'operazione in corso …",
-    'Wdg.': 'Ripr.',
+    'Wiedergabe': 'Ripr.',
     'Welche Änderung soll zurückgenommen werden?': 'Quale modifica annullare?',
     'Welcher Platz soll gelöscht werden? (z. B. 30 oder Patch30)': 'Quale posto eliminare? (ad es. 30 o Patch30)',
     'Wellenform nicht lesbar. Bitte die Datei erneut öffnen.': "Forma d'onda non leggibile. Riapri il file.",
     'Werkzeug: %s': 'Strumento: %s',
     'Werte sind Geräteeinstellungen — nur ändern, wenn Sie wissen, was sie bedeuten.': 'Sono impostazioni del dispositivo — modificale solo se sai cosa significano.',
     'Wiedergabe': 'Riproduzione',
+    'Bearbeiten': 'Modifica',
     'Wiedergabe:   %s': 'Riproduzione: %s',
     'Wiedergabe:   %s (IsLoop %s)': 'Riproduzione: %s (IsLoop %s)',
     'Wird abgebrochen …': 'Annullamento in corso …',
@@ -25035,7 +25054,7 @@ TEXTE["it"] = {
     'Zurückgeholt. Der Zustand davor liegt in: %s': 'Ripristinato. Lo stato precedente si trova in: %s',
     'Zurückgerechnet: %d Patches. Sicherung davor: %s': 'Annullati: %d Patch. Backup precedente: %s',
     'Zurücknehmen': 'Annulla',
-    'Zurücknehmen (letzter Schritt)': 'Annulla (ultimo passo)',
+    'Rückgängig': 'Annulla (ultimo passo)',
     'Zweites Speicherabbild': 'Seconda immagine di memoria',
     'Zweites:': 'Secondo:',
     'abgeschnittene Beschriftung: %s': 'etichetta troncata: %s',
@@ -25071,7 +25090,7 @@ TEXTE["it"] = {
     'in %d Patches geteilt': 'diviso in %d Patch',
     'intern': 'interno',
     'internen Speicher': 'memoria interna',
-    'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Stoppart, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.': 'karte.csv contiene per ogni traccia: posto, nome, file, durata, modalità di arresto, riproduzione, tempo e ritmo. Punto e virgola come separatore, così Excel e LibreOffice la aprono direttamente.',
+    'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Ende, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.': 'karte.csv contiene per ogni traccia: posto, nome, file, durata, modalità di arresto, riproduzione, tempo e ritmo. Punto e virgola come separatore, così Excel e LibreOffice la aprono direttamente.',
     'kein Patch gewählt': 'nessun Patch selezionato',
     'kein Pedal': 'nessun pedale',
     'kein nutzbares Tk': 'nessun Tk utilizzabile',
@@ -25166,7 +25185,7 @@ TEXTE["pt"] = {
         'Die neue Fassung %s liegt in »Downloads« und ist im Finder geöffnet.': 'A nova versão %s está em «Downloads» e foi aberta no Finder.',
         'So geht es von Hand:': 'Como fazer à mão:',
         'Das Laden der neuen Fassung ist gescheitert: %s': 'O download da nova versão falhou: %s',
-        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': 'A ferramenta testa a si mesma — sem cartão e sem pedal.\n\nSimples: constrói a janela, pressiona cada botão, executa os comandos de arquivo num cartão de teste.\nCom teste de áudio: sete medições adicionais em tons gerados (duração, corte, normalização, encurtar, converter, MP3, dividir).\n\nEspaço: no máximo 10 MB na pasta temporária — ela é esvaziada depois, não fica nada.\nSeus cartões e seus arquivos não são alterados.\n\nDuração: cerca de 5 segundos no simples, cerca de 10 segundos com o teste de áudio.',
+        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': 'A ferramenta testa a si mesma — sem cartão e sem pedal.\n\nSimples: constrói a janela, pressiona cada botão, executa os comandos de arquivo num cartão de teste.\nCom teste de áudio: sete medições adicionais em tons gerados (duração, corte, normalização, encurtar, converter, MP3, dividir).\n\nEspaço: no máximo 10 MB na pasta temporária — ela é esvaziada depois, não fica nada.\nSeus cartões e seus arquivos não são alterados.\n\nDuração: cerca de 5 segundos no simples, cerca de 10 segundos com o teste de áudio.',
         'Einfach (ohne Audio)': 'Simples (sem áudio)',
         'Mit Audiotest (genauer)': 'Com teste de áudio (mais preciso)',
         'Selbsttest ohne Audioprüfung (schneller)': 'autoteste sem verificação de áudio (mais rápido)',
@@ -25177,7 +25196,7 @@ TEXTE["pt"] = {
         '  Kürzen:           %.3f s, Ende auf %d   %s': '  Encurtar:         %.3f s, fim em %d   %s',
         '  MP3 lesen:        %.3f s (soll 3,000)   %s': '  Ler MP3:          %.3f s (esperado 3,000)   %s',
         '  MP3/FLAC:         ffmpeg fehlt — nicht prüfbar': '  MP3/FLAC:         falta ffmpeg — não verificável',
-        '  Normieren:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  Normalizar:       pico %.3f dBFS (alvo -1,000)   %s',
+        '  Angleichen:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  Normalizar:       pico %.3f dBFS (alvo -1,000)   %s',
         '  Schneiden:        %.3f s, Inhalt %s   %s': '  Cortar:           %.3f s, conteúdo %s   %s',
         '  Teilen:           %d Teile statt 2   FEHLER': '  Dividir:          %d partes em vez de 2   ERRO',
         '  Teilen:           %d Teile, Zusammensetzung %s, Naht %d LSB   %s': '  Dividir:          %d partes, recomposição %s, junta %d LSB   %s',
@@ -25203,7 +25222,7 @@ TEXTE["pt"] = {
     '                 (Fenster geht mit diesem Python nicht;': '                 (a janela não funciona com este Python;',
     '                (verändert die Audiodatei; vorher wird gesichert)': '                (altera o arquivo de áudio; antes é feito um backup)',
     '                Achtung: %d Werte liegen an der Grenze.': '                Atenção: %d valores estão no limite.',
-    '                Die Anhebung wurde begrenzt, damit nichts': '                O aumento foi limitado para que nada',
+    '                Die Verstärkung wurde begrenzt, damit nichts': '                O aumento foi limitado para que nada',
     '                über 0 dBFS geht (sonst würde übersteuert).': '                passe de 0 dBFS (senão haveria saturação).',
     '           %s': '           %s',
     '           Der JamMan sortiert nach Namen - der Patch landet dann': '           O JamMan ordena por nome - o Patch fica então',
@@ -25256,7 +25275,7 @@ TEXTE["pt"] = {
     '  0  Beenden': '  0  Sair',
     '  1  Patches auflisten': '  1  Listar Patches',
     '  2  Patch anhören': '  2  Ouvir Patch',
-    '  3  Datei aufspielen': '  3  Enviar arquivo',
+    '  3  Datei aufs Pedal': '  3  Enviar arquivo',
     '  4  Patch ändern (Stopp, Wiedergabe, Name)': '  4  Alterar Patch (parada, reprodução, nome)',
     '  5  Patch verschieben': '  5  Mover Patch',
     '  6  Patch löschen': '  6  Excluir Patch',
@@ -25457,7 +25476,7 @@ TEXTE["pt"] = {
     '0  Beenden': '0  Sair',
     '1  Patches auflisten': '1  Listar patches',
     '2  Patch anhören': '2  Ouvir patch',
-    '3  Datei aufspielen': '3  Enviar arquivo',
+    '3  Datei aufs Pedal': '3  Enviar arquivo',
     '4  Patch ändern (Stopp, Wiedergabe, Name)': '4  Alterar patch (parar, reproduzir, nome)',
     '5  Patch verschieben': '5  Mover patch',
     '6  Patch löschen': '6  Apagar patch',
@@ -25481,7 +25500,7 @@ TEXTE["pt"] = {
     'Alle Pausen als Marken': 'Todas as pausas como marcas',
     'Alle auswählen': 'Selecionar tudo',
     'Alle ins Hauptfenster holen …': 'Trazer tudo para a janela principal …',
-    'Alle normieren': 'Normalizar tudo',
+    'Alle angleichen': 'Normalizar tudo',
     'Alle sind markiert — einzelne mit Klick abwählen.': 'Tudo está marcado — desmarque itens com um clique.',
     'Alles herausgeben …': 'Liberar tudo …',
     'Alles kopieren': 'Copiar tudo',
@@ -25493,9 +25512,9 @@ TEXTE["pt"] = {
     'Alte Sicherungen in diesem Ordner ansehen und löschen?': 'Ver e apagar backups antigos nesta pasta?',
     'Anderer Ordner …': 'Outra pasta …',
     'Angehalten.': 'Parado.',
-    'Anhebung NICHT auf 0 dBFS begrenzen (kann übersteuern)': 'NÃO limitar o reforço a 0 dBFS (pode distorcer)',
-    'Anhebung auf 0 dB begrenzen': 'Limitar o reforço a 0 dB',
-    'Anhebung höchstens auf 0 dB': 'Reforço no máximo até 0 dB',
+    'Verstärkung NICHT auf 0 dBFS begrenzen (kann übersteuern)': 'NÃO limitar o reforço a 0 dBFS (pode distorcer)',
+    'Verstärkung auf 0 dB begrenzen': 'Limitar o reforço a 0 dB',
+    'Verstärkung höchstens auf 0 dB': 'Reforço no máximo até 0 dB',
     'Anhören': 'Ouvir',
     "Audio: %s": "Áudio: %s",
     "Audio: Tonprüfungen mit Fehler": "Áudio: verificações de som com erros",
@@ -25534,7 +25553,7 @@ TEXTE["pt"] = {
     '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Pasta de backup: %d cópias do cartão de demonstração (dados de teste, sem valor) — remover com: aufraeumen --ziel <pasta> --schreiben',
     '  Sicherungsordner: leerer Ordner wieder entfernt': '  Pasta de backup: pasta vazia removida',
     '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   controles: %d seleções, %d entradas, %d cliques na onda, %d atalhos, %d arrastos, %d cliques direitos',
-    'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.': 'A ferramenta testa a si mesma — sem cartão e sem pedal.\n\nSimples: janela, botões, campos, forma de onda, comandos de arquivo.\nCom teste de áudio: oito medições adicionais (duração, corte, normalizar, encurtar, converter, MP3, dividir, importar).\nTodos os idiomas: o mesmo teste em oito idiomas — cerca de um minuto.\n\nEspaço: no máximo 10 MB na pasta temporária, esvaziada depois.\nSeus cartões e arquivos não são alterados.\n\nDuração: cerca de 8 s simples, cerca de 10 s com áudio.',
+    'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.': 'A ferramenta testa a si mesma — sem cartão e sem pedal.\n\nSimples: janela, botões, campos, forma de onda, comandos de arquivo.\nCom teste de áudio: oito medições adicionais (duração, corte, normalizar, encurtar, converter, MP3, dividir, importar).\nTodos os idiomas: o mesmo teste em oito idiomas — cerca de um minuto.\n\nEspaço: no máximo 10 MB na pasta temporária, esvaziada depois.\nSeus cartões e arquivos não são alterados.\n\nDuração: cerca de 8 s simples, cerca de 10 s com áudio.',
     'Alle Sprachen (mit Audio)': 'Todos os idiomas (com áudio)',
     '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel': '  [ok]   controles: %d seleções, %d entradas, %d cliques na onda, %d atalhos',
     '  Import:           nicht prüfbar: %s': '  Importar:         não verificável: %s',
@@ -25587,7 +25606,7 @@ TEXTE["pt"] = {
     'Automatisch': 'Automático',
     'BEFEHL': 'COMANDO',
     'Beenden': 'Sair',
-    'Bei Fade am Ende bitte eine Zahl in Sekunden eintragen.': 'Para fade no final, informe um número em segundos.',
+    'Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': 'Para fade no final, informe um número em segundos.',
     'Bei Teile bitte eine ganze Zahl eintragen.': 'Para partes, informe um número inteiro.',
     'Beim JamMan Solo XT behält der FS3X seine Grundfunktionen. Eine eigene Belegung speichert das Pedal zwar, wertet sie aber nicht aus — deshalb wird sie hier nicht angeboten.': 'No JamMan Solo XT, o FS3X mantém suas funções básicas. O pedal até salva uma configuração própria, mas não a utiliza — por isso ela não é oferecida aqui.',
     'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), oder das Feld leer lassen.': 'No nível, informe um número em dB (por exemplo, -3), ou deixe o campo vazio.',
@@ -25617,7 +25636,7 @@ TEXTE["pt"] = {
     'Das Werkzeug wurde unerwartet beendet.': 'A ferramenta foi encerrada inesperadamente.',
     'Das ist kein Fehler des Werkzeugs - die Karte oder': 'Isso não é um erro da ferramenta - o cartão ou',
     'Datei': 'Arquivo',
-    'Datei aufspielen': 'Enviar arquivo',
+    'Datei aufs Pedal': 'Enviar arquivo',
     'Datei in N gleich lange Patches aufteilen': 'Dividir arquivo em N patches de igual duração',
     'Datei teilen': 'Dividir arquivo',
     'Datei zu lang. Bitte eine kürzere Aufnahme wählen.': 'Arquivo muito longo. Escolha uma gravação mais curta.',
@@ -25695,8 +25714,8 @@ TEXTE["pt"] = {
     'Es wird an %d gesetzten Marken geschnitten.': 'O corte será feito nas %d marcas definidas.',
     'Es wird an allen %d gefundenen Pausen geschnitten.': 'O corte será feito em todas as %d pausas encontradas.',
     'Es wurde kein Zielplatz eingegeben.': 'Nenhuma posição de destino foi informada.',
-    'Fade am Ende': 'Fade no final',
-    'Fade am Ende der Datei einrechnen (z. B. 3)': 'Incluir fade no final do arquivo (ex.: 3)',
+    'Ausblenden am Ende': 'Fade no final',
+    'Ausblenden am Ende der Datei einrechnen (z. B. 3)': 'Incluir fade no final do arquivo (ex.: 3)',
     'Fade an jeder Naht in Millisekunden (Vorgabe 0)': 'Fade em cada emenda em milissegundos (padrão 0)',
     'Fade bitte als Zahl zwischen 0 und 50.': 'Informe o fade como número entre 0 e 50.',
     'Fade ms': 'Fade ms',
@@ -25850,7 +25869,7 @@ TEXTE["pt"] = {
     'Karte auswerfen? Danach kann sie abgezogen werden.': 'Ejetar o cartão? Depois disso ele pode ser removido.',
     'Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.': 'Insira o cartão e pressione „Escolher cartão“ ou „Recarregar“.',
     'Karte erkannt:': 'Cartão reconhecido:',
-    'Karte im Pedal:    oben rechts „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'Cartão no pedal:    no canto superior direito „Pedal via USB“ — ali o cartão e a memória interna ficam acessíveis.',
+    'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'Cartão no pedal:    no canto superior direito „Pedal via USB“ — ali o cartão e a memória interna ficam acessíveis.',
     'Karte im Rechner:  „Karte wählen“ drücken.': 'Cartão no computador:  pressione „Escolher cartão“.',
     'Karte nicht lesbar': 'Cartão ilegível',
     'Karte und interner Speicher': 'Cartão e memória interna',
@@ -25866,6 +25885,7 @@ TEXTE["pt"] = {
     'Keine Karte gefunden unter %s.': 'Nenhum cartão encontrado em %s.',
     'Keine Karte im Rechner gefunden.': 'Nenhum cartão encontrado no computador.',
     'Keine Patches auf der Karte.': 'Nenhum patch no cartão.',
+    'Noch kein Platz vorhanden — zuerst eine Datei aufs Pedal.': 'Ainda não há nenhum espaço — importe primeiro um arquivo.',
     'Keine Pause gefunden.': 'Nenhuma pausa encontrada.',
     'Keine Setlist nannte einen bewegten Platz.': 'Nenhuma setlist indicou um slot movido.',
     'Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben': 'Cabeçalho:    cabeçalho WAV reescrito para PCM simples',
@@ -25891,9 +25911,9 @@ TEXTE["pt"] = {
     'Länge': 'Duração',
     'Lösche': 'Excluir',
     'Löschen': 'Excluir',
-    'Lücke bei Platz %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.': 'Lacuna no slot %s%s — “Fechar lacunas” desloca os slots seguintes para frente.',
-    'Lücken bei den Plätzen %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.': 'Lacunas nos slots %s%s — “Fechar lacunas” desloca os slots seguintes para frente.',
-    'Lücken schließen': 'Fechar lacunas',
+    'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'Lacuna no slot %s%s — “Fechar lacunas” desloca os slots seguintes para frente.',
+    'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'Lacunas nos slots %s%s — “Fechar lacunas” desloca os slots seguintes para frente.',
+    'Lücken entfernen': 'Fechar lacunas',
     'MP3 und M4A brauchen ffmpeg -': 'MP3 e M4A precisam do ffmpeg -',
     'Mail im Mailprogramm vorbereitet — abschicken müssen Sie selbst.': 'E-mail preparado no programa de e-mail — você mesmo precisa enviar.',
     'Mailprogramm ließ sich nicht öffnen.': 'Não foi possível abrir o programa de e-mail.',
@@ -25958,8 +25978,8 @@ TEXTE["pt"] = {
     'Patch%d wird von der Karte entfernt. Vorher wird er auf dem Rechner gesichert. Fortfahren?': 'O patch%d será removido do cartão. Antes, ele é salvo no computador. Continuar?',
     'Patch%d zurückgeholt': 'Patch%d restaurado',
     'Patch%d → Patch%d': 'Patch%d → Patch%d',
-    'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.': 'Patch%d: restaurar nome, modo de parada, ritmo e reprodução deste backup?\n\n  %s\n\nA gravação permanece como está. O estado atual é salvo antes.',
-    'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.': 'Patch%d: nome, modo de parada, ritmo e reprodução voltam deste backup:\n\n  %s\n\nA gravação permanece intacta — ela não estava neste backup.\nO estado atual é salvo antes.',
+    'Patch%d: Name, Ende, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.': 'Patch%d: restaurar nome, modo de parada, ritmo e reprodução deste backup?\n\n  %s\n\nA gravação permanece como está. O estado atual é salvo antes.',
+    'Patch%d: Name, Ende, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.': 'Patch%d: nome, modo de parada, ritmo e reprodução voltam deste backup:\n\n  %s\n\nA gravação permanece intacta — ela não estava neste backup.\nO estado atual é salvo antes.',
     'Patch-Nummer': 'Número do patch',
     'Patch-Ordner aufs Pedal …': 'Pasta de patch para o pedal …',
     'Patch:        %s  (%s)': 'Patch:        %s  (%s)',
@@ -25986,8 +26006,8 @@ TEXTE["pt"] = {
     "Pegelprotokoll für 'pegel-umkehren'": "Registro de nível para 'pegel-umkehren'",
     'Pegelprotokoll wählen': 'Escolher registro de nível',
     'Pegelprotokolle': 'Registros de nível',
-    'Pegeländerung zurücknehmen': 'Desfazer alteração de nível',
-    'Pegeländerung zurücknehmen …': 'Desfazer alteração de nível …',
+    'Lautstärke rückgängig': 'Desfazer alteração de nível',
+    'Lautstärke rückgängig …': 'Desfazer alteração de nível …',
     'Per E-Mail senden': 'Enviar por e-mail',
     'Platz': 'Slot',
     'Platz %d gibt es auf dieser Karte nicht.': 'O slot %d não existe neste cartão.',
@@ -26090,7 +26110,7 @@ TEXTE["pt"] = {
     'Stopp-Verhalten des neuen Patches (ohne Angabe: wie Vorlage)': 'Comportamento de parada do novo Patch (sem valor: como o modelo)',
     'Stopp:        %s': 'Parada:        %s',
     'Stopp:        %s (%s)': 'Parada:        %s (%s)',
-    'Stoppart': 'Tipo de parada',
+    'Ende': 'Tipo de parada',
     'Strukturbericht': 'Relatório de estrutura',
     'Suche fehlgeschlagen: %s': 'Falha na busca: %s',
     'Suche musikalisch brauchbare Schnittstellen …': 'Procurando pontos de corte musicalmente úteis …',
@@ -26141,13 +26161,14 @@ TEXTE["pt"] = {
     'WAV-Format': 'Formato WAV',
     'Wandle die Datei …': 'Convertendo o arquivo …',
     'Warte auf das Ende des laufenden Vorgangs …': 'Aguardando o fim da operação em andamento …',
-    'Wdg.': 'Repr.',
+    'Wiedergabe': 'Repr.',
     'Welche Änderung soll zurückgenommen werden?': 'Qual alteração deve ser desfeita?',
     'Welcher Platz soll gelöscht werden? (z. B. 30 oder Patch30)': 'Qual posição deve ser excluída? (por exemplo, 30 ou Patch30)',
     'Wellenform nicht lesbar. Bitte die Datei erneut öffnen.': 'Forma de onda ilegível. Abra o arquivo novamente.',
     'Werkzeug: %s': 'Ferramenta: %s',
     'Werte sind Geräteeinstellungen — nur ändern, wenn Sie wissen, was sie bedeuten.': 'Os valores são configurações do aparelho — só altere se souber o que eles significam.',
     'Wiedergabe': 'Reprodução',
+    'Bearbeiten': 'Editar',
     'Wiedergabe:   %s': 'Reprodução:   %s',
     'Wiedergabe:   %s (IsLoop %s)': 'Reprodução:   %s (IsLoop %s)',
     'Wird abgebrochen …': 'Cancelando …',
@@ -26174,7 +26195,7 @@ TEXTE["pt"] = {
     'Zurückgeholt. Der Zustand davor liegt in: %s': 'Restaurado. O estado anterior está em: %s',
     'Zurückgerechnet: %d Patches. Sicherung davor: %s': 'Revertido: %d Patches. Backup anterior: %s',
     'Zurücknehmen': 'Desfazer',
-    'Zurücknehmen (letzter Schritt)': 'Desfazer (último passo)',
+    'Rückgängig': 'Desfazer (último passo)',
     'Zweites Speicherabbild': 'Segunda imagem da memória',
     'Zweites:': 'Segundo:',
     'abgeschnittene Beschriftung: %s': 'legenda truncada: %s',
@@ -26210,7 +26231,7 @@ TEXTE["pt"] = {
     'in %d Patches geteilt': 'dividido em %d Patches',
     'intern': 'interno',
     'internen Speicher': 'memória interna',
-    'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Stoppart, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.': 'karte.csv contém, para cada faixa: posição, nome, arquivo, duração, tipo de parada, reprodução, andamento e ritmo. Ponto e vírgula como separador, para que o Excel e o LibreOffice a abram diretamente.',
+    'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Ende, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.': 'karte.csv contém, para cada faixa: posição, nome, arquivo, duração, tipo de parada, reprodução, andamento e ritmo. Ponto e vírgula como separador, para que o Excel e o LibreOffice a abram diretamente.',
     'kein Patch gewählt': 'nenhum Patch escolhido',
     'kein Pedal': 'nenhum pedal',
     'kein nutzbares Tk': 'nenhum Tk utilizável',
@@ -26305,7 +26326,7 @@ TEXTE["ja"] = {
         'Die neue Fassung %s liegt in »Downloads« und ist im Finder geöffnet.': '新しいバージョン %s は「ダウンロード」にあり、Finder で開いています。',
         'So geht es von Hand:': '手動での手順：',
         'Das Laden der neuen Fassung ist gescheitert: %s': '新しいバージョンの取得に失敗しました: %s',
-        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': 'このツールは自分自身を検査します — カードもペダルも使いません。\n\n簡易：ウィンドウを組み立て、すべてのボタンを押し、テストカードでファイル操作を試します。\nオーディオテスト付き：自作の音でさらに七つの測定（長さ、切り出し、ノーマライズ、短縮、変換、MP3、分割）。\n\n容量：一時フォルダーに最大 10 MB — 終了後に空にするので、何も残りません。\nお使いのカードとファイルは変更されません。\n\n所要時間：簡易で約 5 秒、オーディオテスト付きで約 10 秒。',
+        'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: baut das Fenster, drückt jeden Knopf, spielt die Dateibefehle auf einer Testkarte durch.\nMit Audiotest: zusätzlich sieben Messungen an selbst erzeugten Tönen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen).\n\nPlatz: höchstens 10 MB im temporären Ordner — er wird danach wieder geleert, es bleibt nichts zurück.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 5 Sekunden, mit Audiotest etwa 10 Sekunden.': 'このツールは自分自身を検査します — カードもペダルも使いません。\n\n簡易：ウィンドウを組み立て、すべてのボタンを押し、テストカードでファイル操作を試します。\nオーディオテスト付き：自作の音でさらに七つの測定（長さ、切り出し、ノーマライズ、短縮、変換、MP3、分割）。\n\n容量：一時フォルダーに最大 10 MB — 終了後に空にするので、何も残りません。\nお使いのカードとファイルは変更されません。\n\n所要時間：簡易で約 5 秒、オーディオテスト付きで約 10 秒。',
         'Einfach (ohne Audio)': '簡易（オーディオなし）',
         'Mit Audiotest (genauer)': 'オーディオテスト付き（より精密）',
         'Selbsttest ohne Audioprüfung (schneller)': 'オーディオ検査を省いた自己検査（速い）',
@@ -26316,7 +26337,7 @@ TEXTE["ja"] = {
         '  Kürzen:           %.3f s, Ende auf %d   %s': '  短縮:             %.3f 秒、末尾 %d   %s',
         '  MP3 lesen:        %.3f s (soll 3,000)   %s': '  MP3 読み取り:     %.3f 秒（期待 3,000）   %s',
         '  MP3/FLAC:         ffmpeg fehlt — nicht prüfbar': '  MP3/FLAC:         ffmpeg がありません — テスト不可',
-        '  Normieren:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  ノーマライズ:     ピーク %.3f dBFS（目標 -1,000）   %s',
+        '  Angleichen:        Spitze %.3f dBFS (Ziel -1,000)   %s': '  ノーマライズ:     ピーク %.3f dBFS（目標 -1,000）   %s',
         '  Schneiden:        %.3f s, Inhalt %s   %s': '  切り出し:         %.3f 秒、内容 %s   %s',
         '  Teilen:           %d Teile statt 2   FEHLER': '  分割:             %d 個（2 個のはず）   エラー',
         '  Teilen:           %d Teile, Zusammensetzung %s, Naht %d LSB   %s': '  分割:             %d 個、再結合 %s、継ぎ目 %d LSB   %s',
@@ -26342,7 +26363,7 @@ TEXTE["ja"] = {
     '                 (Fenster geht mit diesem Python nicht;': '                 (この Python ではウィンドウを表示できません;',
     '                (verändert die Audiodatei; vorher wird gesichert)': '                (音声ファイルを変更します。変更前にバックアップします)',
     '                Achtung: %d Werte liegen an der Grenze.': '                注意: %d 件の値が限界に近づいています。',
-    '                Die Anhebung wurde begrenzt, damit nichts': '                引き上げは制限しています。',
+    '                Die Verstärkung wurde begrenzt, damit nichts': '                引き上げは制限しています。',
     '                über 0 dBFS geht (sonst würde übersteuert).': '                0 dBFS を超えると音が歪むためです。',
     '           %s': '           %s',
     '           Der JamMan sortiert nach Namen - der Patch landet dann': '           JamMan は名前順に並べます。そのため Patch は',
@@ -26395,7 +26416,7 @@ TEXTE["ja"] = {
     '  0  Beenden': '  0  終了',
     '  1  Patches auflisten': '  1  Patch 一覧',
     '  2  Patch anhören': '  2  Patch を再生',
-    '  3  Datei aufspielen': '  3  ファイルを転送',
+    '  3  Datei aufs Pedal': '  3  ファイルを転送',
     '  4  Patch ändern (Stopp, Wiedergabe, Name)': '  4  Patch を変更 (停止・再生・名前)',
     '  5  Patch verschieben': '  5  Patch を移動',
     '  6  Patch löschen': '  6  Patch を削除',
@@ -26596,7 +26617,7 @@ TEXTE["ja"] = {
     '0  Beenden': '0  終了',
     '1  Patches auflisten': '1  Patchの一覧',
     '2  Patch anhören': '2  Patchを試聴',
-    '3  Datei aufspielen': '3  ファイルを取り込む',
+    '3  Datei aufs Pedal': '3  ファイルを取り込む',
     '4  Patch ändern (Stopp, Wiedergabe, Name)': '4  Patchを変更（停止、再生、名前）',
     '5  Patch verschieben': '5  Patchを移動',
     '6  Patch löschen': '6  Patchを削除',
@@ -26620,7 +26641,7 @@ TEXTE["ja"] = {
     'Alle Pausen als Marken': 'すべての無音部分をマーク',
     'Alle auswählen': 'すべて選択',
     'Alle ins Hauptfenster holen …': 'すべてメインウィンドウへ …',
-    'Alle normieren': 'すべてノーマライズ',
+    'Alle angleichen': 'すべてノーマライズ',
     'Alle sind markiert — einzelne mit Klick abwählen.': 'すべてマークされています。クリックで個別に解除できます。',
     'Alles herausgeben …': 'すべて書き出す …',
     'Alles kopieren': 'すべてコピー',
@@ -26632,9 +26653,9 @@ TEXTE["ja"] = {
     'Alte Sicherungen in diesem Ordner ansehen und löschen?': 'このフォルダーの古いバックアップを表示して削除しますか？',
     'Anderer Ordner …': '別のフォルダー …',
     'Angehalten.': '停止しました。',
-    'Anhebung NICHT auf 0 dBFS begrenzen (kann übersteuern)': '増幅を 0 dBFS に制限しない（歪む可能性があります）',
-    'Anhebung auf 0 dB begrenzen': '増幅を 0 dB に制限',
-    'Anhebung höchstens auf 0 dB': '増幅は最大 0 dB まで',
+    'Verstärkung NICHT auf 0 dBFS begrenzen (kann übersteuern)': '増幅を 0 dBFS に制限しない（歪む可能性があります）',
+    'Verstärkung auf 0 dB begrenzen': '増幅を 0 dB に制限',
+    'Verstärkung höchstens auf 0 dB': '増幅は最大 0 dB まで',
     'Anhören': '試聴',
     "Audio: %s": "音声：%s",
     "Audio: Tonprüfungen mit Fehler": "音声：音の確認にエラー",
@@ -26673,7 +26694,7 @@ TEXTE["ja"] = {
     '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  バックアップフォルダー：デモカードのコピー %d 件（テストデータ、無価値）— 削除：aufraeumen --ziel <フォルダー> --schreiben',
     '  Sicherungsordner: leerer Ordner wieder entfernt': '  バックアップフォルダー：空のフォルダーを削除しました',
     '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   操作：%d 回の選択、%d 回の入力、%d 回の波形クリック、%d 個のショートカット、%d 回のドラッグ、%d 回の右クリック',
-    'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Normieren, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.': 'ツールは自分自身を検査します — カードもペダルも不要です。\n\n簡易：ウィンドウ、ボタン、入力欄、波形、ファイルコマンド。\n音声テスト付き：さらに八つの音声測定（長さ、切り取り、正規化、短縮、変換、MP3、分割、取り込み）。\nすべての言語：同じ検査を八つの言語で — 約一分。\n\n容量：一時フォルダに最大 10 MB、終了後に削除されます。\nお客様のカードとファイルは変更されません。\n\n所要時間：簡易で約 8 秒、音声付きで約 10 秒。',
+    'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.': 'ツールは自分自身を検査します — カードもペダルも不要です。\n\n簡易：ウィンドウ、ボタン、入力欄、波形、ファイルコマンド。\n音声テスト付き：さらに八つの音声測定（長さ、切り取り、正規化、短縮、変換、MP3、分割、取り込み）。\nすべての言語：同じ検査を八つの言語で — 約一分。\n\n容量：一時フォルダに最大 10 MB、終了後に削除されます。\nお客様のカードとファイルは変更されません。\n\n所要時間：簡易で約 8 秒、音声付きで約 10 秒。',
     'Alle Sprachen (mit Audio)': 'すべての言語（音声あり）',
     '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel': '  [ok]   操作：%d 回の選択、%d 回の入力、%d 回の波形クリック、%d 個のショートカット',
     '  Import:           nicht prüfbar: %s': '  取り込み：        確認できません：%s',
@@ -26726,7 +26747,7 @@ TEXTE["ja"] = {
     'Automatisch': '自動',
     'BEFEHL': 'コマンド',
     'Beenden': '終了',
-    'Bei Fade am Ende bitte eine Zahl in Sekunden eintragen.': '末尾のフェードには秒数を入力してください。',
+    'Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': '末尾のフェードには秒数を入力してください。',
     'Bei Teile bitte eine ganze Zahl eintragen.': '分割数には整数を入力してください。',
     'Beim JamMan Solo XT behält der FS3X seine Grundfunktionen. Eine eigene Belegung speichert das Pedal zwar, wertet sie aber nicht aus — deshalb wird sie hier nicht angeboten.': 'JamMan Solo XT では FS3X の基本機能がそのまま使われます。独自の割り当てはペダルに保存されますが、ペダルはそれを評価しないため、ここでは提供していません。',
     'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), oder das Feld leer lassen.': 'レベルには dB の数値（例: -3）を入力するか、欄を空のままにしてください。',
@@ -26756,7 +26777,7 @@ TEXTE["ja"] = {
     'Das Werkzeug wurde unerwartet beendet.': 'ツールが予期せず終了しました。',
     'Das ist kein Fehler des Werkzeugs - die Karte oder': 'これはツールの不具合ではありません。カード、または',
     'Datei': 'ファイル',
-    'Datei aufspielen': 'ファイルを取り込む',
+    'Datei aufs Pedal': 'ファイルを取り込む',
     'Datei in N gleich lange Patches aufteilen': 'ファイルを同じ長さの N 個のPatchに分割',
     'Datei teilen': 'ファイルを分割',
     'Datei zu lang. Bitte eine kürzere Aufnahme wählen.': 'ファイルが長すぎます。短い録音を選んでください。',
@@ -26834,8 +26855,8 @@ TEXTE["ja"] = {
     'Es wird an %d gesetzten Marken geschnitten.': '設定した %d 個のマーカーで分割します。',
     'Es wird an allen %d gefundenen Pausen geschnitten.': '検出した %d か所の無音区間すべてで分割します。',
     'Es wurde kein Zielplatz eingegeben.': '移動先のスロットが入力されていません。',
-    'Fade am Ende': '末尾のフェード',
-    'Fade am Ende der Datei einrechnen (z. B. 3)': 'ファイル末尾のフェードを含めます（例: 3）',
+    'Ausblenden am Ende': '末尾のフェード',
+    'Ausblenden am Ende der Datei einrechnen (z. B. 3)': 'ファイル末尾のフェードを含めます（例: 3）',
     'Fade an jeder Naht in Millisekunden (Vorgabe 0)': '各継ぎ目のフェード（ミリ秒、既定値 0）',
     'Fade bitte als Zahl zwischen 0 und 50.': 'フェードは 0 から 50 までの数値で入力してください。',
     'Fade ms': 'フェード ms',
@@ -26989,7 +27010,7 @@ TEXTE["ja"] = {
     'Karte auswerfen? Danach kann sie abgezogen werden.': 'カードを取り出しますか？その後、カードを抜けます。',
     'Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.': 'カードを挿入してから「カードを選択」または「再読み込み」を押してください。',
     'Karte erkannt:': 'カードを認識しました:',
-    'Karte im Pedal:    oben rechts „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'ペダル内のカード:    右上の「USB経由のペダル」 — そこでカードと内部メモリにアクセスできます。',
+    'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'ペダル内のカード:    右上の「USB経由のペダル」 — そこでカードと内部メモリにアクセスできます。',
     'Karte im Rechner:  „Karte wählen“ drücken.': 'コンピュータ内のカード:  「カードを選択」を押してください。',
     'Karte nicht lesbar': 'カードを読み取れません',
     'Karte und interner Speicher': 'カードと内部メモリ',
@@ -27005,6 +27026,7 @@ TEXTE["ja"] = {
     'Keine Karte gefunden unter %s.': '%sにカードが見つかりません。',
     'Keine Karte im Rechner gefunden.': 'パソコンにカードが見つかりません。',
     'Keine Patches auf der Karte.': 'カードにPatchがありません。',
+    'Noch kein Platz vorhanden — zuerst eine Datei aufs Pedal.': 'まだスロットがありません — 先にファイルを読み込んでください。',
     'Keine Pause gefunden.': '無音区間が見つかりませんでした。',
     'Keine Setlist nannte einen bewegten Platz.': 'どのセットリストにも移動したプレイスは記載されていません。',
     'Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben': 'ヘッダー:         WAVヘッダーを単純なPCMに書き換えました',
@@ -27030,9 +27052,9 @@ TEXTE["ja"] = {
     'Länge': '長さ',
     'Lösche': '削除',
     'Löschen': '削除',
-    'Lücke bei Platz %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.': 'プレイス%s%sに空きがあります — 「空きを詰める」で後続のプレイスが前に詰まります。',
-    'Lücken bei den Plätzen %s%s — „Lücken schließen“ rückt die folgenden Plätze nach vorn.': 'プレイス%s%sに空きがあります — 「空きを詰める」で後続のプレイスが前に詰まります。',
-    'Lücken schließen': '空きを詰める',
+    'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'プレイス%s%sに空きがあります — 「空きを詰める」で後続のプレイスが前に詰まります。',
+    'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'プレイス%s%sに空きがあります — 「空きを詰める」で後続のプレイスが前に詰まります。',
+    'Lücken entfernen': '空きを詰める',
     'MP3 und M4A brauchen ffmpeg -': 'MP3とM4Aにはffmpegが必要です -',
     'Mail im Mailprogramm vorbereitet — abschicken müssen Sie selbst.': 'メールアプリでメールを用意しました — 送信はご自身で行ってください。',
     'Mailprogramm ließ sich nicht öffnen.': 'メールアプリを開けませんでした。',
@@ -27097,8 +27119,8 @@ TEXTE["ja"] = {
     'Patch%d wird von der Karte entfernt. Vorher wird er auf dem Rechner gesichert. Fortfahren?': 'Patch%dをカードから削除します。削除前にパソコンへバックアップします。続行しますか？',
     'Patch%d zurückgeholt': 'Patch%dを復元しました',
     'Patch%d → Patch%d': 'Patch%d → Patch%d',
-    'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.': 'Patch%d: このバックアップから名前、停止方法、リズム、再生を復元しますか？\n\n  %s\n\n録音はそのまま残ります。現在の状態は事前にバックアップします。',
-    'Patch%d: Name, Stoppart, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.': 'Patch%d: 名前、停止方法、リズム、再生をこのバックアップから復元します：\n\n  %s\n\n録音は変更されません — このバックアップには含まれていませんでした。\n現在の状態は事前にバックアップします。',
+    'Patch%d: Name, Ende, Rhythmus und Wiedergabe aus dieser Sicherung zurückholen?\n\n  %s\n\nDie Aufnahme bleibt, wie sie ist. Der jetzige Stand wird vorher gesichert.': 'Patch%d: このバックアップから名前、停止方法、リズム、再生を復元しますか？\n\n  %s\n\n録音はそのまま残ります。現在の状態は事前にバックアップします。',
+    'Patch%d: Name, Ende, Rhythmus und Wiedergabe kommen aus dieser Sicherung zurück:\n\n  %s\n\nDie Aufnahme bleibt unberührt — sie war in dieser Sicherung nicht enthalten.\nDer jetzige Stand wird vorher gesichert.': 'Patch%d: 名前、停止方法、リズム、再生をこのバックアップから復元します：\n\n  %s\n\n録音は変更されません — このバックアップには含まれていませんでした。\n現在の状態は事前にバックアップします。',
     'Patch-Nummer': 'Patch番号',
     'Patch-Ordner aufs Pedal …': 'Patchフォルダーをペダルへ…',
     'Patch:        %s  (%s)': 'Patch:        %s  (%s)',
@@ -27125,8 +27147,8 @@ TEXTE["ja"] = {
     "Pegelprotokoll für 'pegel-umkehren'": "'pegel-umkehren'のレベル記録",
     'Pegelprotokoll wählen': 'レベル記録を選択',
     'Pegelprotokolle': 'レベル記録',
-    'Pegeländerung zurücknehmen': 'レベルの変更を元に戻す',
-    'Pegeländerung zurücknehmen …': 'レベルの変更を元に戻す…',
+    'Lautstärke rückgängig': 'レベルの変更を元に戻す',
+    'Lautstärke rückgängig …': 'レベルの変更を元に戻す…',
     'Per E-Mail senden': 'メールで送信',
     'Platz': 'プレイス',
     'Platz %d gibt es auf dieser Karte nicht.': 'このカードにプレイス%dはありません。',
@@ -27229,7 +27251,7 @@ TEXTE["ja"] = {
     'Stopp-Verhalten des neuen Patches (ohne Angabe: wie Vorlage)': '新しいPatchの停止動作（未指定: テンプレートと同じ）',
     'Stopp:        %s': '停止:        %s',
     'Stopp:        %s (%s)': '停止:        %s (%s)',
-    'Stoppart': '停止方法',
+    'Ende': '停止方法',
     'Strukturbericht': '構成レポート',
     'Suche fehlgeschlagen: %s': '検索に失敗しました: %s',
     'Suche musikalisch brauchbare Schnittstellen …': '音楽的に使える分割スロットを探しています …',
@@ -27280,7 +27302,7 @@ TEXTE["ja"] = {
     'WAV-Format': 'WAV形式',
     'Wandle die Datei …': 'ファイルを変換しています …',
     'Warte auf das Ende des laufenden Vorgangs …': '実行中の処理が終わるまでお待ちください …',
-    'Wdg.': '再生',
+    'Wiedergabe': '再生',
     'Welche Änderung soll zurückgenommen werden?': 'どの変更を元に戻しますか？',
     'Welcher Platz soll gelöscht werden? (z. B. 30 oder Patch30)': 'どのプレイスを削除しますか？（例: 30 または Patch30）',
     'Wellenform nicht lesbar. Bitte die Datei erneut öffnen.': '波形を読み取れません。ファイルをもう一度開いてください。',
@@ -27288,6 +27310,7 @@ TEXTE["ja"] = {
     'Werte sind Geräteeinstellungen — nur ändern, wenn Sie wissen, was sie bedeuten.': '値は本体の設定です — 意味が分かる場合のみ変更してください。',
     'Wiedergabe': '再生',
     'Wiedergabe:   %s': '再生:   %s',
+    'Bearbeiten': '編集',
     'Wiedergabe:   %s (IsLoop %s)': '再生:   %s (IsLoop %s)',
     'Wird abgebrochen …': '中止しています …',
     'Wird gelöscht: %s  (%s)': '削除しています: %s  (%s)',
@@ -27313,7 +27336,7 @@ TEXTE["ja"] = {
     'Zurückgeholt. Der Zustand davor liegt in: %s': '復元しました。その前の状態は次にあります: %s',
     'Zurückgerechnet: %d Patches. Sicherung davor: %s': '元に戻しました: %d 個のPatch。その前のバックアップ: %s',
     'Zurücknehmen': '元に戻す',
-    'Zurücknehmen (letzter Schritt)': '元に戻す（直前の手順）',
+    'Rückgängig': '元に戻す（直前の手順）',
     'Zweites Speicherabbild': '2つ目のメモリイメージ',
     'Zweites:': '2つ目:',
     'abgeschnittene Beschriftung: %s': '省略されたラベル: %s',
@@ -27349,7 +27372,7 @@ TEXTE["ja"] = {
     'in %d Patches geteilt': '%d 個のPatchに分割しました',
     'intern': '内蔵',
     'internen Speicher': '内蔵メモリー',
-    'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Stoppart, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.': 'karte.csv には各トラックのプレイス、名前、ファイル、長さ、停止方法、再生、テンポ、リズムが入っています。区切り文字はセミコロンなので、Excel と LibreOffice でそのまま開けます。',
+    'karte.csv enthält zu jeder Spur: Platz, Name, Datei, Dauer, Ende, Wiedergabe, Tempo und Rhythmus. Semikolon als Trennzeichen, damit Excel und LibreOffice sie direkt öffnen.': 'karte.csv には各トラックのプレイス、名前、ファイル、長さ、停止方法、再生、テンポ、リズムが入っています。区切り文字はセミコロンなので、Excel と LibreOffice でそのまま開けます。',
     'kein Patch gewählt': 'Patchが選択されていません',
     'kein Pedal': 'ペダルなし',
     'kein nutzbares Tk': '使える Tk がありません',
