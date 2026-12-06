@@ -3833,10 +3833,10 @@ TEXTE = {
          'Where should the new patch go?',
         'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
          'The new patch can fill the first free slot or be appended after the last patch. Neither changes an existing patch.',
-        'Erster freier Platz (Lücke füllen)':
-         'First free slot (fill a gap)',
-        'Am Ende anhängen (höchste Nummer + 1)':
-         'Append at the end (highest number + 1)',
+        'In die erste Lücke':
+         'Into the first gap',
+        'Ganz ans Ende (empfohlen)':
+         'Right at the end (recommended)',
         'Diese Wahl merken':
          'Remember this choice',
         'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
@@ -5504,10 +5504,10 @@ TEXTE = {
          'Où placer le nouveau patch ?',
         'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
          'Le nouveau patch peut remplir la première place libre ou être ajouté après le dernier patch. Cela ne modifie aucun patch existant.',
-        'Erster freier Platz (Lücke füllen)':
-         'Première place libre (combler un trou)',
-        'Am Ende anhängen (höchste Nummer + 1)':
-         'Ajouter à la fin (numéro le plus haut + 1)',
+        'In die erste Lücke':
+         'Dans le premier espace libre',
+        'Ganz ans Ende (empfohlen)':
+         'Tout à la fin (recommandé)',
         'Diese Wahl merken':
          'Mémoriser ce choix',
         'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
@@ -7085,10 +7085,10 @@ TEXTE = {
          '¿Dónde va el nuevo patch?',
         'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
          'El nuevo patch puede ocupar el primer hueco libre o añadirse detrás del último patch. Ninguna de las dos cosas modifica un patch existente.',
-        'Erster freier Platz (Lücke füllen)':
-         'Primer hueco libre (rellenar un hueco)',
-        'Am Ende anhängen (höchste Nummer + 1)':
-         'Añadir al final (número más alto + 1)',
+        'In die erste Lücke':
+         'En el primer hueco',
+        'Ganz ans Ende (empfohlen)':
+         'Al final del todo (recomendado)',
         'Diese Wahl merken':
          'Recordar esta elección',
         'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
@@ -8666,16 +8666,16 @@ TEXTE = {
          '新音色放在哪里？',
         'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
          '新音色可以填入第一个空位，或追加到最后一个音色之后。两种方式都不会改动已有音色。',
-        'Erster freier Platz (Lücke füllen)':
-         '第一个空位（填补空缺）',
-        'Am Ende anhängen (höchste Nummer + 1)':
-         '追加到末尾（最大编号 + 1）',
+        'In die erste Lücke':
+         '放入第一个空位',
+        'Ganz ans Ende (empfohlen)':
+         '加到最后（推荐）',
         'Diese Wahl merken':
          '记住这个选择',
         'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
          '错误：编号 200 已占用——踏板每个存储器最多接受 200 个音色。请删除一个音色或选择第一个空位。',
         'neuen Patch am Ende einfügen (höchste Nummer + 1)':
-         '将新音色追加到末尾（最大编号 + 1）',
+         '将新音色加到最后（推荐）',
         '  Ordner:  %s': '  文件夹：%s',
         '  Art:     %s': '  类型：    %s',
         '  Gefunden: %d Sicherungen': '  找到：%d 份备份',
@@ -17857,8 +17857,8 @@ def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende"):
              bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT, font=schrift(11),
              anchor="w").pack(fill="x", padx=18, pady=(12, 4))
     for wert, beschriftung in (
-            ("ende", T("Am Ende anhängen (höchste Nummer + 1)")),
-            ("erste-freie", T("Erster freier Platz (Lücke füllen)"))):
+            ("ende", T("Ganz ans Ende (empfohlen)")),
+            ("erste-freie", T("In die erste Lücke"))):
         tk.Radiobutton(fenster, text=beschriftung, variable=wahl, value=wert,
                        bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
                        activebackground=FARBE_HINTERGRUND,
@@ -24027,10 +24027,10 @@ TEXTE["it"] = {
          'Dove va il nuovo patch?',
         'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
          "Il nuovo patch può riempire il primo posto libero o essere aggiunto dopo l'ultimo patch. Nessuna delle due cose modifica un patch esistente.",
-        'Erster freier Platz (Lücke füllen)':
-         'Primo posto libero (riempi un vuoto)',
-        'Am Ende anhängen (höchste Nummer + 1)':
-         'Aggiungi in fondo (numero più alto + 1)',
+        'In die erste Lücke':
+         'Nel primo spazio libero',
+        'Ganz ans Ende (empfohlen)':
+         'Proprio alla fine (consigliato)',
         'Diese Wahl merken':
          'Ricorda questa scelta',
         'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
@@ -25168,10 +25168,10 @@ TEXTE["pt"] = {
          'Onde deve ficar o novo patch?',
         'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
          'O novo patch pode ocupar o primeiro lugar livre ou ser acrescentado depois do último patch. Nenhuma das opções altera um patch existente.',
-        'Erster freier Platz (Lücke füllen)':
-         'Primeiro lugar livre (preencher uma lacuna)',
-        'Am Ende anhängen (höchste Nummer + 1)':
-         'Acrescentar no fim (número mais alto + 1)',
+        'In die erste Lücke':
+         'No primeiro espaço livre',
+        'Ganz ans Ende (empfohlen)':
+         'No fim (recomendado)',
         'Diese Wahl merken':
          'Memorizar esta escolha',
         'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
@@ -26309,16 +26309,16 @@ TEXTE["ja"] = {
          '新しいパッチをどこに置きますか？',
         'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
          '新しいパッチは、最初の空き番号に入れるか、最後のパッチの後ろに追加できます。どちらも既存のパッチは変更しません。',
-        'Erster freier Platz (Lücke füllen)':
-         '最初の空き番号（すき間を埋める）',
-        'Am Ende anhängen (höchste Nummer + 1)':
-         '末尾に追加（最大番号 + 1）',
+        'In die erste Lücke':
+         '最初の空きへ',
+        'Ganz ans Ende (empfohlen)':
+         '最後に追加（推奨）',
         'Diese Wahl merken':
          'この選択を記憶する',
         'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
          'エラー：番号200は使用中です — ペダルは1つのメモリーに200個までしか受け付けません。パッチを削除するか、最初の空き番号を選んでください。',
         'neuen Patch am Ende einfügen (höchste Nummer + 1)':
-         '新しいパッチを末尾に追加（最大番号 + 1）',
+         '新しいパッチを最後に追加（推奨）',
         '  Ordner:  %s': '  フォルダー: %s',
         '  Art:     %s': '  種類:     %s',
         '  Gefunden: %d Sicherungen': '  見つかったバックアップ: %d 件',
