@@ -5435,6 +5435,7 @@ TEXTE = {
         "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Backup folder: %d demo-card copies inside (test data, worthless) — remove with: aufraeumen --ziel <folder> --schreiben",
         "  Sicherungsordner: leerer Ordner wieder entfernt": "  Backup folder: empty folder removed again",
         "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   controls: %d selections, %d entries, %d wave clicks, %d shortcuts, %d drags, %d right-clicks",
+        "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel": "  [ok]   controls: %d selections, %d entries, %d wave clicks, %d shortcuts",
         "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "The tool tests itself — without a card and without the pedal.\n\nSimple: window, buttons, text fields, waveform, file commands.\nWith audio test: eight further sound measurements (length, cutting, normalising, shortening, converting, MP3, splitting, import).\nAll languages: the same run in eight languages — about a minute.\n\nSpace: at most 10 MB in the temporary folder, emptied afterwards.\nYour cards and your files are not changed.\n\nDuration: about 8 s simple, about 10 s with audio.",
         "Alle Sprachen (mit Audio)": "All languages (with audio)",
         "  Import:           nicht prüfbar: %s": "  Import:           not checkable: %s",
@@ -8679,7 +8680,7 @@ TEXTE = {
         'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
          '错误：编号 200 已占用——踏板每个存储器最多接受 200 个音色。请删除一个音色或选择第一个空位。',
         'neuen Patch am Ende einfügen (höchste Nummer + 1)':
-         '将新音色加到最后（推荐）',
+         '将新音色加到最后（最大编号 + 1）',
         '  Ordner:  %s': '  文件夹：%s',
         '  Art:     %s': '  类型：    %s',
         '  Gefunden: %d Sicherungen': '  找到：%d 份备份',
@@ -21462,7 +21463,7 @@ def gui(karte):
                 {"text": ""},
                 {"text": "  " + T("Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.")},
             ])
-            fenster.title(T("JamMan Card Tool") + " — " + T("keine Karte"))
+            fenster.title(T("JamMan Card Tool") + "  ·  " + eigene_fassung() + " — " + T("keine Karte"))
             zeilen_anwenden()
             return
         pfad_var.set(zustand["basis"])
@@ -22853,7 +22854,7 @@ def gui(karte):
             zustand["marke"] = None
             zeichne_welle()
             zeit_var.set(T("kein Patch gewählt"))
-            fenster.title(T("JamMan Card Tool") + " — " + T("Karte und interner Speicher"))
+            fenster.title(T("JamMan Card Tool") + "  ·  " + eigene_fassung() + " — " + T("Karte und interner Speicher"))
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
 
@@ -23501,7 +23502,7 @@ def gui(karte):
     # Fenstergröße erst jetzt bestimmen - vorher gibt es noch keine
     # Bedienelemente und die Messung wäre wertlos.
     fenster.update_idletasks()
-    fenster.title(T("JamMan Card Tool") + " — " + T("Karte und interner Speicher"))
+    fenster.title(T("JamMan Card Tool") + "  ·  " + eigene_fassung() + " — " + T("Karte und interner Speicher"))
     # Größe aus dem Bedarf der Bedienelemente - sonst werden die rechten
     # Knöpfe abgeschnitten (am 10.11.2026 gesehen: 1162 statt 1080 px).
     fenster.update_idletasks()
@@ -24441,7 +24442,7 @@ TEXTE["it"] = {
     'Der Ordner konnte nicht geöffnet werden:': 'Non è stato possibile aprire la cartella:',
     'Dateimanager': 'Gestore file',
     'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'La cartella resta lì e può essere aperta più tardi con «Scegli scheda».',
-    'Der Ordner bleibt liegen und läßt sich später über "„Karte wählen“ öffnen.': 'La cartella resta lì e può essere aperta più tardi con «Scegli scheda».',
+    'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'La cartella resta lì e può essere aperta più tardi con «Scegli scheda».',
     'Später öffnen': 'Apri più tardi',
     'Im Hauptfenster öffnen': 'Apri nella finestra principale',
     'Später': 'Più tardi',
@@ -24900,7 +24901,7 @@ TEXTE["it"] = {
     'Pedal spielt jetzt Bank/Patch:': 'Il pedale sta suonando banca/Patch:',
     'Pedal spielt jetzt:': 'Il pedale sta suonando:',
     'Pedal über USB': 'Pedale via USB',
-    'Pegel': 'Livello',
+    'Lautstärke': 'Livello',
     'Pegel zurückgerechnet': 'Livello ricalcolato',
     'Pegel zurückrechnen': 'Ricalcola il livello',
     'Pegel:        %+.1f dB': 'Livello:        %+.1f dB',
@@ -25582,7 +25583,7 @@ TEXTE["pt"] = {
     'Der Ordner konnte nicht geöffnet werden:': 'Não foi possível abrir a pasta:',
     'Dateimanager': 'Gerenciador de arquivos',
     'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'A pasta permanece e pode ser aberta mais tarde com «Escolher cartão».',
-    'Der Ordner bleibt liegen und läßt sich später über "„Karte wählen“ öffnen.': 'A pasta permanece e pode ser aberta mais tarde com «Escolher cartão».',
+    'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'A pasta permanece e pode ser aberta mais tarde com «Escolher cartão».',
     'Später öffnen': 'Abrir mais tarde',
     'Im Hauptfenster öffnen': 'Abrir na janela principal',
     'Später': 'Mais tarde',
@@ -26041,7 +26042,7 @@ TEXTE["pt"] = {
     'Pedal spielt jetzt Bank/Patch:': 'O pedal está tocando agora banco/patch:',
     'Pedal spielt jetzt:': 'O pedal está tocando agora:',
     'Pedal über USB': 'Pedal via USB',
-    'Pegel': 'Nível',
+    'Lautstärke': 'Nível',
     'Pegel zurückgerechnet': 'Nível recalculado',
     'Pegel zurückrechnen': 'Recalcular nível',
     'Pegel:        %+.1f dB': 'Nível:        %+.1f dB',
@@ -26348,7 +26349,7 @@ TEXTE["ja"] = {
         'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
          'エラー：番号200は使用中です — ペダルは1つのメモリーに200個までしか受け付けません。パッチを削除するか、最初の空き番号を選んでください。',
         'neuen Patch am Ende einfügen (höchste Nummer + 1)':
-         '新しいパッチを最後に追加（推奨）',
+         '新しいパッチを最後に追加（最大番号 + 1）',
         '  Ordner:  %s': '  フォルダー: %s',
         '  Art:     %s': '  種類:     %s',
         '  Gefunden: %d Sicherungen': '  見つかったバックアップ: %d 件',
@@ -26723,7 +26724,7 @@ TEXTE["ja"] = {
     'Der Ordner konnte nicht geöffnet werden:': 'フォルダーを開けませんでした：',
     'Dateimanager': 'ファイルマネージャー',
     'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'フォルダーはそのまま残り、後で「カードを選択」から開けます。',
-    'Der Ordner bleibt liegen und läßt sich später über "„Karte wählen“ öffnen.': 'フォルダーはそのまま残り、後で「カードを選択」から開けます。',
+    'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'フォルダーはそのまま残り、後で「カードを選択」から開けます。',
     'Später öffnen': '後で開く',
     'Im Hauptfenster öffnen': 'メインウィンドウで開く',
     'Später': '後で',
@@ -27182,7 +27183,7 @@ TEXTE["ja"] = {
     'Pedal spielt jetzt Bank/Patch:': 'ペダルが再生中のバンク/Patch:',
     'Pedal spielt jetzt:': 'ペダルが再生中:',
     'Pedal über USB': 'USB経由のペダル',
-    'Pegel': 'レベル',
+    'Lautstärke': 'レベル',
     'Pegel zurückgerechnet': 'レベルを逆算しました',
     'Pegel zurückrechnen': 'レベルを逆算',
     'Pegel:        %+.1f dB': 'レベル:        %+.1f dB',
