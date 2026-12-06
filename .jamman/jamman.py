@@ -8653,6 +8653,8 @@ TEXTE = {
         "Sicherung beim Start: %s": "Copia al iniciar: %s",
     },
     "zh": {
+        "Zoom": "缩放",
+        "Einstellungen": "设置",
         'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
          '错误：编号 %d 已占用——此设备每个存储器最多接受 %d 个音色。请删除一个音色或选择第一个空位。',
         'Achtung: %s':
@@ -25181,6 +25183,8 @@ UEBERSETZUNGSHINWEIS["it"] = 'Traduzione provvisoria — correzioni benvenute.'
 # ---------------------------------------------------------------- Português
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["pt"] = {
+        'Zoom': 'Zoom',
+        'Einstellungen': 'Configurações',
         'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
          'Erro: o lugar %d está ocupado — este dispositivo não aceita mais de %d patches por memória. Apague um patch ou escolha o primeiro lugar livre.',
         'Achtung: %s':
@@ -26322,6 +26326,8 @@ UEBERSETZUNGSHINWEIS["pt"] = 'Tradução provisória — correções bem-vindas.
 # ---------------------------------------------------------------- 日本語
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["ja"] = {
+        'Zoom': 'ズーム',
+        'Einstellungen': '設定',
         'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
          'エラー：番号%dは使用中です — この機器は1つのメモリーに%d個までしか受け付けません。Patchを削除するか、最初の空き番号を選んでください。',
         'Achtung: %s':
@@ -27120,7 +27126,7 @@ TEXTE["ja"] = {
     'Nein': 'いいえ',
     'Nein heißt: das Werkzeug meldet nur, und Sie entscheiden mit einem Klick in der Kopfleiste.': '「いいえ」の場合、ツールは通知するだけで、適用するかどうかは上部バーをクリックして決めます。',
     'Neu laden': '再読み込み',
-    'Neu: %s': '新規: %s',
+    'Neu: %s': '新着: %s',
     'Neue Fassung %s ist verfügbar — ein Klick in der Kopfleiste holt sie.': '新しいバージョン%sが利用可能です — 上部バーをクリックすると取得します。',
     'Neue Fassung %s wird geholt …': '新しいバージョン%sを取得しています…',
     'Neue Fassung verfügbar': '新しいバージョンがあります',
