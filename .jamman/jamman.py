@@ -123,7 +123,7 @@ def _ausgabe_utf8():
     Anlaß 2.12.2026 (Julius' Windows-Lauf): Der Selbsttest brach ab mit
     »'charmap' codec can't encode character '\u2212'« — die Windows-Konsole schreibt in
     cp1252, und das Minuszeichen U+2212 (sowie jede japanische oder chinesische Zeile)
-    läßt sich darin nicht kodieren. Mit UTF-8 und errors="replace" kommt die Ausgabe
+    lässt sich darin nicht kodieren. Mit UTF-8 und errors="replace" kommt die Ausgabe
     durch; fehlende Zeichen werden ersetzt statt das Programm zu beenden.
     """
     for strom in (sys.stdout, sys.stderr):
@@ -1030,7 +1030,7 @@ def auswerfen_datentraeger(karte, bestaetigen=None):
 
         # Nur den ersten Grund nennen — die ganze Kette hilft niemandem
         return False, (T("Auswerfen ging nicht. Bitte im Dateimanager auf "
-                         "„Auswerfen\" klicken.") + "\n\n" + fehler[0])
+                         "„Auswerfen“ klicken.") + "\n\n" + fehler[0])
 
     if WINDOWS:
         r = subprocess.run(["powershell", "-NoProfile", "-Command",
@@ -1509,7 +1509,7 @@ def datentraeger_info(basis):
 
 
 def ist_fat(dateisystem):
-    """Ist das Dateisystem FAT (so daß das Pedal die Karte lesen kann)?
+    """Ist das Dateisystem FAT (so dass das Pedal die Karte lesen kann)?
 
     Anlaß 6.12.2026 (Nutzer thomaszieglerkri, Issue #5): Er hat die Karte IM PEDAL
     formatiert und bekam die Warnung »Dateisystem: msdos — das Pedal liest nur FAT«.
@@ -1866,7 +1866,7 @@ def bpm_vorschlag(sekunden, schlaege=4):
 
     Gesucht ist die Taktzahl, deren BPM einer ganzen Zahl am nächsten kommt und
     im üblichen Bereich (60–180) liegt. Damit steht im Fenster gleich ein
-    sinnvoller Wert, statt daß der Nutzer die Liste durchprobiert.
+    sinnvoller Wert, statt dass der Nutzer die Liste durchprobiert.
     """
     beste = None
     for takte, bpm, ueblich in bpm_kandidaten(sekunden, schlaege):
@@ -3895,7 +3895,7 @@ TEXTE = {
         'So geht es: die neue Fassung herunterladen und wie gewohnt installieren:': 'How to proceed: download the new version and install it as usual:',
         '  %d Schnitt(e) auf die verlangte Länge gelegt (%s).': '  %d cut(s) placed at the requested length (%s).',
         '  Teil %s wäre länger als %d Minuten — er wird geteilt; aus %d Teilen werden %d.': '  Part %s would be longer than %d minutes — it is split; %d parts become %d.',
-        'Fehler: die Karte läßt sich nicht beschreiben (%s).': 'Error: the card cannot be written to (%s).',
+        'Fehler: die Karte lässt sich nicht beschreiben (%s).': 'Error: the card cannot be written to (%s).',
         '  Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch': '  Usual causes: the card is write-protected, the pedal is still',
         '  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte': '  connected to the computer, or a Finder window holds the file. Fix: eject the',
         '  auswerfen und neu einstecken — dann noch einmal versuchen.': '  card and plug it back in — then try again.',
@@ -4219,7 +4219,7 @@ TEXTE = {
         '%s aus diesem Protokoll werden umgekehrt:\n\n%s\n\nNur diese Patches werden vorher gesichert. Fortfahren?':
          '%s from this log are reversed:\n\n%s\n\nOnly those patches are backed up first. Continue?',
         'Lautstärke rückgängig …':
-         'Undo level change …',
+         'Undo volume change …',
         '  Trockenlauf — nichts geändert.':
          '  Dry run — nothing changed.',
         '  Jetziger Stand gesichert: %s':
@@ -4253,7 +4253,7 @@ TEXTE = {
         'Sicherungen verwalten …':
          'Manage backups …',
         'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
-         'Gaps at slots %s%s — “Close the gaps” moves the following slots forward.',
+         'Gaps at slots %s%s — “Remove the gaps” moves the following slots forward.',
         'Rückgängig':
          'Undo (last step)',
         'Zurücknehmen':
@@ -4291,11 +4291,11 @@ TEXTE = {
         'Alte Sicherungen in diesem Ordner ansehen und löschen?':
          'Look at the older backups in this folder and delete some?',
         'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
-         'Gap at slot %s%s — “Close the gaps” moves the following slots forward.',
+         'Gap at slot %s%s — “Remove the gaps” moves the following slots forward.',
         'Platz %s ist nicht belegt — die Liste hat eine Lücke.':
          'Slot %s is not occupied — there is a gap in the list.',
         'Lücken entfernen':
-         'Close the gaps',
+         'Remove the gaps',
         'Patch%d → Patch%d':
          'Patch%d → Patch%d',
         '%d Patches rücken nach vorn: %s%s\n\nDie Reihenfolge bleibt, nur die Platznummern ändern sich. Die Zuordnung wird vorher gesichert. Setlist-Dateien, die auf Platznummern zeigen, stimmen danach nicht mehr. Fortfahren?':
@@ -4481,9 +4481,9 @@ TEXTE = {
         'Setlists angepaßt: ':
          'Setlists adjusted: ',
         'Plätze aufrücken':
-         'Close the gaps',
+         'Remove the gaps',
         'Plätze aufrücken …':
-         'Close the gaps …',
+         'Remove the gaps …',
         'Es gibt keine Lücken — die Plätze sind schon lückenlos belegt.':
          'There are no gaps — the slots are already contiguous.',
         '%d Patches rücken in %s nach vorn: %s%s\n\nJeder bewegte Platz wird vorher auf den Rechner gesichert. Setlists im Pedal, die auf Platznummern zeigen, stimmen danach nicht mehr. Fortfahren?':
@@ -4656,7 +4656,7 @@ TEXTE = {
          'Version %s is installed (%d files). Please close the window and start again.',
         'Die Karte hängt nicht im Rechner — nichts auszuwerfen. Steckt sie im Pedal, führt das Pedal sie nicht als Laufwerk.':
          'The card is not in the computer — nothing to eject. If it is in the pedal, the pedal does not offer it as a drive.',
-        'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen" klicken.':
+        'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen“ klicken.':
          'Ejecting failed. Please use “Eject” in the file manager.',
         'Keine Karte im Rechner gefunden.':
          'No card found in the computer.',
@@ -4913,7 +4913,7 @@ TEXTE = {
             "Please enter a whole number of parts.",
         "Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3).":
             "Enter a level in dB (e.g. -3).",
-        "Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.":
+        "Beim Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.":
             "Enter the fade length in seconds.",
         "Anleitung in die Zwischenablage kopiert": "Instructions copied to the clipboard",
         "Ende der Liste erreicht": "end of list reached",
@@ -5420,7 +5420,7 @@ TEXTE = {
         "Geholt nach:": "Copied to:",
         "Der Ordner konnte nicht geöffnet werden:": "The folder could not be opened:",
         "Dateimanager": "File manager",
-        "Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.": "The folder stays where it is and can be opened later via »Choose card«.",
+        "Der Ordner bleibt liegen und lässt sich später über »Karte wählen« öffnen.": "The folder stays where it is and can be opened later via »Choose card«.",
         "Später öffnen": "Open later",
         "Im Hauptfenster öffnen": "Open in the main window",
         "Später": "Later",
@@ -5469,7 +5469,7 @@ TEXTE = {
         "▼ nach unten": "▼ move down",
         "Löschen": "Delete",
         "Karte auswerfen": "Eject card",
-        "Lautstärke": "Level",
+        "Lautstärke": "Volume",
         "auf -1 dB Spitze normieren": "normalise to -1 dB peak",
         "Teile": "Parts",
         "an Pausen schneiden": "cut at pauses",
@@ -5567,7 +5567,7 @@ TEXTE = {
         'So geht es: die neue Fassung herunterladen und wie gewohnt installieren:': "Voici comment faire : téléchargez la nouvelle version et installez-la comme d'habitude :",
         '  %d Schnitt(e) auf die verlangte Länge gelegt (%s).': '  %d coupe(s) placée(s) à la longueur demandée (%s).',
         '  Teil %s wäre länger als %d Minuten — er wird geteilt; aus %d Teilen werden %d.': '  La partie %s dépasserait %d minutes — elle est divisée ; de %d parties on passe à %d.',
-        'Fehler: die Karte läßt sich nicht beschreiben (%s).': 'Erreur : impossible d’écrire sur la carte (%s).',
+        'Fehler: die Karte lässt sich nicht beschreiben (%s).': 'Erreur : impossible d’écrire sur la carte (%s).',
         '  Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch': '  Causes fréquentes : la carte est protégée en écriture, la pédale est encore',
         '  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte': '  connectée à l’ordinateur, ou une fenêtre du Finder retient le fichier. Solution :',
         '  auswerfen und neu einstecken — dann noch einmal versuchen.': '  éjecter la carte et la réinsérer — puis réessayer.',
@@ -5873,7 +5873,7 @@ TEXTE = {
         'betrifft Platz: %s':
          "concerne l'emplacement : %s",
         'Lautstärke rückgängig':
-         'Annuler le changement de niveau',
+         'Annuler le changement de volume',
         'Es gibt noch keine Pegelprotokolle.':
          "Il n'y a pas encore de journaux de niveau.",
         'Pegelprotokolle':
@@ -5891,7 +5891,7 @@ TEXTE = {
         '%s aus diesem Protokoll werden umgekehrt:\n\n%s\n\nNur diese Patches werden vorher gesichert. Fortfahren?':
          '%s de ce journal sont inversés :\n\n%s\n\nSeuls ces patchs sont sauvegardés avant. Continuer ?',
         'Lautstärke rückgängig …':
-         'Annuler le changement de niveau …',
+         'Annuler le changement de volume …',
         '  Trockenlauf — nichts geändert.':
          '  Essai à blanc — rien de modifié.',
         '  Jetziger Stand gesichert: %s':
@@ -5925,7 +5925,7 @@ TEXTE = {
         'Sicherungen verwalten …':
          'Gérer les sauvegardes …',
         'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
-         'Lacunes aux emplacements %s%s — « Combler les lacunes » fait avancer les emplacements suivants.',
+         'Lacunes aux emplacements %s%s — « Supprimer les lacunes » fait avancer les emplacements suivants.',
         'Rückgängig':
          'Annuler (dernière étape)',
         'Zurücknehmen':
@@ -5963,11 +5963,11 @@ TEXTE = {
         'Alte Sicherungen in diesem Ordner ansehen und löschen?':
          'Voir les anciennes sauvegardes dans ce dossier et en supprimer ?',
         'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
-         "Lacune à l'emplacement %s%s — « Combler les lacunes » fait avancer les emplacements suivants.",
+         "Lacune à l'emplacement %s%s — « Supprimer les lacunes » fait avancer les emplacements suivants.",
         'Platz %s ist nicht belegt — die Liste hat eine Lücke.':
          "L'emplacement %s n'est pas occupé — la liste a une lacune.",
         'Lücken entfernen':
-         'Combler les lacunes',
+         'Supprimer les lacunes',
         'Patch%d → Patch%d':
          'Patch%d → Patch%d',
         '%d Patches rücken nach vorn: %s%s\n\nDie Reihenfolge bleibt, nur die Platznummern ändern sich. Die Zuordnung wird vorher gesichert. Setlist-Dateien, die auf Platznummern zeigen, stimmen danach nicht mehr. Fortfahren?':
@@ -6326,7 +6326,7 @@ TEXTE = {
          'La version %s est installée (%d fichiers). Fermez la fenêtre et relancez le programme.',
         'Die Karte hängt nicht im Rechner — nichts auszuwerfen. Steckt sie im Pedal, führt das Pedal sie nicht als Laufwerk.':
          "La carte n'est pas dans l'ordinateur — rien à éjecter. Si elle est dans la pédale, celle-ci ne la présente pas comme un lecteur.",
-        'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen" klicken.':
+        'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen“ klicken.':
          "L'éjection a échoué. Utilisez « Éjecter » dans le gestionnaire de fichiers.",
         'Keine Karte im Rechner gefunden.':
          'Aucune carte trouvée dans l\'ordinateur.',
@@ -6561,7 +6561,7 @@ TEXTE = {
         'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), oder das Feld leer lassen.': 'Entrer un niveau en dB (par ex. -3), ou laisser le champ vide.',
         'Bei Teile bitte eine ganze Zahl eintragen.': 'Indiquer un nombre entier de parties.',
         'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3).': 'Entrer un niveau en dB (par ex. -3).',
-        'Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': 'Indiquer la durée du fondu en secondes.',
+        'Beim Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': 'Indiquer la durée du fondu en secondes.',
         'Pegel zurückgerechnet': 'niveau annulé',
         'alle Patches normiert': 'tous les patches normalisés',
         'Fertig.': 'Terminé.',
@@ -6996,7 +6996,7 @@ TEXTE = {
         "Geholt nach:": "Copié vers :",
         "Der Ordner konnte nicht geöffnet werden:": "Le dossier n’a pas pu être ouvert :",
         "Dateimanager": "Gestionnaire de fichiers",
-        "Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.": "Le dossier reste en place et peut être ouvert plus tard via « Choisir une carte ».",
+        "Der Ordner bleibt liegen und lässt sich später über »Karte wählen« öffnen.": "Le dossier reste en place et peut être ouvert plus tard via « Choisir une carte ».",
         "Später öffnen": "Ouvrir plus tard",
         "Im Hauptfenster öffnen": "Ouvrir dans la fenêtre principale",
         "Später": "Plus tard",
@@ -7049,7 +7049,7 @@ TEXTE = {
         "Datei teilen": "Diviser le fichier",
         "Löschen": "Supprimer",
         "Karte auswerfen": "Éjecter la carte",
-        "Lautstärke": "Niveau",
+        "Lautstärke": "Volume",
         "auf -1 dB Spitze normieren": "normaliser à -1 dB crête",
         "Teile": "Parties",
         "an Pausen schneiden": "couper aux silences",
@@ -7148,7 +7148,7 @@ TEXTE = {
         'So geht es: die neue Fassung herunterladen und wie gewohnt installieren:': 'Cómo seguir: descarga la nueva versión e instálala como siempre:',
         '  %d Schnitt(e) auf die verlangte Länge gelegt (%s).': '  %d corte(s) situado(s) en la longitud pedida (%s).',
         '  Teil %s wäre länger als %d Minuten — er wird geteilt; aus %d Teilen werden %d.': '  La parte %s superaría %d minutos — se divide; de %d partes se pasa a %d.',
-        'Fehler: die Karte läßt sich nicht beschreiben (%s).': 'Error: no se puede escribir en la tarjeta (%s).',
+        'Fehler: die Karte lässt sich nicht beschreiben (%s).': 'Error: no se puede escribir en la tarjeta (%s).',
         '  Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch': '  Causas habituales: la tarjeta está protegida contra escritura, el pedal sigue',
         '  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte': '  conectado al ordenador, o una ventana del Finder retiene el archivo. Solución:',
         '  auswerfen und neu einstecken — dann noch einmal versuchen.': '  expulsar la tarjeta y volver a insertarla — luego intentarlo de nuevo.',
@@ -7472,7 +7472,7 @@ TEXTE = {
         '%s aus diesem Protokoll werden umgekehrt:\n\n%s\n\nNur diese Patches werden vorher gesichert. Fortfahren?':
          '%s de este registro se invierten:\n\n%s\n\nSólo esos parches se guardan antes. ¿Continuar?',
         'Lautstärke rückgängig …':
-         'Deshacer cambio de nivel …',
+         'Deshacer cambio de volumen …',
         '  Trockenlauf — nichts geändert.':
          '  Prueba en seco — nada cambiado.',
         '  Jetziger Stand gesichert: %s':
@@ -7506,7 +7506,7 @@ TEXTE = {
         'Sicherungen verwalten …':
          'Gestionar copias …',
         'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
-         'Huecos en las plazas %s%s — «Cerrar los huecos» adelanta las plazas siguientes.',
+         'Huecos en las plazas %s%s — «Eliminar los huecos» adelanta las plazas siguientes.',
         'Rückgängig':
          'Deshacer (último paso)',
         'Zurücknehmen':
@@ -7544,11 +7544,11 @@ TEXTE = {
         'Alte Sicherungen in diesem Ordner ansehen und löschen?':
          '¿Ver las copias antiguas de esta carpeta y borrar alguna?',
         'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
-         'Hueco en la plaza %s%s — «Cerrar los huecos» adelanta las plazas siguientes.',
+         'Hueco en la plaza %s%s — «Eliminar los huecos» adelanta las plazas siguientes.',
         'Platz %s ist nicht belegt — die Liste hat eine Lücke.':
          'La plaza %s no está ocupada — la setlist tiene un hueco.',
         'Lücken entfernen':
-         'Cerrar los huecos',
+         'Eliminar los huecos',
         'Patch%d → Patch%d':
          'Patch%d → Patch%d',
         '%d Patches rücken nach vorn: %s%s\n\nDie Reihenfolge bleibt, nur die Platznummern ändern sich. Die Zuordnung wird vorher gesichert. Setlist-Dateien, die auf Platznummern zeigen, stimmen danach nicht mehr. Fortfahren?':
@@ -7734,9 +7734,9 @@ TEXTE = {
         'Setlists angepaßt: ':
          'Setlists ajustadas: ',
         'Plätze aufrücken':
-         'Cerrar los huecos',
+         'Eliminar los huecos',
         'Plätze aufrücken …':
-         'Cerrar los huecos …',
+         'Eliminar los huecos …',
         'Es gibt keine Lücken — die Plätze sind schon lückenlos belegt.':
          'No hay huecos: las plazas ya están contiguas.',
         '%d Patches rücken in %s nach vorn: %s%s\n\nJeder bewegte Platz wird vorher auf den Rechner gesichert. Setlists im Pedal, die auf Platznummern zeigen, stimmen danach nicht mehr. Fortfahren?':
@@ -7909,7 +7909,7 @@ TEXTE = {
          'La versión %s está instalada (%d archivos). Cierre la ventana y vuelva a iniciar.',
         'Die Karte hängt nicht im Rechner — nichts auszuwerfen. Steckt sie im Pedal, führt das Pedal sie nicht als Laufwerk.':
          'La tarjeta no está en el ordenador: no hay nada que expulsar. Si está en el pedal, este no la ofrece como unidad.',
-        'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen" klicken.':
+        'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen“ klicken.':
          'No se pudo expulsar. Usa «Expulsar» en el gestor de archivos.',
         'Keine Karte im Rechner gefunden.':
          'No se ha encontrado ninguna tarjeta en el ordenador.',
@@ -8142,7 +8142,7 @@ TEXTE = {
         'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), oder das Feld leer lassen.': 'Introduce un nivel en dB (p. ej. -3) o deja el campo vacío.',
         'Bei Teile bitte eine ganze Zahl eintragen.': 'Introduce un número entero de partes.',
         'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3).': 'Introduce un nivel en dB (p. ej. -3).',
-        'Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': 'Introduce la duración del fundido en segundos.',
+        'Beim Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': 'Introduce la duración del fundido en segundos.',
         'Pegel zurückgerechnet': 'nivel deshecho',
         'alle Patches normiert': 'todos los patches normalizados',
         'Fertig.': 'Hecho.',
@@ -8577,7 +8577,7 @@ TEXTE = {
         "Geholt nach:": "Copiado a:",
         "Der Ordner konnte nicht geöffnet werden:": "No se pudo abrir la carpeta:",
         "Dateimanager": "Gestor de archivos",
-        "Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.": "La carpeta permanece y puede abrirse más tarde con «Elegir tarjeta».",
+        "Der Ordner bleibt liegen und lässt sich später über »Karte wählen« öffnen.": "La carpeta permanece y puede abrirse más tarde con «Elegir tarjeta».",
         "Später öffnen": "Abrir más tarde",
         "Im Hauptfenster öffnen": "Abrir en la ventana principal",
         "Später": "Más tarde",
@@ -8630,7 +8630,7 @@ TEXTE = {
         "Datei teilen": "Dividir archivo",
         "Löschen": "Borrar",
         "Karte auswerfen": "Expulsar tarjeta",
-        "Lautstärke": "Nivel",
+        "Lautstärke": "Volumen",
         "auf -1 dB Spitze normieren": "normalizar a -1 dB pico",
         "Teile": "Partes",
         "an Pausen schneiden": "cortar en pausas",
@@ -8729,7 +8729,7 @@ TEXTE = {
         'So geht es: die neue Fassung herunterladen und wie gewohnt installieren:': '请这样做：下载新版本并按以往方式安装：',
         '  %d Schnitt(e) auf die verlangte Länge gelegt (%s).': '  已将 %d 处切点移到指定长度（%s）。',
         '  Teil %s wäre länger als %d Minuten — er wird geteilt; aus %d Teilen werden %d.': '  第 %s 段会超过 %d 分钟，现予拆分：%d 段变为 %d 段。',
-        'Fehler: die Karte läßt sich nicht beschreiben (%s).': '错误：无法写入存储卡（%s）。',
+        'Fehler: die Karte lässt sich nicht beschreiben (%s).': '错误：无法写入存储卡（%s）。',
         '  Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch': '  常见原因：存储卡被写保护、踏板还',
         '  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte': '  连接在电脑上，或 Finder 窗口占用了文件。解决办法：把',
         '  auswerfen und neu einstecken — dann noch einmal versuchen.': '  存储卡取出再插入 — 然后重试。',
@@ -9053,7 +9053,7 @@ TEXTE = {
         '%s aus diesem Protokoll werden umgekehrt:\n\n%s\n\nNur diese Patches werden vorher gesichert. Fortfahren?':
          '将反转此记录中的 %s：\n\n%s\n\n只备份这些音色。继续吗？',
         'Lautstärke rückgängig …':
-         '撤销电平改动 …',
+         '撤销音量改动 …',
         '  Trockenlauf — nichts geändert.':
          '  试运行 —— 未做改动。',
         '  Jetziger Stand gesichert: %s':
@@ -9087,7 +9087,7 @@ TEXTE = {
         'Sicherungen verwalten …':
          '管理备份 …',
         'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
-         '位置 %s%s 处有空缺 —— “补齐空位”会把后面的位置前移。',
+         '位置 %s%s 处有空缺 —— “删除空位”会把后面的位置前移。',
         'Rückgängig':
          '撤销（上一步）',
         'Zurücknehmen':
@@ -9125,11 +9125,11 @@ TEXTE = {
         'Alte Sicherungen in diesem Ordner ansehen und löschen?':
          '是否查看此文件夹中的旧备份并删除？',
         'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.':
-         '位置 %s%s 处有空缺 —— “补齐空位”会把后面的位置前移。',
+         '位置 %s%s 处有空缺 —— “删除空位”会把后面的位置前移。',
         'Platz %s ist nicht belegt — die Liste hat eine Lücke.':
          '位置 %s 未占用 —— Setlist中有空缺。',
         'Lücken entfernen':
-         '补齐空位',
+         '删除空位',
         'Patch%d → Patch%d':
          'Patch%d → Patch%d',
         '%d Patches rücken nach vorn: %s%s\n\nDie Reihenfolge bleibt, nur die Platznummern ändern sich. Die Zuordnung wird vorher gesichert. Setlist-Dateien, die auf Platznummern zeigen, stimmen danach nicht mehr. Fortfahren?':
@@ -9488,7 +9488,7 @@ TEXTE = {
          '版本 %s 已安装（%d 个文件）。请关闭窗口并重新启动。',
         'Die Karte hängt nicht im Rechner — nichts auszuwerfen. Steckt sie im Pedal, führt das Pedal sie nicht als Laufwerk.':
          '卡不在电脑中——没有可弹出的内容。若卡在踏板里，踏板不会把它当作驱动器。',
-        'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen" klicken.':
+        'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen“ klicken.':
          '弹出失败。请在文件管理器中使用“弹出”。',
         'Keine Karte im Rechner gefunden.':
          '在电脑中未找到卡。',
@@ -9723,7 +9723,7 @@ TEXTE = {
         'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), oder das Feld leer lassen.': '请输入音量（dB，例如 -3），或留空。',
         'Bei Teile bitte eine ganze Zahl eintragen.': '请输入整数段数。',
         'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3).': '请输入音量（dB，例如 -3）。',
-        'Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': '请输入结尾淡出的秒数。',
+        'Beim Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': '请输入结尾淡出的秒数。',
         'Pegel zurückgerechnet': '音量已撤销',
         'alle Patches normiert': '全部音色已标准化',
         'Fertig.': '完成。',
@@ -10157,7 +10157,7 @@ TEXTE = {
         "Geholt nach:": "已复制到：",
         "Der Ordner konnte nicht geöffnet werden:": "无法打开文件夹：",
         "Dateimanager": "文件管理器",
-        "Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.": "文件夹保留在原处，之后可通过“选择存储卡”打开。",
+        "Der Ordner bleibt liegen und lässt sich später über »Karte wählen« öffnen.": "文件夹保留在原处，之后可通过“选择存储卡”打开。",
         "Später öffnen": "稍后打开",
         "Im Hauptfenster öffnen": "在主窗口中打开",
         "Später": "稍后",
@@ -12926,7 +12926,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
     print(T("  Fassung: %s") % FASSUNG)
     print()
     # Audioprüfung gehört in DIESEN Bericht (Julius, 2.12.2026: »im selbsttest dialog«).
-    # Sie läßt sich abschalten (»Einfach«) — sie ist der längste Teil des Laufs.
+    # Sie lässt sich abschalten (»Einfach«) — sie ist der längste Teil des Laufs.
     if mit_audio:
         # ERGEBNIS AUSWERTEN (4.12.2026, die eigentliche Lücke): Bisher wurde nur
         # audiotest(ausgeben=True) aufgerufen und der Rückgabewert VERWORFEN. Der
@@ -12989,7 +12989,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         print(T("  [FEHL] Sicherungsordner: %s") % _fehler)
         befunde.append("Sicherungsordner: %s" % _fehler)
 
-    # USB-HILFSFUNKTIONEN (3.12.2026): Das USB-Fenster selbst läßt sich ohne Pedal nicht
+    # USB-HILFSFUNKTIONEN (3.12.2026): Das USB-Fenster selbst lässt sich ohne Pedal nicht
     # aufbauen (der Aufbau hängt an der Verbindung) — geprüft werden deshalb die
     # Funktionen, auf denen es steht. Der blinde Fleck bleibt ausdrücklich benannt.
     try:
@@ -13458,7 +13458,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                     Fortschritt.offen = 0
                 fenster_merker["knoepfe"] = gedrueckt
                 # TASTEN DER NEUEN FUNKTIONEN (3.12.2026): WIRKLICH drücken und nachsehen.
-                # Julius bemerkte, daß der Selbsttest »in Ordnung« meldete, während das
+                # Julius bemerkte, dass der Selbsttest »in Ordnung« meldete, während das
                 # Springen im Fenster nichts tat — eine vorhandene Bindung sagt nichts.
                 try:
                     w = fenster_merker.get("w")
@@ -13478,7 +13478,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                             zustand_w["dauer"] = 3.0
                         dauer = float(zustand_w.get("dauer") or 0)
                         if dauer > 2.0:
-                            # WIEDERHOLBAR STATT ZUFÄLLIG (3.12.2026, Julius: »läßt sich
+                            # WIEDERHOLBAR STATT ZUFÄLLIG (3.12.2026, Julius: »lässt sich
                             # das lösen«): Der Test erzeugte EIN Ereignis auf dem Fenster.
                             # Je nach Fokus landete es auf einem Widget, das die Taste
                             # nicht weiterreicht — oder die Wiederholungsbremse (125 ms)
@@ -14312,7 +14312,7 @@ def _kuerzen(text, breite, schrift_obj):
 
 
 def zeile_punkte(werte, ziele, schrift_obj):
-    """Eine Zeile so bauen, daß jede Spalte an ihrer Zielstelle beginnt."""
+    """Eine Zeile so bauen, dass jede Spalte an ihrer Zielstelle beginnt."""
     zeile = ""
     for nummer, wert in enumerate(werte):
         if nummer >= len(ziele):
@@ -18453,7 +18453,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
     def _protokoll(zeile):
         """Kurzes Protokoll für die Fehlersuche am USB-Fenster (3.12.2026).
 
-        Julius: »passiert nicht« — ohne Spur läßt sich nicht unterscheiden, ob der
+        Julius: »passiert nicht« — ohne Spur lässt sich nicht unterscheiden, ob der
         Klick nicht ankommt oder die Anzeige nicht wechselt.
         """
         try:
@@ -19961,7 +19961,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             pass
         ziel_anzeigen()
         # Sichtbare Bestätigung (3.12.2026, Julius: »was passiert?«): Ohne sie war nur zu
-        # sehen, daß »(Vorschlag)« verschwindet.
+        # sehen, dass »(Vorschlag)« verschwindet.
         melde(T("Ziel gesetzt:") + " " + SICHERUNG_WURZEL)
 
     KNOPF(ziel_zeile, text=T("Sicherungsordner"), command=ziel_standard).pack(
@@ -21792,7 +21792,7 @@ def gui(karte):
             return
         # ZWEISTUFIG (3.12.2026): erst die grobe Welle aus dem Puffer — das Fenster ist
         # sofort bedienbar. Dann werden im Hintergrund 3600 Werte geholt und die Welle
-        # ersetzt; der Zoom bekommt damit seine Feinheit, ohne daß jemand wartet.
+        # ersetzt; der Zoom bekommt damit seine Feinheit, ohne dass jemand wartet.
         werte, dauer, _ = wellenform_aus_puffer(wav, 900)
         zustand["welle"] = werte
         zustand["dauer"] = dauer
@@ -22342,7 +22342,7 @@ def gui(karte):
                 try:
                     fade_wert = float(roh)
                 except ValueError:
-                    messagebox.showerror(T("Fehler"), T("Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen."))
+                    messagebox.showerror(T("Fehler"), T("Beim Ausblenden am Ende bitte eine Zahl in Sekunden eintragen."))
                     return
                 if fade_wert <= 0:
                     fade_wert = None
@@ -22755,7 +22755,7 @@ def gui(karte):
             try:
                 fade_wert = float(roh)
             except ValueError:
-                messagebox.showerror(T("Fehler"), T("Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen."))
+                messagebox.showerror(T("Fehler"), T("Beim Ausblenden am Ende bitte eine Zahl in Sekunden eintragen."))
                 return
             if fade_wert <= 0:
                 fade_wert = None
@@ -24116,7 +24116,7 @@ TEXTE["it"] = {
         'So geht es: die neue Fassung herunterladen und wie gewohnt installieren:': 'Come procedere: scarica la nuova versione e installala come al solito:',
         '  %d Schnitt(e) auf die verlangte Länge gelegt (%s).': '  %d taglio/i spostato/i alla lunghezza richiesta (%s).',
         '  Teil %s wäre länger als %d Minuten — er wird geteilt; aus %d Teilen werden %d.': '  La parte %s supererebbe %d minuti — viene divisa; da %d parti si passa a %d.',
-    'Fehler: die Karte läßt sich nicht beschreiben (%s).': 'Errore: impossibile scrivere sulla scheda (%s).',
+    'Fehler: die Karte lässt sich nicht beschreiben (%s).': 'Errore: impossibile scrivere sulla scheda (%s).',
     '  Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch': '  Cause più frequenti: la scheda è protetta da scrittura, il pedale è ancora',
     '  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte': '  collegato al computer, o una finestra del Finder trattiene il file. Rimedio:',
     '  auswerfen und neu einstecken — dann noch einmal versuchen.': '  espellere la scheda e reinserirla — poi riprovare.',
@@ -24441,8 +24441,8 @@ TEXTE["it"] = {
     'Geholt nach:': 'Copiato in:',
     'Der Ordner konnte nicht geöffnet werden:': 'Non è stato possibile aprire la cartella:',
     'Dateimanager': 'Gestore file',
-    'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'La cartella resta lì e può essere aperta più tardi con «Scegli scheda».',
-    'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'La cartella resta lì e può essere aperta più tardi con «Scegli scheda».',
+    'Der Ordner bleibt liegen und lässt sich später über »Karte wählen« öffnen.': 'La cartella resta lì e può essere aperta più tardi con «Scegli scheda».',
+    'Der Ordner bleibt liegen und lässt sich später über »Karte wählen« öffnen.': 'La cartella resta lì e può essere aperta più tardi con «Scegli scheda».',
     'Später öffnen': 'Apri più tardi',
     'Im Hauptfenster öffnen': 'Apri nella finestra principale',
     'Später': 'Più tardi',
@@ -24506,11 +24506,11 @@ TEXTE["it"] = {
     'Aufspielen': 'Carica',
     'Auswahl kopieren': 'Copia selezione',
     'Auswahl:': 'Selezione:',
-    'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen" klicken.': 'Espulsione non riuscita. Fare clic su «Espelli» nel gestore file.',
+    'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen“ klicken.': 'Espulsione non riuscita. Fare clic su «Espelli» nel gestore file.',
     'Automatisch': 'Automatico',
     'BEFEHL': 'COMANDO',
     'Beenden': 'Esci',
-    'Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': 'Per il fade finale inserire un numero in secondi.',
+    'Beim Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': 'Per il fade finale inserire un numero in secondi.',
     'Bei Teile bitte eine ganze Zahl eintragen.': 'Per le parti inserire un numero intero.',
     'Beim JamMan Solo XT behält der FS3X seine Grundfunktionen. Eine eigene Belegung speichert das Pedal zwar, wertet sie aber nicht aus — deshalb wird sie hier nicht angeboten.': 'Nel JamMan Solo XT il FS3X mantiene le sue funzioni di base. Il pedale memorizza una configurazione personalizzata, ma non la utilizza — per questo non viene offerta qui.',
     'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), oder das Feld leer lassen.': 'Per il livello inserire un numero in dB (ad es. -3), oppure lasciare vuoto il campo.',
@@ -24815,9 +24815,9 @@ TEXTE["it"] = {
     'Länge': 'Durata',
     'Lösche': 'Elimina',
     'Löschen': 'Elimina',
-    'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'Vuoto nel posto %s%s — «Chiudi i vuoti» sposta in avanti i posti successivi.',
-    'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'Vuoti nei posti %s%s — «Chiudi i vuoti» sposta in avanti i posti successivi.',
-    'Lücken entfernen': 'Chiudi i vuoti',
+    'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'Vuoto nel posto %s%s — «Elimina i vuoti» sposta in avanti i posti successivi.',
+    'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'Vuoti nei posti %s%s — «Elimina i vuoti» sposta in avanti i posti successivi.',
+    'Lücken entfernen': 'Elimina i vuoti',
     'MP3 und M4A brauchen ffmpeg -': 'MP3 e M4A richiedono ffmpeg -',
     'Mail im Mailprogramm vorbereitet — abschicken müssen Sie selbst.': "Mail preparata nel programma di posta — l'invio spetta a te.",
     'Mailprogramm ließ sich nicht öffnen.': 'Impossibile aprire il programma di posta.',
@@ -24901,7 +24901,7 @@ TEXTE["it"] = {
     'Pedal spielt jetzt Bank/Patch:': 'Il pedale sta suonando banca/Patch:',
     'Pedal spielt jetzt:': 'Il pedale sta suonando:',
     'Pedal über USB': 'Pedale via USB',
-    'Lautstärke': 'Livello',
+    'Lautstärke': 'Volume',
     'Pegel zurückgerechnet': 'Livello ricalcolato',
     'Pegel zurückrechnen': 'Ricalcola il livello',
     'Pegel:        %+.1f dB': 'Livello:        %+.1f dB',
@@ -24911,7 +24911,7 @@ TEXTE["it"] = {
     'Pegelprotokoll wählen': 'Scegli il registro dei livelli',
     'Pegelprotokolle': 'Registri dei livelli',
     'Lautstärke rückgängig': 'Annulla la modifica di livello',
-    'Lautstärke rückgängig …': 'Annulla la modifica di livello …',
+    'Lautstärke rückgängig …': 'Annulla la modifica del volume …',
     'Per E-Mail senden': 'Invia per e-mail',
     'Platz': 'Posto',
     'Platz %d gibt es auf dieser Karte nicht.': 'Il posto %d non esiste su questa scheda.',
@@ -25099,7 +25099,7 @@ TEXTE["it"] = {
     'Zurückgeholt. Der Zustand davor liegt in: %s': 'Ripristinato. Lo stato precedente si trova in: %s',
     'Zurückgerechnet: %d Patches. Sicherung davor: %s': 'Annullati: %d Patch. Backup precedente: %s',
     'Zurücknehmen': 'Annulla',
-    'Rückgängig': 'Annulla (ultimo passo)',
+    'Rückgängig': 'Annulla',
     'Zweites Speicherabbild': 'Seconda immagine di memoria',
     'Zweites:': 'Secondo:',
     'abgeschnittene Beschriftung: %s': 'etichetta troncata: %s',
@@ -25257,7 +25257,7 @@ TEXTE["pt"] = {
         'So geht es: die neue Fassung herunterladen und wie gewohnt installieren:': 'Como proceder: baixe a nova versão e instale como de costume:',
         '  %d Schnitt(e) auf die verlangte Länge gelegt (%s).': '  %d corte(s) colocado(s) no comprimento pedido (%s).',
         '  Teil %s wäre länger als %d Minuten — er wird geteilt; aus %d Teilen werden %d.': '  A parte %s passaria de %d minutos — é dividida; de %d partes passam a %d.',
-    'Fehler: die Karte läßt sich nicht beschreiben (%s).': 'Erro: não é possível gravar no cartão (%s).',
+    'Fehler: die Karte lässt sich nicht beschreiben (%s).': 'Erro: não é possível gravar no cartão (%s).',
     '  Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch': '  Causas mais comuns: o cartão está protegido contra gravação, o pedal ainda',
     '  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte': '  ligado ao computador, ou uma janela do Finder retém o ficheiro. Solução:',
     '  auswerfen und neu einstecken — dann noch einmal versuchen.': '  ejetar o cartão e voltar a inseri-lo — depois tentar de novo.',
@@ -25582,8 +25582,8 @@ TEXTE["pt"] = {
     'Geholt nach:': 'Copiado para:',
     'Der Ordner konnte nicht geöffnet werden:': 'Não foi possível abrir a pasta:',
     'Dateimanager': 'Gerenciador de arquivos',
-    'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'A pasta permanece e pode ser aberta mais tarde com «Escolher cartão».',
-    'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'A pasta permanece e pode ser aberta mais tarde com «Escolher cartão».',
+    'Der Ordner bleibt liegen und lässt sich später über »Karte wählen« öffnen.': 'A pasta permanece e pode ser aberta mais tarde com «Escolher cartão».',
+    'Der Ordner bleibt liegen und lässt sich später über »Karte wählen« öffnen.': 'A pasta permanece e pode ser aberta mais tarde com «Escolher cartão».',
     'Später öffnen': 'Abrir mais tarde',
     'Im Hauptfenster öffnen': 'Abrir na janela principal',
     'Später': 'Mais tarde',
@@ -25647,11 +25647,11 @@ TEXTE["pt"] = {
     'Aufspielen': 'Enviar',
     'Auswahl kopieren': 'Copiar seleção',
     'Auswahl:': 'Seleção:',
-    'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen" klicken.': 'Não foi possível ejetar. Clique em „Ejetar" no gerenciador de arquivos.',
+    'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen“ klicken.': 'Não foi possível ejetar. Clique em „Ejetar" no gerenciador de arquivos.',
     'Automatisch': 'Automático',
     'BEFEHL': 'COMANDO',
     'Beenden': 'Sair',
-    'Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': 'Para fade no final, informe um número em segundos.',
+    'Beim Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': 'Para fade no final, informe um número em segundos.',
     'Bei Teile bitte eine ganze Zahl eintragen.': 'Para partes, informe um número inteiro.',
     'Beim JamMan Solo XT behält der FS3X seine Grundfunktionen. Eine eigene Belegung speichert das Pedal zwar, wertet sie aber nicht aus — deshalb wird sie hier nicht angeboten.': 'No JamMan Solo XT, o FS3X mantém suas funções básicas. O pedal até salva uma configuração própria, mas não a utiliza — por isso ela não é oferecida aqui.',
     'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), oder das Feld leer lassen.': 'No nível, informe um número em dB (por exemplo, -3), ou deixe o campo vazio.',
@@ -25956,9 +25956,9 @@ TEXTE["pt"] = {
     'Länge': 'Duração',
     'Lösche': 'Excluir',
     'Löschen': 'Excluir',
-    'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'Lacuna no slot %s%s — “Fechar lacunas” desloca os slots seguintes para frente.',
-    'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'Lacunas nos slots %s%s — “Fechar lacunas” desloca os slots seguintes para frente.',
-    'Lücken entfernen': 'Fechar lacunas',
+    'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'Lacuna no slot %s%s — “Remover as lacunas” desloca os slots seguintes para frente.',
+    'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'Lacunas nos slots %s%s — “Remover as lacunas” desloca os slots seguintes para frente.',
+    'Lücken entfernen': 'Remover as lacunas',
     'MP3 und M4A brauchen ffmpeg -': 'MP3 e M4A precisam do ffmpeg -',
     'Mail im Mailprogramm vorbereitet — abschicken müssen Sie selbst.': 'E-mail preparado no programa de e-mail — você mesmo precisa enviar.',
     'Mailprogramm ließ sich nicht öffnen.': 'Não foi possível abrir o programa de e-mail.',
@@ -26042,7 +26042,7 @@ TEXTE["pt"] = {
     'Pedal spielt jetzt Bank/Patch:': 'O pedal está tocando agora banco/patch:',
     'Pedal spielt jetzt:': 'O pedal está tocando agora:',
     'Pedal über USB': 'Pedal via USB',
-    'Lautstärke': 'Nível',
+    'Lautstärke': 'Volume',
     'Pegel zurückgerechnet': 'Nível recalculado',
     'Pegel zurückrechnen': 'Recalcular nível',
     'Pegel:        %+.1f dB': 'Nível:        %+.1f dB',
@@ -26052,7 +26052,7 @@ TEXTE["pt"] = {
     'Pegelprotokoll wählen': 'Escolher registro de nível',
     'Pegelprotokolle': 'Registros de nível',
     'Lautstärke rückgängig': 'Desfazer alteração de nível',
-    'Lautstärke rückgängig …': 'Desfazer alteração de nível …',
+    'Lautstärke rückgängig …': 'Desfazer alteração de volume …',
     'Per E-Mail senden': 'Enviar por e-mail',
     'Platz': 'Slot',
     'Platz %d gibt es auf dieser Karte nicht.': 'O slot %d não existe neste cartão.',
@@ -26240,7 +26240,7 @@ TEXTE["pt"] = {
     'Zurückgeholt. Der Zustand davor liegt in: %s': 'Restaurado. O estado anterior está em: %s',
     'Zurückgerechnet: %d Patches. Sicherung davor: %s': 'Revertido: %d Patches. Backup anterior: %s',
     'Zurücknehmen': 'Desfazer',
-    'Rückgängig': 'Desfazer (último passo)',
+    'Rückgängig': 'Desfazer',
     'Zweites Speicherabbild': 'Segunda imagem da memória',
     'Zweites:': 'Segundo:',
     'abgeschnittene Beschriftung: %s': 'legenda truncada: %s',
@@ -26323,7 +26323,7 @@ UEBERSETZUNGSHINWEIS["pt"] = 'Tradução provisória — correções bem-vindas.
 # Eingehängt am 29.11.2026 aus den Stapeln in notizen/uebersetzung/.
 TEXTE["ja"] = {
         'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
-         'エラー：番号%dは使用中です — この機器は1つのメモリーに%d個までしか受け付けません。パッチを削除するか、最初の空き番号を選んでください。',
+         'エラー：番号%dは使用中です — この機器は1つのメモリーに%d個までしか受け付けません。Patchを削除するか、最初の空き番号を選んでください。',
         'Achtung: %s':
          '注意：%s',
         '  Achtung: %s — %s':
@@ -26337,9 +26337,9 @@ TEXTE["ja"] = {
         '  Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.':
          '  結果：%d 件の問題 — この実行は失敗とみなします。',
         'Wohin soll der neue Patch?':
-         '新しいパッチをどこに置きますか？',
+         '新しいPatchをどこに置きますか？',
         'Der neue Patch kann in die erste freie Lücke gelegt werden oder hinter den letzten Patch. Beides ändert keinen vorhandenen Patch.':
-         '新しいパッチは、最初の空き番号に入れるか、最後のパッチの後ろに追加できます。どちらも既存のパッチは変更しません。',
+         '新しいPatchは、最初の空き番号に入れるか、最後のPatchの後ろに追加できます。どちらも既存のPatchは変更しません。',
         'In die erste Lücke':
          '最初の空きへ',
         'Ganz ans Ende (empfohlen)':
@@ -26347,9 +26347,9 @@ TEXTE["ja"] = {
         'Diese Wahl merken':
          'この選択を記憶する',
         'Fehler: Platz 200 ist belegt — mehr als 200 Patches nimmt das Pedal je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
-         'エラー：番号200は使用中です — ペダルは1つのメモリーに200個までしか受け付けません。パッチを削除するか、最初の空き番号を選んでください。',
+         'エラー：番号200は使用中です — ペダルは1つのメモリーに200個までしか受け付けません。Patchを削除するか、最初の空き番号を選んでください。',
         'neuen Patch am Ende einfügen (höchste Nummer + 1)':
-         '新しいパッチを最後に追加（最大番号 + 1）',
+         '新しいPatchを最後に追加（最大番号 + 1）',
         '  Ordner:  %s': '  フォルダー: %s',
         '  Art:     %s': '  種類:     %s',
         '  Gefunden: %d Sicherungen': '  見つかったバックアップ: %d 件',
@@ -26398,7 +26398,7 @@ TEXTE["ja"] = {
         'So geht es: die neue Fassung herunterladen und wie gewohnt installieren:': '手順：新しいバージョンをダウンロードし、いつもどおりにインストールしてください。',
         '  %d Schnitt(e) auf die verlangte Länge gelegt (%s).': '  %d か所を指定の長さに合わせました（%s）。',
         '  Teil %s wäre länger als %d Minuten — er wird geteilt; aus %d Teilen werden %d.': '  パート %s は %d 分を超えるため分割します。%d 個が %d 個になります。',
-    'Fehler: die Karte läßt sich nicht beschreiben (%s).': 'エラー: カードに書き込めません（%s）。',
+    'Fehler: die Karte lässt sich nicht beschreiben (%s).': 'エラー: カードに書き込めません（%s）。',
     '  Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch': '  よくある原因: カードが書き込み保護されている、ペダルがまだ',
     '  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte': '  接続されている、または Finder がファイルを保持しています。対処: カードを',
     '  auswerfen und neu einstecken — dann noch einmal versuchen.': '  取り出して差し直してください — それからもう一度お試しください。',
@@ -26723,8 +26723,8 @@ TEXTE["ja"] = {
     'Geholt nach:': '保存先：',
     'Der Ordner konnte nicht geöffnet werden:': 'フォルダーを開けませんでした：',
     'Dateimanager': 'ファイルマネージャー',
-    'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'フォルダーはそのまま残り、後で「カードを選択」から開けます。',
-    'Der Ordner bleibt liegen und läßt sich später über »Karte wählen« öffnen.': 'フォルダーはそのまま残り、後で「カードを選択」から開けます。',
+    'Der Ordner bleibt liegen und lässt sich später über »Karte wählen« öffnen.': 'フォルダーはそのまま残り、後で「カードを選択」から開けます。',
+    'Der Ordner bleibt liegen und lässt sich später über »Karte wählen« öffnen.': 'フォルダーはそのまま残り、後で「カードを選択」から開けます。',
     'Später öffnen': '後で開く',
     'Im Hauptfenster öffnen': 'メインウィンドウで開く',
     'Später': '後で',
@@ -26788,11 +26788,11 @@ TEXTE["ja"] = {
     'Aufspielen': '取り込み',
     'Auswahl kopieren': '選択をコピー',
     'Auswahl:': '選択:',
-    'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen" klicken.': '取り出せませんでした。ファイルマネージャーで「取り出し」をクリックしてください。',
+    'Auswerfen ging nicht. Bitte im Dateimanager auf „Auswerfen“ klicken.': '取り出せませんでした。ファイルマネージャーで「取り出し」をクリックしてください。',
     'Automatisch': '自動',
     'BEFEHL': 'コマンド',
     'Beenden': '終了',
-    'Bei Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': '末尾のフェードには秒数を入力してください。',
+    'Beim Ausblenden am Ende bitte eine Zahl in Sekunden eintragen.': '末尾のフェードには秒数を入力してください。',
     'Bei Teile bitte eine ganze Zahl eintragen.': '分割数には整数を入力してください。',
     'Beim JamMan Solo XT behält der FS3X seine Grundfunktionen. Eine eigene Belegung speichert das Pedal zwar, wertet sie aber nicht aus — deshalb wird sie hier nicht angeboten.': 'JamMan Solo XT では FS3X の基本機能がそのまま使われます。独自の割り当てはペダルに保存されますが、ペダルはそれを評価しないため、ここでは提供していません。',
     'Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), oder das Feld leer lassen.': 'レベルには dB の数値（例: -3）を入力するか、欄を空のままにしてください。',
@@ -27097,9 +27097,9 @@ TEXTE["ja"] = {
     'Länge': '長さ',
     'Lösche': '削除',
     'Löschen': '削除',
-    'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'プレイス%s%sに空きがあります — 「空きを詰める」で後続のプレイスが前に詰まります。',
-    'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'プレイス%s%sに空きがあります — 「空きを詰める」で後続のプレイスが前に詰まります。',
-    'Lücken entfernen': '空きを詰める',
+    'Lücke bei Platz %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'プレイス%s%sに空きがあります — 「空きを削除」で後続のプレイスが前に詰まります。',
+    'Lücken bei den Plätzen %s%s — „Lücken entfernen“ rückt die folgenden Plätze nach vorn.': 'プレイス%s%sに空きがあります — 「空きを削除」で後続のプレイスが前に詰まります。',
+    'Lücken entfernen': '空きを削除',
     'MP3 und M4A brauchen ffmpeg -': 'MP3とM4Aにはffmpegが必要です -',
     'Mail im Mailprogramm vorbereitet — abschicken müssen Sie selbst.': 'メールアプリでメールを用意しました — 送信はご自身で行ってください。',
     'Mailprogramm ließ sich nicht öffnen.': 'メールアプリを開けませんでした。',
@@ -27183,7 +27183,7 @@ TEXTE["ja"] = {
     'Pedal spielt jetzt Bank/Patch:': 'ペダルが再生中のバンク/Patch:',
     'Pedal spielt jetzt:': 'ペダルが再生中:',
     'Pedal über USB': 'USB経由のペダル',
-    'Lautstärke': 'レベル',
+    'Lautstärke': '音量',
     'Pegel zurückgerechnet': 'レベルを逆算しました',
     'Pegel zurückrechnen': 'レベルを逆算',
     'Pegel:        %+.1f dB': 'レベル:        %+.1f dB',
@@ -27193,7 +27193,7 @@ TEXTE["ja"] = {
     'Pegelprotokoll wählen': 'レベル記録を選択',
     'Pegelprotokolle': 'レベル記録',
     'Lautstärke rückgängig': 'レベルの変更を元に戻す',
-    'Lautstärke rückgängig …': 'レベルの変更を元に戻す…',
+    'Lautstärke rückgängig …': '音量の変更を元に戻す…',
     'Per E-Mail senden': 'メールで送信',
     'Platz': 'プレイス',
     'Platz %d gibt es auf dieser Karte nicht.': 'このカードにプレイス%dはありません。',
@@ -27381,7 +27381,7 @@ TEXTE["ja"] = {
     'Zurückgeholt. Der Zustand davor liegt in: %s': '復元しました。その前の状態は次にあります: %s',
     'Zurückgerechnet: %d Patches. Sicherung davor: %s': '元に戻しました: %d 個のPatch。その前のバックアップ: %s',
     'Zurücknehmen': '元に戻す',
-    'Rückgängig': '元に戻す（直前の手順）',
+    'Rückgängig': '元に戻す',
     'Zweites Speicherabbild': '2つ目のメモリイメージ',
     'Zweites:': '2つ目:',
     'abgeschnittene Beschriftung: %s': '省略されたラベル: %s',
@@ -27607,7 +27607,7 @@ _NEU_512 = {
         'es': 'Todos los patches tienen patch.xml, phrase.xml y phrase.wav',
         'fr': 'Tous les patches ont patch.xml, phrase.xml et phrase.wav',
         'it': 'Tutti i patch hanno patch.xml, phrase.xml e phrase.wav',
-        'ja': 'すべてのパッチに patch.xml、phrase.xml、phrase.wav があります',
+        'ja': 'すべてのPatchに patch.xml、phrase.xml、phrase.wav があります',
         'pt': 'Todos os patches têm patch.xml, phrase.xml e phrase.wav',
         'zh': '所有音色都有 patch.xml、phrase.xml 和 phrase.wav',
     },
@@ -27840,7 +27840,7 @@ _NEU_512 = {
         "es": "Tempo (BPM) para el nuevo patch; se escribe en phrase.xml",
         "fr": "Tempo (BPM) du nouveau patch ; écrit dans phrase.xml",
         "it": "Tempo (BPM) per il nuovo patch; scritto in phrase.xml",
-        "ja": "新しいパッチのテンポ（BPM）。phrase.xml に書き込みます",
+        "ja": "新しいPatchのテンポ（BPM）。phrase.xml に書き込みます",
         "pt": "Tempo (BPM) para o novo patch; escrito em phrase.xml",
         "zh": "新音色的速度（BPM）；写入 phrase.xml"},
     '    Import: Tempo und Kennung:        ok': {
@@ -28075,7 +28075,7 @@ _NEU_512 = {
         'es': 'Este patch no tiene grabación.',
         'fr': "Ce patch n'a pas d'enregistrement.",
         'it': 'Questo patch non ha registrazione.',
-        'ja': 'このパッチには録音がありません。',
+        'ja': 'このPatchには録音がありません。',
         'pt': 'Este patch não tem gravação.',
         'zh': '该音色没有录音。',
     },
@@ -28299,7 +28299,7 @@ _NEU_512 = {
         'es': '    títulos de la copia más reciente: %d de %d patches',
         'fr': '    titres de la sauvegarde la plus récente : %d sur %d patches',
         'it': '    titoli della copia più recente: %d di %d patch',
-        'ja': '    最新バックアップのタイトル: %d / %d パッチ',
+        'ja': '    最新バックアップのタイトル: %d / %d Patch',
         'pt': '    títulos da cópia mais recente: %d de %d patches',
         'zh': '    最新备份中的标题：%d / %d 个音色',
     },
@@ -28347,19 +28347,19 @@ _NEU_512 = {
         "es": "La carpeta no contiene patch.xml y no es un patch. El pedal no podrá leer ese espacio. ¿Escribir igualmente?",
         "fr": "Le dossier ne contient pas de patch.xml et n'est pas un patch. La pédale ne pourra pas lire cet emplacement. Écrire quand même ?",
         "it": "La cartella non contiene patch.xml e non è un patch. Il pedale non potrà leggere questo spazio. Scrivere comunque?",
-        "ja": "このフォルダには patch.xml がなく、パッチではありません。ペダルはこの場所を読み取れません。それでも書き込みますか？",
+        "ja": "このフォルダには patch.xml がなく、Patchではありません。ペダルはこの場所を読み取れません。それでも書き込みますか？",
         "pt": "A pasta não contém patch.xml e não é um patch. O pedal não conseguirá ler esse lugar. Escrever mesmo assim?",
         "zh": "该文件夹没有 patch.xml，不是音色。踏板将无法读取此位置。仍然写入吗？"},
     "Kein Patch": {
         "en": "Not a patch", "es": "No es un patch", "fr": "Pas un patch",
-        "it": "Non è un patch", "ja": "パッチではありません", "pt": "Não é um patch",
+        "it": "Non è un patch", "ja": "Patchではありません", "pt": "Não é um patch",
         "zh": "不是音色"},
     "Diese Ordner enthalten keine patch.xml und sind keine Patches:\n\n  %s\n\nDas Pedal kann solche Plätze nicht lesen. Trotzdem schreiben?": {
         "en": "These folders contain no patch.xml and are not patches:\n\n  %s\n\nThe pedal cannot read such slots. Write anyway?",
         "es": "Estas carpetas no contienen patch.xml y no son patches:\n\n  %s\n\nEl pedal no puede leer esos espacios. ¿Escribir igualmente?",
         "fr": "Ces dossiers ne contiennent pas de patch.xml et ne sont pas des patches :\n\n  %s\n\nLa pédale ne peut pas lire ces emplacements. Écrire quand même ?",
         "it": "Queste cartelle non contengono patch.xml e non sono patch:\n\n  %s\n\nIl pedale non può leggere questi spazi. Scrivere comunque?",
-        "ja": "これらのフォルダには patch.xml がなく、パッチではありません:\n\n  %s\n\nペダルはこのような場所を読み取れません。それでも書き込みますか？",
+        "ja": "これらのフォルダには patch.xml がなく、Patchではありません:\n\n  %s\n\nペダルはこのような場所を読み取れません。それでも書き込みますか？",
         "pt": "Estas pastas não contêm patch.xml e não são patches:\n\n  %s\n\nO pedal não consegue ler esses lugares. Escrever mesmo assim?",
         "zh": "这些文件夹没有 patch.xml，不是音色：\n\n  %s\n\n踏板无法读取这样的位置。仍然写入吗？"},
     "Keine Speicherkarte im Pedal — Karte einsetzen oder »Interner Speicher« wählen.": {
@@ -28396,7 +28396,7 @@ _NEU_512 = {
         "es": "Copia: %d patches, %d con audio, %.1f MB",
         "fr": "Copie : %d patches, %d avec audio, %.1f Mo",
         "it": "Copia: %d patch, %d con audio, %.1f MB",
-        "ja": "コピー: %d パッチ、%d に音声、%.1f MB",
+        "ja": "コピー: %d Patch、%d に音声、%.1f MB",
         "pt": "Cópia: %d patches, %d com áudio, %.1f MB",
         "zh": "副本：%d 个音色，%d 个有音频，%.1f MB"},
     "Abgebrochen: %d von %d Patches geholt.": {
@@ -28404,7 +28404,7 @@ _NEU_512 = {
         "es": "Cancelado: %d de %d patches traídos.",
         "fr": "Interrompu : %d patches sur %d chargés.",
         "it": "Interrotto: %d di %d patch scaricati.",
-        "ja": "中断: %d / %d パッチを取得しました。",
+        "ja": "中断: %d / %d Patchを取得しました。",
         "pt": "Interrompido: %d de %d patches obtidos.",
         "zh": "已中断：已获取 %d / %d 个音色。"},
     "Es wird nach %s geholt.": {
@@ -28502,7 +28502,7 @@ _NEU_512 = {
         "es": "%d patches en esta copia · %d copias más",
         "fr": "%d patches dans cette sauvegarde · %d autres sauvegardes",
         "it": "%d patch in questa copia · %d altre copie",
-        "ja": "このバックアップに %d パッチ · 他に %d 件のバックアップ",
+        "ja": "このバックアップに %d Patch · 他に %d 件のバックアップ",
         "pt": "%d patches nesta cópia · %d cópias mais",
         "zh": "此备份中有 %d 个音色 · 另有 %d 个备份"},
     "mit + markiert: liegt nicht auf der Karte und wird neu angelegt": {
@@ -28592,7 +28592,7 @@ if __name__ == "__main__":
         # LESBAR STATT SPUR (1.12.2026, von der Ablaufprüfung gefunden): Bei einer
         # schreibgeschützten Datei auf der Karte erschien ein Python-Stack mit
         # »PermissionError: [Errno 13]«. Julius' Regel: eine Meldung, die man versteht.
-        print(T("Fehler: die Karte läßt sich nicht beschreiben (%s).") % (fehler.filename or
+        print(T("Fehler: die Karte lässt sich nicht beschreiben (%s).") % (fehler.filename or
                                                                          fehler.strerror))
         print(T("  Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch"))
         print(T("  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte"))
