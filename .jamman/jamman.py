@@ -20739,10 +20739,8 @@ def gui(karte):
     such_knopf = KNOPF(such_zeile, haupt=True, text=T("Suchen"),
                            command=lambda: zeilen_anwenden())
     such_knopf.pack(side="left", padx=(8, 0))
-    # Fassung neben dem Feld: damit sich zwei entpackte Fassungen im Betrieb
-    # unterscheiden lassen (18.11.2026 — es war unklar, welche läuft).
-    tk.Label(such_zeile, text="  " + FASSUNG, bg=FARBE_HINTERGRUND,
-             fg=FARBE_LEISE).pack(side="right")
+    # Fassung NICHT mehr in der Suchzeile (6.12.2026): Dort sah sie wie ein
+    # Suchfilter aus. Sie steht im Selbsttest, im Bericht und im Fenstertitel.
     such_eingabe.bind("<Return>", lambda e: zeilen_anwenden())
 
     rahmen = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
@@ -21636,7 +21634,7 @@ def gui(karte):
             elif not zustand.get("alle"):
                 text = T("Noch kein Platz vorhanden — zuerst eine Datei aufs Pedal.")
             else:
-                text = T("Patch markieren — dann hier klicken zum Springen")
+                text = T("Erst einen Patch wählen.")
             leinwand.create_text(10, hoehe//2, anchor="w", fill=FARBE_LEISE, text=text)
             return
         werte = zustand["welle"]
