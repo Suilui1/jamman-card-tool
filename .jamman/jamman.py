@@ -1875,6 +1875,10 @@ def bpm_vorschlag(sekunden, schlaege=4):
         # Erst eine GANZE BPM (bei Loops am wahrscheinlichsten), dann übliche
         # Taktzahlen, dann die Nähe zu 120. Anlaß: bei 3, 5, 7 … Takten war der
         # richtige Wert vorher auf Platz 4–12, die Vorauswahl daneben.
+        # 6.12.2026 geprüft: Eine Rangfolge ohne »übliche Taktzahl« springt bei
+        # langen Dateien auf 120,0 (Nähe zu 120) — nicht besser. Der Vorschlag
+        # bleibt bei der üblichen Taktzahl (64 → 128,0); den genauen Wert trägt
+        # man über das BPM-Feld ein.
         rang = (0 if ueblich else 1,
                 abs(bpm - round(bpm)) > 0.05,
                 abs(bpm - 120.0))
@@ -17472,6 +17476,20 @@ def frage_tempo_aus_laenge(eltern, sekunden):
                         font=schrift(11, fest=True), anchor="w")
     ergebnis.pack(fill="x", padx=16, pady=(8, 0))
 
+    # BPM DIREKT (6.12.2026, Thomas' Rückmeldung): 132,974 BPM sind 66,487 Takte —
+    # keine ganze Zahl. Die Ermittlung kann das nicht treffen; hier trägt man den
+    # Wert aus der DAW direkt ein.
+    direkt_zeile = tk.Frame(f, bg=FARBE_HINTERGRUND)
+    direkt_zeile.pack(fill="x", padx=16, pady=(6, 0))
+    tk.Label(direkt_zeile, text=T("Tempo (BPM)") + ":", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left")
+    bpm_var = tk.StringVar(value="")
+    bpm_eingabe = FELD(direkt_zeile, textvariable=bpm_var, width=8,
+                       justify="center", bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
+                       insertbackground=FARBE_SCHRIFT, relief="solid",
+                       borderwidth=1)
+    bpm_eingabe.pack(side="left", padx=(4, 0))
+
     def rechnen(*_a):
         try:
             takte = int(float(takte_var.get().replace(",", ".")))
@@ -17498,6 +17516,18 @@ def frage_tempo_aus_laenge(eltern, sekunden):
         rechnen()
 
     def uebernehmen():
+        # Direkt eingetragene BPM haben Vorrang (6.12.2026): Sie sind der einzige
+        # Weg, einen Wert wie 132,974 zu übernehmen.
+        roh = bpm_var.get().strip().replace(",", ".")
+        if roh:
+            try:
+                antwort["bpm"] = float(roh)
+                antwort["schlaege"] = int(float(zaehler_var.get().replace(",", ".")) or 4)
+                antwort["wert"] = (antwort["bpm"], antwort["schlaege"])
+                f.destroy()
+                return
+            except ValueError:
+                pass
         bpm = rechnen()
         if bpm is None:
             return
