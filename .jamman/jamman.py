@@ -85,7 +85,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.68 (05.12.2026)"
+FASSUNG = "3.145.69 (06.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -1426,6 +1426,26 @@ def ist_ordner(pfad):
     return False
 
 
+def _bytes_aus_zeile(zeile):
+    """Die Bytezahl aus einer diskutil-Zeile lesen.
+
+    diskutil schreibt sie in Klammern: »31.9 GB (31914917888 Bytes) (exactly 62333824
+    512-Byte-Units)«. Anlaß 6.12.2026: Vorher wurde die erste Zahl genommen, die nur aus
+    Ziffern besteht — das war die Zahl der 512-Byte-EINHEITEN am Zeilenende. Gemessen an
+    einer 32-GB-Karte: 62.333.824 statt 31.914.917.888 Bytes (also 62 MB statt 31,9 GB).
+    Ebenso blieb »frei« immer leer, weil der Schlüssel »Volume Free Space« heißt und nicht
+    mit »Free Space« beginnt.
+    """
+    m = re.search(r"\(([\d.,\s]+)\s*Bytes\)", zeile)
+    if not m:
+        return None
+    ziffern = re.sub(r"\D", "", m.group(1))
+    try:
+        return int(ziffern) if ziffern else None
+    except ValueError:
+        return None
+
+
 def datentraeger_info(basis):
     """Dateisystem und Clustergröße des Datenträgers messen (5.12.2026).
 
@@ -1451,12 +1471,10 @@ def datentraeger_info(basis):
                     info["dateisystem"] = wert.split("(")[0].strip()
                 elif schluessel.strip().startswith("Allocation Block Size"):
                     info["cluster"] = int("".join(c for c in wert if c.isdigit()) or 0) or None
-                elif schluessel.strip().startswith("Free Space"):
-                    teile = [w for w in wert.split() if w.replace(",", "").isdigit()]
-                    info["frei"] = int(teile[0].replace(",", "")) if teile else None
-                elif schluessel.strip().startswith("Disk Size"):
-                    teile = [w for w in wert.split() if w.replace(",", "").isdigit()]
-                    info["groesse"] = int(teile[0].replace(",", "")) if teile else None
+                elif "Free Space" in schluessel:
+                    info["frei"] = _bytes_aus_zeile(wert)
+                elif schluessel.strip() == "Disk Size":
+                    info["groesse"] = _bytes_aus_zeile(wert)
         elif WINDOWS:
             import ctypes
             name = os.path.splitdrive(os.path.abspath(basis))[0] + os.sep
@@ -1517,6 +1535,15 @@ def karten_pruefung(basis):
     if cluster:
         stufe = "hinweis" if cluster > 32768 else "ok"
         ergebnis.append((stufe, T("Clustergröße: %d Bytes") % cluster))
+    # Platz (6.12.2026): Die Größe wurde bisher falsch gemessen (die Zahl der 512-Byte-
+    # Einheiten statt der Bytes) und gar nicht angezeigt. Jetzt steht sie in der Prüfung —
+    # sonst wäre die Korrektur unsichtbar, und wer eine fast volle Karte einsteckt, sieht
+    # den Grund nicht.
+    frei, gesamt = info.get("frei"), info.get("groesse")
+    if frei is not None and gesamt:
+        stufe = "ok" if frei >= gesamt * 0.05 else "warnung"
+        ergebnis.append((stufe, T("Platz: %.1f GB frei von %.1f GB")
+                         % (frei / 1e9, gesamt / 1e9)))
     # Pflichtdateien in den Patches
     fehlend = []
     falsche_namen = []
@@ -27526,6 +27553,15 @@ _NEU_512 = {
         'ja': 'カード上に Apple のファイルが %d 個 — 取り出し時に削除できます。',
         'pt': '%d ficheiros da Apple no cartão — podem ser removidos ao ejetar.',
         'zh': '存储卡上有 %d 个 Apple 文件 — 弹出时可删除。',
+    },
+    'Platz: %.1f GB frei von %.1f GB': {
+        'en': 'Space: %.1f GB free of %.1f GB',
+        'es': 'Espacio: %.1f GB libres de %.1f GB',
+        'fr': 'Espace : %.1f GB libres sur %.1f GB',
+        'it': 'Spazio: %.1f GB liberi di %.1f GB',
+        'ja': '空き容量: %.1f GB / %.1f GB',
+        'pt': 'Espaço: %.1f GB livres de %.1f GB',
+        'zh': '空间：%.1f GB 可用，共 %.1f GB',
     },
     'Der Geräteordner fehlt auf dieser Karte: %s': {
         'en': 'The device folder is missing on this card: %s',

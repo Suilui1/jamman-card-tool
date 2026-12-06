@@ -1,3 +1,15 @@
+## 3.145.69 — 2026-12-06
+
+- **Größe und freier Platz der Karte werden richtig gemessen.** Am Mac standen dort
+  falsche Zahlen: gelesen wurde die Zahl der 512-Byte-Einheiten vom Zeilenende statt der
+  Bytes (bei einer 32-GB-Karte also »62 MB« statt 31,9 GB), und der freie Platz blieb
+  immer leer, weil der Eintrag »Volume Free Space« heißt und nicht »Free Space«. Beides
+  behoben und an zwei Karten gegen `diskutil` und `df` gegengeprüft: »Platz: 30,4 GB frei
+  von 31,9 GB«.
+- **Der Platz steht in der Kartenprüfung** — als Zeile im Selbsttest und, wenn weniger als
+  fünf Prozent frei sind, als Warnung im Fenster. Sonst wäre die Korrektur unsichtbar, und
+  wer eine fast volle Karte einsteckt, sähe den Grund nicht.
+
 ## 3.145.68 — 2026-12-05
 
 - **Kartenprüfung.** Beim Öffnen einer Karte wird gemessen, was sich messen läßt:
