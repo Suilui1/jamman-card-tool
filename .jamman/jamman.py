@@ -480,6 +480,72 @@ def klick_spur(dauer, bpm, schlaege, versatz, lautstaerke, klang, rate=44100):
     return pfad
 
 
+def klick_spur_aus_zeiten(zeiten, von_pos, dauer, schlaege,
+                          lautstaerke, klang, rate=44100):
+    """Klick-Spur aus GEMESSENEN Schlagzeiten — folgt schwankendem Material.
+
+    7.12.2026 (Julius: »der klick soll sich schwankendem material anpassen«):
+    klick_spur legt die Klicks auf ein festes Raster. Hier kommen sie aus den
+    von »1 finden« gemessenen Schlägen (finde → schlag); bei Rubato läuft der
+    Klick damit MIT der Aufnahme statt gegen sie.
+    """
+    import array
+    import hashlib
+    import math
+    import os
+    import tempfile
+    import wave
+
+    if not zeiten:
+        return None
+    dauer = float(dauer or 0)
+    rest = dauer - float(von_pos)
+    if rest <= 0:
+        return None
+    zeiten = sorted(zeiten)
+    schluessel = "z1-%d-%.3f-%d-%s" % (len(zeiten), float(von_pos),
+                                       int(lautstaerke), klang)
+    pfad = os.path.join(tempfile.gettempdir(),
+                        "jamman-klickz-%s.wav"
+                        % hashlib.md5(schluessel.encode()).hexdigest()[:12])
+    n = int(rest * rate)
+    spur = array.array("h", bytes(2 * n))
+
+    def muster(frequenz):
+        anzahl = int(rate * 0.045)
+        amp = int(32767 * 0.55 * max(0, min(100, lautstaerke)) / 100.0)
+        a = array.array("h")
+        for i in range(anzahl):
+            huelle = math.exp(-i / (rate * 0.012))
+            a.append(int(amp * huelle
+                         * math.sin(2 * math.pi * frequenz * i / rate)))
+        return a
+
+    hoch = muster(1568)
+    tief = muster(784)
+    for k, t in enumerate(zeiten):
+        if t < von_pos - 0.001:
+            continue
+        o = int((t - von_pos) * rate)
+        if o < 0 or o >= n:
+            continue
+        if klang == "hoch":
+            m = hoch
+        elif klang == "tief":
+            m = tief
+        else:
+            m = hoch if k % max(1, schlaege) == 0 else tief
+        if o + len(m) > n:
+            break
+        spur[o:o + len(m)] = m
+    with wave.open(pfad, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(spur.tobytes())
+    return pfad
+
+
 def stoppen_ton(griff):
     if guff := griff:
         if guff == "winsound":
@@ -24241,6 +24307,12 @@ def gui(karte):
             return
         bpm = float(e1["bpm"])
         metronom["bpm"] = bpm
+        # Schlagzeiten merken (7.12.2026): Damit kann der Klick den ECHTEN
+        # Anschlägen folgen statt einem festen Raster (schwankendes Material).
+        try:
+            metronom["schlag"] = [float(t) for t in (e1.get("schlag") or [])]
+        except Exception:
+            metronom["schlag"] = []
         try:
             metronom_bpm.delete(0, "end")
             metronom_bpm.insert(0, ("%.2f" % bpm).rstrip("0").rstrip("."))
@@ -24557,9 +24629,17 @@ def gui(karte):
             _k = metronom_klang.get()
             _klang = ("hoch" if _k == T("hoch") else
                       "tief" if _k == T("tief") else "betonung")
-            pfad = klick_spur(rest, bpm, metronom["schlaege"],
-                              max(0.0, D - von_pos),
-                              int(metronom_laut.get()), _klang)
+            # MIT DEN GEMESSENEN SCHLÄGEN, wenn vorhanden (7.12.2026, Julius:
+            # »der klick soll sich schwankendem material anpassen«) — sonst Raster.
+            _schla = metronom.get("schlag") or []
+            if _schla:
+                pfad = klick_spur_aus_zeiten(
+                    _schla, von_pos, dauer, metronom["schlaege"],
+                    int(metronom_laut.get()), _klang)
+            else:
+                pfad = klick_spur(rest, bpm, metronom["schlaege"],
+                                  max(0.0, D - von_pos),
+                                  int(metronom_laut.get()), _klang)
             if pfad:
                 metronom["spur"] = abspielen_datei(pfad)
         except Exception:
