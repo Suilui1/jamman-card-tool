@@ -1,3 +1,18 @@
+## 3.145.95 — 2026-12-07
+
+- **»1 finden« ist deutlich verlässlicher.** An 37 Patches einer Karte gemessen:
+  vorher 5 richtig, jetzt **36**. Drei Ursachen waren es: die Feinmessung rechnete
+  mit Anschlag-STÄRKEN statt Zeiten; die Fenster waren fest auf 60 s (kurze Stücke
+  blieben ungemessen) und verwarfen jede Drift als Streuung; und das eingetragene
+  Tempo war nur bei kurzen Loops ein Kandidat. Jetzt ist es Vorwissen, und ein
+  kleiner Meßfehler (unter 5 %) weicht ihm.
+- **Der Klick folgt den gemessenen Schlägen**, nicht mehr einem festen Raster —
+  bei schwankendem Material läuft er mit der Aufnahme.
+- **Die Trefferquote** liest die volle Hüllkurve (Snare/Hi-Hat) statt der tiefen.
+- **Die Fassung steht wieder oben rechts im Fenster.**
+- **Absturz behoben:** bei zwei Patches brach »1 finden« mit »tuple object does not
+  support item assignment« ab.
+
 ## 3.145.94 — 2026-12-07
 
 - **»Datei aufs Pedal« war tot, sobald die Karte erst nach dem Start kam.** Der

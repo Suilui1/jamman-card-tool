@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.94 (07.12.2026)"
+FASSUNG = "3.145.95 (07.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -21206,6 +21206,12 @@ def gui(karte):
             fenster.destroy()
         except Exception:
             pass
+
+    # FASSUNG OBEN RECHTS (7.12.2026, Julius: »die version des tools soll wieder
+    # oben recht im hauptfenster sichtbar sein«). Erstes side=right-Element =
+    # am weitesten rechts.
+    tk.Label(leiste2, text=FASSUNG.split()[0], font=schrift(9),
+             bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT).pack(side="right", padx=(8, 4))
 
     KNOPF(leiste2, text=T("Beenden"), command=beenden).pack(side="right",
                                                                padx=(12, 0))
