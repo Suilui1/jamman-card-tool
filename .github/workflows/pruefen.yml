@@ -85,6 +85,10 @@ jobs:
         shell: cmd
         run: |
           set PYTHONIOENCODING=utf-8
+          # KEINE ECHTEN MENÜS (8.12.2026): Der Rechtsklick-Test öffnet ein natives
+          # Menü und blockiert — auf Windows lief der Selbsttest deshalb in allen
+          # acht Sprachen in den 180-s-Timeout (24 Minuten, kein Befund).
+          set JAMMAN_OHNE_MENUE=1
           python .jamman/jamman.py funktionstest --alle-sprachen > %TEMP%\selbsttest.log 2>&1
           set TESTCODE=%ERRORLEVEL%
           type %TEMP%\selbsttest.log
