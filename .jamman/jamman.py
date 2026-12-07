@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.98 (07.12.2026)"
+FASSUNG = "3.145.99 (08.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -12978,6 +12978,20 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
     # richtigen Zustand ist. »Datei aufs Pedal« war bei vorhandener Karte gesperrt;
     # kein Test sah es, weil ein gesperrter Knopf einfach übersprungen wurde.
     def knopf_zustand_pruefen():
+        # Über die GUI-Regeln gehen, nicht über den übersetzten Text (7.12.2026):
+        # Im CI (xvfb) hieß der Knopf in französisch anders als T() lieferte —
+        # die Textsuche fand ihn nicht. Die knopf_refs tragen den deutschen Schlüssel.
+        regeln = getattr(fenster, "jamman_regeln", None) or {}
+        direkt = (regeln.get("knopf_refs") or {}).get("Datei aufs Pedal")
+        if direkt is not None:
+            try:
+                zustand = str(direkt.cget("state"))
+            except Exception:
+                zustand = "?"
+            if zustand != "normal":
+                fehler.append("%s ist bei vorhandener Karte gesperrt (Zustand: %s)"
+                              % ("Datei aufs Pedal", zustand))
+            return
         gesucht = []
 
         def sammeln(w):

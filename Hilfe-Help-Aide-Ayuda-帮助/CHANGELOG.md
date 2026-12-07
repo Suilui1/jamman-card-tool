@@ -1,3 +1,10 @@
+## 3.145.99 — 2026-12-08
+
+- **Selbsttest: Knopfprüfung unabhängig von der Sprache.** Die Prüfung aus 3.145.92
+  suchte den Knopf über seinen übersetzten Text; im CI (xvfb, französisch) fand sie
+  ihn nicht und meldete einen Befund, obwohl der Knopf in Ordnung war. Jetzt nimmt
+  sie ihn direkt aus der GUI (deutscher Schlüssel).
+
 ## 3.145.98 — 2026-12-07
 
 - **Auswahlmenüs (macOS) sind wieder gut bedienbar.** Der Menü-Fix aus 3.145.97
