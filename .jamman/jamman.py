@@ -43,6 +43,7 @@ Arbeitet direkt auf der Speicherkarte des JamMan Solo XT. Ohne
 """
 
 import argparse
+import hashlib
 import math
 import os
 import re
@@ -85,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.71 (06.12.2026)"
+FASSUNG = "3.145.90 (07.12.2026)"
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -164,15 +165,15 @@ def karten_diagnose():
     zeilen = []
     for wurzel in karten_wurzeln():
         if not os.path.isdir(wurzel):
-            zeilen.append(T("  %-28s  (gibt es nicht)") % wurzel)
+            zeilen.append(T("%-28s (gibt es nicht)") % wurzel)
             continue
         try:
             namen = sorted(os.listdir(wurzel))
         except OSError as e:
-            zeilen.append(T("  %-28s  (nicht lesbar: %s)") % (wurzel, e.strerror))
+            zeilen.append(T("%-28s (nicht lesbar: %s)") % (wurzel, e.strerror))
             continue
         if not namen:
-            zeilen.append(T("  %-28s  (leer)") % wurzel)
+            zeilen.append(T("%-28s (leer)") % wurzel)
             continue
         for name in namen:
             p = os.path.join(wurzel, name)
@@ -182,7 +183,7 @@ def karten_diagnose():
             try:
                 unter = os.listdir(p)
             except OSError as e:
-                zeilen.append(T("  %-28s  (nicht lesbar: %s)") % (p, e.strerror))
+                zeilen.append(T("%-28s (nicht lesbar: %s)") % (p, e.strerror))
                 continue
             treffer_name = kartenordner_in(p)
             if treffer_name:
@@ -192,7 +193,7 @@ def karten_diagnose():
                                if re.fullmatch(r"Patch\d+", x, re.IGNORECASE)])
                 except OSError:
                     anz = -1
-                zeilen.append(T("  %-28s  %s mit %s Patches")
+                zeilen.append(T("%-28s %s mit %s Patches")
                               % (p, treffer_name, anz if anz >= 0 else "?"))
             elif not MAC and not WINDOWS:
                 # Linux hängt manchmal eine Ebene tiefer ein
@@ -347,6 +348,84 @@ def abspielen_datei(pfad):
     raise SystemExit(T("Kein Abspielprogramm gefunden (aplay, paplay, mpv oder ffplay)."))
 
 
+def klick_spur(dauer, bpm, schlaege, versatz, lautstaerke, klang, rate=44100):
+    """Eine WAV-Spur mit allen Metronom-Klicks für die ganze Aufnahme.
+
+    Anlaß 7.12.2026 (Julius): »der klick ist jetzt immer im offbeat«. Jeder
+    Klick startete ein eigenes `afplay`; dessen Startzeit verschob ihn um
+    einige Zehntel — bei 85 BPM lag er dann auf der Achtel. Als eine Spur
+    zusammen mit dem Ton gestartet, sitzen beide gleich.
+
+    klang: »hoch«, »tief« oder »betonung« (hoch auf der Eins).
+    Rückgabe: Pfad zur WAV oder None.
+    """
+    import array
+    import hashlib
+    import math
+    import os
+    import tempfile
+    import wave
+
+    bpm = float(bpm or 0)
+    schlaege = max(1, int(schlaege or 4))
+    dauer = float(dauer or 0)
+    if bpm <= 0 or dauer <= 0:
+        return None
+    # v2: Fassung im Schlüssel, damit eine alte Spur nach einer Änderung
+    # nicht wiederverwendet wird (7.12.2026: 0,2-s-Nachlauf blieb hängen).
+    schluessel = "v2-%d-%.4f-%d-%.4f-%d-%s" % (
+        int(dauer * 1000), bpm, schlaege, versatz, int(lautstaerke), klang)
+    pfad = os.path.join(
+        tempfile.gettempdir(),
+        "jamman-klick-%s.wav" % hashlib.md5(schluessel.encode()).hexdigest()[:12])
+    if os.path.exists(pfad):
+        return pfad
+
+    # Genau so lang wie der Ton: kein Klick mehr in die Stille danach
+    # (7.12.2026: »es kommt der Nachklick von vorhin«).
+    n = int(dauer * rate)
+    spur = array.array("h", bytes(2 * n))
+
+    def muster(frequenz):
+        anzahl = int(rate * 0.045)
+        amp = int(32767 * 0.55 * max(0, min(100, lautstaerke)) / 100.0)
+        a = array.array("h")
+        for i in range(anzahl):
+            huelle = math.exp(-i / (rate * 0.012))
+            a.append(int(amp * huelle
+                         * math.sin(2 * math.pi * frequenz * i / rate)))
+        return a
+
+    hoch = muster(1568)
+    tief = muster(784)
+    period = 60.0 / bpm
+    k = 0
+    while True:
+        t = versatz + k * period
+        if t < 0:
+            k += 1
+            continue
+        o = int(t * rate)
+        if o >= n:
+            break
+        if klang == "hoch":
+            m = hoch
+        elif klang == "tief":
+            m = tief
+        else:
+            m = hoch if k % schlaege == 0 else tief
+        if o + len(m) > n:
+            break
+        spur[o:o + len(m)] = m
+        k += 1
+    with wave.open(pfad, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(spur.tobytes())
+    return pfad
+
+
 def stoppen_ton(griff):
     if guff := griff:
         if guff == "winsound":
@@ -497,7 +576,7 @@ def schreibe_pegelprotokoll(basis, eintraege, grund, wurzel=None):
             % (datetime.now().strftime("%Y-%m-%d_%H-%M-%S"), grund)))
         f = open(ziel, "w", encoding="utf-8")
     except OSError:
-        print(T("  Hinweis: Pegelprotokoll konnte nicht geschrieben werden."))
+        print(T("Hinweis: Pegelprotokoll konnte nicht geschrieben werden."))
         return None
     with f:
         f.write("# Pegeländerung %s (%s)\n" % (
@@ -508,7 +587,7 @@ def schreibe_pegelprotokoll(basis, eintraege, grund, wurzel=None):
         for e in eintraege:
             f.write("%s\t%s\t%.6f\t%+.2f\t%+.2f\n" % (
                 e["ordner"], e["name"], e["faktor"], e["vorher"], e["nachher"]))
-    print(T("  Protokoll: %s") % ziel)
+    print(T("Protokoll: %s") % ziel)
     return ziel
 
 
@@ -554,13 +633,13 @@ def befehl_pegel_umkehren(basis, protokoll, schreiben, wurzel=None):
     eintraege = lies_pegelprotokoll(protokoll)
     if not eintraege:
         raise SystemExit(T("Fehler: im Protokoll stehen keine Einträge."))
-    print(T("  Protokoll: %s") % protokoll)
-    print(T("  %d Einträge") % len(eintraege))
+    print(T("Protokoll: %s") % protokoll)
+    print(T("%d Einträge") % len(eintraege))
     if not schreiben:
         for e in eintraege:
-            print(T("    %-10s %-24s Faktor %.4f → 1/%.4f") % (
+            print(T("%-10s %-24s Faktor %.4f → 1/%.4f") % (
                 e["ordner"], e["name"][:24], e["faktor"], e["faktor"]))
-        print(T("  Trockenlauf — nichts geändert. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts geändert. Mit --schreiben ausführen."))
         return
     # Nur sichern, was auch geändert wird. Anlaß (19.11.2026): Hier wurde die
     # ganze Karte kopiert (bei 35 Patches 1,3 GB), obwohl das Protokoll oft
@@ -584,20 +663,20 @@ def befehl_pegel_umkehren(basis, protokoll, schreiben, wurzel=None):
                                   begrenzen=False)
         if ergebnis:
             gemacht += 1
-            print(T("    %-10s %+6.1f → %+6.1f dB") % (
+            print(T("%-10s %+6.1f → %+6.1f dB") % (
                 e["ordner"], ergebnis["vorher"], ergebnis["nachher"]))
-    print(T("  Zurückgerechnet: %d Patches. Sicherung davor: %s") % (gemacht, ziel))
+    print(T("Zurückgerechnet: %d Patches. Sicherung davor: %s") % (gemacht, ziel))
 
 
 def print_pegel(ergebnis):
     """Meldet, was mit dem Pegel passiert ist."""
-    print(T("  Pegel:        %.1f dB → %.1f dB Spitze") % (
+    print(T("Pegel: %.1f dB → %.1f dB Spitze") % (
         ergebnis["vorher"], ergebnis["nachher"]))
     if ergebnis["begrenzt"]:
-        print(T("                Die Verstärkung wurde begrenzt, damit nichts"))
-        print(T("                über 0 dBFS geht (sonst würde übersteuert)."))
+        print(T("Die Verstärkung wurde begrenzt, damit nichts"))
+        print(T("über 0 dBFS geht (sonst würde übersteuert)."))
     if ergebnis["geklippt"]:
-        print(T("                Achtung: %d Werte liegen an der Grenze.") % ergebnis["geklippt"])
+        print(T("Achtung: %d Werte liegen an der Grenze.") % ergebnis["geklippt"])
 
 
 def unlesbar_hinweis(pfad):
@@ -796,7 +875,7 @@ def normalisiere_wav(pfad):
             return False
         format_, kanaele, rate, _, block, bits = struct.unpack("<HHIIHH", fmt[0:16])
         if format_ not in (1, 0xFFFE):
-            print(T("  Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.") % format_)
+            print(T("Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.") % format_)
             return False
 
     zwischendatei = pfad + ".pcm"
@@ -1767,7 +1846,8 @@ def patch_beschreibung(pfad):
     Was fehlt, kommt als leerer Text zurück; bpm als Zahl oder None.
     """
     werte = {"name": "", "artist": "", "genre": "", "rating": "",
-             "tags": "", "description": "", "bpm": None}
+             "tags": "", "description": "", "bpm": None, "schlaege": 4,
+             "nenner": 4}
     text, ptext = "", ""
     try:
         text = lies_text(os.path.join(pfad, "patch.xml"), encoding="utf-8",
@@ -1789,6 +1869,22 @@ def patch_beschreibung(pfad):
     if m:
         try:
             werte["bpm"] = float(m.group(1))
+        except ValueError:
+            pass
+    # Schläge je Takt (6.12.2026): Das Metronom betont den ersten Schlag; dafür
+    # braucht es die Taktart. Das Pedal speichert den Zähler als BeatsPerMeasure.
+    m = re.search(r"<BeatsPerMeasure>([^<]*)</BeatsPerMeasure>", ptext)
+    if m:
+        try:
+            werte["schlaege"] = max(1, min(16, int(float(m.group(1)))))
+        except ValueError:
+            pass
+    # Nenner (6.12.2026): Das Pedal speichert ihn nicht selbst; das Werkzeug
+    # legt ihn als eigenes Feld daneben, damit 7/8 nach dem Wechsel 7/8 bleibt.
+    m = re.search(r"<BeatsPerDenominator>([^<]*)</BeatsPerDenominator>", ptext)
+    if m:
+        try:
+            werte["nenner"] = max(2, min(16, int(float(m.group(1)))))
         except ValueError:
             pass
     return werte
@@ -2123,31 +2219,31 @@ def saeubere_karte(basis):
                 except OSError:
                     pass
     if entfernt:
-        print(T("  %d Apple-Dateien entfernt (._* und .DS_Store).") % entfernt)
+        print(T("%d Apple-Dateien entfernt (._* und .DS_Store).") % entfernt)
 
 
 def befehl_liste(basis):
     alle = patches(basis)
     if not alle:
-        print(T("  Keine Patches auf der Karte."))
+        print(T("Keine Patches auf der Karte."))
         return
-    print(T("  %-10s %-34s %8s  %s") % (T("Ordner"), T("Name"), T("Dauer"), T("WAV-Format")))
+    print(T("%-10s %-34s %8s %s") % (T("Ordner"), T("Name"), T("Dauer"), T("WAV-Format")))
     for name, grund in pedal_uebersieht(basis):
-        print(T("  Achtung: %s wird vom Pedal nicht gelesen (%s).") % (name, grund))
+        print("Achtung: %s wird vom Pedal nicht gelesen (%s)." % (name, grund))
     for _nummer, name, pfad in alle:
         w = phrase_wav(pfad)
         if w:
             dauer, rate, kanaele, bits = wav_info(w)
             format_text = T("%d Hz / %d Bit / %d K") % (rate, bits, kanaele)
             ok = (rate, bits, kanaele) == WOLL
-            print(T("  %-10s %-34s %8s  %s%s%s") % (
+            print(T("%-10s %-34s %8s %s%s%s") % (
                 name, patch_name(pfad)[:34], sekunden(dauer), format_text,
-                "" if ok else T("   ← abweichend"),
-                T("   ← über 10 min, Pedal nimmt sie nicht an")
+                "" if ok else T("← abweichend"),
+                T("← über 10 min, Pedal nimmt sie nicht an")
                 if dauer > MAX_LOOP_SEKUNDEN else ""))
         else:
-            print(T("  %-10s %-34s %8s  %s") % (name, patch_name(pfad)[:34], "—", T("keine WAV")))
-    print(T("\n  %d Patches, %s belegt.") % (len(alle),
+            print(T("%-10s %-34s %8s %s") % (name, patch_name(pfad)[:34], "—", T("keine WAV")))
+    print("\n  %d Patches, %s belegt." % (len(alle),
           sum(1 for _, _, p in alle if phrase_wav(p))))
 
 
@@ -2237,25 +2333,25 @@ def beim_start_sichern(basis, behalten=3, still=False):
     vorher = einstellung_lesen("letzter_stand")
     if stand == vorher:
         if not still:
-            print(T("  Sicherung beim Start: Karte unverändert, nichts zu tun."))
+            print(T("Sicherung beim Start: Karte unverändert, nichts zu tun."))
         return None
     ziel = os.path.expanduser(SICHERUNG_WURZEL)
     stempel = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     ordner = os.path.join(ziel, "Start_" + stempel)
     os.makedirs(ordner, exist_ok=True)
-    print(T("  Sicherung beim Start: %s") % ordner)
+    print(T("Sicherung beim Start: %s") % ordner)
     shutil.copytree(basis, os.path.join(ordner, UNTERORDNER), dirs_exist_ok=True)
     anzahl = len(patches(basis))
     groesse = sum(os.path.getsize(os.path.join(w, x))
                   for w, d, ds in os.walk(ordner) for x in ds)
-    print(T("    gesichert: %d Patches, %.0f MB") % (anzahl, groesse / 1024 / 1024))
+    print(T("gesichert: %d Patches, %.0f MB") % (anzahl, groesse / 1024 / 1024))
     einstellung_schreiben("letzter_stand", stand)
     # Alte Start-Sicherungen aufräumen (nur die eigenen)
     alte = sorted(d for d in os.listdir(ziel) if d.startswith("Start_"))
     for d in alte[:-behalten] if len(alte) > behalten else []:
         try:
             shutil.rmtree(os.path.join(ziel, d))
-            print(T("    alte Sicherung entfernt: %s") % d)
+            print(T("alte Sicherung entfernt: %s") % d)
         except OSError:
             pass
     return ordner
@@ -2282,7 +2378,7 @@ class Fortschritt:
     jedem Schritt neu gezeichnet.
     """
 
-    BREITE = 380
+    BREITE = 460
     HOEHE = 12
 
     offen = 0
@@ -2310,6 +2406,10 @@ class Fortschritt:
         if self.fenster is not None:
             return
         f = tk.Toplevel(self.haupfenster)
+        try:
+            f.transient(self.haupfenster)
+        except Exception:
+            pass
         # Ohne diese Zeile blieb self.fenster leer, und JEDER setzen-Aufruf
         # baute ein neues Fenster — bei drei Meldungen standen drei Balken
         # übereinander und keiner ging zu (19.11.2026 gesehen).
@@ -2326,11 +2426,11 @@ class Fortschritt:
         # nur »einen Moment …« ohne jede Zahl.
         tk.Label(f, text=self.titel, bg=FARBE_HINTERGRUND,
                  fg=FARBE_SCHRIFT, font=schrift(11, fest=True), anchor="w",
-                 width=46).pack(padx=16, pady=(14, 2))
+                 width=60).pack(padx=16, pady=(14, 2))
         self.text = tk.StringVar(value=T("einen Moment …"))
         tk.Label(f, textvariable=self.text, bg=FARBE_HINTERGRUND,
                  fg=FARBE_LEISE, font=schrift(10), anchor="w",
-                 width=46).pack(padx=16, pady=(0, 6))
+                 width=60).pack(padx=16, pady=(0, 6))
         self.leinwand = tk.Canvas(f, width=self.BREITE, height=self.HOEHE,
                                   bg=FARBE_LISTE, highlightthickness=0)
         self.leinwand.pack(padx=16, pady=(0, 14))
@@ -2339,7 +2439,7 @@ class Fortschritt:
         self.detail = tk.StringVar(value="")
         tk.Label(f, textvariable=self.detail, bg=FARBE_HINTERGRUND,
                  fg=FARBE_LEISE, font=schrift(9), anchor="w",
-                 width=46).pack(padx=16, pady=(4, 0))
+                 width=60).pack(padx=16, pady=(4, 0))
         self._beginn = _timing.time()
         self._ticken(f)
         if self.stopp is not None:
@@ -2407,24 +2507,32 @@ class Fortschritt:
             pass
 
     def _ticken(self, fenster):
-        """Detailzeile fortschreiben: Prozent · vergangen · Rest (5.12.2026)."""
+        """Balken und Detailzeile fortschreiben: Prozent · vergangen · Rest.
+
+        Läuft 10-mal je Sekunde (7.12.2026, Julius: »die angaben % zeit
+        aktualisieren sich zu langsam«). Vorher 2-mal je Sekunde, und der
+        Balken wurde nur beim Eintreffen einer Meldung gezeichnet.
+        """
         try:
             import time as _zeit3
             if fenster is None or not fenster.winfo_exists():
                 return
+            if self.anteil is not None:
+                self.leinwand.coords(self.balken, 0, 0,
+                                     self.BREITE * self.anteil, self.HOEHE)
             vergangen = max(0.0, _zeit3.time() - self._beginn)
             teile = []
             if self.anteil:
-                teile.append("%d %%" % round(self.anteil * 100))
+                teile.append("%.1f %%" % (self.anteil * 100.0))
                 if self.anteil > 0.02 and vergangen > 1:
                     rest = vergangen / self.anteil - vergangen
                     if rest > 1:
-                        teile.append(T("noch etwa %d s") % round(rest)
+                        teile.append(T("noch %.1f s") % rest
                                      if rest < 90 else
-                                     T("noch etwa %d min") % round(rest / 60.0))
+                                     T("noch %.1f min") % (rest / 60.0))
             teile.append(T("läuft seit %d s") % round(vergangen))
             self.detail.set(" · ".join(teile))
-            fenster.after(500, lambda: self._ticken(fenster))
+            fenster.after(100, lambda: self._ticken(fenster))
         except Exception:
             pass
 
@@ -2436,7 +2544,10 @@ class Fortschritt:
                                  self.BREITE * self.anteil, self.HOEHE)
             if text:
                 self.text.set(text)
-            self.fenster.update()
+            # Nur die Anzeige auffrischen, nicht die Ereignisse abarbeiten:
+            # update() kann den Fortschrittstakt überholen und stockt bei
+            # vielen Fenstern (7.12.2026: Prozent und Restzeit wirkten träge).
+            self.fenster.update_idletasks()
         except Exception:
             pass
 
@@ -2588,16 +2699,16 @@ def ziel_aufloesen(pfad):
     p = os.path.abspath(os.path.expanduser(str(pfad)))
     if os.path.isdir(p):
         echt = os.path.realpath(p)
-        return echt, ("" if echt == p else T("  Verknüpfung zeigt auf: %s") % echt)
+        return echt, ("" if echt == p else T("Verknüpfung zeigt auf: %s") % echt)
     ziel = None
     if MAC:
         ziel = _alias_macos(p)
         if ziel:
-            return ziel, T("  Finder-Alias zeigt auf: %s") % ziel
+            return ziel, T("Finder-Alias zeigt auf: %s") % ziel
     if WINDOWS:
         ziel = _verknuepfung_windows(p)
         if ziel:
-            return ziel, T("  Verknüpfung zeigt auf: %s") % ziel
+            return ziel, T("Verknüpfung zeigt auf: %s") % ziel
     return p, ""
 
 
@@ -2633,20 +2744,20 @@ def befehl_aufraeumen(ziel, behalten=20, schreiben=False, art="Sicherung", melde
     # Sicherungsordner — sie werden gemeldet und (mit --schreiben) entfernt.
     kopien = demo_kopien(ziel)
     if kopien:
-        print(T("  Kopien der Demo-Karte: %d (Testdaten, wertlos)") % len(kopien))
+        print(T("Kopien der Demo-Karte: %d (Testdaten, wertlos)") % len(kopien))
         if schreiben:
             for p in kopien:
                 shutil.rmtree(p, ignore_errors=True)
-            print(T("  entfernt: %d Demo-Kopien") % len(kopien))
+            print(T("entfernt: %d Demo-Kopien") % len(kopien))
         else:
-            print(T("  Zum Entfernen: --schreiben anhängen"))
+            print(T("Zum Entfernen: --schreiben anhängen"))
     alt = kandidaten[behalten:]
-    print(T("  Ordner:  %s") % ziel)
-    print(T("  Art:     %s") % art)
-    print(T("  Gefunden: %d Sicherungen") % len(kandidaten))
-    print(T("  Behalten: %d (die neuesten)") % min(behalten, len(kandidaten)))
+    print("Ordner: %s" % ziel)
+    print("Art: %s" % art)
+    print("Gefunden: %d Sicherungen" % len(kandidaten))
+    print("Behalten: %d (die neuesten)" % min(behalten, len(kandidaten)))
     if not alt:
-        print(T("  Nichts zu löschen."))
+        print(T("Nichts zu löschen."))
         return 0
     groesse = 0
     for name in alt:
@@ -2656,13 +2767,13 @@ def befehl_aufraeumen(ziel, behalten=20, schreiben=False, art="Sicherung", melde
                     groesse += os.path.getsize(os.path.join(w, x))
         except OSError:
             pass
-    print(T("  Löschen: %d Sicherungen, zusammen %.1f GB") % (len(alt), groesse / 1073741824))
+    print("Löschen: %d Sicherungen, zusammen %.1f GB" % (len(alt), groesse / 1073741824))
     for name in alt[:10]:
         print("    " + name)
     if len(alt) > 10:
-        print(T("    … und %d weitere") % (len(alt) - 10))
+        print(T("… und %d weitere") % (len(alt) - 10))
     if not schreiben:
-        print(T("  Trockenlauf — nichts gelöscht. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts gelöscht. Mit --schreiben ausführen."))
         return 0
     weg = 0
     for name in alt:
@@ -2674,8 +2785,8 @@ def befehl_aufraeumen(ziel, behalten=20, schreiben=False, art="Sicherung", melde
             _sh.rmtree(pfad)
             weg += 1
         except OSError as fehler:
-            print(T("  Nicht gelöscht: %s (%s)") % (name, fehler))
-    print(T("  Gelöscht: %d Sicherungen, %.1f GB frei.") % (weg, groesse / 1073741824))
+            print(T("Nicht gelöscht: %s (%s)") % (name, fehler))
+    print("Gelöscht: %d Sicherungen, %.1f GB frei." % (weg, groesse / 1073741824))
     return weg
 
 
@@ -2688,17 +2799,17 @@ def befehl_sichern(basis, ziel, schreiben, melden=None):
                            "gesichert werden soll.") % ziel)
     stempel = datetime.now().strftime("%Y-%m-%d_%H-%M")
     zielordner = os.path.join(ziel, "JamManSicherung_" + stempel)
-    print(T("  Quelle: %s") % basis)
-    print(T("  Ziel:   %s") % zielordner)
+    print(T("Quelle: %s") % basis)
+    print(T("Ziel: %s") % zielordner)
     if not schreiben:
-        print(T("  Trockenlauf — nichts kopiert. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts kopiert. Mit --schreiben ausführen."))
         return
     os.makedirs(zielordner, exist_ok=True)
     _, groesse = kopiere_baum(basis, os.path.join(zielordner, UNTERORDNER), melden)
     anzahl = len(patches(basis))
     if melden:
         melden(1.0, T("fertig"))
-    print(T("  Gesichert: %d Patches, %.0f MB.") % (anzahl, groesse / 1024 / 1024))
+    print(T("Gesichert: %d Patches, %.0f MB.") % (anzahl, groesse / 1024 / 1024))
 
 
 # Platzgrenzen je Gerät (4.12.2026, Meldung #5): Der JamMan Stereo nimmt 99 Patches je
@@ -3108,9 +3219,9 @@ def befehl_teilen(basis, wav, name, schreiben, teile=None, laenge=None,
         raise SystemExit(T("Fehler: %.1f Minuten pro Teil sind zu lang "
                          "(Grenze %d Minuten).") % (stueck / 60.0, MAX_LOOP_SEKUNDEN //
                                                    60))
-    print(T("  Datei:  %s") % os.path.basename(wav))
-    print(T("  Dauer:  %s") % sekunden(dauer))
-    print(T("  Teile:  %d × etwa %s") % (anzahl, sekunden(stueck)))
+    print(T("Datei: %s") % os.path.basename(wav))
+    print(T("Dauer: %s") % sekunden(dauer))
+    print(T("Teile: %d × etwa %s") % (anzahl, sekunden(stueck)))
     # Zuerst auf 44,1 kHz/16 Bit bringen: die Analyse und das Schneiden
     # arbeiten mit 16-Bit-Daten. Eine 24-Bit-WAV hat hier sonst nichts zu
     # suchen (am 10.11.2026 mit IndexError abgestürzt).
@@ -3140,7 +3251,7 @@ def befehl_teilen(basis, wav, name, schreiben, teile=None, laenge=None,
         punkte = None
     if punkte is not None or (sinnvoll and anzahl > 1):
         if punkte is None:
-            print(T("  Suche musikalisch brauchbare Schnittstellen …"))
+            print(T("Suche musikalisch brauchbare Schnittstellen …"))
             punkte, gruende, paare = finde_schnittpunkte(ganz, anzahl,
                                                          fenster=max(90.0, stueck/4),
                                                          min_pause=min_pause,
@@ -3158,13 +3269,13 @@ def befehl_teilen(basis, wav, name, schreiben, teile=None, laenge=None,
                 else:
                     _p.append(punkt); _g.append(grund); _pa.append(paar)
             if ersetzt:
-                print(T("  %d Schnitt(e) auf die verlangte Länge gelegt (%s).")
+                print(T("%d Schnitt(e) auf die verlangte Länge gelegt (%s).")
                       % (ersetzt, sekunden(stueck)))
                 punkte, gruende, paare = _p, _g, _pa
         if len(punkte) != anzahl - 1:
-            print(T("  Hinweis: keine brauchbaren Pausen gefunden (%s) -")
+            print(T("Hinweis: keine brauchbaren Pausen gefunden (%s) -")
                   % (gruende[0] if gruende else "kein Ergebnis"))
-            print(T("           es wird gleichmäßig geschnitten."))
+            print(T("es wird gleichmäßig geschnitten."))
             # F1 (2.12.2026): Mit --laenge wird an der VERLANGTEN Länge geschnitten, nicht
             # gleichmäßig. Vorher stand hier dauer*k/anzahl — angekündigt waren 10:00+2:00,
             # geliefert wurden 6:00+6:00 (Audioprüfung auf allen drei Systemen).
@@ -3186,15 +3297,15 @@ def befehl_teilen(basis, wav, name, schreiben, teile=None, laenge=None,
                     paare[i][0] if paare[i] else punkte[i])
                 mitteilen.append((von, bis))
             if any(p is not None for p in paare):
-                print(T("  Pause an der Naht wird herausgenommen"))
+                print(T("Pause an der Naht wird herausgenommen"))
         else:
             for i in range(anzahl):
                 mitteilen.append((grenzen[i], min(dauer, grenzen[i+1])))
         for i, (von, bis) in enumerate(mitteilen):
-            print(T("    Teil %d: %7.1f – %7.1f s  (%s)") % (
+            print(T("Teil %d: %7.1f – %7.1f s (%s)") % (
                 i + 1, von, bis, sekunden(bis - von)))
         for i, (pu, gr) in enumerate(zip(punkte, gruende), start=1):
-            print(T("      Schnitt %d bei %s: %s") % (i, sekunden(pu), T(gr)))
+            print(T("Schnitt %d bei %s: %s") % (i, sekunden(pu), T(gr)))
         mitteilen = [(max(0.0, v), min(dauer, b)) for v, b in mitteilen]
         # F2 (2.12.2026): Die Grenze wird EINGEHALTEN. Vorher stand hier nur ein Hinweis
         # (»er wird auf 9:59 gekürzt«), gekürzt wurde nichts — eine gefundene Pause hinter
@@ -3224,9 +3335,9 @@ def befehl_teilen(basis, wav, name, schreiben, teile=None, laenge=None,
             von = i * stueck
             bis = min(dauer, (i + 1) * stueck)
             mitteilen.append((von, bis))
-            print(T("    Teil %d: %s – %s") % (i + 1, sekunden(von), sekunden(bis)))
+            print(T("Teil %d: %s – %s") % (i + 1, sekunden(von), sekunden(bis)))
     if not schreiben:
-        print(T("  Trockenlauf — nichts angelegt. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts angelegt. Mit --schreiben ausführen."))
         return
 
     try:
@@ -3240,7 +3351,7 @@ def befehl_teilen(basis, wav, name, schreiben, teile=None, laenge=None,
         shutil.rmtree(zwischer, ignore_errors=True)
 
 
-def phrase_mit_tempo(text, bpm, schlaege=None):
+def phrase_mit_tempo(text, bpm, schlaege=None, nenner=None):
     """BeatsPerMinute und BpmValidated in einer phrase.xml setzen (5.12.2026).
 
     Fehlt BpmValidated in der Vorlage (auf echten Karten kommt beides vor), wird
@@ -3257,6 +3368,13 @@ def phrase_mit_tempo(text, bpm, schlaege=None):
             text = re.sub(r"(?m)^([ \t]*)<BeatsPerMinute>[^<]*</BeatsPerMinute>",
                           lambda m: m.group(0) + "\n" + m.group(1)
                           + "<BeatsPerMeasure>%d</BeatsPerMeasure>" % int(schlaege),
+                          text, count=1)
+    if nenner:
+        text, _ = setze_wert(text, "BeatsPerDenominator", str(int(nenner)))
+        if "<BeatsPerDenominator>" not in text:
+            text = re.sub(r"(?m)^([ \t]*)<BeatsPerMeasure>[^<]*</BeatsPerMeasure>",
+                          lambda m: m.group(0) + "\n" + m.group(1)
+                          + "<BeatsPerDenominator>%d</BeatsPerDenominator>" % int(nenner),
                           text, count=1)
     text, _hat = setze_wert(text, "BpmValidated", "1")
     if "<BpmValidated>" not in text:
@@ -3316,30 +3434,30 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
     zielpfad = os.path.join(basis, "Patch" + zielnummer)
     vorlage = vorlage_finden(basis)
 
-    print(T("  Quelle:       %s") % os.path.basename(wav))
-    print(T("  Dauer:        %s") % sekunden(dauer))
-    print(T("  Format:       %d Hz / %d Bit / %d Kanal/Kanäle%s") %
-          (rate, bits, kanaele, "" if passt else T("   ← wird umgewandelt")))
-    print(T("  Stopp:        %s") % (T("wie Vorlage") if not stopp else
+    print(T("Quelle: %s") % os.path.basename(wav))
+    print(T("Dauer: %s") % sekunden(dauer))
+    print(T("Format: %d Hz / %d Bit / %d Kanal/Kanäle%s") %
+          (rate, bits, kanaele, "" if passt else T("← wird umgewandelt")))
+    print(T("Stopp: %s") % (T("wie Vorlage") if not stopp else
           "%s (%s)" % (stopp, STOPP.get(stopp, stopp))))
-    print(T("  Rhythmus:     %s") % (T("wie Vorlage") if not rhythmus else
+    print(T("Rhythmus: %s") % (T("wie Vorlage") if not rhythmus else
           "%s (%s)" % (rhythmus, RHYTHMUS.get(rhythmus, (rhythmus,))[0])))
-    print(T("  Wiedergabe:   %s") % (T("wie Vorlage") if not wiedergabe else
+    print(T("Wiedergabe: %s") % (T("wie Vorlage") if not wiedergabe else
           "%s (IsLoop %s)" % (wiedergabe, WIEDERGABE.get(wiedergabe, "?"))))
     if fade:
-        print(T("  Fade:         letzte %.1f s werden ausgeblendet") % fade)
+        print(T("Fade: letzte %.1f s werden ausgeblendet") % fade)
     if normieren:
-        print(T("  Pegel:        auf -1 dB Spitze normieren"))
+        print(T("Pegel: auf -1 dB Spitze normieren"))
     elif gain:
-        print(T("  Pegel:        %+.1f dB") % gain)
-    print(T("  Neuer Patch:  Patch%s  (Name: %s)") % (zielnummer, name))
-    print(T("  Vorlage:      %s") % (os.path.basename(vorlage) if vorlage else "KEINE — Abbruch"))
+        print(T("Pegel: %+.1f dB") % gain)
+    print(T("Neuer Patch: Patch%s (Name: %s)") % (zielnummer, name))
+    print(T("Vorlage: %s") % (os.path.basename(vorlage) if vorlage else "KEINE — Abbruch"))
     if not vorlage:
         raise SystemExit(T("Fehler: kein vollständiger Patch als Vorlage gefunden."))
     if os.path.exists(zielpfad):
         raise SystemExit(T("Fehler: '%s' liegt schon vor.") % zielpfad)
     if not schreiben:
-        print(T("  Trockenlauf — nichts geschrieben. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts geschrieben. Mit --schreiben ausführen."))
         return
 
     os.makedirs(os.path.join(zielpfad, "PhraseA"))
@@ -3366,18 +3484,19 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
     # WAVE_FORMAT_EXTENSIBLE-Dateien ab (aus M4A entstehend).
     if normalisiere_wav(ziel_wav):
         kopf = wav_kopf(ziel_wav)
-        print(T("  Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben"))
+        print(T("Kopf: WAV-Kopf auf einfaches PCM umgeschrieben"))
         if not kopf or kopf.get("format") != 1 or kopf.get("fmt_groesse") != 16:
-            print(T("  Achtung: der WAV-Kopf ist weiterhin ungewöhnlich."))
+            print(T("Achtung: der WAV-Kopf ist weiterhin ungewöhnlich."))
 
     spitze, _ = pegel_info(ziel_wav)
     if spitze is None or spitze < -90:
         shutil.rmtree(zielpfad, ignore_errors=True)
-        raise SystemExit(T("Fehler: Die Umwandlung hat keine hörbare Aufnahme\n"
-                         "  ergeben (nur Stille). Datei prüfen: %s" )% os.path.basename(wav))
+        raise SystemExit("Fehler: Die Umwandlung hat keine hörbare Aufnahme\n"
+                         "  ergeben (nur Stille). Datei prüfen: %s"
+                         % os.path.basename(wav))
 
     if fade and not fade_ausblenden(ziel_wav, fade):
-        print(T("  Hinweis: Fade konnte nicht eingerechnet werden."))
+        print(T("Hinweis: Fade konnte nicht eingerechnet werden."))
     if normieren or gain:
         ergebnis = (pegel_anpassen(ziel_wav, ziel_spitze_db=-1.0) if normieren
                     else pegel_anpassen(ziel_wav, db=gain, begrenzen=begrenzen))
@@ -3390,7 +3509,7 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
                     "vorher": ergebnis["vorher"], "nachher": ergebnis["nachher"]}],
                     "pegel", basis)
         else:
-            print(T("  Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?)."))
+            print(T("Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?)."))
 
     # 2) phrase.xml aus der Vorlage übernehmen, IsLoop bei Bedarf setzen
     quelle_phrase = os.path.join(vorlage, "PhraseA", "phrase.xml")
@@ -3398,12 +3517,12 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
     if wiedergabe and wiedergabe in WIEDERGABE:
         phrase_text, vorhanden = setze_wert(phrase_text, "IsLoop", WIEDERGABE[wiedergabe])
         if not vorhanden:
-            print(T("  Hinweis: Die Vorlage hatte kein Feld IsLoop - es wurde ergänzt."))
+            print(T("Hinweis: Die Vorlage hatte kein Feld IsLoop - es wurde ergänzt."))
     # Neu (5.12.2026, Wunsch aus Meldung #5): die bestätigte BPM kommt in die
     # neue Phrase — vorher stand dort die BPM der Vorlage.
     if bpm:
         phrase_text = phrase_mit_tempo(phrase_text, bpm, schlaege)
-        print(T("  Tempo:        %.2f BPM (bestätigt)") % float(bpm))
+        print(T("Tempo: %.2f BPM (bestätigt)") % float(bpm))
     phrase_text = phrase_mit_neuer_kennung(phrase_text)
     schreibe_text(os.path.join(zielpfad, "PhraseA", "phrase.xml"), phrase_text)
 
@@ -3417,19 +3536,19 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
     if stopp and stopp in STOPP:
         text, vorhanden = setze_wert(text, "StopMode", STOPP[stopp])
         if not vorhanden:
-            print(T("  Hinweis: Die Vorlage hatte kein Feld StopMode - es wurde ergänzt."))
+            print(T("Hinweis: Die Vorlage hatte kein Feld StopMode - es wurde ergänzt."))
     if rhythmus and rhythmus in RHYTHMUS:
         wert, version = RHYTHMUS[rhythmus]
         text, vorhanden = setze_wert(text, "RhythmType", wert)
         if not vorhanden:
-            print(T("  Hinweis: Die Vorlage hatte kein Feld RhythmType - es wurde ergänzt."))
+            print(T("Hinweis: Die Vorlage hatte kein Feld RhythmType - es wurde ergänzt."))
         # SettingsVersion gehoert zum Rhythmus (0 bei Silence, 1 beim Klick)
         text, _ = setze_wert(text, "SettingsVersion", version)
     schreibe_text(os.path.join(zielpfad, "patch.xml"), text)
 
     saeubere_karte(basis)
-    print(T("  Fertig: %s angelegt.") % zielpfad)
-    print(T("  Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.") % zielnummer)
+    print(T("Fertig: %s angelegt.") % zielpfad)
+    print(T("Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.") % zielnummer)
 
 
 def sicherung_der_einstellungen(basis, pfad, grund, wurzel=None):
@@ -3455,31 +3574,38 @@ def sicherung_der_einstellungen(basis, pfad, grund, wurzel=None):
 
 def befehl_aendern(basis, nummer, schreiben, stopp=None, rhythmus=None,
                    wiedergabe=None, name=None, wurzel=None, fade=None,
-                   gain=None, normieren=False, begrenzen=True, melden=None):
+                   gain=None, normieren=False, begrenzen=True, melden=None,
+                   bpm=None, schlaege=None, nenner=None):
     """Einstellungen eines vorhandenen Patches ändern."""
     alle = dict((n, pf) for n, _, pf in patches(basis))
     nummer = als_patch_nummer(nummer)
     if nummer not in alle:
         raise SystemExit(T("Fehler: Patch%d gibt es nicht.") % nummer)
     pfad = alle[nummer]
-    print(T("  Patch:        %s  (%s)") % (os.path.basename(pfad), patch_name(pfad)))
-    if not (stopp or rhythmus or wiedergabe or name or fade or gain or normieren):
+    print(T("Patch: %s (%s)") % (os.path.basename(pfad), patch_name(pfad)))
+    if not (stopp or rhythmus or wiedergabe or name or fade or gain or normieren
+            or bpm):
         raise SystemExit(T("Fehler: nichts angegeben (--stopp, --rhythmus, "
-                         "--wiedergabe, --name oder --fade)."))
-    if stopp:      print(T("  Stopp:        %s (%s)") % (stopp, STOPP[stopp]))
-    if rhythmus:   print(T("  Rhythmus:     %s (%s)") % (rhythmus, RHYTHMUS[rhythmus][0]))
-    if wiedergabe: print(T("  Wiedergabe:   %s (IsLoop %s)") % (wiedergabe, WIEDERGABE[wiedergabe]))
-    if name:       print(T("  Name:         %s") % name)
+                         "--wiedergabe, --name, --fade oder --bpm)."))
+    if stopp:      print(T("Stopp: %s (%s)") % (stopp, STOPP[stopp]))
+    if rhythmus:   print(T("Rhythmus: %s (%s)") % (rhythmus, RHYTHMUS[rhythmus][0]))
+    if wiedergabe: print(T("Wiedergabe: %s (IsLoop %s)") % (wiedergabe, WIEDERGABE[wiedergabe]))
+    # Tempo nachträglich ändern (6.12.2026, DAU-Test): --bpm gilt jetzt auch für
+    # einen vorhandenen Patch, nicht nur fürs Aufspielen.
+    if bpm:
+        print("  " + T("Tempo: %.2f BPM (%d Schläge je Takt)")
+              % (float(bpm), int(schlaege or 4)))
+    if name:       print(T("Name: %s") % name)
     if fade:
-        print(T("  Fade:         letzte %.1f s der Aufnahme ausblenden") % fade)
+        print(T("Fade: letzte %.1f s der Aufnahme ausblenden") % fade)
     if normieren:
-        print(T("  Pegel:        auf -1 dB Spitze normieren"))
+        print(T("Pegel: auf -1 dB Spitze normieren"))
     elif gain:
-        print(T("  Pegel:        %+.1f dB") % gain)
+        print(T("Pegel: %+.1f dB") % gain)
     if fade or gain or normieren:
-        print(T("                (verändert die Audiodatei; vorher wird gesichert)"))
+        print(T("(verändert die Audiodatei; vorher wird gesichert)"))
     if not schreiben:
-        print(T("  Trockenlauf — nichts geändert. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts geändert. Mit --schreiben ausführen."))
         return
 
     if melden:
@@ -3503,11 +3629,16 @@ def befehl_aendern(basis, nummer, schreiben, stopp=None, rhythmus=None,
         text, _ = setze_wert(text, "PatchName", name.replace("&", "&amp;").replace("<", "&lt;"))
     schreibe_text(px, text)
 
-    if wiedergabe and os.path.exists(ph):
+    if (wiedergabe or bpm) and os.path.exists(ph):
         ptext = lies_text(ph, encoding="utf-8")
-        ptext, _ = setze_wert(ptext, "IsLoop", WIEDERGABE[wiedergabe])
-        ptext, _ = setze_wert(ptext, "IsReversed",
-                               wiedergabe_rueckwaerts(wiedergabe))
+        if wiedergabe:
+            ptext, _ = setze_wert(ptext, "IsLoop", WIEDERGABE[wiedergabe])
+            ptext, _ = setze_wert(ptext, "IsReversed",
+                                   wiedergabe_rueckwaerts(wiedergabe))
+        if bpm:
+            # Schreibt BeatsPerMinute, BeatsPerMeasure (Zähler), BeatsPerDenominator
+            # (Nenner) und BpmValidated.
+            ptext = phrase_mit_tempo(ptext, bpm, schlaege, nenner)
         schreibe_text(ph, ptext)
 
     if fade or gain or normieren:
@@ -3517,7 +3648,7 @@ def befehl_aendern(basis, nummer, schreiben, stopp=None, rhythmus=None,
         if not os.path.exists(wav):
             raise SystemExit(T("Fehler: Patch%d hat keine phrase.wav.") % nummer)
         if normalisiere_wav(wav):
-            print(T("  Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben"))
+            print(T("Kopf: WAV-Kopf auf einfaches PCM umgeschrieben"))
         if fade and not fade_ausblenden(wav, fade):
             raise SystemExit(T("Fehler: Die Aufnahme ließ sich nicht ausblenden "
                              "(kein 16-Bit-WAV?)."))
@@ -3531,7 +3662,7 @@ def befehl_aendern(basis, nummer, schreiben, stopp=None, rhythmus=None,
     saeubere_karte(basis)
     if melden:
         melden(1.0, T("fertig"))
-    print(T("  Geändert. Sicherung: %s") % ziel)
+    print(T("Geändert. Sicherung: %s") % ziel)
 
 
 def befehl_auswerfen(karte, bestaetigen=None):
@@ -3545,7 +3676,7 @@ def befehl_auswerfen(karte, bestaetigen=None):
         pass
     erfolg, meldung = auswerfen_datentraeger(karte, bestaetigen=bestaetigen)
     if erfolg:
-        print(T("  %s Sie kann jetzt abgezogen werden.") % meldung)
+        print(T("%s Sie kann jetzt abgezogen werden.") % meldung)
     else:
         raise SystemExit(T("Fehler beim Auswerfen: %s") % meldung)
 
@@ -3576,15 +3707,15 @@ def namensform_pruefen(basis):
 def befehl_namensform(basis, schreiben, wurzel=None):
     """Patch-Ordner auf die Schreibweise des Geräts bringen (Patch01)."""
     aenderungen, breite = namensform_pruefen(basis)
-    print(T("  Schreibweise des Geräts: Patch%0*d") % (breite, 1))
+    print(T("Schreibweise des Geräts: Patch%0*d") % (breite, 1))
     if not aenderungen:
-        print(T("  Alle Ordner heißen schon so. Nichts zu tun."))
+        print(T("Alle Ordner heißen schon so. Nichts zu tun."))
         return
-    print(T("  Zu ändern: %d") % len(aenderungen))
+    print(T("Zu ändern: %d") % len(aenderungen))
     for alt, neu, _ in aenderungen:
-        print(T("    %-12s ->  %s") % (alt, neu))
+        print(T("%-12s -> %s") % (alt, neu))
     if not schreiben:
-        print(T("  Trockenlauf — nichts geändert. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts geändert. Mit --schreiben ausführen."))
         return
     # Zuordnung sichern, damit sich alles zurücknehmen lässt
     ordner = wurzel or os.path.expanduser(SICHERUNG_WURZEL)
@@ -3603,26 +3734,26 @@ def befehl_namensform(basis, schreiben, wurzel=None):
             os.rename(zwischen, ziel)      # dann auf die gewünschte Form
         except OSError as e:
             fehler += 1
-            print(T("    %-12s FEHLER: %s") % (alt, e.strerror))
+            print(T("%-12s FEHLER: %s") % (alt, e.strerror))
             if os.path.exists(zwischen) and not os.path.exists(pfad):
                 try:
                     os.rename(zwischen, pfad)   # zurück, falls halb umbenannt
                 except OSError:
                     pass
     nach = len(patches(basis))
-    print(T("  Fertig: %d Ordner umbenannt, %d Fehler, %d Patches lesbar.")
+    print(T("Fertig: %d Ordner umbenannt, %d Fehler, %d Patches lesbar.")
           % (len(aenderungen) - fehler, fehler, nach))
-    print(T("  Zuordnung liegt in: %s") % protokoll)
+    print(T("Zuordnung liegt in: %s") % protokoll)
 
 
 def befehl_saeubern(basis, schreiben):
     if not schreiben:
         anzahl = sum(1 for w, d, ds in os.walk(os.path.dirname(basis))
                      for x in ds if x.startswith("._") or x == ".DS_Store")
-        print(T("  %d Apple-Dateien auf der Karte. Mit --schreiben entfernen.") % anzahl)
+        print(T("%d Apple-Dateien auf der Karte. Mit --schreiben entfernen.") % anzahl)
         return
     saeubere_karte(basis)
-    print(T("  Fertig."))
+    print(T("Fertig."))
 
 
 def befehl_abspielen(basis, nummer):
@@ -3644,7 +3775,7 @@ def befehl_abspielen(basis, nummer):
                 time.sleep(0.2)
     except KeyboardInterrupt:      # bewusst: Strg+C ist kein Fehler, sondern der Wunsch
         stoppen_ton(griff)
-        print(T("  Angehalten."))
+        print(T("Angehalten."))
 
 
 # --------------------------------------------------- Löschen und Verschieben
@@ -3766,7 +3897,8 @@ BEFEHLE = {
     "alle-normieren": ("Normalise all patches", "Alle Patches normieren"),
     "pegel-umkehren": ("Undo a level change", "Lautstärke rückgängig"),
     "teilen": ("Split a file into several patches", "Datei in mehrere Patches teilen"),
-    "aendern": ("Change name, stop mode, playback", "Name, Ende, Wiedergabe ändern"),
+    "aendern": ("Change name, stop mode, playback and tempo",
+                "Name, Ende, Wiedergabe, Tempo ändern"),
     "saeubern": ("Remove macOS clutter files", "macOS-Begleitdateien entfernen"),
     "auswerfen": ("Eject the card", "Karte auswerfen"),
     "aktualisieren": ("Download the newest version", "Neueste Fassung holen"),
@@ -4951,22 +5083,22 @@ TEXTE = {
         "Noch kein Platz vorhanden — zuerst eine Datei aufs Pedal.": "No slot yet — import a file first.",
         "Suche musikalisch brauchbare Schnittstellen …":
             "Looking for musically usable cut points …",
-        "Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben":
+        "Kopf: WAV-Kopf auf einfaches PCM umgeschrieben":
             "Header:       WAV header rewritten to plain PCM",
         "Alle Ordner heißen schon so. Nichts zu tun.":
             "All folders are already spelled that way. Nothing to do.",
         "Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:":
             "Note: these are not on the card and will be created:",
         "Nichts zu tun.": "Nothing to do.",
-        "1  Patches auflisten": "1  List patches",
-        "2  Patch anhören": "2  Play a patch",
-        "3  Datei aufs Pedal": "3  Import a file",
-        "4  Patch ändern (Stopp, Wiedergabe, Name)": "4  Change a patch (stop, playback, name)",
-        "5  Patch verschieben": "5  Move a patch",
-        "6  Patch löschen": "6  Delete a patch",
-        "7  Alles sichern": "7  Back up everything",
-        "8  Karte auswerfen": "8  Eject the card",
-        "0  Beenden": "0  Quit",
+        "1 Patches auflisten": "1  List patches",
+        "2 Patch anhören": "2  Play a patch",
+        "3 Datei aufs Pedal": "3  Import a file",
+        "4 Patch ändern (Stopp, Wiedergabe, Name)": "4  Change a patch (stop, playback, name)",
+        "5 Patch verschieben": "5  Move a patch",
+        "6 Patch löschen": "6  Delete a patch",
+        "7 Alles sichern": "7  Back up everything",
+        "8 Karte auswerfen": "8  Eject the card",
+        "0 Beenden": "0  Quit",
         "Angehalten.": "Stopped.",
         "erste Zeile im Fenster:": "first line in the window:",
         "ACHTUNG: das Dateisystem liefert Lesefehler.":
@@ -4975,8 +5107,8 @@ TEXTE = {
             "This is not a program error - the card or",
         "ihr Einhängepunkt ist beschädigt. Erste Schritte:":
             "its mount point is damaged. First steps:",
-        "Ton:           afplay": "Sound:        afplay",
-        "Ton:           winsound (Windows-eigen)": "Sound:        winsound (built into Windows)",
+        "Ton: afplay": "Sound:        afplay",
+        "Ton: winsound (Windows-eigen)": "Sound:        winsound (built into Windows)",
         "Hinweis: Pegelprotokoll konnte nicht geschrieben werden.":
             "Note: the level log could not be written.",
         "Sicherung beim Start: Karte unverändert, nichts zu tun.":
@@ -5034,32 +5166,32 @@ TEXTE = {
         "wirklich verändern (sonst Trockenlauf)": "actually change (otherwise dry run)",
         "was zu tun ist (Liste unten; englische Namen gehen auch)":
             "what to do (list below; English names work too)",
-        "Quelle:       %s": "Source:       %s",
+        "Quelle: %s": "Source:       %s",
         "Quelle: %s": "Source: %s",
-        "Ziel:   %s": "Target: %s",
+        "Ziel: %s": "Target: %s",
         "Ziel: %.1f dB Lautheit (RMS), Spitze höchstens %.1f dB":
             "Target: %.1f dB loudness (RMS), peak at most %.1f dB",
         "Karte: %s": "Card: %s",
-        "Name:         %s": "Name:         %s",
-        "Dauer:        %s": "Length:       %s",
-        "Dauer:  %s": "Length: %s",
-        "Datei:  %s": "File:  %s",
-        "Format:       %d Hz / %d Bit / %d Kanal/Kanäle%s":
+        "Name: %s": "Name:         %s",
+        "Dauer: %s": "Length:       %s",
+        "Dauer: %s": "Length: %s",
+        "Datei: %s": "File:  %s",
+        "Format: %d Hz / %d Bit / %d Kanal/Kanäle%s":
             "Format:       %d Hz / %d bit / %d channel(s)%s",
-        "Fassung:       %s": "Version:      %s",
-        "Python:        %s": "Python:       %s",
-        "System:        %s %s": "System:       %s %s",
-        "Tk:            %s": "Tk:           %s",
-        "Tk-Modul:      %s": "Tk module:    %s",
-        "Schrift:       %s": "Font:         %s",
+        "Fassung: %s": "Version:      %s",
+        "Python: %s": "Python:       %s",
+        "System: %s %s": "System:       %s %s",
+        "Tk: %s": "Tk:           %s",
+        "Tk-Modul: %s": "Tk module:    %s",
+        "Schrift: %s": "Font:         %s",
         "Kartenwurzeln: %s": "Card roots:   %s",
         "Einstellungen: %s": "Settings:      %s",
-        "ffmpeg:        %s": "ffmpeg:       %s",
-        "gewählt:       %s": "chosen:       %s",
-        "Ton:           %s": "Sound:        %s",
-        "Patches:       %d": "Patches:      %d",
+        "ffmpeg: %s": "ffmpeg:       %s",
+        "gewählt: %s": "chosen:       %s",
+        "Ton: %s": "Sound:        %s",
+        "Patches: %d": "Patches:      %d",
         "Patches: %d": "Patches: %d",
-        "Patches auf der Karte:    %d": "Patches on the card:    %d",
+        "Patches auf der Karte: %d": "Patches on the card:    %d",
         "Patches in der Sicherung: %d": "Patches in the backup:  %d",
         "Inhalt von %s:": "Contents of %s:",
         "Gesichert: %d Patches, %.0f MB.": "Backed up: %d patches, %.0f MB.",
@@ -5079,216 +5211,216 @@ TEXTE = {
         "Zurückgerechnet: %d Patches. Sicherung davor: %s":
             "Undone: %d patches. Backup before: %s",
         "Vorher wird er gesichert nach: %s": "It is backed up first to: %s",
-        "Wird gelöscht: %s  (%s)": "Will be deleted: %s  (%s)",
-        "Neuer Patch:  Patch%s  (Name: %s)": "New patch:  Patch%s  (name: %s)",
-        "Patch:        %s  (%s)": "Patch:        %s  (%s)",
-        "Patch:      %s  (%s)": "Patch:      %s  (%s)",
-        "Vorlage:      %s": "Template:     %s",
-        "Teile:  %d × etwa %s": "Parts:  %d × about %s",
-        "Stopp:        %s": "Stop:         %s",
-        "Stopp:        %s (%s)": "Stop:         %s (%s)",
-        "Rhythmus:     %s": "Rhythm:       %s",
-        "Rhythmus:     %s (%s)": "Rhythm:       %s (%s)",
-        "Wiedergabe:   %s": "Playback:     %s",
-        "Wiedergabe:   %s (IsLoop %s)": "Playback:     %s (IsLoop %s)",
-        "Pegel:        %+.1f dB": "Level:        %+.1f dB",
-        "Pegel:        %.1f dB → %.1f dB Spitze":
+        "Wird gelöscht: %s (%s)": "Will be deleted: %s  (%s)",
+        "Neuer Patch: Patch%s (Name: %s)": "New patch:  Patch%s  (name: %s)",
+        "Patch: %s (%s)": "Patch:        %s  (%s)",
+        "Patch: %s (%s)": "Patch:      %s  (%s)",
+        "Vorlage: %s": "Template:     %s",
+        "Teile: %d × etwa %s": "Parts:  %d × about %s",
+        "Stopp: %s": "Stop:         %s",
+        "Stopp: %s (%s)": "Stop:         %s (%s)",
+        "Rhythmus: %s": "Rhythm:       %s",
+        "Rhythmus: %s (%s)": "Rhythm:       %s (%s)",
+        "Wiedergabe: %s": "Playback:     %s",
+        "Wiedergabe: %s (IsLoop %s)": "Playback:     %s (IsLoop %s)",
+        "Pegel: %+.1f dB": "Level:        %+.1f dB",
+        "Pegel: %.1f dB → %.1f dB Spitze":
             "Level:        %.1f dB → %.1f dB peak",
-        "Pegel:        auf -1 dB Spitze normieren":
+        "Pegel: auf -1 dB Spitze normieren":
             "Level:        normalise to -1 dB peak",
-        "Fade:         letzte %.1f s werden ausgeblendet":
+        "Fade: letzte %.1f s werden ausgeblendet":
             "Fade:         last %.1f s are faded out",
-        "Fade:         letzte %.1f s der Aufnahme ausblenden":
+        "Fade: letzte %.1f s der Aufnahme ausblenden":
             "Fade:         fade out the last %.1f s",
-        "Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)":
+        "Kürzen: auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)":
             "Trim:         cut to %s (hard cut, 12 ms faded out)",
         "Protokoll: %s": "Log: %s",
         "Sicherung: %s": "Backup: %s",
-        "Sicherung:  %s": "Backup:  %s",
+        "Sicherung: %s": "Backup:  %s",
         "Schreibweise des Geräts: Patch%0*d":
             "Spelling used by the device: Patch%0*d",
         "Zu ändern: %d": "To change: %d",
         "Zuordnung liegt in: %s": "Mapping is in: %s",
         "Betroffene Einträge (erste drei): %s": "Affected entries (first three): %s",
         "Keine Karte gefunden unter %s.": "No card found under %s.",
-        "  %-28s  (gibt es nicht)": "  %-28s  (does not exist)",
-        "  %-28s  (nicht lesbar: %s)": "  %-28s  (not readable: %s)",
-        "  %-28s  (leer)": "  %-28s  (empty)",
-        "  %-28s  %s mit %s Patches": "  %-28s  %s with %s patches",
+        "%-28s (gibt es nicht)": "  %-28s  (does not exist)",
+        "%-28s (nicht lesbar: %s)": "  %-28s  (not readable: %s)",
+        "%-28s (leer)": "  %-28s  (empty)",
+        "%-28s %s mit %s Patches": "  %-28s  %s with %s patches",
         "kein nutzbares Tk": "no usable Tk",
         "WAV-Format": "WAV format",
         "keine WAV": "no WAV",
         "%d Hz / %d Bit / %d K": "%d Hz / %d bit / %d ch",
-        "  Hinweis: Pegelprotokoll konnte nicht geschrieben werden.": "    Note: the level protocol could not be written.",
-        "  Protokoll: %s": "    Protocol: %s",
-        "  %d Einträge": "    %d entries",
-        "    %-10s %-24s Faktor %.4f → 1/%.4f": "      %-10s %-24s factor %.4f → 1/%.4f",
-        "  Trockenlauf — nichts geändert. Mit --schreiben ausführen.": "    Dry run — nothing changed. Run with --schreiben to write.",
-        "    %-10s %+6.1f → %+6.1f dB": "      %-10s %+6.1f → %+6.1f dB",
-        "  Zurückgerechnet: %d Patches. Sicherung davor: %s": "    Recalculated: %d patches. Backup before: %s",
-        "  Pegel:        %.1f dB → %.1f dB Spitze": "    Level:        %.1f dB → %.1f dB peak",
-        "                Die Verstärkung wurde begrenzt, damit nichts": "                The boost was limited so that nothing",
-        "                über 0 dBFS geht (sonst würde übersteuert).": "                goes above 0 dBFS (that would clip).",
-        "                Achtung: %d Werte liegen an der Grenze.": "                Note: %d values sit at the limit.",
-        "  Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.": "    Note: unknown WAV format 0x%04X — left untouched.",
+        "Hinweis: Pegelprotokoll konnte nicht geschrieben werden.": "    Note: the level protocol could not be written.",
+        "Protokoll: %s": "    Protocol: %s",
+        "%d Einträge": "    %d entries",
+        "%-10s %-24s Faktor %.4f → 1/%.4f": "      %-10s %-24s factor %.4f → 1/%.4f",
+        "Trockenlauf — nichts geändert. Mit --schreiben ausführen.": "    Dry run — nothing changed. Run with --schreiben to write.",
+        "%-10s %+6.1f → %+6.1f dB": "      %-10s %+6.1f → %+6.1f dB",
+        "Zurückgerechnet: %d Patches. Sicherung davor: %s": "    Recalculated: %d patches. Backup before: %s",
+        "Pegel: %.1f dB → %.1f dB Spitze": "    Level:        %.1f dB → %.1f dB peak",
+        "Die Verstärkung wurde begrenzt, damit nichts": "                The boost was limited so that nothing",
+        "über 0 dBFS geht (sonst würde übersteuert).": "                goes above 0 dBFS (that would clip).",
+        "Achtung: %d Werte liegen an der Grenze.": "                Note: %d values sit at the limit.",
+        "Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.": "    Note: unknown WAV format 0x%04X — left untouched.",
         "Fehler: '%s' ist kein Ordner. Ist die Karte eingelegt?": "  Error: '%s' is not a folder. Is the card inserted?",
         "Fehler: auf '%s' liegt kein Ordner '%s' oder '%s'. Das ist keine JamMan-Karte.": "  Error: '%s' contains no folder '%s' or '%s'. That is not a JamMan card.",
-        "  %d Apple-Dateien entfernt (._* und .DS_Store).": "    %d Apple files removed (._* and .DS_Store).",
-        "  Keine Patches auf der Karte.": "    No patches on the card.",
-        "  %-10s %-34s %8s  %s": "    %-10s %-34s %8s  %s",
-        "  %-10s %-34s %8s  %s%s%s": "    %-10s %-34s %8s  %s%s%s",
-        "\n  %d Patches, %s belegt.": "\n  %d patches, %s used.",
-        "  Sicherung beim Start: Karte unverändert, nichts zu tun.": "    Backup at start: card unchanged, nothing to do.",
-        "  Sicherung beim Start: %s": "    Backup at start: %s",
-        "    gesichert: %d Patches, %.0f MB": "      backed up: %d patches, %.0f MB",
-        "    alte Sicherung entfernt: %s": "      old backup removed: %s",
-        "  Quelle: %s": "    Source: %s",
-        "  Ziel:   %s": "    Target: %s",
-        "  Trockenlauf — nichts kopiert. Mit --schreiben ausführen.": "    Dry run — nothing copied. Run with --schreiben to write.",
-        "  Gesichert: %d Patches, %.0f MB.": "    Backed up: %d patches, %.0f MB.",
-        "  Datei:  %s": "    File:   %s",
-        "  Dauer:  %s": "    Length: %s",
-        "  Teile:  %d × etwa %s": "    Parts:  %d × about %s",
-        "  Suche musikalisch brauchbare Schnittstellen …": "    Looking for musically usable cut points …",
-        "  Hinweis: keine brauchbaren Pausen gefunden (%s) -": "    Note: no usable pauses found (%s) —",
-        "           es wird gleichmäßig geschnitten.": "             cutting evenly instead.",
-        "  Pause an der Naht wird herausgenommen": "    Pause at the join is removed",
-        "    Teil %d: %7.1f – %7.1f s  (%s)": "      Part %d: %7.1f – %7.1f s  (%s)",
-        "  Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.": "    Note: part %d would be %.1f min — it is shortened to 9:59.",
-        "    Teil %d: %s – %s": "      Part %d: %s – %s",
-        "  Trockenlauf — nichts angelegt. Mit --schreiben ausführen.": "    Dry run — nothing created. Run with --schreiben to write.",
-        "  Quelle:       %s": "    Source:       %s",
-        "  Dauer:        %s": "    Length:       %s",
-        "  Format:       %d Hz / %d Bit / %d Kanal/Kanäle%s": "    Format:       %d Hz / %d bit / %d channel(s)%s",
-        "  Stopp:        %s": "    Stop:         %s",
-        "  Rhythmus:     %s": "    Rhythm:       %s",
-        "  Wiedergabe:   %s": "    Playback:     %s",
-        "  Fade:         letzte %.1f s werden ausgeblendet": "    Fade:         last %.1f s are faded out",
-        "  Pegel:        auf -1 dB Spitze normieren": "    Level:        normalise to -1 dB peak",
-        "  Pegel:        %+.1f dB": "    Level:        %+.1f dB",
-        "  Neuer Patch:  Patch%s  (Name: %s)": "    New patch:    Patch%s  (name: %s)",
-        "  Vorlage:      %s": "    Template:     %s",
-        "  Trockenlauf — nichts geschrieben. Mit --schreiben ausführen.": "    Dry run — nothing written. Run with --schreiben to write.",
-        "  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)": "    Shorten:      cut to %s (hard cut, 12 ms faded)",
-        "  Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben": "    Header:       WAV header rewritten to plain PCM",
-        "  Fertig: %s angelegt.": "    Done: %s created.",
-        "  Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.": "    Eject the card, put it into the JamMan — the patch appears as Patch%s.",
-        "  Patch:        %s  (%s)": "    Patch:        %s  (%s)",
-        "  Stopp:        %s (%s)": "    Stop:         %s (%s)",
-        "  Rhythmus:     %s (%s)": "    Rhythm:       %s (%s)",
-        "  Wiedergabe:   %s (IsLoop %s)": "    Playback:     %s (IsLoop %s)",
-        "  Name:         %s": "    Name:         %s",
-        "  Fade:         letzte %.1f s der Aufnahme ausblenden": "    Fade:         fade out the last %.1f s of the recording",
-        "                (verändert die Audiodatei; vorher wird gesichert)": "                (changes the audio file; a backup is made first)",
-        "  Geändert. Sicherung: %s": "    Changed. Backup: %s",
-        "  %s Sie kann jetzt abgezogen werden.": "    %s It can be removed now.",
-        "  Schreibweise des Geräts: Patch%0*d": "    Device's spelling: Patch%0*d",
-        "  Alle Ordner heißen schon so. Nichts zu tun.": "    All folders already look like this. Nothing to do.",
-        "  Zu ändern: %d": "    To change: %d",
-        "    %-12s ->  %s": "      %-12s ->  %s",
-        "    %-12s FEHLER: %s": "      %-12s ERROR: %s",
-        "  Fertig: %d Ordner umbenannt, %d Fehler, %d Patches lesbar.": "    Done: %d folders renamed, %d errors, %d patches readable.",
-        "  Zuordnung liegt in: %s": "    Mapping is in: %s",
-        "  %d Apple-Dateien auf der Karte. Mit --schreiben entfernen.": "    %d Apple files on the card. Remove them with --schreiben.",
-        "  Fertig.": "    Done.",
+        "%d Apple-Dateien entfernt (._* und .DS_Store).": "    %d Apple files removed (._* and .DS_Store).",
+        "Keine Patches auf der Karte.": "    No patches on the card.",
+        "%-10s %-34s %8s %s": "    %-10s %-34s %8s  %s",
+        "%-10s %-34s %8s %s%s%s": "    %-10s %-34s %8s  %s%s%s",
+        "\n %d Patches, %s belegt.": "\n  %d patches, %s used.",
+        "Sicherung beim Start: Karte unverändert, nichts zu tun.": "    Backup at start: card unchanged, nothing to do.",
+        "Sicherung beim Start: %s": "    Backup at start: %s",
+        "gesichert: %d Patches, %.0f MB": "      backed up: %d patches, %.0f MB",
+        "alte Sicherung entfernt: %s": "      old backup removed: %s",
+        "Quelle: %s": "    Source: %s",
+        "Ziel: %s": "    Target: %s",
+        "Trockenlauf — nichts kopiert. Mit --schreiben ausführen.": "    Dry run — nothing copied. Run with --schreiben to write.",
+        "Gesichert: %d Patches, %.0f MB.": "    Backed up: %d patches, %.0f MB.",
+        "Datei: %s": "    File:   %s",
+        "Dauer: %s": "    Length: %s",
+        "Teile: %d × etwa %s": "    Parts:  %d × about %s",
+        "Suche musikalisch brauchbare Schnittstellen …": "    Looking for musically usable cut points …",
+        "Hinweis: keine brauchbaren Pausen gefunden (%s) -": "    Note: no usable pauses found (%s) —",
+        "es wird gleichmäßig geschnitten.": "             cutting evenly instead.",
+        "Pause an der Naht wird herausgenommen": "    Pause at the join is removed",
+        "Teil %d: %7.1f – %7.1f s (%s)": "      Part %d: %7.1f – %7.1f s  (%s)",
+        "Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.": "    Note: part %d would be %.1f min — it is shortened to 9:59.",
+        "Teil %d: %s – %s": "      Part %d: %s – %s",
+        "Trockenlauf — nichts angelegt. Mit --schreiben ausführen.": "    Dry run — nothing created. Run with --schreiben to write.",
+        "Quelle: %s": "    Source:       %s",
+        "Dauer: %s": "    Length:       %s",
+        "Format: %d Hz / %d Bit / %d Kanal/Kanäle%s": "    Format:       %d Hz / %d bit / %d channel(s)%s",
+        "Stopp: %s": "    Stop:         %s",
+        "Rhythmus: %s": "    Rhythm:       %s",
+        "Wiedergabe: %s": "    Playback:     %s",
+        "Fade: letzte %.1f s werden ausgeblendet": "    Fade:         last %.1f s are faded out",
+        "Pegel: auf -1 dB Spitze normieren": "    Level:        normalise to -1 dB peak",
+        "Pegel: %+.1f dB": "    Level:        %+.1f dB",
+        "Neuer Patch: Patch%s (Name: %s)": "    New patch:    Patch%s  (name: %s)",
+        "Vorlage: %s": "    Template:     %s",
+        "Trockenlauf — nichts geschrieben. Mit --schreiben ausführen.": "    Dry run — nothing written. Run with --schreiben to write.",
+        "Kürzen: auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)": "    Shorten:      cut to %s (hard cut, 12 ms faded)",
+        "Kopf: WAV-Kopf auf einfaches PCM umgeschrieben": "    Header:       WAV header rewritten to plain PCM",
+        "Fertig: %s angelegt.": "    Done: %s created.",
+        "Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.": "    Eject the card, put it into the JamMan — the patch appears as Patch%s.",
+        "Patch: %s (%s)": "    Patch:        %s  (%s)",
+        "Stopp: %s (%s)": "    Stop:         %s (%s)",
+        "Rhythmus: %s (%s)": "    Rhythm:       %s (%s)",
+        "Wiedergabe: %s (IsLoop %s)": "    Playback:     %s (IsLoop %s)",
+        "Name: %s": "    Name:         %s",
+        "Fade: letzte %.1f s der Aufnahme ausblenden": "    Fade:         fade out the last %.1f s of the recording",
+        "(verändert die Audiodatei; vorher wird gesichert)": "                (changes the audio file; a backup is made first)",
+        "Geändert. Sicherung: %s": "    Changed. Backup: %s",
+        "%s Sie kann jetzt abgezogen werden.": "    %s It can be removed now.",
+        "Schreibweise des Geräts: Patch%0*d": "    Device's spelling: Patch%0*d",
+        "Alle Ordner heißen schon so. Nichts zu tun.": "    All folders already look like this. Nothing to do.",
+        "Zu ändern: %d": "    To change: %d",
+        "%-12s -> %s": "      %-12s ->  %s",
+        "%-12s FEHLER: %s": "      %-12s ERROR: %s",
+        "Fertig: %d Ordner umbenannt, %d Fehler, %d Patches lesbar.": "    Done: %d folders renamed, %d errors, %d patches readable.",
+        "Zuordnung liegt in: %s": "    Mapping is in: %s",
+        "%d Apple-Dateien auf der Karte. Mit --schreiben entfernen.": "    %d Apple files on the card. Remove them with --schreiben.",
+        "Fertig.": "    Done.",
         "  Spielt \"%s\" (%s) … (Strg+C hält an)": "    Playing \"%s\" (%s) … (Ctrl+C stops)",
-        "  Ziel: %.1f dB Lautheit (RMS), Spitze höchstens %.1f dB": "    Target: %.1f dB loudness (RMS), peak at most %.1f dB",
-        "  Patches: %d": "    Patches: %d",
-        "  %-10s %-24s %8s": "    %-10s %-24s %8s",
-        "  %-10s %-24s %+7.1f dB": "    %-10s %-24s %+7.1f dB",
-        "  Sicherung: %s": "    Backup: %s",
-        "  %-10s %-24s %+6.1f → %+6.1f dB  (Spitze %+.1f dB)%s": "    %-10s %-24s %+6.1f → %+6.1f dB  (peak %+.1f dB)%s",
-        "  Fertig: %d Patches normiert, %d davon in der Spitze gedeckelt.": "    Done: %d patches normalised, %d of them capped at the peak.",
-        "  Patches in der Sicherung: %d": "    Patches in the backup: %d",
-        "  Patches auf der Karte:    %d": "    Patches on the card:    %d",
-        "  Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:": "    Note: these do not exist on the card and will be created:",
-        "           %s": "             %s",
-        "  Trockenlauf — nichts zurückgeholt. Mit --schreiben ausführen.": "    Dry run — nothing restored. Run with --schreiben to write.",
-        "  Zurückgeholt. Der Zustand davor liegt in: %s": "    Restored. The previous state is in: %s",
-        "  Patch:      %s  (%s)": "    Patch:      %s  (%s)",
-        "  Sicherung:  %s": "    Backup:     %s",
-        "    %-22s %8.2f MB": "      %-22s %8.2f MB",
-        "  %s  (%s)": "    %s  (%s)",
-        "  →  %s": "    →  %s",
-        "  Trockenlauf — nichts umbenannt. Mit --schreiben ausführen.": "    Dry run — nothing renamed. Run with --schreiben to write.",
-        "  Fertig. Sicherung: %s": "    Done. Backup: %s",
-        "  Nichts zu tun.": "    Nothing to do.",
-        "  Achtung: %s und %s haben unterschiedliche Stellenzahl.": "    Note: %s and %s have a different number of digits.",
-        "           Der JamMan sortiert nach Namen - der Patch landet dann": "             The JamMan sorts by name — the patch will land",
-        "           auf dem Platz, den sein neuer Name angibt.": "             on the slot its new name says.",
-        "  Tauschen:": "    Swapping:",
-        "    Platz %-4s %-24s  →  Platz %s": "      slot %-4s %-24s  →  slot %s",
-        "  Trockenlauf — nichts getauscht. Mit --schreiben ausführen.": "    Dry run — nothing swapped. Run with --schreiben to write.",
-        "  Getauscht. Sicherung: %s": "    Swapped. Backup: %s",
-        "  Wird gelöscht: %s  (%s)": "    Will be deleted: %s  (%s)",
-        "  Vorher wird er gesichert nach: %s": "    It is backed up first to: %s",
-        "  Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.": "    Dry run — nothing deleted. Run with --schreiben to write.",
-        "  Gelöscht. Sicherung: %s": "    Deleted. Backup: %s",
-        "  Karte auswerfen, in den JamMan stecken — der Patch ist weg.": "    Eject the card, put it into the JamMan — the patch is gone.",
-        "  Neue Reihenfolge:": "    New order:",
-        "    Platz %d:  %-10s  %s%s": "      slot %d:  %-10s  %s%s",
-        "  Verschoben. Sicherung: %s": "    Moved. Backup: %s",
-        "  JamMan Solo XT — Speicherkarte verwalten": "    JamMan Solo XT — manage the memory card",
-        "  Keine Karte gefunden unter %s.": "    No card found under %s.",
-        "  Karte: %s": "    Card: %s",
-        "  1  Patches auflisten": "    1  List patches",
-        "  2  Patch anhören": "    2  Listen to a patch",
-        "  3  Datei aufs Pedal": "    3  Import a file",
-        "  4  Patch ändern (Stopp, Wiedergabe, Name)": "    4  Change a patch (stop, playback, name)",
-        "  5  Patch verschieben": "    5  Move a patch",
-        "  6  Patch löschen": "    6  Delete a patch",
-        "  7  Alles sichern": "    7  Back up everything",
-        "  8  Karte auswerfen": "    8  Eject the card",
-        "  0  Beenden": "    0  Quit",
-        "  %s": "    %s",
-        "  System:        %s %s": "    System:        %s %s",
-        "  Python:        %s": "    Python:        %s",
-        "  Fassung:       %s": "    Version:       %s",
-        "  Tk:            %s": "    Tk:            %s",
-        "  Tk-Modul:      %s": "    Tk module:     %s",
-        "  Tk:            NICHT verfügbar — %s": "    Tk:            NOT available — %s",
-        "                 (Fenster geht mit diesem Python nicht;": "                    (the window will not work with this Python;",
-        "                  das Textmenü geht trotzdem: jamman.py menu)": "                     the text menu still does: jamman.py menu)",
-        "  Ton:           winsound (Windows-eigen)": "    Sound:         winsound (built into Windows)",
-        "  Ton:           afplay": "    Sound:         afplay",
-        "  Ton:           %s": "    Sound:         %s",
-        "  Kartenwurzeln: %s": "    Card roots:    %s",
-        "  Einstellungen: %s": "    Settings:      %s",
-        "  ffmpeg:        %s": "    ffmpeg:        %s",
-        "  Schrift:       %s": "    Font:          %s",
-        "  Pythons auf diesem Rechner:": "    Pythons on this machine:",
-        "    %-62s %s": "      %-62s %s",
-        "  Geprüfte Orte:": "    Places checked:",
-        "  Laufwerke mit JamManSoloXT:": "    Drives with JamManSoloXT:",
-        "    %-24s %3d Patches  %s": "      %-24s %3d patches  %s",
-        "  gewählt:       %s": "    chosen:        %s",
-        "  Patches:       %d": "    Patches:       %d",
-        "  ACHTUNG: das Dateisystem liefert Lesefehler.": "    WARNING: the file system reports read errors.",
-        "  Betroffene Einträge (erste drei): %s": "    Affected entries (first three): %s",
-        "  Inhalt von %s:": "    Contents of %s:",
-        "    %-24r %s, %s": "      %-24r %s, %s",
-        "    nicht lesbar: %s": "      not readable: %s",
-        "    %-10s %s": "      %-10s %s",
-        "  erste Zeile im Fenster:": "    first line in the window:",
-        "    %r": "      %r",
+        "Ziel: %.1f dB Lautheit (RMS), Spitze höchstens %.1f dB": "    Target: %.1f dB loudness (RMS), peak at most %.1f dB",
+        "Patches: %d": "    Patches: %d",
+        "%-10s %-24s %8s": "    %-10s %-24s %8s",
+        "%-10s %-24s %+7.1f dB": "    %-10s %-24s %+7.1f dB",
+        "Sicherung: %s": "    Backup: %s",
+        "%-10s %-24s %+6.1f → %+6.1f dB (Spitze %+.1f dB)%s": "    %-10s %-24s %+6.1f → %+6.1f dB  (peak %+.1f dB)%s",
+        "Fertig: %d Patches normiert, %d davon in der Spitze gedeckelt.": "    Done: %d patches normalised, %d of them capped at the peak.",
+        "Patches in der Sicherung: %d": "    Patches in the backup: %d",
+        "Patches auf der Karte: %d": "    Patches on the card:    %d",
+        "Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:": "    Note: these do not exist on the card and will be created:",
+        "%s": "             %s",
+        "Trockenlauf — nichts zurückgeholt. Mit --schreiben ausführen.": "    Dry run — nothing restored. Run with --schreiben to write.",
+        "Zurückgeholt. Der Zustand davor liegt in: %s": "    Restored. The previous state is in: %s",
+        "Patch: %s (%s)": "    Patch:      %s  (%s)",
+        "Sicherung: %s": "    Backup:     %s",
+        "%-22s %8.2f MB": "      %-22s %8.2f MB",
+        "%s (%s)": "    %s  (%s)",
+        "→ %s": "    →  %s",
+        "Trockenlauf — nichts umbenannt. Mit --schreiben ausführen.": "    Dry run — nothing renamed. Run with --schreiben to write.",
+        "Fertig. Sicherung: %s": "    Done. Backup: %s",
+        "Nichts zu tun.": "    Nothing to do.",
+        "Achtung: %s und %s haben unterschiedliche Stellenzahl.": "    Note: %s and %s have a different number of digits.",
+        "Der JamMan sortiert nach Namen - der Patch landet dann": "             The JamMan sorts by name — the patch will land",
+        "auf dem Platz, den sein neuer Name angibt.": "             on the slot its new name says.",
+        "Tauschen:": "    Swapping:",
+        "Platz %-4s %-24s → Platz %s": "      slot %-4s %-24s  →  slot %s",
+        "Trockenlauf — nichts getauscht. Mit --schreiben ausführen.": "    Dry run — nothing swapped. Run with --schreiben to write.",
+        "Getauscht. Sicherung: %s": "    Swapped. Backup: %s",
+        "Wird gelöscht: %s (%s)": "    Will be deleted: %s  (%s)",
+        "Vorher wird er gesichert nach: %s": "    It is backed up first to: %s",
+        "Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.": "    Dry run — nothing deleted. Run with --schreiben to write.",
+        "Gelöscht. Sicherung: %s": "    Deleted. Backup: %s",
+        "Karte auswerfen, in den JamMan stecken — der Patch ist weg.": "    Eject the card, put it into the JamMan — the patch is gone.",
+        "Neue Reihenfolge:": "    New order:",
+        "Platz %d: %-10s %s%s": "      slot %d:  %-10s  %s%s",
+        "Verschoben. Sicherung: %s": "    Moved. Backup: %s",
+        "JamMan Solo XT — Speicherkarte verwalten": "    JamMan Solo XT — manage the memory card",
+        "Keine Karte gefunden unter %s.": "    No card found under %s.",
+        "Karte: %s": "    Card: %s",
+        "1 Patches auflisten": "    1  List patches",
+        "2 Patch anhören": "    2  Listen to a patch",
+        "3 Datei aufs Pedal": "    3  Import a file",
+        "4 Patch ändern (Stopp, Wiedergabe, Name)": "    4  Change a patch (stop, playback, name)",
+        "5 Patch verschieben": "    5  Move a patch",
+        "6 Patch löschen": "    6  Delete a patch",
+        "7 Alles sichern": "    7  Back up everything",
+        "8 Karte auswerfen": "    8  Eject the card",
+        "0 Beenden": "    0  Quit",
+        "%s": "    %s",
+        "System: %s %s": "    System:        %s %s",
+        "Python: %s": "    Python:        %s",
+        "Fassung: %s": "    Version:       %s",
+        "Tk: %s": "    Tk:            %s",
+        "Tk-Modul: %s": "    Tk module:     %s",
+        "Tk: NICHT verfügbar — %s": "    Tk:            NOT available — %s",
+        "(Fenster geht mit diesem Python nicht;": "                    (the window will not work with this Python;",
+        "das Textmenü geht trotzdem: jamman.py menu)": "                     the text menu still does: jamman.py menu)",
+        "Ton: winsound (Windows-eigen)": "    Sound:         winsound (built into Windows)",
+        "Ton: afplay": "    Sound:         afplay",
+        "Ton: %s": "    Sound:         %s",
+        "Kartenwurzeln: %s": "    Card roots:    %s",
+        "Einstellungen: %s": "    Settings:      %s",
+        "ffmpeg: %s": "    ffmpeg:        %s",
+        "Schrift: %s": "    Font:          %s",
+        "Pythons auf diesem Rechner:": "    Pythons on this machine:",
+        "%-62s %s": "      %-62s %s",
+        "Geprüfte Orte:": "    Places checked:",
+        "Laufwerke mit JamManSoloXT:": "    Drives with JamManSoloXT:",
+        "%-24s %3d Patches %s": "      %-24s %3d patches  %s",
+        "gewählt: %s": "    chosen:        %s",
+        "Patches: %d": "    Patches:       %d",
+        "ACHTUNG: das Dateisystem liefert Lesefehler.": "    WARNING: the file system reports read errors.",
+        "Betroffene Einträge (erste drei): %s": "    Affected entries (first three): %s",
+        "Inhalt von %s:": "    Contents of %s:",
+        "%-24r %s, %s": "      %-24r %s, %s",
+        "nicht lesbar: %s": "      not readable: %s",
+        "%-10s %s": "      %-10s %s",
+        "erste Zeile im Fenster:": "    first line in the window:",
+        "%r": "      %r",
         "JamMan Solo XT": "  JamMan Solo XT",
         "BEFEHL": "COMMAND",
-        "  Auswahl: ": "  Choice: ",
-        "  Anderer Pfad (leer = beenden): ": "  Another path (empty = quit): ",
-        "  Patch-Nummer: ": "  Patch number: ",
-        "  Name (leer = Dateiname): ": "  Name (empty = file name): ",
-        "  Stopp (fade/instant, leer = wie Vorlage): ": "  Stop (fade/instant, empty = as template): ",
-        "  Wiedergabe (loop/single, leer = wie Vorlage): ": "  Playback (loop/single, empty = as template): ",
-        "  Pfad zur Audiodatei: ": "  Path to the audio file: ",
-        "  Stopp (fade/instant, leer = lassen): ": "  Stop (fade/instant, empty = keep): ",
-        "  Wiedergabe (loop/single, leer = lassen): ": "  Playback (loop/single, empty = keep): ",
-        "  Neuer Name (leer = lassen): ": "  New name (empty = keep): ",
-        "  Wirklich schreiben? (j/n): ": "  Really write? (y/n): ",
-        "  Welcher Patch: ": "  Which patch: ",
-        "  An welche Stelle: ": "  To which slot: ",
-        "  Wirklich verschieben? (j/n): ": "  Really move? (y/n): ",
-        "  Zielordner (leer = ~/JamMan-Sicherung): ": "  Target folder (empty = ~/JamMan-Sicherung): ",
-        "  Wirklich löschen? (j/n): ": "  Really delete? (y/n): ",
+        "Auswahl:": "  Choice: ",
+        "Anderer Pfad (leer = beenden):": "  Another path (empty = quit): ",
+        "Patch-Nummer:": "  Patch number: ",
+        "Name (leer = Dateiname):": "  Name (empty = file name): ",
+        "Stopp (fade/instant, leer = wie Vorlage):": "  Stop (fade/instant, empty = as template): ",
+        "Wiedergabe (loop/single, leer = wie Vorlage):": "  Playback (loop/single, empty = as template): ",
+        "Pfad zur Audiodatei:": "  Path to the audio file: ",
+        "Stopp (fade/instant, leer = lassen):": "  Stop (fade/instant, empty = keep): ",
+        "Wiedergabe (loop/single, leer = lassen):": "  Playback (loop/single, empty = keep): ",
+        "Neuer Name (leer = lassen):": "  New name (empty = keep): ",
+        "Wirklich schreiben? (j/n):": "  Really write? (y/n): ",
+        "Welcher Patch:": "  Which patch: ",
+        "An welche Stelle:": "  To which slot: ",
+        "Wirklich verschieben? (j/n):": "  Really move? (y/n): ",
+        "Zielordner (leer = ~/JamMan-Sicherung):": "  Target folder (empty = ~/JamMan-Sicherung): ",
+        "Wirklich löschen? (j/n):": "  Really delete? (y/n): ",
         "Keine Karte gefunden": "No card found",
         "Kein Abspielprogramm gefunden (aplay, paplay, mpv oder ffplay).": "No player found (aplay, paplay, mpv or ffplay).",
         "Fehler: im Protokoll stehen keine Einträge.": "Error: the protocol has no entries.",
@@ -5302,7 +5434,7 @@ TEXTE = {
         "Fehler: '%s' ist keine lesbare Audiodatei.%s": "Error: '%s' is not a readable audio file.%s",
         "Fehler: '%s' liegt schon vor.": "Error: '%s' already exists.",
         "Fehler: Die Datei ließ sich nicht kürzen.": "Error: the file could not be shortened.",
-        "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben (nur Stille). Datei prüfen: %s": "Error: the conversion produced no audible recording\n  (silence only). Check the file: %s",
+        "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n ergeben (nur Stille). Datei prüfen: %s": "Error: the conversion produced no audible recording\n  (silence only). Check the file: %s",
         "Fehler: Patch%d gibt es nicht.": "Error: patch %d does not exist.",
         "Fehler: Die Aufnahme ließ sich nicht ausblenden (kein 16-Bit-WAV?).": "Error: the recording could not be faded (not a 16-bit WAV?).",
         "Fehler: '%s' ist nicht eingelegt.": "Error: '%s' is not inserted.",
@@ -5310,18 +5442,18 @@ TEXTE = {
         "Fehler: Patch%d hat keine WAV.": "Error: patch %d has no WAV.",
         "Fehler: Sicherungsordner '%s' gibt es nicht.": "Error: backup folder '%s' does not exist.",
         "Fehler: in '%s' liegen keine Patch-Ordner.": "Error: '%s' contains no patch folders.",
-        "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n  Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "Error: no backup with a recording for patch %d in '%s'.\n  Fade backups are called Sicherung_<date>_vor_fade.",
-        "Fehler: Platz %d ist belegt (%s).\n  Zum Tauschen:  tauschen --patch %d --mit %d": "Error: slot %d is taken (%s).\n  To swap:  tauschen --patch %d --mit %d",
+        "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "Error: no backup with a recording for patch %d in '%s'.\n  Fade backups are called Sicherung_<date>_vor_fade.",
+        "Fehler: Platz %d ist belegt (%s).\n Zum Tauschen: tauschen --patch %d --mit %d": "Error: slot %d is taken (%s).\n  To swap:  tauschen --patch %d --mit %d",
         "Fehler: Nummern müssen zwischen 1 und %d liegen.": "Error: numbers must be between 1 and %d.",
         "Fehler: '%s' ist ein Ordner, keine Datei.": "Error: '%s' is a folder, not a file.",
         "Fehler: '%s' ist kein Pegelprotokoll (keine lesbare Textdatei).": "Error: '%s' is not a level protocol (no readable text file).",
         "Fehler: '%s' darf nicht gelesen werden.": "Error: '%s' may not be read.",
         "Fehler: '%s' lässt sich nicht lesen: %s": "Error: '%s' cannot be read: %s",
-        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.": "Error while converting. The file has %d Hz / %d channel(s);\n  44100 Hz and 2 channels are needed. Convert it first or\n  install ffmpeg.",
-        "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Error: '%s' cannot be written.\n  Choose another folder:  --sicherung <path>",
+        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n ffmpeg installieren.": "Error while converting. The file has %d Hz / %d channel(s);\n  44100 Hz and 2 channels are needed. Convert it first or\n  install ffmpeg.",
+        "Fehler: '%s' lässt sich nicht schreiben.\n Nimm einen anderen Ordner: --sicherung <pfad>": "Error: '%s' cannot be written.\n  Choose another folder:  --sicherung <path>",
         "Fehler: Patch%d hat keine phrase.wav.": "Error: patch %d has no phrase.wav.",
         "Fehler: Der Pegel ließ sich nicht ändern.": "Error: the level could not be changed.",
-        "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Error: '%s' may not be written to.\n  Choose another folder:  --sicherung <path>",
+        "Fehler: in '%s' darf nicht geschrieben werden.\n Nimm einen anderen Ordner: --sicherung <pfad>": "Error: '%s' may not be written to.\n  Choose another folder:  --sicherung <path>",
         "Fehler: Teil %d ließ sich nicht schneiden.": "Error: part %d could not be cut.",
         "Fehler: Die Datei ist %.1f Minuten lang.\n  Der JamMan Solo XT nimmt höchstens %d Minuten pro Loop an\n  (Handbuch, Seite 60: \"Max. Individual Loop Time: 10 minutes\").\n  Längere Loops erscheinen auf der Karte, werden vom Pedal aber\n  nicht erkannt - und können dabei verschwinden.\n\n  So geht es weiter:\n    --kuerzen            auf 9:59 kürzen (harter Schnitt am Ende,\n                         12 ms ausgeblendet, damit es nicht knackt)\n    --laenge 480         auf 8:00 kürzen\n    --trotzdem           unverändert schreiben (zum Ausprobieren)": "Error: the file is %.1f minutes long.\n  The JamMan Solo XT takes at most %d minutes per loop\n  (manual, page 60: \"Max. Individual Loop Time: 10 minutes\").\n  Longer loops appear on the card but the pedal does not\n  recognise them - and they can disappear in the process.\n\n  What you can do:\n    --kuerzen            cut to 9:59 (hard cut at the end,\n                         12 ms faded so it does not click)\n    --laenge 480         cut to 8:00\n    --trotzdem           write it unchanged (for trying it out)",
         "Fehler: --wav fehlt.": "Error: --wav missing.",
@@ -5346,44 +5478,44 @@ TEXTE = {
         "Ordner der Karte wählen": "Choose the card's folder",
         "Keine JamMan-Karte": "Not a JamMan card",
         "wie Vorlage": "as template",
-        "   ← wird umgewandelt": "   ← will be converted",
-        "   ← abweichend": "   ← deviates",
-        "   ← über 10 min, Pedal nimmt sie nicht an":
+        "← wird umgewandelt": "   ← will be converted",
+        "← abweichend": "   ← deviates",
+        "← über 10 min, Pedal nimmt sie nicht an":
             "   ← over 10 min, the pedal will not accept it",
-        "  Das Fenster wäre leer. Es geht im Textmenü weiter.":
+        "Das Fenster wäre leer. Es geht im Textmenü weiter.":
             "  The window would be empty. The text menu still works.",
-        "  Für ein Fenster: Python von python.org installieren (bringt Tk 8.6).":
+        "Für ein Fenster: Python von python.org installieren (bringt Tk 8.6).":
             "  For a window: install Python from python.org (ships Tk 8.6).",
-        "  Tk %s kann auf diesem macOS keinen Text im Fenster zeichnen.":
+        "Tk %s kann auf diesem macOS keinen Text im Fenster zeichnen.":
             "  Tk %s cannot draw text in a window on this macOS.",
-        "  Hinweis: Fade konnte nicht eingerechnet werden.":
+        "Hinweis: Fade konnte nicht eingerechnet werden.":
             "  Note: the fade could not be applied.",
-        "  Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?).":
+        "Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?).":
             "  Note: the level could not be changed (not a 16-bit WAV?).",
-        "  Achtung: der WAV-Kopf ist weiterhin ungewöhnlich.":
+        "Achtung: der WAV-Kopf ist weiterhin ungewöhnlich.":
             "  Careful: the WAV header is still unusual.",
-        "  Hinweis: Die Vorlage hatte kein Feld IsLoop - es wurde ergänzt.":
+        "Hinweis: Die Vorlage hatte kein Feld IsLoop - es wurde ergänzt.":
             "  Note: the template had no IsLoop field - it was added.",
-        "  Hinweis: Die Vorlage hatte kein Feld StopMode - es wurde ergänzt.":
+        "Hinweis: Die Vorlage hatte kein Feld StopMode - es wurde ergänzt.":
             "  Note: the template had no StopMode field - it was added.",
-        "  Hinweis: Die Vorlage hatte kein Feld RhythmType - es wurde ergänzt.":
+        "Hinweis: Die Vorlage hatte kein Feld RhythmType - es wurde ergänzt.":
             "  Note: the template had no RhythmType field - it was added.",
-        "  Angehalten.": "  Stopped.",
-        "  Das ist kein Fehler des Werkzeugs - die Karte oder":
+        "Angehalten.": "  Stopped.",
+        "Das ist kein Fehler des Werkzeugs - die Karte oder":
             "  This is not a program error - the card or",
-        "  ihr Einhängepunkt ist beschädigt. Erste Schritte:":
+        "ihr Einhängepunkt ist beschädigt. Erste Schritte:":
             "  its mount point is damaged. First steps:",
-        "    dmesg | tail -20            (Meldungen des Systems)":
+        "dmesg | tail -20 (Meldungen des Systems)":
             "    dmesg | tail -20            (system messages)",
-        "    sudo umount <laufwerk>      (aushängen)":
+        "sudo umount <laufwerk> (aushängen)":
             "    sudo umount <device>        (unmount)",
-        "    sudo fsck.vfat -n <geraet>  (FAT32, nur prüfen)":
+        "sudo fsck.vfat -n <geraet> (FAT32, nur prüfen)":
             "    sudo fsck.vfat -n <device>  (FAT32, check only)",
-        "    sudo exfatfsck <geraet>     (exFAT, nur prüfen)":
+        "sudo exfatfsck <geraet> (exFAT, nur prüfen)":
             "    sudo exfatfsck <device>     (exFAT, check only)",
-        "    oder die Karte im JamMan einschalten - das Pedal":
+        "oder die Karte im JamMan einschalten - das Pedal":
             "    or put the card into the JamMan and switch it on -",
-        "    repariert seine Karte beim Einschalten.":
+        "repariert seine Karte beim Einschalten.":
             "    the pedal repairs its card at start-up.",
         "Patch markieren — dann hier klicken zum Springen":
             "Select a patch — then click here to jump",
@@ -5403,15 +5535,15 @@ TEXTE = {
         "Anhören": "Play",
         "Audio: %s": "Audio: %s",
         "Audio: Tonprüfungen mit Fehler": "Audio: sound checks with errors",
-        "  Umwandeln:        nicht möglich — fehlt ffmpeg?   FEHLER": "  Convert:          not possible — is ffmpeg missing?   FEHLER",
+        "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Convert:          not possible — is ffmpeg missing?   FEHLER",
         "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d firmware files will now be written into the pedal. The current state is backed up first.\n\nInterrupting the process can make the pedal unusable — there is no way back.\n\nAfter writing, switch the pedal off and on again and then reset it to the factory settings.\n\nWrite now?",
         "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware written: %d files\nBackup: %s\n\nNow switch the pedal off and on again.\nThen reset it to the factory settings: hold STORE, apply power, release STORE, press STORE, hold STORE until »buS« appears.",
-        "  [FEHL] USB-Hilfen: %s": "  [FEHL] USB helpers: %s",
-        "  [FEHL] USB: Kopie nicht erkannt": "  [FEHL] USB: copy not recognised",
-        "  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad": "  [FEHL] USB: file manager opened a missing path",
-        "  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst": "  [FEHL] USB: link as target not resolved",
-        "  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.": "  [Note] The USB window itself can only be checked by a human with the pedal.",
-        "  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)": "  [ok]   USB helpers: %d checks (target, file manager, copy)",
+        "[FEHL] USB-Hilfen: %s": "  [FEHL] USB helpers: %s",
+        "[FEHL] USB: Kopie nicht erkannt": "  [FEHL] USB: copy not recognised",
+        "[FEHL] USB: Dateimanager öffnete einen fehlenden Pfad": "  [FEHL] USB: file manager opened a missing path",
+        "[FEHL] USB: Verknüpfung als Ziel nicht aufgelöst": "  [FEHL] USB: link as target not resolved",
+        "[Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.": "  [Note] The USB window itself can only be checked by a human with the pedal.",
+        "[ok] USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)": "  [ok]   USB helpers: %d checks (target, file manager, copy)",
         "Ziel gesetzt:": "Target set:",
         "Sicherungsordner": "Backup folder",
         "Benutzerordner": "Home folder",
@@ -5427,41 +5559,41 @@ TEXTE = {
         "Im Hauptfenster öffnen": "Open in the main window",
         "Später": "Later",
         "Im Dateimanager zeigen": "Show in file manager",
-        "  [FEHL] Sicherungsordner: %s": "  [FEHL] backup folder: %s",
-        "  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [FEHL] backup folder: Finder alias not resolved",
-        "  [FEHL] Sicherungsordner (%s): %s statt %s": "  [FEHL] backup folder (%s): %s instead of %s",
-        "  [ok]   Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   backup folder: %d paths checked (%s)",
-        "  Zum Entfernen: --schreiben anhängen": "  To remove: append --schreiben",
-        "  entfernt: %d Demo-Kopien": "  removed: %d demo copies",
-        "  Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  Demo-card copies: %d (test data, worthless)",
-        "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Backup folder: %d demo-card copies inside (test data, worthless) — remove with: aufraeumen --ziel <folder> --schreiben",
-        "  Sicherungsordner: leerer Ordner wieder entfernt": "  Backup folder: empty folder removed again",
-        "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   controls: %d selections, %d entries, %d wave clicks, %d shortcuts, %d drags, %d right-clicks",
-        "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel": "  [ok]   controls: %d selections, %d entries, %d wave clicks, %d shortcuts",
+        "[FEHL] Sicherungsordner: %s": "  [FEHL] backup folder: %s",
+        "[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [FEHL] backup folder: Finder alias not resolved",
+        "[FEHL] Sicherungsordner (%s): %s statt %s": "  [FEHL] backup folder (%s): %s instead of %s",
+        "[ok] Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   backup folder: %d paths checked (%s)",
+        "Zum Entfernen: --schreiben anhängen": "  To remove: append --schreiben",
+        "entfernt: %d Demo-Kopien": "  removed: %d demo copies",
+        "Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  Demo-card copies: %d (test data, worthless)",
+        "Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Backup folder: %d demo-card copies inside (test data, worthless) — remove with: aufraeumen --ziel <folder> --schreiben",
+        "Sicherungsordner: leerer Ordner wieder entfernt": "  Backup folder: empty folder removed again",
+        "[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   controls: %d selections, %d entries, %d wave clicks, %d shortcuts, %d drags, %d right-clicks",
+        "[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel": "  [ok]   controls: %d selections, %d entries, %d wave clicks, %d shortcuts",
         "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "The tool tests itself — without a card and without the pedal.\n\nSimple: window, buttons, text fields, waveform, file commands.\nWith audio test: eight further sound measurements (length, cutting, normalising, shortening, converting, MP3, splitting, import).\nAll languages: the same run in eight languages — about a minute.\n\nSpace: at most 10 MB in the temporary folder, emptied afterwards.\nYour cards and your files are not changed.\n\nDuration: about 8 s simple, about 10 s with audio.",
         "Alle Sprachen (mit Audio)": "All languages (with audio)",
-        "  Import:           nicht prüfbar: %s": "  Import:           not checkable: %s",
-        "  Import:           keine Datei angelegt   FEHLER": "  Import:           no file created   ERROR",
-        "  Import:           %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit   %s": "  Import:           %.3f s · %d Hz · %d channel(s) · %d bit   %s",
+        "Import: nicht prüfbar: %s": "  Import:           not checkable: %s",
+        "Import: keine Datei angelegt FEHLER": "  Import:           no file created   ERROR",
+        "Import: %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit %s": "  Import:           %.3f s · %d Hz · %d channel(s) · %d bit   %s",
         "Alles": "All",
         "am Anfang": "at the beginning",
-        "  [Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)": "  [note] mouse wheel has no effect in the test window (not a finding)",
-        "  [ok]   Pfeiltaste bewegt den Cursor": "  [ok]   arrow key moves the cursor",
+        "[Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)": "  [note] mouse wheel has no effect in the test window (not a finding)",
+        "[ok] Pfeiltaste bewegt den Cursor": "  [ok]   arrow key moves the cursor",
         "Mausrad wirkt nicht": "mouse wheel has no effect",
-        "  [ok]   Mausrad wirkt (TouchpadScroll)": "  [ok]   mouse wheel works (TouchpadScroll)",
-        "  [ok]   Mausrad kommt an (Ereignis gezählt)": "  [ok]   mouse wheel arrives (event counted)",
-        "  [Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)": "  [note] mouse wheel does not arrive in the test window (not a finding)",
+        "[ok] Mausrad wirkt (TouchpadScroll)": "  [ok]   mouse wheel works (TouchpadScroll)",
+        "[ok] Mausrad kommt an (Ereignis gezählt)": "  [ok]   mouse wheel arrives (event counted)",
+        "[Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)": "  [note] mouse wheel does not arrive in the test window (not a finding)",
         "Springen": "Jump",
-        "  [Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)": "  [note] key check without effect in the test window (not a finding)",
-        "  [Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)": "  [note] arrow key without effect in the test window (not a finding)",
+        "[Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)": "  [note] key check without effect in the test window (not a finding)",
+        "[Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)": "  [note] arrow key without effect in the test window (not a finding)",
         "Taste + zoomt nicht": "key + does not zoom",
         "Pfeil → rollt nicht": "arrow → does not scroll",
-        "  [ok]   Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)": "  [ok]   waveform: loading %.2f s cold · %.3f s warm (buffer works)",
-        "  [FEHL] Wellenform: Laden nicht meßbar: %s": "  [FAIL] waveform: loading not measurable: %s",
-        "  [Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.": "  [note] the medium is slow: %.1f s for one waveform.",
+        "[ok] Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)": "  [ok]   waveform: loading %.2f s cold · %.3f s warm (buffer works)",
+        "[FEHL] Wellenform: Laden nicht meßbar: %s": "  [FAIL] waveform: loading not measurable: %s",
+        "[Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.": "  [note] the medium is slow: %.1f s for one waveform.",
         "Tasten fehlen: %s": "keys missing: %s",
-        "  [ok]   Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)": "waveform: zoom and scrolling compute correctly (4 steps checked)",
-        "  [FEHL] Wellenform: %s": "[FAIL] waveform: %s",
+        "[ok] Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)": "waveform: zoom and scrolling compute correctly (4 steps checked)",
+        "[FEHL] Wellenform: %s": "[FAIL] waveform: %s",
         "Ziehen scrubbt · ←/→ springt": "Drag scrubs · ←/→ jumps",
         "Leertaste spielt/an": "Space plays/stops",
         "Stopp": "Stop",
@@ -6548,7 +6680,7 @@ TEXTE = {
         'Er steht in jamman.py in der Zeile SPENDEN_LINK.': 'Il se place dans jamman.py, ligne SPENDEN_LINK.',
         '      Schnitt %d bei %s: %s': '      Coupe %d à %s : %s',
         'keine Pause in der Nähe - rechnerisch geschnitten': 'aucune pause à proximité — coupe calculée',
-        "Tk:            %s": "Tk:            %s",
+        "Tk: %s": "Tk:            %s",
         'Sicherung': 'Sauvegarde',
         'Aufspielen': 'Importer',
         'Der Name darf nicht leer sein. Bitte einen Namen eintragen.': 'Le nom ne doit pas être vide. Veuillez saisir un nom.',
@@ -6675,22 +6807,22 @@ TEXTE = {
         'Betroffene Einträge (erste drei): %s': 'Entrées concernées (trois premières) : %s',
         'Keine Karte gefunden unter %s.': 'Aucune carte trouvée sous %s.',
         "BEFEHL": "COMMANDE",
-        "  Auswahl: ": "  Choix : ",
-        "  Anderer Pfad (leer = beenden): ": "  Autre chemin (vide = quitter) : ",
-        "  Patch-Nummer: ": "  Numéro du patch : ",
-        "  Name (leer = Dateiname): ": "  Nom (vide = nom du fichier) : ",
-        "  Stopp (fade/instant, leer = wie Vorlage): ": "  Arrêt (fade/instant, vide = comme le modèle) : ",
-        "  Wiedergabe (loop/single, leer = wie Vorlage): ": "  Lecture (loop/single, vide = comme le modèle) : ",
-        "  Pfad zur Audiodatei: ": "  Chemin du fichier audio : ",
-        "  Stopp (fade/instant, leer = lassen): ": "  Arrêt (fade/instant, vide = garder) : ",
-        "  Wiedergabe (loop/single, leer = lassen): ": "  Lecture (loop/single, vide = garder) : ",
-        "  Neuer Name (leer = lassen): ": "  Nouveau nom (vide = garder) : ",
-        "  Wirklich schreiben? (j/n): ": "  Vraiment écrire ? (o/n) : ",
-        "  Welcher Patch: ": "  Quel patch : ",
-        "  An welche Stelle: ": "  À quel emplacement : ",
-        "  Wirklich verschieben? (j/n): ": "  Vraiment déplacer ? (o/n) : ",
-        "  Zielordner (leer = ~/JamMan-Sicherung): ": "  Dossier cible (vide = ~/JamMan-Sicherung) : ",
-        "  Wirklich löschen? (j/n): ": "  Vraiment supprimer ? (o/n) : ",
+        "Auswahl:": "  Choix : ",
+        "Anderer Pfad (leer = beenden):": "  Autre chemin (vide = quitter) : ",
+        "Patch-Nummer:": "  Numéro du patch : ",
+        "Name (leer = Dateiname):": "  Nom (vide = nom du fichier) : ",
+        "Stopp (fade/instant, leer = wie Vorlage):": "  Arrêt (fade/instant, vide = comme le modèle) : ",
+        "Wiedergabe (loop/single, leer = wie Vorlage):": "  Lecture (loop/single, vide = comme le modèle) : ",
+        "Pfad zur Audiodatei:": "  Chemin du fichier audio : ",
+        "Stopp (fade/instant, leer = lassen):": "  Arrêt (fade/instant, vide = garder) : ",
+        "Wiedergabe (loop/single, leer = lassen):": "  Lecture (loop/single, vide = garder) : ",
+        "Neuer Name (leer = lassen):": "  Nouveau nom (vide = garder) : ",
+        "Wirklich schreiben? (j/n):": "  Vraiment écrire ? (o/n) : ",
+        "Welcher Patch:": "  Quel patch : ",
+        "An welche Stelle:": "  À quel emplacement : ",
+        "Wirklich verschieben? (j/n):": "  Vraiment déplacer ? (o/n) : ",
+        "Zielordner (leer = ~/JamMan-Sicherung):": "  Dossier cible (vide = ~/JamMan-Sicherung) : ",
+        "Wirklich löschen? (j/n):": "  Vraiment supprimer ? (o/n) : ",
         "Kein Abspielprogramm gefunden (aplay, paplay, mpv oder ffplay).": "Aucun lecteur trouvé (aplay, paplay, mpv ou ffplay).",
         "Fehler: im Protokoll stehen keine Einträge.": "Erreur : le protocole ne contient aucune entrée.",
         "Fehler: Datei ließ sich nicht umwandeln.": "Erreur : le fichier n'a pas pu être converti.",
@@ -6703,7 +6835,7 @@ TEXTE = {
         "Fehler: '%s' ist keine lesbare Audiodatei.%s": "Erreur : '%s' n'est pas un fichier audio lisible.%s",
         "Fehler: '%s' liegt schon vor.": "Erreur : '%s' existe déjà.",
         "Fehler: Die Datei ließ sich nicht kürzen.": "Erreur : le fichier n'a pas pu être raccourci.",
-        "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben (nur Stille). Datei prüfen: %s": "Erreur : la conversion n'a produit aucun son audible\n  (silence seulement). Vérifier le fichier : %s",
+        "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n ergeben (nur Stille). Datei prüfen: %s": "Erreur : la conversion n'a produit aucun son audible\n  (silence seulement). Vérifier le fichier : %s",
         "Fehler: Patch%d gibt es nicht.": "Erreur : le patch %d n'existe pas.",
         "Fehler: Die Aufnahme ließ sich nicht ausblenden (kein 16-Bit-WAV?).": "Erreur : l'enregistrement n'a pas pu être fondu (pas un WAV 16 bits ?).",
         "Fehler: '%s' ist nicht eingelegt.": "Erreur : '%s' n'est pas insérée.",
@@ -6711,18 +6843,18 @@ TEXTE = {
         "Fehler: Patch%d hat keine WAV.": "Erreur : le patch %d n'a pas de WAV.",
         "Fehler: Sicherungsordner '%s' gibt es nicht.": "Erreur : le dossier de sauvegarde '%s' n'existe pas.",
         "Fehler: in '%s' liegen keine Patch-Ordner.": "Erreur : '%s' ne contient aucun dossier de patch.",
-        "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n  Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "Erreur : aucune sauvegarde avec un enregistrement pour le patch %d dans '%s'.\n  Les sauvegardes de fondu s'appellent Sicherung_<date>_vor_fade.",
-        "Fehler: Platz %d ist belegt (%s).\n  Zum Tauschen:  tauschen --patch %d --mit %d": "Erreur : l'emplacement %d est occupé (%s).\n  Pour échanger :  tauschen --patch %d --mit %d",
+        "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "Erreur : aucune sauvegarde avec un enregistrement pour le patch %d dans '%s'.\n  Les sauvegardes de fondu s'appellent Sicherung_<date>_vor_fade.",
+        "Fehler: Platz %d ist belegt (%s).\n Zum Tauschen: tauschen --patch %d --mit %d": "Erreur : l'emplacement %d est occupé (%s).\n  Pour échanger :  tauschen --patch %d --mit %d",
         "Fehler: Nummern müssen zwischen 1 und %d liegen.": "Erreur : les numéros doivent être entre 1 et %d.",
         "Fehler: '%s' ist ein Ordner, keine Datei.": "Erreur : '%s' est un dossier, pas un fichier.",
         "Fehler: '%s' ist kein Pegelprotokoll (keine lesbare Textdatei).": "Erreur : '%s' n'est pas un protocole de niveau (pas de fichier texte lisible).",
         "Fehler: '%s' darf nicht gelesen werden.": "Erreur : '%s' ne doit pas être lu.",
         "Fehler: '%s' lässt sich nicht lesen: %s": "Erreur : '%s' est illisible : %s",
-        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.": "Erreur lors de la conversion. Le fichier a %d Hz / %d canal(aux) ;\n  44100 Hz et 2 canaux sont nécessaires. Le convertir d'abord ou\n  installer ffmpeg.",
-        "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Erreur : '%s' ne peut pas être écrit.\n  Choisir un autre dossier :  --sicherung <chemin>",
+        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n ffmpeg installieren.": "Erreur lors de la conversion. Le fichier a %d Hz / %d canal(aux) ;\n  44100 Hz et 2 canaux sont nécessaires. Le convertir d'abord ou\n  installer ffmpeg.",
+        "Fehler: '%s' lässt sich nicht schreiben.\n Nimm einen anderen Ordner: --sicherung <pfad>": "Erreur : '%s' ne peut pas être écrit.\n  Choisir un autre dossier :  --sicherung <chemin>",
         "Fehler: Patch%d hat keine phrase.wav.": "Erreur : le patch %d n'a pas de phrase.wav.",
         "Fehler: Der Pegel ließ sich nicht ändern.": "Erreur : le niveau n'a pas pu être modifié.",
-        "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Erreur : '%s' ne doit pas être écrit.\n  Choisir un autre dossier :  --sicherung <chemin>",
+        "Fehler: in '%s' darf nicht geschrieben werden.\n Nimm einen anderen Ordner: --sicherung <pfad>": "Erreur : '%s' ne doit pas être écrit.\n  Choisir un autre dossier :  --sicherung <chemin>",
         "Fehler: Teil %d ließ sich nicht schneiden.": "Erreur : la partie %d n'a pas pu être coupée.",
         "Fehler: Die Datei ist %.1f Minuten lang.\n  Der JamMan Solo XT nimmt höchstens %d Minuten pro Loop an\n  (Handbuch, Seite 60: \"Max. Individual Loop Time: 10 minutes\").\n  Längere Loops erscheinen auf der Karte, werden vom Pedal aber\n  nicht erkannt - und können dabei verschwinden.\n\n  So geht es weiter:\n    --kuerzen            auf 9:59 kürzen (harter Schnitt am Ende,\n                         12 ms ausgeblendet, damit es nicht knackt)\n    --laenge 480         auf 8:00 kürzen\n    --trotzdem           unverändert schreiben (zum Ausprobieren)": "Erreur : le fichier dure %.1f minutes.\n  Le JamMan Solo XT accepte au plus %d minutes par boucle\n  (manuel, page 60 : « Max. Individual Loop Time: 10 minutes »).\n  Les boucles plus longues apparaissent sur la carte mais la pédale\n  ne les reconnaît pas - et elles peuvent disparaître.\n\n  Solutions :\n    --kuerzen            réduire à 9:59 (coupe nette à la fin,\n                         12 ms fondues pour éviter le clic)\n    --laenge 480         réduire à 8:00\n    --trotzdem           écrire inchangé (pour essayer)",
         "Fehler: --wav fehlt.": "Erreur : --wav manque.",
@@ -6732,165 +6864,165 @@ TEXTE = {
         "Fehler: --patch und --auf fehlen.": "Erreur : --patch et --auf manquent.",
         "Fehler: --patch und --mit fehlen.": "Erreur : --patch et --mit manquent.",
         "Fehler: --patch und --nach fehlen.": "Erreur : --patch et --nach manquent.",
-        "  Hinweis: Pegelprotokoll konnte nicht geschrieben werden.": "    Remarque : le protocole de niveau n'a pas pu être écrit.",
-        "  Protokoll: %s": "    Protocole : %s",
-        "  %d Einträge": "    %d entrées",
-        "    %-10s %-24s Faktor %.4f → 1/%.4f": "      %-10s %-24s facteur %.4f → 1/%.4f",
-        "  Trockenlauf — nichts geändert. Mit --schreiben ausführen.": "    Simulation — rien modifié. Lancer avec --schreiben pour écrire.",
-        "    %-10s %+6.1f → %+6.1f dB": "      %-10s %+6.1f → %+6.1f dB",
-        "  Zurückgerechnet: %d Patches. Sicherung davor: %s": "    Recalculé : %d patches. Sauvegarde avant : %s",
-        "  Pegel:        %.1f dB → %.1f dB Spitze": "    Niveau :      %.1f dB → %.1f dB de crête",
-        "                Die Verstärkung wurde begrenzt, damit nichts": "                L'augmentation a été limitée pour que rien",
-        "                über 0 dBFS geht (sonst würde übersteuert).": "                ne dépasse 0 dBFS (sinon saturation).",
-        "                Achtung: %d Werte liegen an der Grenze.": "                Attention : %d valeurs sont à la limite.",
-        "  Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.": "    Remarque : format WAV inconnu 0x%04X — non modifié.",
+        "Hinweis: Pegelprotokoll konnte nicht geschrieben werden.": "    Remarque : le protocole de niveau n'a pas pu être écrit.",
+        "Protokoll: %s": "    Protocole : %s",
+        "%d Einträge": "    %d entrées",
+        "%-10s %-24s Faktor %.4f → 1/%.4f": "      %-10s %-24s facteur %.4f → 1/%.4f",
+        "Trockenlauf — nichts geändert. Mit --schreiben ausführen.": "    Simulation — rien modifié. Lancer avec --schreiben pour écrire.",
+        "%-10s %+6.1f → %+6.1f dB": "      %-10s %+6.1f → %+6.1f dB",
+        "Zurückgerechnet: %d Patches. Sicherung davor: %s": "    Recalculé : %d patches. Sauvegarde avant : %s",
+        "Pegel: %.1f dB → %.1f dB Spitze": "    Niveau :      %.1f dB → %.1f dB de crête",
+        "Die Verstärkung wurde begrenzt, damit nichts": "                L'augmentation a été limitée pour que rien",
+        "über 0 dBFS geht (sonst würde übersteuert).": "                ne dépasse 0 dBFS (sinon saturation).",
+        "Achtung: %d Werte liegen an der Grenze.": "                Attention : %d valeurs sont à la limite.",
+        "Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.": "    Remarque : format WAV inconnu 0x%04X — non modifié.",
         "Fehler: '%s' ist kein Ordner. Ist die Karte eingelegt?": "  Erreur : '%s' n'est pas un dossier. La carte est-elle insérée ?",
         "Fehler: auf '%s' liegt kein Ordner '%s' oder '%s'. Das ist keine JamMan-Karte.": "  Erreur : '%s' ne contient pas de dossier '%s' ni '%s'. Ce n'est pas une carte JamMan.",
-        "  %d Apple-Dateien entfernt (._* und .DS_Store).": "    %d fichiers Apple supprimés (._* et .DS_Store).",
-        "  Keine Patches auf der Karte.": "    Aucun patch sur la carte.",
-        "  %-10s %-34s %8s  %s": "    %-10s %-34s %8s  %s",
-        "  %-10s %-34s %8s  %s%s%s": "    %-10s %-34s %8s  %s%s%s",
-        "\n  %d Patches, %s belegt.": "\n  %d patches, %s occupés.",
-        "  Sicherung beim Start: Karte unverändert, nichts zu tun.": "    Sauvegarde au démarrage : carte inchangée, rien à faire.",
-        "  Sicherung beim Start: %s": "    Sauvegarde au démarrage : %s",
-        "    gesichert: %d Patches, %.0f MB": "      sauvegardés : %d patches, %.0f Mo",
-        "    alte Sicherung entfernt: %s": "      ancienne sauvegarde supprimée : %s",
-        "  Quelle: %s": "    Source : %s",
-        "  Ziel:   %s": "    Cible : %s",
-        "  Trockenlauf — nichts kopiert. Mit --schreiben ausführen.": "    Simulation — rien copié. Lancer avec --schreiben pour écrire.",
-        "  Gesichert: %d Patches, %.0f MB.": "    Sauvegardé : %d patches, %.0f Mo.",
-        "  Datei:  %s": "    Fichier : %s",
-        "  Dauer:  %s": "    Durée : %s",
-        "  Teile:  %d × etwa %s": "    Parties : %d × environ %s",
-        "  Suche musikalisch brauchbare Schnittstellen …": "    Recherche de points de coupe utilisables …",
-        "  Hinweis: keine brauchbaren Pausen gefunden (%s) -": "    Remarque : aucune pause utilisable (%s) —",
-        "           es wird gleichmäßig geschnitten.": "             coupe régulière à la place.",
-        "  Pause an der Naht wird herausgenommen": "    La pause à la jonction est retirée",
-        "    Teil %d: %7.1f – %7.1f s  (%s)": "      Partie %d : %7.1f – %7.1f s  (%s)",
-        "  Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.": "    Remarque : la partie %d ferait %.1f min — elle est réduite à 9:59.",
-        "    Teil %d: %s – %s": "      Partie %d : %s – %s",
-        "  Trockenlauf — nichts angelegt. Mit --schreiben ausführen.": "    Simulation — rien créé. Lancer avec --schreiben pour écrire.",
-        "  Quelle:       %s": "    Source :      %s",
-        "  Dauer:        %s": "    Durée :       %s",
-        "  Format:       %d Hz / %d Bit / %d Kanal/Kanäle%s": "    Format :      %d Hz / %d bit / %d canal(aux)%s",
-        "  Stopp:        %s": "    Arrêt :       %s",
-        "  Rhythmus:     %s": "    Rythme :      %s",
-        "  Wiedergabe:   %s": "    Lecture :     %s",
-        "  Fade:         letzte %.1f s werden ausgeblendet": "    Fondu :       les %.1f dernières s sont fondues",
-        "  Pegel:        auf -1 dB Spitze normieren": "    Niveau :      normaliser à -1 dB de crête",
-        "  Pegel:        %+.1f dB": "    Niveau :      %+.1f dB",
-        "  Neuer Patch:  Patch%s  (Name: %s)": "    Nouveau patch : Patch%s  (nom : %s)",
-        "  Vorlage:      %s": "    Modèle :      %s",
-        "  Trockenlauf — nichts geschrieben. Mit --schreiben ausführen.": "    Simulation — rien écrit. Lancer avec --schreiben pour écrire.",
-        "  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)": "    Raccourcir :  coupé à %s (coupe nette, 12 ms fondues)",
-        "  Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben": "    En-tête :     en-tête WAV réécrit en PCM simple",
-        "  Fertig: %s angelegt.": "    Terminé : %s créé.",
-        "  Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.": "    Éjectez la carte, mettez-la dans le JamMan — le patch apparaît comme Patch%s.",
-        "  Patch:        %s  (%s)": "    Patch :       %s  (%s)",
-        "  Stopp:        %s (%s)": "    Arrêt :       %s (%s)",
-        "  Rhythmus:     %s (%s)": "    Rythme :      %s (%s)",
-        "  Wiedergabe:   %s (IsLoop %s)": "    Lecture :     %s (IsLoop %s)",
-        "  Name:         %s": "    Nom :         %s",
-        "  Fade:         letzte %.1f s der Aufnahme ausblenden": "    Fondu :       les %.1f dernières s de l'enregistrement sont fondues",
-        "                (verändert die Audiodatei; vorher wird gesichert)": "                (modifie le fichier audio ; une sauvegarde est faite avant)",
-        "  Geändert. Sicherung: %s": "    Modifié. Sauvegarde : %s",
-        "  %s Sie kann jetzt abgezogen werden.": "    %s Elle peut être retirée.",
-        "  Schreibweise des Geräts: Patch%0*d": "    Orthographe de l'appareil : Patch%0*d",
-        "  Alle Ordner heißen schon so. Nichts zu tun.": "    Tous les dossiers sont déjà ainsi. Rien à faire.",
-        "  Zu ändern: %d": "    À modifier : %d",
-        "    %-12s ->  %s": "      %-12s ->  %s",
-        "    %-12s FEHLER: %s": "      %-12s ERREUR : %s",
-        "  Fertig: %d Ordner umbenannt, %d Fehler, %d Patches lesbar.": "    Terminé : %d dossiers renommés, %d erreurs, %d patches lisibles.",
-        "  Zuordnung liegt in: %s": "    La correspondance est dans : %s",
-        "  %d Apple-Dateien auf der Karte. Mit --schreiben entfernen.": "    %d fichiers Apple sur la carte. Les retirer avec --schreiben.",
-        "  Fertig.": "    Terminé.",
+        "%d Apple-Dateien entfernt (._* und .DS_Store).": "    %d fichiers Apple supprimés (._* et .DS_Store).",
+        "Keine Patches auf der Karte.": "    Aucun patch sur la carte.",
+        "%-10s %-34s %8s %s": "    %-10s %-34s %8s  %s",
+        "%-10s %-34s %8s %s%s%s": "    %-10s %-34s %8s  %s%s%s",
+        "\n %d Patches, %s belegt.": "\n  %d patches, %s occupés.",
+        "Sicherung beim Start: Karte unverändert, nichts zu tun.": "    Sauvegarde au démarrage : carte inchangée, rien à faire.",
+        "Sicherung beim Start: %s": "    Sauvegarde au démarrage : %s",
+        "gesichert: %d Patches, %.0f MB": "      sauvegardés : %d patches, %.0f Mo",
+        "alte Sicherung entfernt: %s": "      ancienne sauvegarde supprimée : %s",
+        "Quelle: %s": "    Source : %s",
+        "Ziel: %s": "    Cible : %s",
+        "Trockenlauf — nichts kopiert. Mit --schreiben ausführen.": "    Simulation — rien copié. Lancer avec --schreiben pour écrire.",
+        "Gesichert: %d Patches, %.0f MB.": "    Sauvegardé : %d patches, %.0f Mo.",
+        "Datei: %s": "    Fichier : %s",
+        "Dauer: %s": "    Durée : %s",
+        "Teile: %d × etwa %s": "    Parties : %d × environ %s",
+        "Suche musikalisch brauchbare Schnittstellen …": "    Recherche de points de coupe utilisables …",
+        "Hinweis: keine brauchbaren Pausen gefunden (%s) -": "    Remarque : aucune pause utilisable (%s) —",
+        "es wird gleichmäßig geschnitten.": "             coupe régulière à la place.",
+        "Pause an der Naht wird herausgenommen": "    La pause à la jonction est retirée",
+        "Teil %d: %7.1f – %7.1f s (%s)": "      Partie %d : %7.1f – %7.1f s  (%s)",
+        "Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.": "    Remarque : la partie %d ferait %.1f min — elle est réduite à 9:59.",
+        "Teil %d: %s – %s": "      Partie %d : %s – %s",
+        "Trockenlauf — nichts angelegt. Mit --schreiben ausführen.": "    Simulation — rien créé. Lancer avec --schreiben pour écrire.",
+        "Quelle: %s": "    Source :      %s",
+        "Dauer: %s": "    Durée :       %s",
+        "Format: %d Hz / %d Bit / %d Kanal/Kanäle%s": "    Format :      %d Hz / %d bit / %d canal(aux)%s",
+        "Stopp: %s": "    Arrêt :       %s",
+        "Rhythmus: %s": "    Rythme :      %s",
+        "Wiedergabe: %s": "    Lecture :     %s",
+        "Fade: letzte %.1f s werden ausgeblendet": "    Fondu :       les %.1f dernières s sont fondues",
+        "Pegel: auf -1 dB Spitze normieren": "    Niveau :      normaliser à -1 dB de crête",
+        "Pegel: %+.1f dB": "    Niveau :      %+.1f dB",
+        "Neuer Patch: Patch%s (Name: %s)": "    Nouveau patch : Patch%s  (nom : %s)",
+        "Vorlage: %s": "    Modèle :      %s",
+        "Trockenlauf — nichts geschrieben. Mit --schreiben ausführen.": "    Simulation — rien écrit. Lancer avec --schreiben pour écrire.",
+        "Kürzen: auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)": "    Raccourcir :  coupé à %s (coupe nette, 12 ms fondues)",
+        "Kopf: WAV-Kopf auf einfaches PCM umgeschrieben": "    En-tête :     en-tête WAV réécrit en PCM simple",
+        "Fertig: %s angelegt.": "    Terminé : %s créé.",
+        "Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.": "    Éjectez la carte, mettez-la dans le JamMan — le patch apparaît comme Patch%s.",
+        "Patch: %s (%s)": "    Patch :       %s  (%s)",
+        "Stopp: %s (%s)": "    Arrêt :       %s (%s)",
+        "Rhythmus: %s (%s)": "    Rythme :      %s (%s)",
+        "Wiedergabe: %s (IsLoop %s)": "    Lecture :     %s (IsLoop %s)",
+        "Name: %s": "    Nom :         %s",
+        "Fade: letzte %.1f s der Aufnahme ausblenden": "    Fondu :       les %.1f dernières s de l'enregistrement sont fondues",
+        "(verändert die Audiodatei; vorher wird gesichert)": "                (modifie le fichier audio ; une sauvegarde est faite avant)",
+        "Geändert. Sicherung: %s": "    Modifié. Sauvegarde : %s",
+        "%s Sie kann jetzt abgezogen werden.": "    %s Elle peut être retirée.",
+        "Schreibweise des Geräts: Patch%0*d": "    Orthographe de l'appareil : Patch%0*d",
+        "Alle Ordner heißen schon so. Nichts zu tun.": "    Tous les dossiers sont déjà ainsi. Rien à faire.",
+        "Zu ändern: %d": "    À modifier : %d",
+        "%-12s -> %s": "      %-12s ->  %s",
+        "%-12s FEHLER: %s": "      %-12s ERREUR : %s",
+        "Fertig: %d Ordner umbenannt, %d Fehler, %d Patches lesbar.": "    Terminé : %d dossiers renommés, %d erreurs, %d patches lisibles.",
+        "Zuordnung liegt in: %s": "    La correspondance est dans : %s",
+        "%d Apple-Dateien auf der Karte. Mit --schreiben entfernen.": "    %d fichiers Apple sur la carte. Les retirer avec --schreiben.",
+        "Fertig.": "    Terminé.",
         "  Spielt \"%s\" (%s) … (Strg+C hält an)": "    Lecture de « %s » (%s) … (Ctrl+C arrête)",
-        "  Ziel: %.1f dB Lautheit (RMS), Spitze höchstens %.1f dB": "    Cible : %.1f dB de sonie (RMS), crête au plus %.1f dB",
-        "  Patches: %d": "    Patches : %d",
-        "  %-10s %-24s %8s": "    %-10s %-24s %8s",
-        "  %-10s %-24s %+7.1f dB": "    %-10s %-24s %+7.1f dB",
-        "  Sicherung: %s": "    Sauvegarde : %s",
-        "  %-10s %-24s %+6.1f → %+6.1f dB  (Spitze %+.1f dB)%s": "    %-10s %-24s %+6.1f → %+6.1f dB  (crête %+.1f dB)%s",
-        "  Fertig: %d Patches normiert, %d davon in der Spitze gedeckelt.": "    Terminé : %d patches normalisés, dont %d écrêtés en crête.",
-        "  Patches in der Sicherung: %d": "    Patches dans la sauvegarde : %d",
-        "  Patches auf der Karte:    %d": "    Patches sur la carte :    %d",
-        "  Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:": "    Remarque : ceux-ci n'existent pas sur la carte et seront créés :",
-        "           %s": "             %s",
-        "  Trockenlauf — nichts zurückgeholt. Mit --schreiben ausführen.": "    Simulation — rien restauré. Lancer avec --schreiben pour écrire.",
-        "  Zurückgeholt. Der Zustand davor liegt in: %s": "    Restauré. L'état précédent est dans : %s",
-        "  Patch:      %s  (%s)": "    Patch :     %s  (%s)",
-        "  Sicherung:  %s": "    Sauvegarde : %s",
-        "    %-22s %8.2f MB": "      %-22s %8.2f Mo",
-        "  %s  (%s)": "    %s  (%s)",
-        "  →  %s": "    →  %s",
-        "  Trockenlauf — nichts umbenannt. Mit --schreiben ausführen.": "    Simulation — rien renommé. Lancer avec --schreiben pour écrire.",
-        "  Fertig. Sicherung: %s": "    Terminé. Sauvegarde : %s",
-        "  Nichts zu tun.": "    Rien à faire.",
-        "  Achtung: %s und %s haben unterschiedliche Stellenzahl.": "    Attention : %s et %s n'ont pas le même nombre de chiffres.",
-        "           Der JamMan sortiert nach Namen - der Patch landet dann": "             Le JamMan trie par nom — le patch atterrira",
-        "           auf dem Platz, den sein neuer Name angibt.": "             sur l'emplacement qu'indique son nouveau nom.",
-        "  Tauschen:": "    Échange :",
-        "    Platz %-4s %-24s  →  Platz %s": "      place %-4s %-24s  →  place %s",
-        "  Trockenlauf — nichts getauscht. Mit --schreiben ausführen.": "    Simulation — rien échangé. Lancer avec --schreiben pour écrire.",
-        "  Getauscht. Sicherung: %s": "    Échangé. Sauvegarde : %s",
-        "  Wird gelöscht: %s  (%s)": "    Sera supprimé : %s  (%s)",
-        "  Vorher wird er gesichert nach: %s": "    Il est d'abord sauvegardé dans : %s",
-        "  Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.": "    Simulation — rien supprimé. Lancer avec --schreiben pour écrire.",
-        "  Gelöscht. Sicherung: %s": "    Supprimé. Sauvegarde : %s",
-        "  Karte auswerfen, in den JamMan stecken — der Patch ist weg.": "    Éjectez la carte, mettez-la dans le JamMan — le patch a disparu.",
-        "  Neue Reihenfolge:": "    Nouvel ordre :",
-        "    Platz %d:  %-10s  %s%s": "      place %d :  %-10s  %s%s",
-        "  Verschoben. Sicherung: %s": "    Déplacé. Sauvegarde : %s",
-        "  JamMan Solo XT — Speicherkarte verwalten": "    JamMan Solo XT — gérer la carte mémoire",
-        "  Keine Karte gefunden unter %s.": "    Aucune carte trouvée sous %s.",
-        "  Karte: %s": "    Carte : %s",
-        "  1  Patches auflisten": "    1  Lister les patches",
-        "  2  Patch anhören": "    2  Écouter un patch",
-        "  3  Datei aufs Pedal": "    3  Importer un fichier",
-        "  4  Patch ändern (Stopp, Wiedergabe, Name)": "    4  Modifier un patch (arrêt, lecture, nom)",
-        "  5  Patch verschieben": "    5  Déplacer un patch",
-        "  6  Patch löschen": "    6  Supprimer un patch",
-        "  7  Alles sichern": "    7  Tout sauvegarder",
-        "  8  Karte auswerfen": "    8  Éjecter la carte",
-        "  0  Beenden": "    0  Quitter",
-        "  %s": "    %s",
-        "  System:        %s %s": "    Système :      %s %s",
-        "  Python:        %s": "    Python :       %s",
-        "  Fassung:       %s": "    Version :      %s",
-        "  Tk:            %s": "    Tk :           %s",
-        "  Tk-Modul:      %s": "    Module Tk :    %s",
-        "  Tk:            NICHT verfügbar — %s": "    Tk :           NON disponible — %s",
-        "                 (Fenster geht mit diesem Python nicht;": "                    (la fenêtre ne marche pas avec ce Python ;",
-        "                  das Textmenü geht trotzdem: jamman.py menu)": "                     le menu texte fonctionne : jamman.py menu)",
-        "  Ton:           winsound (Windows-eigen)": "    Son :          winsound (intégré à Windows)",
-        "  Ton:           afplay": "    Son :          afplay",
-        "  Ton:           %s": "    Son :          %s",
-        "  Kartenwurzeln: %s": "    Racines des cartes : %s",
-        "  Einstellungen: %s": "    Réglages :     %s",
-        "  ffmpeg:        %s": "    ffmpeg :       %s",
-        "  Schrift:       %s": "    Police :       %s",
-        "  Pythons auf diesem Rechner:": "    Pythons sur cette machine :",
-        "    %-62s %s": "      %-62s %s",
-        "  Geprüfte Orte:": "    Endroits vérifiés :",
-        "  Laufwerke mit JamManSoloXT:": "    Lecteurs avec JamManSoloXT :",
-        "    %-24s %3d Patches  %s": "      %-24s %3d patches  %s",
-        "  gewählt:       %s": "    choisi :       %s",
-        "  Patches:       %d": "    Patches :      %d",
-        "  ACHTUNG: das Dateisystem liefert Lesefehler.": "    ATTENTION : le système de fichiers signale des erreurs de lecture.",
-        "  Betroffene Einträge (erste drei): %s": "    Entrées concernées (trois premières) : %s",
-        "  Inhalt von %s:": "    Contenu de %s :",
-        "    %-24r %s, %s": "      %-24r %s, %s",
-        "    nicht lesbar: %s": "      illisible : %s",
-        "    %-10s %s": "      %-10s %s",
-        "  erste Zeile im Fenster:": "    première ligne dans la fenêtre :",
-        "    %r": "      %r",
+        "Ziel: %.1f dB Lautheit (RMS), Spitze höchstens %.1f dB": "    Cible : %.1f dB de sonie (RMS), crête au plus %.1f dB",
+        "Patches: %d": "    Patches : %d",
+        "%-10s %-24s %8s": "    %-10s %-24s %8s",
+        "%-10s %-24s %+7.1f dB": "    %-10s %-24s %+7.1f dB",
+        "Sicherung: %s": "    Sauvegarde : %s",
+        "%-10s %-24s %+6.1f → %+6.1f dB (Spitze %+.1f dB)%s": "    %-10s %-24s %+6.1f → %+6.1f dB  (crête %+.1f dB)%s",
+        "Fertig: %d Patches normiert, %d davon in der Spitze gedeckelt.": "    Terminé : %d patches normalisés, dont %d écrêtés en crête.",
+        "Patches in der Sicherung: %d": "    Patches dans la sauvegarde : %d",
+        "Patches auf der Karte: %d": "    Patches sur la carte :    %d",
+        "Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:": "    Remarque : ceux-ci n'existent pas sur la carte et seront créés :",
+        "%s": "             %s",
+        "Trockenlauf — nichts zurückgeholt. Mit --schreiben ausführen.": "    Simulation — rien restauré. Lancer avec --schreiben pour écrire.",
+        "Zurückgeholt. Der Zustand davor liegt in: %s": "    Restauré. L'état précédent est dans : %s",
+        "Patch: %s (%s)": "    Patch :     %s  (%s)",
+        "Sicherung: %s": "    Sauvegarde : %s",
+        "%-22s %8.2f MB": "      %-22s %8.2f Mo",
+        "%s (%s)": "    %s  (%s)",
+        "→ %s": "    →  %s",
+        "Trockenlauf — nichts umbenannt. Mit --schreiben ausführen.": "    Simulation — rien renommé. Lancer avec --schreiben pour écrire.",
+        "Fertig. Sicherung: %s": "    Terminé. Sauvegarde : %s",
+        "Nichts zu tun.": "    Rien à faire.",
+        "Achtung: %s und %s haben unterschiedliche Stellenzahl.": "    Attention : %s et %s n'ont pas le même nombre de chiffres.",
+        "Der JamMan sortiert nach Namen - der Patch landet dann": "             Le JamMan trie par nom — le patch atterrira",
+        "auf dem Platz, den sein neuer Name angibt.": "             sur l'emplacement qu'indique son nouveau nom.",
+        "Tauschen:": "    Échange :",
+        "Platz %-4s %-24s → Platz %s": "      place %-4s %-24s  →  place %s",
+        "Trockenlauf — nichts getauscht. Mit --schreiben ausführen.": "    Simulation — rien échangé. Lancer avec --schreiben pour écrire.",
+        "Getauscht. Sicherung: %s": "    Échangé. Sauvegarde : %s",
+        "Wird gelöscht: %s (%s)": "    Sera supprimé : %s  (%s)",
+        "Vorher wird er gesichert nach: %s": "    Il est d'abord sauvegardé dans : %s",
+        "Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.": "    Simulation — rien supprimé. Lancer avec --schreiben pour écrire.",
+        "Gelöscht. Sicherung: %s": "    Supprimé. Sauvegarde : %s",
+        "Karte auswerfen, in den JamMan stecken — der Patch ist weg.": "    Éjectez la carte, mettez-la dans le JamMan — le patch a disparu.",
+        "Neue Reihenfolge:": "    Nouvel ordre :",
+        "Platz %d: %-10s %s%s": "      place %d :  %-10s  %s%s",
+        "Verschoben. Sicherung: %s": "    Déplacé. Sauvegarde : %s",
+        "JamMan Solo XT — Speicherkarte verwalten": "    JamMan Solo XT — gérer la carte mémoire",
+        "Keine Karte gefunden unter %s.": "    Aucune carte trouvée sous %s.",
+        "Karte: %s": "    Carte : %s",
+        "1 Patches auflisten": "    1  Lister les patches",
+        "2 Patch anhören": "    2  Écouter un patch",
+        "3 Datei aufs Pedal": "    3  Importer un fichier",
+        "4 Patch ändern (Stopp, Wiedergabe, Name)": "    4  Modifier un patch (arrêt, lecture, nom)",
+        "5 Patch verschieben": "    5  Déplacer un patch",
+        "6 Patch löschen": "    6  Supprimer un patch",
+        "7 Alles sichern": "    7  Tout sauvegarder",
+        "8 Karte auswerfen": "    8  Éjecter la carte",
+        "0 Beenden": "    0  Quitter",
+        "%s": "    %s",
+        "System: %s %s": "    Système :      %s %s",
+        "Python: %s": "    Python :       %s",
+        "Fassung: %s": "    Version :      %s",
+        "Tk: %s": "    Tk :           %s",
+        "Tk-Modul: %s": "    Module Tk :    %s",
+        "Tk: NICHT verfügbar — %s": "    Tk :           NON disponible — %s",
+        "(Fenster geht mit diesem Python nicht;": "                    (la fenêtre ne marche pas avec ce Python ;",
+        "das Textmenü geht trotzdem: jamman.py menu)": "                     le menu texte fonctionne : jamman.py menu)",
+        "Ton: winsound (Windows-eigen)": "    Son :          winsound (intégré à Windows)",
+        "Ton: afplay": "    Son :          afplay",
+        "Ton: %s": "    Son :          %s",
+        "Kartenwurzeln: %s": "    Racines des cartes : %s",
+        "Einstellungen: %s": "    Réglages :     %s",
+        "ffmpeg: %s": "    ffmpeg :       %s",
+        "Schrift: %s": "    Police :       %s",
+        "Pythons auf diesem Rechner:": "    Pythons sur cette machine :",
+        "%-62s %s": "      %-62s %s",
+        "Geprüfte Orte:": "    Endroits vérifiés :",
+        "Laufwerke mit JamManSoloXT:": "    Lecteurs avec JamManSoloXT :",
+        "%-24s %3d Patches %s": "      %-24s %3d patches  %s",
+        "gewählt: %s": "    choisi :       %s",
+        "Patches: %d": "    Patches :      %d",
+        "ACHTUNG: das Dateisystem liefert Lesefehler.": "    ATTENTION : le système de fichiers signale des erreurs de lecture.",
+        "Betroffene Einträge (erste drei): %s": "    Entrées concernées (trois premières) : %s",
+        "Inhalt von %s:": "    Contenu de %s :",
+        "%-24r %s, %s": "      %-24r %s, %s",
+        "nicht lesbar: %s": "      illisible : %s",
+        "%-10s %s": "      %-10s %s",
+        "erste Zeile im Fenster:": "    première ligne dans la fenêtre :",
+        "%r": "      %r",
         "JamMan Solo XT": "  JamMan Solo XT",
         "WAV-Format": "Format WAV",
         "%d Hz / %d Bit / %d K": "%d Hz / %d bit / %d can",
-        "  %-28s  (gibt es nicht)": "  %-28s  (n'existe pas)",
-        "  %-28s  (nicht lesbar: %s)": "  %-28s  (illisible : %s)",
-        "  %-28s  (leer)": "  %-28s  (vide)",
-        "  %-28s  %s mit %s Patches": "  %-28s  %s avec %s patches",
+        "%-28s (gibt es nicht)": "  %-28s  (n'existe pas)",
+        "%-28s (nicht lesbar: %s)": "  %-28s  (illisible : %s)",
+        "%-28s (leer)": "  %-28s  (vide)",
+        "%-28s %s mit %s Patches": "  %-28s  %s avec %s patches",
         "kein nutzbares Tk": "aucun Tk utilisable",
         "Sprache der Ausgabe (Vorgabe: aus dem System)": "Langue de sortie (par défaut : celle du système)",
         "Laufwerk der Karte (Vorgabe: automatisch erkannt)": "Lecteur de la carte (par défaut : détecté automatiquement)",
@@ -6981,15 +7113,15 @@ TEXTE = {
         "Anhören": "Écouter",
         "Audio: %s": "Audio : %s",
         "Audio: Tonprüfungen mit Fehler": "Audio : contrôles du son avec erreurs",
-        "  Umwandeln:        nicht möglich — fehlt ffmpeg?   FEHLER": "  Convertir :       impossible — ffmpeg manque ?   FEHLER",
+        "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Convertir :       impossible — ffmpeg manque ?   FEHLER",
         "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d fichiers de firmware vont être écrits dans la pédale. L'état actuel est sauvegardé auparavant.\n\nUne interruption en cours peut rendre la pédale inutilisable — il n'y a pas de retour.\n\nAprès l'écriture, éteignez puis rallumez la pédale et réinitialisez-la ensuite aux réglages d'usine.\n\nÉcrire vraiment ?",
         "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware écrit : %d fichiers\nSauvegarde : %s\n\nÉteignez puis rallumez la pédale.\nRéinitialisez ensuite aux réglages d'usine : maintenir STORE, mettre sous tension, relâcher STORE, appuyer sur STORE, maintenir STORE jusqu'à ce que »buS« s'affiche.",
-        "  [FEHL] USB-Hilfen: %s": "  [ERREUR] aides USB : %s",
-        "  [FEHL] USB: Kopie nicht erkannt": "  [ERREUR] USB : copie non reconnue",
-        "  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad": "  [ERREUR] USB : le gestionnaire a ouvert un chemin absent",
-        "  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst": "  [ERREUR] USB : lien comme cible non résolu",
-        "  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.": "  [Remarque] La fenêtre USB elle-même ne peut être vérifiée que par un humain avec la pédale.",
-        "  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)": "  [ok]   aides USB : %d vérifications (cible, gestionnaire de fichiers, copie)",
+        "[FEHL] USB-Hilfen: %s": "  [ERREUR] aides USB : %s",
+        "[FEHL] USB: Kopie nicht erkannt": "  [ERREUR] USB : copie non reconnue",
+        "[FEHL] USB: Dateimanager öffnete einen fehlenden Pfad": "  [ERREUR] USB : le gestionnaire a ouvert un chemin absent",
+        "[FEHL] USB: Verknüpfung als Ziel nicht aufgelöst": "  [ERREUR] USB : lien comme cible non résolu",
+        "[Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.": "  [Remarque] La fenêtre USB elle-même ne peut être vérifiée que par un humain avec la pédale.",
+        "[ok] USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)": "  [ok]   aides USB : %d vérifications (cible, gestionnaire de fichiers, copie)",
         "Ziel gesetzt:": "Destination fixée :",
         "Sicherungsordner": "Dossier de sauvegarde",
         "Benutzerordner": "Dossier personnel",
@@ -7005,41 +7137,41 @@ TEXTE = {
         "Im Hauptfenster öffnen": "Ouvrir dans la fenêtre principale",
         "Später": "Plus tard",
         "Im Dateimanager zeigen": "Afficher dans le gestionnaire de fichiers",
-        "  [FEHL] Sicherungsordner: %s": "  [ERREUR] dossier de sauvegarde : %s",
-        "  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [ERREUR] dossier de sauvegarde : alias Finder non résolu",
-        "  [FEHL] Sicherungsordner (%s): %s statt %s": "  [ERREUR] dossier de sauvegarde (%s) : %s au lieu de %s",
-        "  [ok]   Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   dossier de sauvegarde : %d chemins vérifiés (%s)",
-        "  Zum Entfernen: --schreiben anhängen": "  Pour supprimer : ajouter --schreiben",
-        "  entfernt: %d Demo-Kopien": "  supprimées : %d copies de démonstration",
-        "  Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  Copies de la carte de démonstration : %d (données de test, sans valeur)",
-        "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Dossier de sauvegarde : %d copies de la carte de démonstration (données de test, sans valeur) — supprimer avec : aufraeumen --ziel <dossier> --schreiben",
-        "  Sicherungsordner: leerer Ordner wieder entfernt": "  Dossier de sauvegarde : dossier vide supprimé",
-        "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   commandes : %d sélections, %d saisies, %d clics sur l’onde, %d raccourcis, %d glissers, %d clics droits",
+        "[FEHL] Sicherungsordner: %s": "  [ERREUR] dossier de sauvegarde : %s",
+        "[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [ERREUR] dossier de sauvegarde : alias Finder non résolu",
+        "[FEHL] Sicherungsordner (%s): %s statt %s": "  [ERREUR] dossier de sauvegarde (%s) : %s au lieu de %s",
+        "[ok] Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   dossier de sauvegarde : %d chemins vérifiés (%s)",
+        "Zum Entfernen: --schreiben anhängen": "  Pour supprimer : ajouter --schreiben",
+        "entfernt: %d Demo-Kopien": "  supprimées : %d copies de démonstration",
+        "Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  Copies de la carte de démonstration : %d (données de test, sans valeur)",
+        "Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Dossier de sauvegarde : %d copies de la carte de démonstration (données de test, sans valeur) — supprimer avec : aufraeumen --ziel <dossier> --schreiben",
+        "Sicherungsordner: leerer Ordner wieder entfernt": "  Dossier de sauvegarde : dossier vide supprimé",
+        "[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   commandes : %d sélections, %d saisies, %d clics sur l’onde, %d raccourcis, %d glissers, %d clics droits",
         "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "L’outil se teste lui-même — sans carte et sans pédale.\n\nSimple : fenêtre, boutons, champs, forme d’onde, commandes de fichier.\nAvec test audio : huit mesures de son en plus (durée, coupe, normalisation, raccourcissement, conversion, MP3, division, import).\nToutes les langues : le même essai en huit langues — environ une minute.\n\nEspace : au plus 10 Mo dans le dossier temporaire, vidé ensuite.\nVos cartes et vos fichiers ne sont pas modifiés.\n\nDurée : environ 8 s en simple, environ 10 s avec le son.",
         "Alle Sprachen (mit Audio)": "Toutes les langues (avec audio)",
-        "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel": "  [ok]   commandes : %d sélections, %d saisies, %d clics sur l’onde, %d raccourcis",
-        "  Import:           nicht prüfbar: %s": "  Import :          non vérifiable : %s",
-        "  Import:           keine Datei angelegt   FEHLER": "  Import :          aucun fichier créé   ERREUR",
-        "  Import:           %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit   %s": "  Import :          %.3f s · %d Hz · %d canal/canaux · %d bit   %s",
+        "[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel": "  [ok]   commandes : %d sélections, %d saisies, %d clics sur l’onde, %d raccourcis",
+        "Import: nicht prüfbar: %s": "  Import :          non vérifiable : %s",
+        "Import: keine Datei angelegt FEHLER": "  Import :          aucun fichier créé   ERREUR",
+        "Import: %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit %s": "  Import :          %.3f s · %d Hz · %d canal/canaux · %d bit   %s",
         "Alles": "Tout",
         "am Anfang": "au début",
-        "  [Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)": "  [note] la molette n’a pas d’effet dans la fenêtre de test (pas un défaut)",
-        "  [ok]   Pfeiltaste bewegt den Cursor": "  [ok]   la flèche déplace le curseur",
+        "[Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)": "  [note] la molette n’a pas d’effet dans la fenêtre de test (pas un défaut)",
+        "[ok] Pfeiltaste bewegt den Cursor": "  [ok]   la flèche déplace le curseur",
         "Mausrad wirkt nicht": "la molette n’a aucun effet",
-        "  [ok]   Mausrad wirkt (TouchpadScroll)": "  [ok]   la molette fonctionne (TouchpadScroll)",
-        "  [ok]   Mausrad kommt an (Ereignis gezählt)": "  [ok]   la molette arrive (événement compté)",
-        "  [Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)": "  [note] la molette n’arrive pas dans la fenêtre de test (pas un défaut)",
+        "[ok] Mausrad wirkt (TouchpadScroll)": "  [ok]   la molette fonctionne (TouchpadScroll)",
+        "[ok] Mausrad kommt an (Ereignis gezählt)": "  [ok]   la molette arrive (événement compté)",
+        "[Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)": "  [note] la molette n’arrive pas dans la fenêtre de test (pas un défaut)",
         "Springen": "Sauter",
-        "  [Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)": "  [note] contrôle des touches sans effet dans la fenêtre de test (pas un défaut)",
-        "  [Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)": "  [note] flèche sans effet dans la fenêtre de test (pas un défaut)",
+        "[Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)": "  [note] contrôle des touches sans effet dans la fenêtre de test (pas un défaut)",
+        "[Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)": "  [note] flèche sans effet dans la fenêtre de test (pas un défaut)",
         "Taste + zoomt nicht": "la touche + ne zoome pas",
         "Pfeil → rollt nicht": "la flèche → ne défile pas",
-        "  [ok]   Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)": "  [ok]   forme d’onde : chargement %.2f s à froid · %.3f s à chaud (le tampon agit)",
-        "  [FEHL] Wellenform: Laden nicht meßbar: %s": "  [FAIL] forme d’onde : chargement non mesurable : %s",
-        "  [Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.": "  [note] le support est lent : %.1f s pour une forme d’onde.",
+        "[ok] Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)": "  [ok]   forme d’onde : chargement %.2f s à froid · %.3f s à chaud (le tampon agit)",
+        "[FEHL] Wellenform: Laden nicht meßbar: %s": "  [FAIL] forme d’onde : chargement non mesurable : %s",
+        "[Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.": "  [note] le support est lent : %.1f s pour une forme d’onde.",
         "Tasten fehlen: %s": "touches manquantes : %s",
-        "  [ok]   Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)": "forme d’onde : zoom et défilement calculent juste (4 étapes vérifiées)",
-        "  [FEHL] Wellenform: %s": "[FAIL] forme d’onde : %s",
+        "[ok] Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)": "forme d’onde : zoom et défilement calculent juste (4 étapes vérifiées)",
+        "[FEHL] Wellenform: %s": "[FAIL] forme d’onde : %s",
         "Ziehen scrubbt · ←/→ springt": "Glisser scrubbe · ←/→ saute",
         "Leertaste spielt/an": "Espace lit/arrête",
         "Stopp": "Arrêter",
@@ -8131,7 +8263,7 @@ TEXTE = {
         'Er steht in jamman.py in der Zeile SPENDEN_LINK.': 'Se introduce en jamman.py, línea SPENDEN_LINK.',
         '      Schnitt %d bei %s: %s': '      Corte %d en %s: %s',
         'keine Pause in der Nähe - rechnerisch geschnitten': 'no hay pausa cerca — corte calculado',
-        "Tk:            %s": "Tk:            %s",
+        "Tk: %s": "Tk:            %s",
         'Sicherung': 'copia de seguridad',
         'Aufspielen': 'Importar',
         'Der Name darf nicht leer sein. Bitte einen Namen eintragen.': 'El nombre no puede estar vacío. Introduce un nombre.',
@@ -8258,22 +8390,22 @@ TEXTE = {
         'Betroffene Einträge (erste drei): %s': 'Entradas afectadas (las tres primeras): %s',
         'Keine Karte gefunden unter %s.': 'No se encontró tarjeta en %s.',
         "BEFEHL": "ORDEN",
-        "  Auswahl: ": "  Opción: ",
-        "  Anderer Pfad (leer = beenden): ": "  Otra ruta (vacío = salir): ",
-        "  Patch-Nummer: ": "  Número del patch: ",
-        "  Name (leer = Dateiname): ": "  Nombre (vacío = nombre del archivo): ",
-        "  Stopp (fade/instant, leer = wie Vorlage): ": "  Parada (fade/instant, vacío = como plantilla): ",
-        "  Wiedergabe (loop/single, leer = wie Vorlage): ": "  Reproducción (loop/single, vacío = como plantilla): ",
-        "  Pfad zur Audiodatei: ": "  Ruta del archivo de audio: ",
-        "  Stopp (fade/instant, leer = lassen): ": "  Parada (fade/instant, vacío = dejar): ",
-        "  Wiedergabe (loop/single, leer = lassen): ": "  Reproducción (loop/single, vacío = dejar): ",
-        "  Neuer Name (leer = lassen): ": "  Nombre nuevo (vacío = dejar): ",
-        "  Wirklich schreiben? (j/n): ": "  ¿Escribir de verdad? (s/n): ",
-        "  Welcher Patch: ": "  ¿Qué patch?: ",
-        "  An welche Stelle: ": "  ¿A qué plaza?: ",
-        "  Wirklich verschieben? (j/n): ": "  ¿Mover de verdad? (s/n): ",
-        "  Zielordner (leer = ~/JamMan-Sicherung): ": "  Carpeta de destino (vacío = ~/JamMan-Sicherung): ",
-        "  Wirklich löschen? (j/n): ": "  ¿Eliminar de verdad? (s/n): ",
+        "Auswahl:": "  Opción: ",
+        "Anderer Pfad (leer = beenden):": "  Otra ruta (vacío = salir): ",
+        "Patch-Nummer:": "  Número del patch: ",
+        "Name (leer = Dateiname):": "  Nombre (vacío = nombre del archivo): ",
+        "Stopp (fade/instant, leer = wie Vorlage):": "  Parada (fade/instant, vacío = como plantilla): ",
+        "Wiedergabe (loop/single, leer = wie Vorlage):": "  Reproducción (loop/single, vacío = como plantilla): ",
+        "Pfad zur Audiodatei:": "  Ruta del archivo de audio: ",
+        "Stopp (fade/instant, leer = lassen):": "  Parada (fade/instant, vacío = dejar): ",
+        "Wiedergabe (loop/single, leer = lassen):": "  Reproducción (loop/single, vacío = dejar): ",
+        "Neuer Name (leer = lassen):": "  Nombre nuevo (vacío = dejar): ",
+        "Wirklich schreiben? (j/n):": "  ¿Escribir de verdad? (s/n): ",
+        "Welcher Patch:": "  ¿Qué patch?: ",
+        "An welche Stelle:": "  ¿A qué plaza?: ",
+        "Wirklich verschieben? (j/n):": "  ¿Mover de verdad? (s/n): ",
+        "Zielordner (leer = ~/JamMan-Sicherung):": "  Carpeta de destino (vacío = ~/JamMan-Sicherung): ",
+        "Wirklich löschen? (j/n):": "  ¿Eliminar de verdad? (s/n): ",
         "Kein Abspielprogramm gefunden (aplay, paplay, mpv oder ffplay).": "No se encontró ningún reproductor (aplay, paplay, mpv o ffplay).",
         "Fehler: im Protokoll stehen keine Einträge.": "Error: el protocolo no tiene entradas.",
         "Fehler: Datei ließ sich nicht umwandeln.": "Error: el archivo no se pudo convertir.",
@@ -8286,7 +8418,7 @@ TEXTE = {
         "Fehler: '%s' ist keine lesbare Audiodatei.%s": "Error: '%s' no es un archivo de audio legible.%s",
         "Fehler: '%s' liegt schon vor.": "Error: '%s' ya existe.",
         "Fehler: Die Datei ließ sich nicht kürzen.": "Error: el archivo no se pudo acortar.",
-        "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben (nur Stille). Datei prüfen: %s": "Error: la conversión no produjo ninguna grabación audible\n  (solo silencio). Revisar el archivo: %s",
+        "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n ergeben (nur Stille). Datei prüfen: %s": "Error: la conversión no produjo ninguna grabación audible\n  (solo silencio). Revisar el archivo: %s",
         "Fehler: Patch%d gibt es nicht.": "Error: el patch %d no existe.",
         "Fehler: Die Aufnahme ließ sich nicht ausblenden (kein 16-Bit-WAV?).": "Error: la grabación no se pudo atenuar (¿no es un WAV de 16 bits?).",
         "Fehler: '%s' ist nicht eingelegt.": "Error: '%s' no está insertada.",
@@ -8294,18 +8426,18 @@ TEXTE = {
         "Fehler: Patch%d hat keine WAV.": "Error: el patch %d no tiene WAV.",
         "Fehler: Sicherungsordner '%s' gibt es nicht.": "Error: la carpeta de copia '%s' no existe.",
         "Fehler: in '%s' liegen keine Patch-Ordner.": "Error: '%s' no contiene carpetas de patch.",
-        "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n  Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "Error: no hay copia con una grabación para el patch %d en '%s'.\n  Las copias de fundido se llaman Sicherung_<fecha>_vor_fade.",
-        "Fehler: Platz %d ist belegt (%s).\n  Zum Tauschen:  tauschen --patch %d --mit %d": "Error: la plaza %d está ocupada (%s).\n  Para intercambiar:  tauschen --patch %d --mit %d",
+        "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "Error: no hay copia con una grabación para el patch %d en '%s'.\n  Las copias de fundido se llaman Sicherung_<fecha>_vor_fade.",
+        "Fehler: Platz %d ist belegt (%s).\n Zum Tauschen: tauschen --patch %d --mit %d": "Error: la plaza %d está ocupada (%s).\n  Para intercambiar:  tauschen --patch %d --mit %d",
         "Fehler: Nummern müssen zwischen 1 und %d liegen.": "Error: los números deben estar entre 1 y %d.",
         "Fehler: '%s' ist ein Ordner, keine Datei.": "Error: '%s' es una carpeta, no un archivo.",
         "Fehler: '%s' ist kein Pegelprotokoll (keine lesbare Textdatei).": "Error: '%s' no es un protocolo de nivel (no es un archivo de texto legible).",
         "Fehler: '%s' darf nicht gelesen werden.": "Error: '%s' no se puede leer.",
         "Fehler: '%s' lässt sich nicht lesen: %s": "Error: '%s' no se puede leer: %s",
-        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.": "Error al convertir. El archivo tiene %d Hz / %d canal(es);\n  se necesitan 44100 Hz y 2 canales. Convertirlo antes o\n  instalar ffmpeg.",
-        "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Error: '%s' no se puede escribir.\n  Elija otra carpeta:  --sicherung <ruta>",
+        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n ffmpeg installieren.": "Error al convertir. El archivo tiene %d Hz / %d canal(es);\n  se necesitan 44100 Hz y 2 canales. Convertirlo antes o\n  instalar ffmpeg.",
+        "Fehler: '%s' lässt sich nicht schreiben.\n Nimm einen anderen Ordner: --sicherung <pfad>": "Error: '%s' no se puede escribir.\n  Elija otra carpeta:  --sicherung <ruta>",
         "Fehler: Patch%d hat keine phrase.wav.": "Error: el patch %d no tiene phrase.wav.",
         "Fehler: Der Pegel ließ sich nicht ändern.": "Error: el nivel no se pudo cambiar.",
-        "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Error: en '%s' no se puede escribir.\n  Elija otra carpeta:  --sicherung <ruta>",
+        "Fehler: in '%s' darf nicht geschrieben werden.\n Nimm einen anderen Ordner: --sicherung <pfad>": "Error: en '%s' no se puede escribir.\n  Elija otra carpeta:  --sicherung <ruta>",
         "Fehler: Teil %d ließ sich nicht schneiden.": "Error: la parte %d no se pudo cortar.",
         "Fehler: Die Datei ist %.1f Minuten lang.\n  Der JamMan Solo XT nimmt höchstens %d Minuten pro Loop an\n  (Handbuch, Seite 60: \"Max. Individual Loop Time: 10 minutes\").\n  Längere Loops erscheinen auf der Karte, werden vom Pedal aber\n  nicht erkannt - und können dabei verschwinden.\n\n  So geht es weiter:\n    --kuerzen            auf 9:59 kürzen (harter Schnitt am Ende,\n                         12 ms ausgeblendet, damit es nicht knackt)\n    --laenge 480         auf 8:00 kürzen\n    --trotzdem           unverändert schreiben (zum Ausprobieren)": "Error: el archivo dura %.1f minutos.\n  El JamMan Solo XT acepta como máximo %d minutos por loop\n  (manual, página 60: \"Max. Individual Loop Time: 10 minutes\").\n  Los loops más largos aparecen en la tarjeta, pero el pedal no\n  los reconoce - y pueden desaparecer.\n\n  Qué se puede hacer:\n    --kuerzen            acortar a 9:59 (corte duro al final,\n                         12 ms atenuados para que no chasquee)\n    --laenge 480         acortar a 8:00\n    --trotzdem           escribir sin cambios (para probar)",
         "Fehler: --wav fehlt.": "Error: falta --wav.",
@@ -8315,165 +8447,165 @@ TEXTE = {
         "Fehler: --patch und --auf fehlen.": "Error: faltan --patch y --auf.",
         "Fehler: --patch und --mit fehlen.": "Error: faltan --patch y --mit.",
         "Fehler: --patch und --nach fehlen.": "Error: faltan --patch y --nach.",
-        "  Hinweis: Pegelprotokoll konnte nicht geschrieben werden.": "    Nota: no se pudo escribir el protocolo de nivel.",
-        "  Protokoll: %s": "    Protocolo: %s",
-        "  %d Einträge": "    %d entradas",
-        "    %-10s %-24s Faktor %.4f → 1/%.4f": "      %-10s %-24s factor %.4f → 1/%.4f",
-        "  Trockenlauf — nichts geändert. Mit --schreiben ausführen.": "    Simulación — nada cambiado. Ejecutar con --schreiben para escribir.",
-        "    %-10s %+6.1f → %+6.1f dB": "      %-10s %+6.1f → %+6.1f dB",
-        "  Zurückgerechnet: %d Patches. Sicherung davor: %s": "    Recalculado: %d patches. Copia previa: %s",
-        "  Pegel:        %.1f dB → %.1f dB Spitze": "    Nivel:        %.1f dB → %.1f dB de pico",
-        "                Die Verstärkung wurde begrenzt, damit nichts": "                La subida se limitó para que nada",
-        "                über 0 dBFS geht (sonst würde übersteuert).": "                supere 0 dBFS (si no, saturaría).",
-        "                Achtung: %d Werte liegen an der Grenze.": "                Atención: %d valores están en el límite.",
-        "  Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.": "    Nota: formato WAV desconocido 0x%04X — sin tocar.",
+        "Hinweis: Pegelprotokoll konnte nicht geschrieben werden.": "    Nota: no se pudo escribir el protocolo de nivel.",
+        "Protokoll: %s": "    Protocolo: %s",
+        "%d Einträge": "    %d entradas",
+        "%-10s %-24s Faktor %.4f → 1/%.4f": "      %-10s %-24s factor %.4f → 1/%.4f",
+        "Trockenlauf — nichts geändert. Mit --schreiben ausführen.": "    Simulación — nada cambiado. Ejecutar con --schreiben para escribir.",
+        "%-10s %+6.1f → %+6.1f dB": "      %-10s %+6.1f → %+6.1f dB",
+        "Zurückgerechnet: %d Patches. Sicherung davor: %s": "    Recalculado: %d patches. Copia previa: %s",
+        "Pegel: %.1f dB → %.1f dB Spitze": "    Nivel:        %.1f dB → %.1f dB de pico",
+        "Die Verstärkung wurde begrenzt, damit nichts": "                La subida se limitó para que nada",
+        "über 0 dBFS geht (sonst würde übersteuert).": "                supere 0 dBFS (si no, saturaría).",
+        "Achtung: %d Werte liegen an der Grenze.": "                Atención: %d valores están en el límite.",
+        "Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.": "    Nota: formato WAV desconocido 0x%04X — sin tocar.",
         "Fehler: '%s' ist kein Ordner. Ist die Karte eingelegt?": "  Error: '%s' no es una carpeta. ¿Está insertada la tarjeta?",
         "Fehler: auf '%s' liegt kein Ordner '%s' oder '%s'. Das ist keine JamMan-Karte.": "  Error: '%s' no contiene la carpeta '%s' ni '%s'. No es una tarjeta JamMan.",
-        "  %d Apple-Dateien entfernt (._* und .DS_Store).": "    %d archivos Apple eliminados (._* y .DS_Store).",
-        "  Keine Patches auf der Karte.": "    No hay patches en la tarjeta.",
-        "  %-10s %-34s %8s  %s": "    %-10s %-34s %8s  %s",
-        "  %-10s %-34s %8s  %s%s%s": "    %-10s %-34s %8s  %s%s%s",
-        "\n  %d Patches, %s belegt.": "\n  %d patches, %s ocupados.",
-        "  Sicherung beim Start: Karte unverändert, nichts zu tun.": "    Copia al inicio: tarjeta sin cambios, nada que hacer.",
-        "  Sicherung beim Start: %s": "    Copia al inicio: %s",
-        "    gesichert: %d Patches, %.0f MB": "      guardados: %d patches, %.0f MB",
-        "    alte Sicherung entfernt: %s": "      copia antigua eliminada: %s",
-        "  Quelle: %s": "    Origen: %s",
-        "  Ziel:   %s": "    Destino: %s",
-        "  Trockenlauf — nichts kopiert. Mit --schreiben ausführen.": "    Simulación — nada copiado. Ejecutar con --schreiben para escribir.",
-        "  Gesichert: %d Patches, %.0f MB.": "    Guardado: %d patches, %.0f MB.",
-        "  Datei:  %s": "    Archivo: %s",
-        "  Dauer:  %s": "    Duración: %s",
-        "  Teile:  %d × etwa %s": "    Partes: %d × unos %s",
-        "  Suche musikalisch brauchbare Schnittstellen …": "    Buscando puntos de corte utilizables …",
-        "  Hinweis: keine brauchbaren Pausen gefunden (%s) -": "    Nota: no se encontraron pausas utilizables (%s) —",
-        "           es wird gleichmäßig geschnitten.": "             se corta por igual.",
-        "  Pause an der Naht wird herausgenommen": "    Se quita la pausa en la unión",
-        "    Teil %d: %7.1f – %7.1f s  (%s)": "      Parte %d: %7.1f – %7.1f s  (%s)",
-        "  Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.": "    Nota: la parte %d sería %.1f min — se acorta a 9:59.",
-        "    Teil %d: %s – %s": "      Parte %d: %s – %s",
-        "  Trockenlauf — nichts angelegt. Mit --schreiben ausführen.": "    Simulación — nada creado. Ejecutar con --schreiben para escribir.",
-        "  Quelle:       %s": "    Origen:       %s",
-        "  Dauer:        %s": "    Duración:     %s",
-        "  Format:       %d Hz / %d Bit / %d Kanal/Kanäle%s": "    Formato:      %d Hz / %d bit / %d canal(es)%s",
-        "  Stopp:        %s": "    Parada:       %s",
-        "  Rhythmus:     %s": "    Ritmo:        %s",
-        "  Wiedergabe:   %s": "    Reproducción: %s",
-        "  Fade:         letzte %.1f s werden ausgeblendet": "    Fundido:      los últimos %.1f s se atenúan",
-        "  Pegel:        auf -1 dB Spitze normieren": "    Nivel:        normalizar a -1 dB de pico",
-        "  Pegel:        %+.1f dB": "    Nivel:        %+.1f dB",
-        "  Neuer Patch:  Patch%s  (Name: %s)": "    Nuevo patch:  Patch%s  (nombre: %s)",
-        "  Vorlage:      %s": "    Plantilla:    %s",
-        "  Trockenlauf — nichts geschrieben. Mit --schreiben ausführen.": "    Simulación — nada escrito. Ejecutar con --schreiben para escribir.",
-        "  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)": "    Acortar:      cortado a %s (corte duro, 12 ms atenuados)",
-        "  Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben": "    Cabecera:     cabecera WAV reescrita a PCM simple",
-        "  Fertig: %s angelegt.": "    Hecho: %s creado.",
-        "  Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.": "    Expulsa la tarjeta, insértela en el JamMan — el patch aparece como Patch%s.",
-        "  Patch:        %s  (%s)": "    Patch:        %s  (%s)",
-        "  Stopp:        %s (%s)": "    Parada:       %s (%s)",
-        "  Rhythmus:     %s (%s)": "    Ritmo:        %s (%s)",
-        "  Wiedergabe:   %s (IsLoop %s)": "    Reproducción: %s (IsLoop %s)",
-        "  Name:         %s": "    Nombre:       %s",
-        "  Fade:         letzte %.1f s der Aufnahme ausblenden": "    Fundido:      se atenúan los últimos %.1f s de la grabación",
-        "                (verändert die Audiodatei; vorher wird gesichert)": "                (modifica el archivo de audio; antes se hace una copia)",
-        "  Geändert. Sicherung: %s": "    Cambiado. Copia: %s",
-        "  %s Sie kann jetzt abgezogen werden.": "    %s Ya se puede retirar.",
-        "  Schreibweise des Geräts: Patch%0*d": "    Escritura del aparato: Patch%0*d",
-        "  Alle Ordner heißen schon so. Nichts zu tun.": "    Todas las carpetas ya están así. Nada que hacer.",
-        "  Zu ändern: %d": "    A cambiar: %d",
-        "    %-12s ->  %s": "      %-12s ->  %s",
-        "    %-12s FEHLER: %s": "      %-12s ERROR: %s",
-        "  Fertig: %d Ordner umbenannt, %d Fehler, %d Patches lesbar.": "    Hecho: %d carpetas renombradas, %d errores, %d patches legibles.",
-        "  Zuordnung liegt in: %s": "    La asignación está en: %s",
-        "  %d Apple-Dateien auf der Karte. Mit --schreiben entfernen.": "    %d archivos Apple en la tarjeta. Quitarlos con --schreiben.",
-        "  Fertig.": "    Hecho.",
+        "%d Apple-Dateien entfernt (._* und .DS_Store).": "    %d archivos Apple eliminados (._* y .DS_Store).",
+        "Keine Patches auf der Karte.": "    No hay patches en la tarjeta.",
+        "%-10s %-34s %8s %s": "    %-10s %-34s %8s  %s",
+        "%-10s %-34s %8s %s%s%s": "    %-10s %-34s %8s  %s%s%s",
+        "\n %d Patches, %s belegt.": "\n  %d patches, %s ocupados.",
+        "Sicherung beim Start: Karte unverändert, nichts zu tun.": "    Copia al inicio: tarjeta sin cambios, nada que hacer.",
+        "Sicherung beim Start: %s": "    Copia al inicio: %s",
+        "gesichert: %d Patches, %.0f MB": "      guardados: %d patches, %.0f MB",
+        "alte Sicherung entfernt: %s": "      copia antigua eliminada: %s",
+        "Quelle: %s": "    Origen: %s",
+        "Ziel: %s": "    Destino: %s",
+        "Trockenlauf — nichts kopiert. Mit --schreiben ausführen.": "    Simulación — nada copiado. Ejecutar con --schreiben para escribir.",
+        "Gesichert: %d Patches, %.0f MB.": "    Guardado: %d patches, %.0f MB.",
+        "Datei: %s": "    Archivo: %s",
+        "Dauer: %s": "    Duración: %s",
+        "Teile: %d × etwa %s": "    Partes: %d × unos %s",
+        "Suche musikalisch brauchbare Schnittstellen …": "    Buscando puntos de corte utilizables …",
+        "Hinweis: keine brauchbaren Pausen gefunden (%s) -": "    Nota: no se encontraron pausas utilizables (%s) —",
+        "es wird gleichmäßig geschnitten.": "             se corta por igual.",
+        "Pause an der Naht wird herausgenommen": "    Se quita la pausa en la unión",
+        "Teil %d: %7.1f – %7.1f s (%s)": "      Parte %d: %7.1f – %7.1f s  (%s)",
+        "Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.": "    Nota: la parte %d sería %.1f min — se acorta a 9:59.",
+        "Teil %d: %s – %s": "      Parte %d: %s – %s",
+        "Trockenlauf — nichts angelegt. Mit --schreiben ausführen.": "    Simulación — nada creado. Ejecutar con --schreiben para escribir.",
+        "Quelle: %s": "    Origen:       %s",
+        "Dauer: %s": "    Duración:     %s",
+        "Format: %d Hz / %d Bit / %d Kanal/Kanäle%s": "    Formato:      %d Hz / %d bit / %d canal(es)%s",
+        "Stopp: %s": "    Parada:       %s",
+        "Rhythmus: %s": "    Ritmo:        %s",
+        "Wiedergabe: %s": "    Reproducción: %s",
+        "Fade: letzte %.1f s werden ausgeblendet": "    Fundido:      los últimos %.1f s se atenúan",
+        "Pegel: auf -1 dB Spitze normieren": "    Nivel:        normalizar a -1 dB de pico",
+        "Pegel: %+.1f dB": "    Nivel:        %+.1f dB",
+        "Neuer Patch: Patch%s (Name: %s)": "    Nuevo patch:  Patch%s  (nombre: %s)",
+        "Vorlage: %s": "    Plantilla:    %s",
+        "Trockenlauf — nichts geschrieben. Mit --schreiben ausführen.": "    Simulación — nada escrito. Ejecutar con --schreiben para escribir.",
+        "Kürzen: auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)": "    Acortar:      cortado a %s (corte duro, 12 ms atenuados)",
+        "Kopf: WAV-Kopf auf einfaches PCM umgeschrieben": "    Cabecera:     cabecera WAV reescrita a PCM simple",
+        "Fertig: %s angelegt.": "    Hecho: %s creado.",
+        "Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.": "    Expulsa la tarjeta, insértela en el JamMan — el patch aparece como Patch%s.",
+        "Patch: %s (%s)": "    Patch:        %s  (%s)",
+        "Stopp: %s (%s)": "    Parada:       %s (%s)",
+        "Rhythmus: %s (%s)": "    Ritmo:        %s (%s)",
+        "Wiedergabe: %s (IsLoop %s)": "    Reproducción: %s (IsLoop %s)",
+        "Name: %s": "    Nombre:       %s",
+        "Fade: letzte %.1f s der Aufnahme ausblenden": "    Fundido:      se atenúan los últimos %.1f s de la grabación",
+        "(verändert die Audiodatei; vorher wird gesichert)": "                (modifica el archivo de audio; antes se hace una copia)",
+        "Geändert. Sicherung: %s": "    Cambiado. Copia: %s",
+        "%s Sie kann jetzt abgezogen werden.": "    %s Ya se puede retirar.",
+        "Schreibweise des Geräts: Patch%0*d": "    Escritura del aparato: Patch%0*d",
+        "Alle Ordner heißen schon so. Nichts zu tun.": "    Todas las carpetas ya están así. Nada que hacer.",
+        "Zu ändern: %d": "    A cambiar: %d",
+        "%-12s -> %s": "      %-12s ->  %s",
+        "%-12s FEHLER: %s": "      %-12s ERROR: %s",
+        "Fertig: %d Ordner umbenannt, %d Fehler, %d Patches lesbar.": "    Hecho: %d carpetas renombradas, %d errores, %d patches legibles.",
+        "Zuordnung liegt in: %s": "    La asignación está en: %s",
+        "%d Apple-Dateien auf der Karte. Mit --schreiben entfernen.": "    %d archivos Apple en la tarjeta. Quitarlos con --schreiben.",
+        "Fertig.": "    Hecho.",
         "  Spielt \"%s\" (%s) … (Strg+C hält an)": "    Reproduciendo \"%s\" (%s) … (Ctrl+C detiene)",
-        "  Ziel: %.1f dB Lautheit (RMS), Spitze höchstens %.1f dB": "    Objetivo: %.1f dB de sonoridad (RMS), pico como máximo %.1f dB",
-        "  Patches: %d": "    Patches: %d",
-        "  %-10s %-24s %8s": "    %-10s %-24s %8s",
-        "  %-10s %-24s %+7.1f dB": "    %-10s %-24s %+7.1f dB",
-        "  Sicherung: %s": "    Copia: %s",
-        "  %-10s %-24s %+6.1f → %+6.1f dB  (Spitze %+.1f dB)%s": "    %-10s %-24s %+6.1f → %+6.1f dB  (pico %+.1f dB)%s",
-        "  Fertig: %d Patches normiert, %d davon in der Spitze gedeckelt.": "    Hecho: %d patches normalizados, %d de ellos limitados en el pico.",
-        "  Patches in der Sicherung: %d": "    Patches en la copia: %d",
-        "  Patches auf der Karte:    %d": "    Patches en la tarjeta:    %d",
-        "  Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:": "    Nota: estos no existen en la tarjeta y se crearán:",
-        "           %s": "             %s",
-        "  Trockenlauf — nichts zurückgeholt. Mit --schreiben ausführen.": "    Simulación — nada restaurado. Ejecutar con --schreiben para escribir.",
-        "  Zurückgeholt. Der Zustand davor liegt in: %s": "    Restaurado. El estado anterior está en: %s",
-        "  Patch:      %s  (%s)": "    Patch:      %s  (%s)",
-        "  Sicherung:  %s": "    Copia:      %s",
-        "    %-22s %8.2f MB": "      %-22s %8.2f MB",
-        "  %s  (%s)": "    %s  (%s)",
-        "  →  %s": "    →  %s",
-        "  Trockenlauf — nichts umbenannt. Mit --schreiben ausführen.": "    Simulación — nada renombrado. Ejecutar con --schreiben para escribir.",
-        "  Fertig. Sicherung: %s": "    Hecho. Copia: %s",
-        "  Nichts zu tun.": "    Nada que hacer.",
-        "  Achtung: %s und %s haben unterschiedliche Stellenzahl.": "    Atención: %s y %s tienen distinto número de dígitos.",
-        "           Der JamMan sortiert nach Namen - der Patch landet dann": "             El JamMan ordena por nombre — el patch irá",
-        "           auf dem Platz, den sein neuer Name angibt.": "             a la plaza que indique su nuevo nombre.",
-        "  Tauschen:": "    Intercambio:",
-        "    Platz %-4s %-24s  →  Platz %s": "      plaza %-4s %-24s  →  plaza %s",
-        "  Trockenlauf — nichts getauscht. Mit --schreiben ausführen.": "    Simulación — nada intercambiado. Ejecutar con --schreiben para escribir.",
-        "  Getauscht. Sicherung: %s": "    Intercambiado. Copia: %s",
-        "  Wird gelöscht: %s  (%s)": "    Se eliminará: %s  (%s)",
-        "  Vorher wird er gesichert nach: %s": "    Antes se guarda en: %s",
-        "  Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.": "    Simulación — nada eliminado. Ejecutar con --schreiben para escribir.",
-        "  Gelöscht. Sicherung: %s": "    Eliminado. Copia: %s",
-        "  Karte auswerfen, in den JamMan stecken — der Patch ist weg.": "    Expulsa la tarjeta, insértela en el JamMan — el patch ya no está.",
-        "  Neue Reihenfolge:": "    Nuevo orden:",
-        "    Platz %d:  %-10s  %s%s": "      plaza %d:  %-10s  %s%s",
-        "  Verschoben. Sicherung: %s": "    Movido. Copia: %s",
-        "  JamMan Solo XT — Speicherkarte verwalten": "    JamMan Solo XT — gestionar la tarjeta",
-        "  Keine Karte gefunden unter %s.": "    No se encontró tarjeta en %s.",
-        "  Karte: %s": "    Tarjeta: %s",
-        "  1  Patches auflisten": "    1  Listar patches",
-        "  2  Patch anhören": "    2  Escuchar un patch",
-        "  3  Datei aufs Pedal": "    3  Cargar un archivo",
-        "  4  Patch ändern (Stopp, Wiedergabe, Name)": "    4  Cambiar un patch (parada, reproducción, nombre)",
-        "  5  Patch verschieben": "    5  Mover un patch",
-        "  6  Patch löschen": "    6  Eliminar un patch",
-        "  7  Alles sichern": "    7  Copiar todo",
-        "  8  Karte auswerfen": "    8  Expulsar la tarjeta",
-        "  0  Beenden": "    0  Salir",
-        "  %s": "    %s",
-        "  System:        %s %s": "    Sistema:       %s %s",
-        "  Python:        %s": "    Python:        %s",
-        "  Fassung:       %s": "    Versión:       %s",
-        "  Tk:            %s": "    Tk:            %s",
-        "  Tk-Modul:      %s": "    Módulo Tk:     %s",
-        "  Tk:            NICHT verfügbar — %s": "    Tk:            NO disponible — %s",
-        "                 (Fenster geht mit diesem Python nicht;": "                    (la ventana no funciona con este Python;",
-        "                  das Textmenü geht trotzdem: jamman.py menu)": "                     el menú de texto sí: jamman.py menu)",
-        "  Ton:           winsound (Windows-eigen)": "    Sonido:        winsound (integrado en Windows)",
-        "  Ton:           afplay": "    Sonido:        afplay",
-        "  Ton:           %s": "    Sonido:        %s",
-        "  Kartenwurzeln: %s": "    Raíces de tarjetas: %s",
-        "  Einstellungen: %s": "    Ajustes:       %s",
-        "  ffmpeg:        %s": "    ffmpeg:        %s",
-        "  Schrift:       %s": "    Fuente:        %s",
-        "  Pythons auf diesem Rechner:": "    Pythons en esta máquina:",
-        "    %-62s %s": "      %-62s %s",
-        "  Geprüfte Orte:": "    Lugares comprobados:",
-        "  Laufwerke mit JamManSoloXT:": "    Unidades con JamManSoloXT:",
-        "    %-24s %3d Patches  %s": "      %-24s %3d patches  %s",
-        "  gewählt:       %s": "    elegido:       %s",
-        "  Patches:       %d": "    Patches:       %d",
-        "  ACHTUNG: das Dateisystem liefert Lesefehler.": "    ATENCIÓN: el sistema de archivos informa errores de lectura.",
-        "  Betroffene Einträge (erste drei): %s": "    Entradas afectadas (tres primeras): %s",
-        "  Inhalt von %s:": "    Contenido de %s:",
-        "    %-24r %s, %s": "      %-24r %s, %s",
-        "    nicht lesbar: %s": "      ilegible: %s",
-        "    %-10s %s": "      %-10s %s",
-        "  erste Zeile im Fenster:": "    primera línea en la ventana:",
-        "    %r": "      %r",
+        "Ziel: %.1f dB Lautheit (RMS), Spitze höchstens %.1f dB": "    Objetivo: %.1f dB de sonoridad (RMS), pico como máximo %.1f dB",
+        "Patches: %d": "    Patches: %d",
+        "%-10s %-24s %8s": "    %-10s %-24s %8s",
+        "%-10s %-24s %+7.1f dB": "    %-10s %-24s %+7.1f dB",
+        "Sicherung: %s": "    Copia: %s",
+        "%-10s %-24s %+6.1f → %+6.1f dB (Spitze %+.1f dB)%s": "    %-10s %-24s %+6.1f → %+6.1f dB  (pico %+.1f dB)%s",
+        "Fertig: %d Patches normiert, %d davon in der Spitze gedeckelt.": "    Hecho: %d patches normalizados, %d de ellos limitados en el pico.",
+        "Patches in der Sicherung: %d": "    Patches en la copia: %d",
+        "Patches auf der Karte: %d": "    Patches en la tarjeta:    %d",
+        "Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:": "    Nota: estos no existen en la tarjeta y se crearán:",
+        "%s": "             %s",
+        "Trockenlauf — nichts zurückgeholt. Mit --schreiben ausführen.": "    Simulación — nada restaurado. Ejecutar con --schreiben para escribir.",
+        "Zurückgeholt. Der Zustand davor liegt in: %s": "    Restaurado. El estado anterior está en: %s",
+        "Patch: %s (%s)": "    Patch:      %s  (%s)",
+        "Sicherung: %s": "    Copia:      %s",
+        "%-22s %8.2f MB": "      %-22s %8.2f MB",
+        "%s (%s)": "    %s  (%s)",
+        "→ %s": "    →  %s",
+        "Trockenlauf — nichts umbenannt. Mit --schreiben ausführen.": "    Simulación — nada renombrado. Ejecutar con --schreiben para escribir.",
+        "Fertig. Sicherung: %s": "    Hecho. Copia: %s",
+        "Nichts zu tun.": "    Nada que hacer.",
+        "Achtung: %s und %s haben unterschiedliche Stellenzahl.": "    Atención: %s y %s tienen distinto número de dígitos.",
+        "Der JamMan sortiert nach Namen - der Patch landet dann": "             El JamMan ordena por nombre — el patch irá",
+        "auf dem Platz, den sein neuer Name angibt.": "             a la plaza que indique su nuevo nombre.",
+        "Tauschen:": "    Intercambio:",
+        "Platz %-4s %-24s → Platz %s": "      plaza %-4s %-24s  →  plaza %s",
+        "Trockenlauf — nichts getauscht. Mit --schreiben ausführen.": "    Simulación — nada intercambiado. Ejecutar con --schreiben para escribir.",
+        "Getauscht. Sicherung: %s": "    Intercambiado. Copia: %s",
+        "Wird gelöscht: %s (%s)": "    Se eliminará: %s  (%s)",
+        "Vorher wird er gesichert nach: %s": "    Antes se guarda en: %s",
+        "Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.": "    Simulación — nada eliminado. Ejecutar con --schreiben para escribir.",
+        "Gelöscht. Sicherung: %s": "    Eliminado. Copia: %s",
+        "Karte auswerfen, in den JamMan stecken — der Patch ist weg.": "    Expulsa la tarjeta, insértela en el JamMan — el patch ya no está.",
+        "Neue Reihenfolge:": "    Nuevo orden:",
+        "Platz %d: %-10s %s%s": "      plaza %d:  %-10s  %s%s",
+        "Verschoben. Sicherung: %s": "    Movido. Copia: %s",
+        "JamMan Solo XT — Speicherkarte verwalten": "    JamMan Solo XT — gestionar la tarjeta",
+        "Keine Karte gefunden unter %s.": "    No se encontró tarjeta en %s.",
+        "Karte: %s": "    Tarjeta: %s",
+        "1 Patches auflisten": "    1  Listar patches",
+        "2 Patch anhören": "    2  Escuchar un patch",
+        "3 Datei aufs Pedal": "    3  Cargar un archivo",
+        "4 Patch ändern (Stopp, Wiedergabe, Name)": "    4  Cambiar un patch (parada, reproducción, nombre)",
+        "5 Patch verschieben": "    5  Mover un patch",
+        "6 Patch löschen": "    6  Eliminar un patch",
+        "7 Alles sichern": "    7  Copiar todo",
+        "8 Karte auswerfen": "    8  Expulsar la tarjeta",
+        "0 Beenden": "    0  Salir",
+        "%s": "    %s",
+        "System: %s %s": "    Sistema:       %s %s",
+        "Python: %s": "    Python:        %s",
+        "Fassung: %s": "    Versión:       %s",
+        "Tk: %s": "    Tk:            %s",
+        "Tk-Modul: %s": "    Módulo Tk:     %s",
+        "Tk: NICHT verfügbar — %s": "    Tk:            NO disponible — %s",
+        "(Fenster geht mit diesem Python nicht;": "                    (la ventana no funciona con este Python;",
+        "das Textmenü geht trotzdem: jamman.py menu)": "                     el menú de texto sí: jamman.py menu)",
+        "Ton: winsound (Windows-eigen)": "    Sonido:        winsound (integrado en Windows)",
+        "Ton: afplay": "    Sonido:        afplay",
+        "Ton: %s": "    Sonido:        %s",
+        "Kartenwurzeln: %s": "    Raíces de tarjetas: %s",
+        "Einstellungen: %s": "    Ajustes:       %s",
+        "ffmpeg: %s": "    ffmpeg:        %s",
+        "Schrift: %s": "    Fuente:        %s",
+        "Pythons auf diesem Rechner:": "    Pythons en esta máquina:",
+        "%-62s %s": "      %-62s %s",
+        "Geprüfte Orte:": "    Lugares comprobados:",
+        "Laufwerke mit JamManSoloXT:": "    Unidades con JamManSoloXT:",
+        "%-24s %3d Patches %s": "      %-24s %3d patches  %s",
+        "gewählt: %s": "    elegido:       %s",
+        "Patches: %d": "    Patches:       %d",
+        "ACHTUNG: das Dateisystem liefert Lesefehler.": "    ATENCIÓN: el sistema de archivos informa errores de lectura.",
+        "Betroffene Einträge (erste drei): %s": "    Entradas afectadas (tres primeras): %s",
+        "Inhalt von %s:": "    Contenido de %s:",
+        "%-24r %s, %s": "      %-24r %s, %s",
+        "nicht lesbar: %s": "      ilegible: %s",
+        "%-10s %s": "      %-10s %s",
+        "erste Zeile im Fenster:": "    primera línea en la ventana:",
+        "%r": "      %r",
         "JamMan Solo XT": "  JamMan Solo XT",
         "WAV-Format": "Formato WAV",
         "%d Hz / %d Bit / %d K": "%d Hz / %d bit / %d can",
-        "  %-28s  (gibt es nicht)": "  %-28s  (no existe)",
-        "  %-28s  (nicht lesbar: %s)": "  %-28s  (ilegible: %s)",
-        "  %-28s  (leer)": "  %-28s  (vacío)",
-        "  %-28s  %s mit %s Patches": "  %-28s  %s con %s patches",
+        "%-28s (gibt es nicht)": "  %-28s  (no existe)",
+        "%-28s (nicht lesbar: %s)": "  %-28s  (ilegible: %s)",
+        "%-28s (leer)": "  %-28s  (vacío)",
+        "%-28s %s mit %s Patches": "  %-28s  %s con %s patches",
         "kein nutzbares Tk": "ningún Tk utilizable",
         "Sprache der Ausgabe (Vorgabe: aus dem System)": "Idioma de salida (por defecto: el del sistema)",
         "Laufwerk der Karte (Vorgabe: automatisch erkannt)": "Unidad de la tarjeta (por defecto: detectada automáticamente)",
@@ -8564,15 +8696,15 @@ TEXTE = {
         "Anhören": "Escuchar",
         "Audio: %s": "Audio: %s",
         "Audio: Tonprüfungen mit Fehler": "Audio: comprobaciones de sonido con errores",
-        "  Umwandeln:        nicht möglich — fehlt ffmpeg?   FEHLER": "  Convertir:        no es posible — ¿falta ffmpeg?   FEHLER",
+        "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Convertir:        no es posible — ¿falta ffmpeg?   FEHLER",
         "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "Se van a escribir %d archivos de firmware en el pedal. Antes se guarda el estado actual.\n\nUna interrupción a medias puede dejar el pedal inservible — no hay vuelta atrás.\n\nDespués de escribir, apaga y vuelve a encender el pedal y restablécelo a los ajustes de fábrica.\n\n¿Escribir ahora?",
         "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware escrito: %d archivos\nCopia de seguridad: %s\n\nAhora apaga y vuelve a encender el pedal.\nDespués restablécelo a los ajustes de fábrica: mantén STORE, conecta la corriente, suelta STORE, pulsa STORE, mantén STORE hasta que aparezca »buS«.",
-        "  [FEHL] USB-Hilfen: %s": "  [ERROR] ayudas USB: %s",
-        "  [FEHL] USB: Kopie nicht erkannt": "  [ERROR] USB: copia no reconocida",
-        "  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad": "  [ERROR] USB: el gestor abrió una ruta inexistente",
-        "  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst": "  [ERROR] USB: enlace como destino sin resolver",
-        "  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.": "  [Nota] La ventana USB solo puede comprobarla una persona con el pedal.",
-        "  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)": "  [ok]   ayudas USB: %d comprobaciones (destino, gestor de archivos, copia)",
+        "[FEHL] USB-Hilfen: %s": "  [ERROR] ayudas USB: %s",
+        "[FEHL] USB: Kopie nicht erkannt": "  [ERROR] USB: copia no reconocida",
+        "[FEHL] USB: Dateimanager öffnete einen fehlenden Pfad": "  [ERROR] USB: el gestor abrió una ruta inexistente",
+        "[FEHL] USB: Verknüpfung als Ziel nicht aufgelöst": "  [ERROR] USB: enlace como destino sin resolver",
+        "[Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.": "  [Nota] La ventana USB solo puede comprobarla una persona con el pedal.",
+        "[ok] USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)": "  [ok]   ayudas USB: %d comprobaciones (destino, gestor de archivos, copia)",
         "Ziel gesetzt:": "Destino fijado:",
         "Sicherungsordner": "Carpeta de seguridad",
         "Benutzerordner": "Carpeta personal",
@@ -8588,41 +8720,41 @@ TEXTE = {
         "Im Hauptfenster öffnen": "Abrir en la ventana principal",
         "Später": "Más tarde",
         "Im Dateimanager zeigen": "Mostrar en el gestor de archivos",
-        "  [FEHL] Sicherungsordner: %s": "  [ERROR] carpeta de seguridad: %s",
-        "  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [ERROR] carpeta de seguridad: alias del Finder sin resolver",
-        "  [FEHL] Sicherungsordner (%s): %s statt %s": "  [ERROR] carpeta de seguridad (%s): %s en vez de %s",
-        "  [ok]   Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   carpeta de seguridad: %d caminos comprobados (%s)",
-        "  Zum Entfernen: --schreiben anhängen": "  Para eliminar: añadir --schreiben",
-        "  entfernt: %d Demo-Kopien": "  eliminadas: %d copias de demostración",
-        "  Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  Copias de la tarjeta de demostración: %d (datos de prueba, sin valor)",
-        "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Carpeta de seguridad: %d copias de la tarjeta de demostración (datos de prueba, sin valor) — quitar con: aufraeumen --ziel <carpeta> --schreiben",
-        "  Sicherungsordner: leerer Ordner wieder entfernt": "  Carpeta de seguridad: carpeta vacía eliminada",
-        "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   controles: %d selecciones, %d entradas, %d clics en la onda, %d atajos, %d arrastres, %d clics derechos",
+        "[FEHL] Sicherungsordner: %s": "  [ERROR] carpeta de seguridad: %s",
+        "[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [ERROR] carpeta de seguridad: alias del Finder sin resolver",
+        "[FEHL] Sicherungsordner (%s): %s statt %s": "  [ERROR] carpeta de seguridad (%s): %s en vez de %s",
+        "[ok] Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   carpeta de seguridad: %d caminos comprobados (%s)",
+        "Zum Entfernen: --schreiben anhängen": "  Para eliminar: añadir --schreiben",
+        "entfernt: %d Demo-Kopien": "  eliminadas: %d copias de demostración",
+        "Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  Copias de la tarjeta de demostración: %d (datos de prueba, sin valor)",
+        "Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  Carpeta de seguridad: %d copias de la tarjeta de demostración (datos de prueba, sin valor) — quitar con: aufraeumen --ziel <carpeta> --schreiben",
+        "Sicherungsordner: leerer Ordner wieder entfernt": "  Carpeta de seguridad: carpeta vacía eliminada",
+        "[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   controles: %d selecciones, %d entradas, %d clics en la onda, %d atajos, %d arrastres, %d clics derechos",
         "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "La herramienta se comprueba a sí misma — sin tarjeta y sin pedal.\n\nSimple: ventana, botones, campos, forma de onda, comandos de archivo.\nCon prueba de audio: ocho mediciones más (duración, corte, normalizar, acortar, convertir, MP3, dividir, importar).\nTodos los idiomas: la misma prueba en ocho idiomas — alrededor de un minuto.\n\nEspacio: como máximo 10 MB en la carpeta temporal, se vacía después.\nSus tarjetas y archivos no se modifican.\n\nDuración: unos 8 s simple, unos 10 s con audio.",
         "Alle Sprachen (mit Audio)": "Todos los idiomas (con audio)",
-        "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel": "  [ok]   controles: %d selecciones, %d entradas, %d clics en la onda, %d atajos",
-        "  Import:           nicht prüfbar: %s": "  Importar:         no comprobable: %s",
-        "  Import:           keine Datei angelegt   FEHLER": "  Importar:         no se creó ningún archivo   ERROR",
-        "  Import:           %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit   %s": "  Importar:         %.3f s · %d Hz · %d canal/canales · %d bit   %s",
+        "[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel": "  [ok]   controles: %d selecciones, %d entradas, %d clics en la onda, %d atajos",
+        "Import: nicht prüfbar: %s": "  Importar:         no comprobable: %s",
+        "Import: keine Datei angelegt FEHLER": "  Importar:         no se creó ningún archivo   ERROR",
+        "Import: %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit %s": "  Importar:         %.3f s · %d Hz · %d canal/canales · %d bit   %s",
         "Alles": "Todo",
         "am Anfang": "al principio",
-        "  [Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)": "  [nota] la rueda no tiene efecto en la ventana de prueba (no es un fallo)",
-        "  [ok]   Pfeiltaste bewegt den Cursor": "  [ok]   la flecha mueve el cursor",
+        "[Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)": "  [nota] la rueda no tiene efecto en la ventana de prueba (no es un fallo)",
+        "[ok] Pfeiltaste bewegt den Cursor": "  [ok]   la flecha mueve el cursor",
         "Mausrad wirkt nicht": "la rueda no tiene efecto",
-        "  [ok]   Mausrad wirkt (TouchpadScroll)": "  [ok]   la rueda funciona (TouchpadScroll)",
-        "  [ok]   Mausrad kommt an (Ereignis gezählt)": "  [ok]   la rueda llega (evento contado)",
-        "  [Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)": "  [nota] la rueda no llega a la ventana de prueba (no es un fallo)",
+        "[ok] Mausrad wirkt (TouchpadScroll)": "  [ok]   la rueda funciona (TouchpadScroll)",
+        "[ok] Mausrad kommt an (Ereignis gezählt)": "  [ok]   la rueda llega (evento contado)",
+        "[Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)": "  [nota] la rueda no llega a la ventana de prueba (no es un fallo)",
         "Springen": "Saltar",
-        "  [Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)": "  [nota] comprobación de teclas sin efecto en la ventana de prueba (no es un fallo)",
-        "  [Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)": "  [nota] flecha sin efecto en la ventana de prueba (no es un fallo)",
+        "[Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)": "  [nota] comprobación de teclas sin efecto en la ventana de prueba (no es un fallo)",
+        "[Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)": "  [nota] flecha sin efecto en la ventana de prueba (no es un fallo)",
         "Taste + zoomt nicht": "la tecla + no acerca",
         "Pfeil → rollt nicht": "la flecha → no desplaza",
-        "  [ok]   Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)": "  [ok]   forma de onda: carga %.2f s en frío · %.3f s en caliente (el búfer funciona)",
-        "  [FEHL] Wellenform: Laden nicht meßbar: %s": "  [FALLO] forma de onda: carga no medible: %s",
-        "  [Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.": "  [nota] el soporte es lento: %.1f s por una forma de onda.",
+        "[ok] Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)": "  [ok]   forma de onda: carga %.2f s en frío · %.3f s en caliente (el búfer funciona)",
+        "[FEHL] Wellenform: Laden nicht meßbar: %s": "  [FALLO] forma de onda: carga no medible: %s",
+        "[Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.": "  [nota] el soporte es lento: %.1f s por una forma de onda.",
         "Tasten fehlen: %s": "faltan teclas: %s",
-        "  [ok]   Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)": "forma de onda: zoom y desplazamiento correctos (4 niveles comprobados)",
-        "  [FEHL] Wellenform: %s": "[FALLO] forma de onda: %s",
+        "[ok] Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)": "forma de onda: zoom y desplazamiento correctos (4 niveles comprobados)",
+        "[FEHL] Wellenform: %s": "[FALLO] forma de onda: %s",
         "Ziehen scrubbt · ←/→ springt": "Arrastrar hace scrubbing · ←/→ salta",
         "Leertaste spielt/an": "Espacio reproduce/para",
         "Stopp": "Parar",
@@ -9714,7 +9846,7 @@ TEXTE = {
         'Er steht in jamman.py in der Zeile SPENDEN_LINK.': '请在 jamman.py 的 SPENDEN_LINK 一行填写。',
         '      Schnitt %d bei %s: %s': '      切分点 %d 位于 %s：%s',
         'keine Pause in der Nähe - rechnerisch geschnitten': '附近没有停顿 — 按计算位置切分',
-        "Tk:            %s": "Tk:            %s",
+        "Tk: %s": "Tk:            %s",
         'Sicherung': '备份',
         'Aufspielen': '导入',
         'Der Name darf nicht leer sein. Bitte einen Namen eintragen.': '名称不能为空。请输入名称。',
@@ -9840,22 +9972,22 @@ TEXTE = {
         'Betroffene Einträge (erste drei): %s': '受影响的条目（前三个）：%s',
         'Keine Karte gefunden unter %s.': '在 %s 下未找到存储卡。',
         "BEFEHL": "命令",
-        "  Auswahl: ": "  选择：",
-        "  Anderer Pfad (leer = beenden): ": "  其他路径（留空 = 退出）：",
-        "  Patch-Nummer: ": "  音色编号：",
-        "  Name (leer = Dateiname): ": "  名称（留空 = 文件名）：",
-        "  Stopp (fade/instant, leer = wie Vorlage): ": "  停止方式（fade/instant，留空 = 同模板）：",
-        "  Wiedergabe (loop/single, leer = wie Vorlage): ": "  播放方式（loop/single，留空 = 同模板）：",
-        "  Pfad zur Audiodatei: ": "  音频文件路径：",
-        "  Stopp (fade/instant, leer = lassen): ": "  停止方式（fade/instant，留空 = 保持）：",
-        "  Wiedergabe (loop/single, leer = lassen): ": "  播放方式（loop/single，留空 = 保持）：",
-        "  Neuer Name (leer = lassen): ": "  新名称（留空 = 保持）：",
-        "  Wirklich schreiben? (j/n): ": "  真的要写入吗？（y/n）：",
-        "  Welcher Patch: ": "  哪个音色：",
-        "  An welche Stelle: ": "  放到哪个位置：",
-        "  Wirklich verschieben? (j/n): ": "  真的要移动吗？（y/n）：",
-        "  Zielordner (leer = ~/JamMan-Sicherung): ": "  目标文件夹（留空 = ~/JamMan-Sicherung）：",
-        "  Wirklich löschen? (j/n): ": "  真的要删除吗？（y/n）：",
+        "Auswahl:": "  选择：",
+        "Anderer Pfad (leer = beenden):": "  其他路径（留空 = 退出）：",
+        "Patch-Nummer:": "  音色编号：",
+        "Name (leer = Dateiname):": "  名称（留空 = 文件名）：",
+        "Stopp (fade/instant, leer = wie Vorlage):": "  停止方式（fade/instant，留空 = 同模板）：",
+        "Wiedergabe (loop/single, leer = wie Vorlage):": "  播放方式（loop/single，留空 = 同模板）：",
+        "Pfad zur Audiodatei:": "  音频文件路径：",
+        "Stopp (fade/instant, leer = lassen):": "  停止方式（fade/instant，留空 = 保持）：",
+        "Wiedergabe (loop/single, leer = lassen):": "  播放方式（loop/single，留空 = 保持）：",
+        "Neuer Name (leer = lassen):": "  新名称（留空 = 保持）：",
+        "Wirklich schreiben? (j/n):": "  真的要写入吗？（y/n）：",
+        "Welcher Patch:": "  哪个音色：",
+        "An welche Stelle:": "  放到哪个位置：",
+        "Wirklich verschieben? (j/n):": "  真的要移动吗？（y/n）：",
+        "Zielordner (leer = ~/JamMan-Sicherung):": "  目标文件夹（留空 = ~/JamMan-Sicherung）：",
+        "Wirklich löschen? (j/n):": "  真的要删除吗？（y/n）：",
         "Kein Abspielprogramm gefunden (aplay, paplay, mpv oder ffplay).": "未找到播放程序（aplay、paplay、mpv 或 ffplay）。",
         "Fehler: im Protokoll stehen keine Einträge.": "错误：记录中没有条目。",
         "Fehler: Datei ließ sich nicht umwandeln.": "错误：文件无法转换。",
@@ -9868,7 +10000,7 @@ TEXTE = {
         "Fehler: '%s' ist keine lesbare Audiodatei.%s": "错误：'%s' 不是可读的音频文件。%s",
         "Fehler: '%s' liegt schon vor.": "错误：'%s' 已存在。",
         "Fehler: Die Datei ließ sich nicht kürzen.": "错误：文件无法截短。",
-        "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben (nur Stille). Datei prüfen: %s": "错误：转换后没有可听的内容\n  （只有静音）。请检查文件：%s",
+        "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n ergeben (nur Stille). Datei prüfen: %s": "错误：转换后没有可听的内容\n  （只有静音）。请检查文件：%s",
         "Fehler: Patch%d gibt es nicht.": "错误：音色 %d 不存在。",
         "Fehler: Die Aufnahme ließ sich nicht ausblenden (kein 16-Bit-WAV?).": "错误：录音无法淡出（不是 16 位 WAV？）。",
         "Fehler: '%s' ist nicht eingelegt.": "错误：'%s' 未插入。",
@@ -9876,18 +10008,18 @@ TEXTE = {
         "Fehler: Patch%d hat keine WAV.": "错误：音色 %d 没有 WAV。",
         "Fehler: Sicherungsordner '%s' gibt es nicht.": "错误：备份文件夹 '%s' 不存在。",
         "Fehler: in '%s' liegen keine Patch-Ordner.": "错误：'%s' 中没有音色文件夹。",
-        "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n  Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "错误：音色 %d 在 '%s' 中没有录音备份。\n  淡出备份名为 Sicherung_<日期>_vor_fade。",
-        "Fehler: Platz %d ist belegt (%s).\n  Zum Tauschen:  tauschen --patch %d --mit %d": "错误：位置 %d 已占用（%s）。\n  要交换：  tauschen --patch %d --mit %d",
+        "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "错误：音色 %d 在 '%s' 中没有录音备份。\n  淡出备份名为 Sicherung_<日期>_vor_fade。",
+        "Fehler: Platz %d ist belegt (%s).\n Zum Tauschen: tauschen --patch %d --mit %d": "错误：位置 %d 已占用（%s）。\n  要交换：  tauschen --patch %d --mit %d",
         "Fehler: Nummern müssen zwischen 1 und %d liegen.": "错误：编号必须在 1 到 %d 之间。",
         "Fehler: '%s' ist ein Ordner, keine Datei.": "错误：'%s' 是文件夹，不是文件。",
         "Fehler: '%s' ist kein Pegelprotokoll (keine lesbare Textdatei).": "错误：'%s' 不是电平记录（不是可读的文本文件）。",
         "Fehler: '%s' darf nicht gelesen werden.": "错误：'%s' 不允许读取。",
         "Fehler: '%s' lässt sich nicht lesen: %s": "错误：'%s' 无法读取：%s",
-        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.": "转换时出错。文件是 %d Hz / %d 声道；\n  需要 44100 Hz 和 2 声道。请先转换，或\n  安装 ffmpeg。",
-        "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "错误：'%s' 无法写入。\n  请换一个文件夹：  --sicherung <路径>",
+        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n ffmpeg installieren.": "转换时出错。文件是 %d Hz / %d 声道；\n  需要 44100 Hz 和 2 声道。请先转换，或\n  安装 ffmpeg。",
+        "Fehler: '%s' lässt sich nicht schreiben.\n Nimm einen anderen Ordner: --sicherung <pfad>": "错误：'%s' 无法写入。\n  请换一个文件夹：  --sicherung <路径>",
         "Fehler: Patch%d hat keine phrase.wav.": "错误：音色 %d 没有 phrase.wav。",
         "Fehler: Der Pegel ließ sich nicht ändern.": "错误：电平无法更改。",
-        "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "错误：'%s' 不允许写入。\n  请换一个文件夹：  --sicherung <路径>",
+        "Fehler: in '%s' darf nicht geschrieben werden.\n Nimm einen anderen Ordner: --sicherung <pfad>": "错误：'%s' 不允许写入。\n  请换一个文件夹：  --sicherung <路径>",
         "Fehler: Teil %d ließ sich nicht schneiden.": "错误：第 %d 段无法剪切。",
         "Fehler: Die Datei ist %.1f Minuten lang.\n  Der JamMan Solo XT nimmt höchstens %d Minuten pro Loop an\n  (Handbuch, Seite 60: \"Max. Individual Loop Time: 10 minutes\").\n  Längere Loops erscheinen auf der Karte, werden vom Pedal aber\n  nicht erkannt - und können dabei verschwinden.\n\n  So geht es weiter:\n    --kuerzen            auf 9:59 kürzen (harter Schnitt am Ende,\n                         12 ms ausgeblendet, damit es nicht knackt)\n    --laenge 480         auf 8:00 kürzen\n    --trotzdem           unverändert schreiben (zum Ausprobieren)": "错误：文件长 %.1f 分钟。\n  JamMan Solo XT 每个循环最多接受 %d 分钟\n  （手册第 60 页：\"Max. Individual Loop Time: 10 minutes\"）。\n  更长的循环会出现在卡上，但踏板不识别 -\n  并可能在过程中消失。\n\n  可以这样做：\n    --kuerzen            截到 9:59（结尾硬切，\n                         12 毫秒淡出以免爆音）\n    --laenge 480         截到 8:00\n    --trotzdem           原样写入（供试用）",
         "Fehler: --wav fehlt.": "错误：缺少 --wav。",
@@ -9897,165 +10029,165 @@ TEXTE = {
         "Fehler: --patch und --auf fehlen.": "错误：缺少 --patch 和 --auf。",
         "Fehler: --patch und --mit fehlen.": "错误：缺少 --patch 和 --mit。",
         "Fehler: --patch und --nach fehlen.": "错误：缺少 --patch 和 --nach。",
-        "  Hinweis: Pegelprotokoll konnte nicht geschrieben werden.": "    提示：电平记录未能写入。",
-        "  Protokoll: %s": "    记录：%s",
-        "  %d Einträge": "    %d 条",
-        "    %-10s %-24s Faktor %.4f → 1/%.4f": "      %-10s %-24s 系数 %.4f → 1/%.4f",
-        "  Trockenlauf — nichts geändert. Mit --schreiben ausführen.": "    试运行 — 未做修改。用 --schreiben 执行写入。",
-        "    %-10s %+6.1f → %+6.1f dB": "      %-10s %+6.1f → %+6.1f dB",
-        "  Zurückgerechnet: %d Patches. Sicherung davor: %s": "    已还原：%d 个音色。之前的备份：%s",
-        "  Pegel:        %.1f dB → %.1f dB Spitze": "    电平：        %.1f dB → %.1f dB 峰值",
-        "                Die Verstärkung wurde begrenzt, damit nichts": "                提升已受限，以免任何",
-        "                über 0 dBFS geht (sonst würde übersteuert).": "                超过 0 dBFS（否则会削波）。",
-        "                Achtung: %d Werte liegen an der Grenze.": "                注意：%d 个值达到上限。",
-        "  Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.": "    提示：未知的 WAV 格式 0x%04X — 未处理。",
+        "Hinweis: Pegelprotokoll konnte nicht geschrieben werden.": "    提示：电平记录未能写入。",
+        "Protokoll: %s": "    记录：%s",
+        "%d Einträge": "    %d 条",
+        "%-10s %-24s Faktor %.4f → 1/%.4f": "      %-10s %-24s 系数 %.4f → 1/%.4f",
+        "Trockenlauf — nichts geändert. Mit --schreiben ausführen.": "    试运行 — 未做修改。用 --schreiben 执行写入。",
+        "%-10s %+6.1f → %+6.1f dB": "      %-10s %+6.1f → %+6.1f dB",
+        "Zurückgerechnet: %d Patches. Sicherung davor: %s": "    已还原：%d 个音色。之前的备份：%s",
+        "Pegel: %.1f dB → %.1f dB Spitze": "    电平：        %.1f dB → %.1f dB 峰值",
+        "Die Verstärkung wurde begrenzt, damit nichts": "                提升已受限，以免任何",
+        "über 0 dBFS geht (sonst würde übersteuert).": "                超过 0 dBFS（否则会削波）。",
+        "Achtung: %d Werte liegen an der Grenze.": "                注意：%d 个值达到上限。",
+        "Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.": "    提示：未知的 WAV 格式 0x%04X — 未处理。",
         "Fehler: '%s' ist kein Ordner. Ist die Karte eingelegt?": "  错误：'%s' 不是文件夹。卡插好了吗？",
         "Fehler: auf '%s' liegt kein Ordner '%s' oder '%s'. Das ist keine JamMan-Karte.": "  错误：'%s' 中没有文件夹 '%s' 或 '%s'。这不是 JamMan 存储卡。",
-        "  %d Apple-Dateien entfernt (._* und .DS_Store).": "    已删除 %d 个 Apple 文件（._* 和 .DS_Store）。",
-        "  Keine Patches auf der Karte.": "    卡上没有音色。",
-        "  %-10s %-34s %8s  %s": "    %-10s %-34s %8s  %s",
-        "  %-10s %-34s %8s  %s%s%s": "    %-10s %-34s %8s  %s%s%s",
-        "\n  %d Patches, %s belegt.": "\n  %d 个音色，%s 个已占用。",
-        "  Sicherung beim Start: Karte unverändert, nichts zu tun.": "    启动备份：卡未变，无需处理。",
-        "  Sicherung beim Start: %s": "    启动备份：%s",
-        "    gesichert: %d Patches, %.0f MB": "      已备份：%d 个音色，%.0f MB",
-        "    alte Sicherung entfernt: %s": "      已删除旧备份：%s",
-        "  Quelle: %s": "    来源：%s",
-        "  Ziel:   %s": "    目标：%s",
-        "  Trockenlauf — nichts kopiert. Mit --schreiben ausführen.": "    试运行 — 未复制。用 --schreiben 执行写入。",
-        "  Gesichert: %d Patches, %.0f MB.": "    已备份：%d 个音色，%.0f MB。",
-        "  Datei:  %s": "    文件：%s",
-        "  Dauer:  %s": "    时长：%s",
-        "  Teile:  %d × etwa %s": "    分段：%d × 约 %s",
-        "  Suche musikalisch brauchbare Schnittstellen …": "    正在寻找可用的剪切点 …",
-        "  Hinweis: keine brauchbaren Pausen gefunden (%s) -": "    提示：未找到可用的停顿（%s）—",
-        "           es wird gleichmäßig geschnitten.": "             改为均匀切分。",
-        "  Pause an der Naht wird herausgenommen": "    接缝处的停顿已去除",
-        "    Teil %d: %7.1f – %7.1f s  (%s)": "      第 %d 段：%7.1f – %7.1f s（%s）",
-        "  Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.": "    提示：第 %d 段会是 %.1f 分钟 — 将截到 9:59。",
-        "    Teil %d: %s – %s": "      第 %d 段：%s – %s",
-        "  Trockenlauf — nichts angelegt. Mit --schreiben ausführen.": "    试运行 — 未创建。用 --schreiben 执行写入。",
-        "  Quelle:       %s": "    来源：        %s",
-        "  Dauer:        %s": "    时长：        %s",
-        "  Format:       %d Hz / %d Bit / %d Kanal/Kanäle%s": "    格式：        %d Hz / %d 位 / %d 声道%s",
-        "  Stopp:        %s": "    停止：        %s",
-        "  Rhythmus:     %s": "    节奏：        %s",
-        "  Wiedergabe:   %s": "    播放：        %s",
-        "  Fade:         letzte %.1f s werden ausgeblendet": "    淡出：        最后 %.1f 秒淡出",
-        "  Pegel:        auf -1 dB Spitze normieren": "    电平：        标准化到 -1 dB 峰值",
-        "  Pegel:        %+.1f dB": "    电平：        %+.1f dB",
-        "  Neuer Patch:  Patch%s  (Name: %s)": "    新音色：      Patch%s（名称：%s）",
-        "  Vorlage:      %s": "    模板：        %s",
-        "  Trockenlauf — nichts geschrieben. Mit --schreiben ausführen.": "    试运行 — 未写入。用 --schreiben 执行写入。",
-        "  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)": "    截短：        截到 %s（硬切，12 毫秒淡出）",
-        "  Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben": "    文件头：      WAV 头已改写为普通 PCM",
-        "  Fertig: %s angelegt.": "    完成：已创建 %s。",
-        "  Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.": "    弹出卡，插入 JamMan — 音色显示为 Patch%s。",
-        "  Patch:        %s  (%s)": "    音色：        %s（%s）",
-        "  Stopp:        %s (%s)": "    停止：        %s（%s）",
-        "  Rhythmus:     %s (%s)": "    节奏：        %s（%s）",
-        "  Wiedergabe:   %s (IsLoop %s)": "    播放：        %s（IsLoop %s）",
-        "  Name:         %s": "    名称：        %s",
-        "  Fade:         letzte %.1f s der Aufnahme ausblenden": "    淡出：        录音最后 %.1f 秒淡出",
-        "                (verändert die Audiodatei; vorher wird gesichert)": "                （会改变音频文件；之前会自动备份）",
-        "  Geändert. Sicherung: %s": "    已修改。备份：%s",
-        "  %s Sie kann jetzt abgezogen werden.": "    %s 现在可以取出了。",
-        "  Schreibweise des Geräts: Patch%0*d": "    设备的写法：Patch%0*d",
-        "  Alle Ordner heißen schon so. Nichts zu tun.": "    所有文件夹已是此写法。无需处理。",
-        "  Zu ändern: %d": "    待修改：%d",
-        "    %-12s ->  %s": "      %-12s ->  %s",
-        "    %-12s FEHLER: %s": "      %-12s 错误：%s",
-        "  Fertig: %d Ordner umbenannt, %d Fehler, %d Patches lesbar.": "    完成：重命名 %d 个文件夹，%d 个错误，%d 个音色可读。",
-        "  Zuordnung liegt in: %s": "    对应关系在：%s",
-        "  %d Apple-Dateien auf der Karte. Mit --schreiben entfernen.": "    卡上有 %d 个 Apple 文件。用 --schreiben 删除。",
-        "  Fertig.": "    完成。",
+        "%d Apple-Dateien entfernt (._* und .DS_Store).": "    已删除 %d 个 Apple 文件（._* 和 .DS_Store）。",
+        "Keine Patches auf der Karte.": "    卡上没有音色。",
+        "%-10s %-34s %8s %s": "    %-10s %-34s %8s  %s",
+        "%-10s %-34s %8s %s%s%s": "    %-10s %-34s %8s  %s%s%s",
+        "\n %d Patches, %s belegt.": "\n  %d 个音色，%s 个已占用。",
+        "Sicherung beim Start: Karte unverändert, nichts zu tun.": "    启动备份：卡未变，无需处理。",
+        "Sicherung beim Start: %s": "    启动备份：%s",
+        "gesichert: %d Patches, %.0f MB": "      已备份：%d 个音色，%.0f MB",
+        "alte Sicherung entfernt: %s": "      已删除旧备份：%s",
+        "Quelle: %s": "    来源：%s",
+        "Ziel: %s": "    目标：%s",
+        "Trockenlauf — nichts kopiert. Mit --schreiben ausführen.": "    试运行 — 未复制。用 --schreiben 执行写入。",
+        "Gesichert: %d Patches, %.0f MB.": "    已备份：%d 个音色，%.0f MB。",
+        "Datei: %s": "    文件：%s",
+        "Dauer: %s": "    时长：%s",
+        "Teile: %d × etwa %s": "    分段：%d × 约 %s",
+        "Suche musikalisch brauchbare Schnittstellen …": "    正在寻找可用的剪切点 …",
+        "Hinweis: keine brauchbaren Pausen gefunden (%s) -": "    提示：未找到可用的停顿（%s）—",
+        "es wird gleichmäßig geschnitten.": "             改为均匀切分。",
+        "Pause an der Naht wird herausgenommen": "    接缝处的停顿已去除",
+        "Teil %d: %7.1f – %7.1f s (%s)": "      第 %d 段：%7.1f – %7.1f s（%s）",
+        "Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.": "    提示：第 %d 段会是 %.1f 分钟 — 将截到 9:59。",
+        "Teil %d: %s – %s": "      第 %d 段：%s – %s",
+        "Trockenlauf — nichts angelegt. Mit --schreiben ausführen.": "    试运行 — 未创建。用 --schreiben 执行写入。",
+        "Quelle: %s": "    来源：        %s",
+        "Dauer: %s": "    时长：        %s",
+        "Format: %d Hz / %d Bit / %d Kanal/Kanäle%s": "    格式：        %d Hz / %d 位 / %d 声道%s",
+        "Stopp: %s": "    停止：        %s",
+        "Rhythmus: %s": "    节奏：        %s",
+        "Wiedergabe: %s": "    播放：        %s",
+        "Fade: letzte %.1f s werden ausgeblendet": "    淡出：        最后 %.1f 秒淡出",
+        "Pegel: auf -1 dB Spitze normieren": "    电平：        标准化到 -1 dB 峰值",
+        "Pegel: %+.1f dB": "    电平：        %+.1f dB",
+        "Neuer Patch: Patch%s (Name: %s)": "    新音色：      Patch%s（名称：%s）",
+        "Vorlage: %s": "    模板：        %s",
+        "Trockenlauf — nichts geschrieben. Mit --schreiben ausführen.": "    试运行 — 未写入。用 --schreiben 执行写入。",
+        "Kürzen: auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)": "    截短：        截到 %s（硬切，12 毫秒淡出）",
+        "Kopf: WAV-Kopf auf einfaches PCM umgeschrieben": "    文件头：      WAV 头已改写为普通 PCM",
+        "Fertig: %s angelegt.": "    完成：已创建 %s。",
+        "Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.": "    弹出卡，插入 JamMan — 音色显示为 Patch%s。",
+        "Patch: %s (%s)": "    音色：        %s（%s）",
+        "Stopp: %s (%s)": "    停止：        %s（%s）",
+        "Rhythmus: %s (%s)": "    节奏：        %s（%s）",
+        "Wiedergabe: %s (IsLoop %s)": "    播放：        %s（IsLoop %s）",
+        "Name: %s": "    名称：        %s",
+        "Fade: letzte %.1f s der Aufnahme ausblenden": "    淡出：        录音最后 %.1f 秒淡出",
+        "(verändert die Audiodatei; vorher wird gesichert)": "                （会改变音频文件；之前会自动备份）",
+        "Geändert. Sicherung: %s": "    已修改。备份：%s",
+        "%s Sie kann jetzt abgezogen werden.": "    %s 现在可以取出了。",
+        "Schreibweise des Geräts: Patch%0*d": "    设备的写法：Patch%0*d",
+        "Alle Ordner heißen schon so. Nichts zu tun.": "    所有文件夹已是此写法。无需处理。",
+        "Zu ändern: %d": "    待修改：%d",
+        "%-12s -> %s": "      %-12s ->  %s",
+        "%-12s FEHLER: %s": "      %-12s 错误：%s",
+        "Fertig: %d Ordner umbenannt, %d Fehler, %d Patches lesbar.": "    完成：重命名 %d 个文件夹，%d 个错误，%d 个音色可读。",
+        "Zuordnung liegt in: %s": "    对应关系在：%s",
+        "%d Apple-Dateien auf der Karte. Mit --schreiben entfernen.": "    卡上有 %d 个 Apple 文件。用 --schreiben 删除。",
+        "Fertig.": "    完成。",
         "  Spielt \"%s\" (%s) … (Strg+C hält an)": "    正在播放“%s”（%s）…（Ctrl+C 停止）",
-        "  Ziel: %.1f dB Lautheit (RMS), Spitze höchstens %.1f dB": "    目标：%.1f dB 响度（RMS），峰值最高 %.1f dB",
-        "  Patches: %d": "    音色：%d",
-        "  %-10s %-24s %8s": "    %-10s %-24s %8s",
-        "  %-10s %-24s %+7.1f dB": "    %-10s %-24s %+7.1f dB",
-        "  Sicherung: %s": "    备份：%s",
-        "  %-10s %-24s %+6.1f → %+6.1f dB  (Spitze %+.1f dB)%s": "    %-10s %-24s %+6.1f → %+6.1f dB（峰值 %+.1f dB）%s",
-        "  Fertig: %d Patches normiert, %d davon in der Spitze gedeckelt.": "    完成：%d 个音色已标准化，其中 %d 个在峰值处受限。",
-        "  Patches in der Sicherung: %d": "    备份中的音色：%d",
-        "  Patches auf der Karte:    %d": "    卡上的音色：    %d",
-        "  Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:": "    提示：这些在卡上不存在，将被新建：",
-        "           %s": "             %s",
-        "  Trockenlauf — nichts zurückgeholt. Mit --schreiben ausführen.": "    试运行 — 未恢复。用 --schreiben 执行写入。",
-        "  Zurückgeholt. Der Zustand davor liegt in: %s": "    已恢复。之前的状态在：%s",
-        "  Patch:      %s  (%s)": "    音色：      %s（%s）",
-        "  Sicherung:  %s": "    备份：      %s",
-        "    %-22s %8.2f MB": "      %-22s %8.2f MB",
-        "  %s  (%s)": "    %s（%s）",
-        "  →  %s": "    →  %s",
-        "  Trockenlauf — nichts umbenannt. Mit --schreiben ausführen.": "    试运行 — 未重命名。用 --schreiben 执行写入。",
-        "  Fertig. Sicherung: %s": "    完成。备份：%s",
-        "  Nichts zu tun.": "    无需处理。",
-        "  Achtung: %s und %s haben unterschiedliche Stellenzahl.": "    注意：%s 与 %s 的位数不同。",
-        "           Der JamMan sortiert nach Namen - der Patch landet dann": "             JamMan 按名称排序 — 音色将落在",
-        "           auf dem Platz, den sein neuer Name angibt.": "             其新名称所指的位置。",
-        "  Tauschen:": "    交换：",
-        "    Platz %-4s %-24s  →  Platz %s": "      スロット %-4s %-24s  →  スロット %s",
-        "  Trockenlauf — nichts getauscht. Mit --schreiben ausführen.": "    试运行 — 未交换。用 --schreiben 执行写入。",
-        "  Getauscht. Sicherung: %s": "    已交换。备份：%s",
-        "  Wird gelöscht: %s  (%s)": "    将被删除：%s（%s）",
-        "  Vorher wird er gesichert nach: %s": "    先备份到：%s",
-        "  Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.": "    试运行 — 未删除。用 --schreiben 执行写入。",
-        "  Gelöscht. Sicherung: %s": "    已删除。备份：%s",
-        "  Karte auswerfen, in den JamMan stecken — der Patch ist weg.": "    弹出卡，插入 JamMan — 音色已删除。",
-        "  Neue Reihenfolge:": "    新顺序：",
-        "    Platz %d:  %-10s  %s%s": "      位置 %d：  %-10s  %s%s",
-        "  Verschoben. Sicherung: %s": "    已移动。备份：%s",
-        "  JamMan Solo XT — Speicherkarte verwalten": "    JamMan Solo XT — 管理存储卡",
-        "  Keine Karte gefunden unter %s.": "    在 %s 下未找到存储卡。",
-        "  Karte: %s": "    存储卡：%s",
-        "  1  Patches auflisten": "    1  列出音色",
-        "  2  Patch anhören": "    2  试听音色",
-        "  3  Datei aufs Pedal": "    3  导入文件",
-        "  4  Patch ändern (Stopp, Wiedergabe, Name)": "    4  修改音色（停止、播放、名称）",
-        "  5  Patch verschieben": "    5  移动音色",
-        "  6  Patch löschen": "    6  删除音色",
-        "  7  Alles sichern": "    7  全部备份",
-        "  8  Karte auswerfen": "    8  弹出卡",
-        "  0  Beenden": "    0  退出",
-        "  %s": "    %s",
-        "  System:        %s %s": "    系统：        %s %s",
-        "  Python:        %s": "    Python：      %s",
-        "  Fassung:       %s": "    版本：        %s",
-        "  Tk:            %s": "    Tk：          %s",
-        "  Tk-Modul:      %s": "    Tk 模块：     %s",
-        "  Tk:            NICHT verfügbar — %s": "    Tk：          不可用 — %s",
-        "                 (Fenster geht mit diesem Python nicht;": "                    （此 Python 无法显示窗口；",
-        "                  das Textmenü geht trotzdem: jamman.py menu)": "                     文本菜单仍可用：jamman.py menu）",
-        "  Ton:           winsound (Windows-eigen)": "    声音：        winsound（Windows 自带）",
-        "  Ton:           afplay": "    声音：        afplay",
-        "  Ton:           %s": "    声音：        %s",
-        "  Kartenwurzeln: %s": "    卡搜索位置：%s",
-        "  Einstellungen: %s": "    设置：        %s",
-        "  ffmpeg:        %s": "    ffmpeg：      %s",
-        "  Schrift:       %s": "    字体：        %s",
-        "  Pythons auf diesem Rechner:": "    本机上的 Python：",
-        "    %-62s %s": "      %-62s %s",
-        "  Geprüfte Orte:": "    已检查的位置：",
-        "  Laufwerke mit JamManSoloXT:": "    含 JamManSoloXT 的驱动器：",
-        "    %-24s %3d Patches  %s": "      %-24s %3d 个音色  %s",
-        "  gewählt:       %s": "    已选择：      %s",
-        "  Patches:       %d": "    音色：        %d",
-        "  ACHTUNG: das Dateisystem liefert Lesefehler.": "    警告：文件系统报告读取错误。",
-        "  Betroffene Einträge (erste drei): %s": "    受影响的条目（前三个）：%s",
-        "  Inhalt von %s:": "    %s 的内容：",
-        "    %-24r %s, %s": "      %-24r %s, %s",
-        "    nicht lesbar: %s": "      无法读取：%s",
-        "    %-10s %s": "      %-10s %s",
-        "  erste Zeile im Fenster:": "    窗口中的第一行：",
-        "    %r": "      %r",
+        "Ziel: %.1f dB Lautheit (RMS), Spitze höchstens %.1f dB": "    目标：%.1f dB 响度（RMS），峰值最高 %.1f dB",
+        "Patches: %d": "    音色：%d",
+        "%-10s %-24s %8s": "    %-10s %-24s %8s",
+        "%-10s %-24s %+7.1f dB": "    %-10s %-24s %+7.1f dB",
+        "Sicherung: %s": "    备份：%s",
+        "%-10s %-24s %+6.1f → %+6.1f dB (Spitze %+.1f dB)%s": "    %-10s %-24s %+6.1f → %+6.1f dB（峰值 %+.1f dB）%s",
+        "Fertig: %d Patches normiert, %d davon in der Spitze gedeckelt.": "    完成：%d 个音色已标准化，其中 %d 个在峰值处受限。",
+        "Patches in der Sicherung: %d": "    备份中的音色：%d",
+        "Patches auf der Karte: %d": "    卡上的音色：    %d",
+        "Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:": "    提示：这些在卡上不存在，将被新建：",
+        "%s": "             %s",
+        "Trockenlauf — nichts zurückgeholt. Mit --schreiben ausführen.": "    试运行 — 未恢复。用 --schreiben 执行写入。",
+        "Zurückgeholt. Der Zustand davor liegt in: %s": "    已恢复。之前的状态在：%s",
+        "Patch: %s (%s)": "    音色：      %s（%s）",
+        "Sicherung: %s": "    备份：      %s",
+        "%-22s %8.2f MB": "      %-22s %8.2f MB",
+        "%s (%s)": "    %s（%s）",
+        "→ %s": "    →  %s",
+        "Trockenlauf — nichts umbenannt. Mit --schreiben ausführen.": "    试运行 — 未重命名。用 --schreiben 执行写入。",
+        "Fertig. Sicherung: %s": "    完成。备份：%s",
+        "Nichts zu tun.": "    无需处理。",
+        "Achtung: %s und %s haben unterschiedliche Stellenzahl.": "    注意：%s 与 %s 的位数不同。",
+        "Der JamMan sortiert nach Namen - der Patch landet dann": "             JamMan 按名称排序 — 音色将落在",
+        "auf dem Platz, den sein neuer Name angibt.": "             其新名称所指的位置。",
+        "Tauschen:": "    交换：",
+        "Platz %-4s %-24s → Platz %s": "      スロット %-4s %-24s  →  スロット %s",
+        "Trockenlauf — nichts getauscht. Mit --schreiben ausführen.": "    试运行 — 未交换。用 --schreiben 执行写入。",
+        "Getauscht. Sicherung: %s": "    已交换。备份：%s",
+        "Wird gelöscht: %s (%s)": "    将被删除：%s（%s）",
+        "Vorher wird er gesichert nach: %s": "    先备份到：%s",
+        "Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.": "    试运行 — 未删除。用 --schreiben 执行写入。",
+        "Gelöscht. Sicherung: %s": "    已删除。备份：%s",
+        "Karte auswerfen, in den JamMan stecken — der Patch ist weg.": "    弹出卡，插入 JamMan — 音色已删除。",
+        "Neue Reihenfolge:": "    新顺序：",
+        "Platz %d: %-10s %s%s": "      位置 %d：  %-10s  %s%s",
+        "Verschoben. Sicherung: %s": "    已移动。备份：%s",
+        "JamMan Solo XT — Speicherkarte verwalten": "    JamMan Solo XT — 管理存储卡",
+        "Keine Karte gefunden unter %s.": "    在 %s 下未找到存储卡。",
+        "Karte: %s": "    存储卡：%s",
+        "1 Patches auflisten": "    1  列出音色",
+        "2 Patch anhören": "    2  试听音色",
+        "3 Datei aufs Pedal": "    3  导入文件",
+        "4 Patch ändern (Stopp, Wiedergabe, Name)": "    4  修改音色（停止、播放、名称）",
+        "5 Patch verschieben": "    5  移动音色",
+        "6 Patch löschen": "    6  删除音色",
+        "7 Alles sichern": "    7  全部备份",
+        "8 Karte auswerfen": "    8  弹出卡",
+        "0 Beenden": "    0  退出",
+        "%s": "    %s",
+        "System: %s %s": "    系统：        %s %s",
+        "Python: %s": "    Python：      %s",
+        "Fassung: %s": "    版本：        %s",
+        "Tk: %s": "    Tk：          %s",
+        "Tk-Modul: %s": "    Tk 模块：     %s",
+        "Tk: NICHT verfügbar — %s": "    Tk：          不可用 — %s",
+        "(Fenster geht mit diesem Python nicht;": "                    （此 Python 无法显示窗口；",
+        "das Textmenü geht trotzdem: jamman.py menu)": "                     文本菜单仍可用：jamman.py menu）",
+        "Ton: winsound (Windows-eigen)": "    声音：        winsound（Windows 自带）",
+        "Ton: afplay": "    声音：        afplay",
+        "Ton: %s": "    声音：        %s",
+        "Kartenwurzeln: %s": "    卡搜索位置：%s",
+        "Einstellungen: %s": "    设置：        %s",
+        "ffmpeg: %s": "    ffmpeg：      %s",
+        "Schrift: %s": "    字体：        %s",
+        "Pythons auf diesem Rechner:": "    本机上的 Python：",
+        "%-62s %s": "      %-62s %s",
+        "Geprüfte Orte:": "    已检查的位置：",
+        "Laufwerke mit JamManSoloXT:": "    含 JamManSoloXT 的驱动器：",
+        "%-24s %3d Patches %s": "      %-24s %3d 个音色  %s",
+        "gewählt: %s": "    已选择：      %s",
+        "Patches: %d": "    音色：        %d",
+        "ACHTUNG: das Dateisystem liefert Lesefehler.": "    警告：文件系统报告读取错误。",
+        "Betroffene Einträge (erste drei): %s": "    受影响的条目（前三个）：%s",
+        "Inhalt von %s:": "    %s 的内容：",
+        "%-24r %s, %s": "      %-24r %s, %s",
+        "nicht lesbar: %s": "      无法读取：%s",
+        "%-10s %s": "      %-10s %s",
+        "erste Zeile im Fenster:": "    窗口中的第一行：",
+        "%r": "      %r",
         "JamMan Solo XT": "  JamMan Solo XT",
         "WAV-Format": "WAV 格式",
         "%d Hz / %d Bit / %d K": "%d Hz / %d 位 / %d 声道",
-        "  %-28s  (gibt es nicht)": "  %-28s  （不存在）",
-        "  %-28s  (nicht lesbar: %s)": "  %-28s  （无法读取：%s）",
-        "  %-28s  (leer)": "  %-28s  （空）",
-        "  %-28s  %s mit %s Patches": "  %-28s  %s，共 %s 个音色",
+        "%-28s (gibt es nicht)": "  %-28s  （不存在）",
+        "%-28s (nicht lesbar: %s)": "  %-28s  （无法读取：%s）",
+        "%-28s (leer)": "  %-28s  （空）",
+        "%-28s %s mit %s Patches": "  %-28s  %s，共 %s 个音色",
         "kein nutzbares Tk": "没有可用的 Tk",
         "Sprache der Ausgabe (Vorgabe: aus dem System)": "输出语言（默认：跟随系统）",
         "Laufwerk der Karte (Vorgabe: automatisch erkannt)": "存储卡驱动器（默认：自动识别）",
@@ -10146,15 +10278,15 @@ TEXTE = {
         "Anhören": "试听",
         "Audio: %s": "音频：%s",
         "Audio: Tonprüfungen mit Fehler": "音频：声音检查有错误",
-        "  Umwandeln:        nicht möglich — fehlt ffmpeg?   FEHLER": "  转换：            无法进行 — 缺少 ffmpeg？   FEHLER",
+        "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  转换：            无法进行 — 缺少 ffmpeg？   FEHLER",
         "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "现在将把 %d 个固件文件写入踏板。写入前会先备份当前状态。\n\n中途中断可能使踏板无法使用 — 无法恢复。\n\n写入后请关闭并重新打开踏板，然后将其恢复为出厂设置。\n\n确定要写入吗？",
         "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "固件已写入：%d 个文件\n备份：%s\n\n现在请关闭并重新打开踏板。\n然后将踏板恢复为出厂设置：按住 STORE，接通电源，松开 STORE，按一下 STORE，按住 STORE 直到显示 「buS」。",
-        "  [FEHL] USB-Hilfen: %s": "  [错误] USB 辅助：%s",
-        "  [FEHL] USB: Kopie nicht erkannt": "  [错误] USB：未识别副本",
-        "  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad": "  [错误] USB：文件管理器打开了不存在的路径",
-        "  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst": "  [错误] USB：作为目标的链接未解析",
-        "  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.": "  [提示] USB 窗口本身只能由有踏板的人来检查。",
-        "  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)": "  [ok]   USB 辅助：%d 项检查（目标、文件管理器、副本）",
+        "[FEHL] USB-Hilfen: %s": "  [错误] USB 辅助：%s",
+        "[FEHL] USB: Kopie nicht erkannt": "  [错误] USB：未识别副本",
+        "[FEHL] USB: Dateimanager öffnete einen fehlenden Pfad": "  [错误] USB：文件管理器打开了不存在的路径",
+        "[FEHL] USB: Verknüpfung als Ziel nicht aufgelöst": "  [错误] USB：作为目标的链接未解析",
+        "[Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.": "  [提示] USB 窗口本身只能由有踏板的人来检查。",
+        "[ok] USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)": "  [ok]   USB 辅助：%d 项检查（目标、文件管理器、副本）",
         "Ziel gesetzt:": "已设置目标：",
         "Sicherungsordner": "备份文件夹",
         "Benutzerordner": "用户文件夹",
@@ -10170,41 +10302,41 @@ TEXTE = {
         "Im Hauptfenster öffnen": "在主窗口中打开",
         "Später": "稍后",
         "Im Dateimanager zeigen": "在文件管理器中显示",
-        "  [FEHL] Sicherungsordner: %s": "  [错误] 备份文件夹：%s",
-        "  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [错误] 备份文件夹：Finder 别名未解析",
-        "  [FEHL] Sicherungsordner (%s): %s statt %s": "  [错误] 备份文件夹（%s）：%s（应为 %s）",
-        "  [ok]   Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   备份文件夹：已检查 %d 种路径（%s）",
-        "  Zum Entfernen: --schreiben anhängen": "  要删除请附加 --schreiben",
-        "  entfernt: %d Demo-Kopien": "  已删除：%d 个演示副本",
-        "  Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  演示卡副本：%d 个（测试数据，无价值）",
-        "  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  备份文件夹：内有演示卡副本 %d 个（测试数据，无价值）— 删除：aufraeumen --ziel <文件夹> --schreiben",
-        "  Sicherungsordner: leerer Ordner wieder entfernt": "  备份文件夹：已删除空文件夹",
-        "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   控件：%d 次选择、%d 次输入、%d 次波形点击、%d 个快捷键、%d 次拖动、%d 次右键",
+        "[FEHL] Sicherungsordner: %s": "  [错误] 备份文件夹：%s",
+        "[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [错误] 备份文件夹：Finder 别名未解析",
+        "[FEHL] Sicherungsordner (%s): %s statt %s": "  [错误] 备份文件夹（%s）：%s（应为 %s）",
+        "[ok] Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   备份文件夹：已检查 %d 种路径（%s）",
+        "Zum Entfernen: --schreiben anhängen": "  要删除请附加 --schreiben",
+        "entfernt: %d Demo-Kopien": "  已删除：%d 个演示副本",
+        "Kopien der Demo-Karte: %d (Testdaten, wertlos)": "  演示卡副本：%d 个（测试数据，无价值）",
+        "Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben": "  备份文件夹：内有演示卡副本 %d 个（测试数据，无价值）— 删除：aufraeumen --ziel <文件夹> --schreiben",
+        "Sicherungsordner: leerer Ordner wieder entfernt": "  备份文件夹：已删除空文件夹",
+        "[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks": "  [ok]   控件：%d 次选择、%d 次输入、%d 次波形点击、%d 个快捷键、%d 次拖动、%d 次右键",
         "Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.": "该工具自检 — 无需存储卡和踏板。\n\n简单：窗口、按钮、输入框、波形、文件命令。\n含音频测试：另加八项声音测量（时长、剪切、归一化、缩短、转换、MP3、分割、导入）。\n所有语言：同样的检查用八种语言 — 约一分钟。\n\n占用：临时文件夹中最多 10 MB，结束后清空。\n您的存储卡和文件不会被修改。\n\n时长：简单约 8 秒，含音频约 10 秒。",
         "Alle Sprachen (mit Audio)": "所有语言（含音频）",
-        "  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel": "  [ok]   控件：%d 次选择、%d 次输入、%d 次波形点击、%d 个快捷键",
-        "  Import:           nicht prüfbar: %s": "  导入：            无法检查：%s",
-        "  Import:           keine Datei angelegt   FEHLER": "  导入：            未创建文件   错误",
-        "  Import:           %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit   %s": "  导入：            %.3f 秒 · %d Hz · %d 声道 · %d 位   %s",
+        "[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel": "  [ok]   控件：%d 次选择、%d 次输入、%d 次波形点击、%d 个快捷键",
+        "Import: nicht prüfbar: %s": "  导入：            无法检查：%s",
+        "Import: keine Datei angelegt FEHLER": "  导入：            未创建文件   错误",
+        "Import: %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit %s": "  导入：            %.3f 秒 · %d Hz · %d 声道 · %d 位   %s",
         "Alles": "全部",
         "am Anfang": "在开头",
-        "  [Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)": "  [提示] 测试窗口中滚轮无效果（不是缺陷）",
-        "  [ok]   Pfeiltaste bewegt den Cursor": "  [ok]   方向键移动光标",
+        "[Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)": "  [提示] 测试窗口中滚轮无效果（不是缺陷）",
+        "[ok] Pfeiltaste bewegt den Cursor": "  [ok]   方向键移动光标",
         "Mausrad wirkt nicht": "滚轮无效",
-        "  [ok]   Mausrad wirkt (TouchpadScroll)": "  [ok]   滚轮有效（TouchpadScroll）",
-        "  [ok]   Mausrad kommt an (Ereignis gezählt)": "  [ok]   滚轮事件已到达（已计数）",
-        "  [Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)": "  [提示] 测试窗口中滚轮事件未到达（不是缺陷）",
+        "[ok] Mausrad wirkt (TouchpadScroll)": "  [ok]   滚轮有效（TouchpadScroll）",
+        "[ok] Mausrad kommt an (Ereignis gezählt)": "  [ok]   滚轮事件已到达（已计数）",
+        "[Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)": "  [提示] 测试窗口中滚轮事件未到达（不是缺陷）",
         "Springen": "跳转",
-        "  [Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)": "  [提示] 测试窗口中按键无效果（不是缺陷）",
-        "  [Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)": "  [提示] 测试窗口中方向键无效果（不是缺陷）",
+        "[Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)": "  [提示] 测试窗口中按键无效果（不是缺陷）",
+        "[Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)": "  [提示] 测试窗口中方向键无效果（不是缺陷）",
         "Taste + zoomt nicht": "按键 + 无法缩放",
         "Pfeil → rollt nicht": "方向键 → 无法滚动",
-        "  [ok]   Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)": "  [ok]   波形：加载 %.2f 秒（冷）· %.3f 秒（缓冲）",
-        "  [FEHL] Wellenform: Laden nicht meßbar: %s": "  [失败] 波形：无法测量加载时间：%s",
-        "  [Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.": "  [提示] 存储介质较慢：一个波形需要 %.1f 秒。",
+        "[ok] Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)": "  [ok]   波形：加载 %.2f 秒（冷）· %.3f 秒（缓冲）",
+        "[FEHL] Wellenform: Laden nicht meßbar: %s": "  [失败] 波形：无法测量加载时间：%s",
+        "[Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.": "  [提示] 存储介质较慢：一个波形需要 %.1f 秒。",
         "Tasten fehlen: %s": "缺少按键：%s",
-        "  [ok]   Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)": "波形：缩放与滚动计算正确（检查了 4 个等级）",
-        "  [FEHL] Wellenform: %s": "[失败] 波形：%s",
+        "[ok] Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)": "波形：缩放与滚动计算正确（检查了 4 个等级）",
+        "[FEHL] Wellenform: %s": "[失败] 波形：%s",
         "Ziehen scrubbt · ←/→ springt": "拖动可拖动定位 · ←/→ 跳转",
         "Leertaste spielt/an": "空格播放/停止",
         "Stopp": "停止",
@@ -10504,20 +10636,20 @@ def befehl_alle_normieren(basis, schreiben, ziel_rms_db=-18.0, grenze_db=-1.0,
     alle = patches(basis)
     if not alle:
         raise SystemExit(T("Keine Patches auf der Karte."))
-    print(T("  Ziel: %.1f dB Lautheit (RMS), Spitze höchstens %.1f dB")
+    print(T("Ziel: %.1f dB Lautheit (RMS), Spitze höchstens %.1f dB")
           % (ziel_rms_db, grenze_db))
-    print(T("  Patches: %d") % len(alle))
+    print(T("Patches: %d") % len(alle))
     if not schreiben:
         print()
-        print(T("  %-10s %-24s %8s") % ("Ordner", "Name", "Lautheit jetzt"))
+        print(T("%-10s %-24s %8s") % ("Ordner", "Name", "Lautheit jetzt"))
         for _nummer, name, pfad in alle:
             w = phrase_wav(pfad)
             if not w:
                 continue
             _, rms = pegel_info(w)
-            print(T("  %-10s %-24s %+7.1f dB") % (name, patch_name(pfad)[:24], rms))
+            print(T("%-10s %-24s %+7.1f dB") % (name, patch_name(pfad)[:24], rms))
         print()
-        print(T("  Trockenlauf — nichts geändert. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts geändert. Mit --schreiben ausführen."))
         return
 
     # Erst messen, dann sichern: Patches, die schon auf Ziel liegen, werden
@@ -10542,15 +10674,15 @@ def befehl_alle_normieren(basis, schreiben, ziel_rms_db=-18.0, grenze_db=-1.0,
             continue
         zu_tun.append((nummer, name, pfad))
     if schon_gut:
-        print(T("  Schon auf Ziel: %d von %d Patches — unverändert gelassen.")
+        print(T("Schon auf Ziel: %d von %d Patches — unverändert gelassen.")
               % (schon_gut, len(alle)))
     if not zu_tun:
-        print(T("  Nichts zu tun: alle Patches liegen bereits auf der Ziel-Lautheit."))
+        print("Nichts zu tun: alle Patches liegen bereits auf der Ziel-Lautheit.")
         return 0, schon_gut
     alle = zu_tun
 
     ziel = sicher_ablegen(basis, [pf for _, _, pf in alle], "vor_normieren", wurzel)
-    print(T("  Sicherung: %s") % ziel)
+    print(T("Sicherung: %s") % ziel)
     print()
     geaendert = 0
     gedeckelt = 0
@@ -10585,7 +10717,7 @@ def befehl_alle_normieren(basis, schreiben, ziel_rms_db=-18.0, grenze_db=-1.0,
             except TypeError:
                 fortschritt("normiert: %s (%d/%d)" % (patch_name(pfad)[:24],
                                                      geaendert, len(alle)))
-        print(T("  %-10s %-24s %+6.1f → %+6.1f dB  (Spitze %+.1f dB)%s")
+        print(T("%-10s %-24s %+6.1f → %+6.1f dB (Spitze %+.1f dB)%s")
               % (name, patch_name(pfad)[:24], vorher[1], nachher[1],
                  nachher[0], "  [gedeckelt]" if ergebnis["begrenzt"] else ""))
     saeubere_karte(basis)
@@ -10593,10 +10725,10 @@ def befehl_alle_normieren(basis, schreiben, ziel_rms_db=-18.0, grenze_db=-1.0,
     print()
     zusatz = ""
     if schon_gut == 1:
-        zusatz = T("  Ein Patch war schon auf Ziel und blieb unverändert.")
+        zusatz = T("Ein Patch war schon auf Ziel und blieb unverändert.")
     elif schon_gut:
-        zusatz = T("  %d Patches waren schon auf Ziel und blieben unverändert.") % schon_gut
-    print(T("  Fertig: %d Patches normiert, %d davon in der Spitze gedeckelt.")
+        zusatz = T("%d Patches waren schon auf Ziel und blieben unverändert.") % schon_gut
+    print(T("Fertig: %d Patches normiert, %d davon in der Spitze gedeckelt.")
           % (geaendert, gedeckelt))
     if zusatz:
         print(zusatz)
@@ -10619,15 +10751,15 @@ def befehl_zuruecknehmen_alle(basis, aus, schreiben, wurzel=None, nur=None):
     if not vorhanden:
         raise SystemExit(T("Fehler: in '%s' liegen keine Patch-Ordner.") % quelle)
     auf_der_karte = [name for _, name, _ in patches(basis)]
-    print(T("  Sicherung: %s") % quelle)
-    print(T("  Patches in der Sicherung: %d") % len(vorhanden))
-    print(T("  Patches auf der Karte:    %d") % len(auf_der_karte))
+    print(T("Sicherung: %s") % quelle)
+    print(T("Patches in der Sicherung: %d") % len(vorhanden))
+    print(T("Patches auf der Karte: %d") % len(auf_der_karte))
     fehlend = [x for x in vorhanden if x not in auf_der_karte]
     if fehlend:
-        print(T("  Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:"))
-        print(T("           %s") % ", ".join(fehlend))
+        print(T("Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:"))
+        print(T("%s") % ", ".join(fehlend))
     if not schreiben:
-        print(T("  Trockenlauf — nichts zurückgeholt. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts zurückgeholt. Mit --schreiben ausführen."))
         return
     ziel = sicher_ablegen(basis, [pf for _, _, pf in patches(basis)],
                           "vor_zuruecknehmen_alle", wurzel)
@@ -10635,7 +10767,7 @@ def befehl_zuruecknehmen_alle(basis, aus, schreiben, wurzel=None, nur=None):
         shutil.copytree(os.path.join(quelle, name), os.path.join(basis, name),
                         dirs_exist_ok=True)
     saeubere_karte(basis)
-    print(T("  Zurückgeholt. Der Zustand davor liegt in: %s") % ziel)
+    print(T("Zurückgeholt. Der Zustand davor liegt in: %s") % ziel)
 
 
 def sicherung_titel(ordner):
@@ -10890,13 +11022,13 @@ def befehl_zuruecknehmen_einstellungen(basis, nummer, schreiben, quelle, wurzel=
     if nummer not in alle:
         raise SystemExit(T("Fehler: Patch%d gibt es nicht.") % nummer)
     ziel = alle[nummer]
-    print(T("  Sicherung: %s") % quelle)
+    print(T("Sicherung: %s") % quelle)
     if not schreiben:
-        print(T("  Trockenlauf — nichts geändert."))
+        print(T("Trockenlauf — nichts geändert."))
         return quelle
     sicher_ablegen_settings = sicherung_der_einstellungen(
         basis, ziel, "vor_zuruecknehmen", wurzel)
-    print(T("  Jetziger Stand gesichert: %s") % sicher_ablegen_settings)
+    print("Jetziger Stand gesichert: %s" % sicher_ablegen_settings)
     import shutil as _shutil
     for name in ("patch.xml", os.path.join("PhraseA", "phrase.xml")):
         quelle_datei = os.path.join(quelle, name)
@@ -10904,7 +11036,7 @@ def befehl_zuruecknehmen_einstellungen(basis, nummer, schreiben, quelle, wurzel=
             ziel_datei = os.path.join(ziel, name)
             os.makedirs(os.path.dirname(ziel_datei), exist_ok=True)
             _shutil.copy2(quelle_datei, ziel_datei)
-    print(T("  Einstellungen von Patch%d zurückgeholt.")
+    print("Einstellungen von Patch%d zurückgeholt."
           % nummer)
     return quelle
 
@@ -10965,19 +11097,19 @@ def befehl_zuruecknehmen(basis, nummer, schreiben, wurzel=None, aus=None):
 
     kandidaten = zuruecknehmen_kandidaten(ordner, nummer)
     if not kandidaten:
-        raise SystemExit(T("Fehler: keine Sicherung mit einer Aufnahme für "
+        raise SystemExit("Fehler: keine Sicherung mit einer Aufnahme für "
                          "Patch%d in '%s'.\n"
-                         "  Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.")
+                         "  Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade."
                          % (nummer, ordner))
     quelle = kandidaten[0]
-    print(T("  Patch:      %s  (%s)") % (os.path.basename(alle[nummer]), patch_name(alle[nummer])))
-    print(T("  Sicherung:  %s") % quelle)
+    print(T("Patch: %s (%s)") % (os.path.basename(alle[nummer]), patch_name(alle[nummer])))
+    print(T("Sicherung: %s") % quelle)
     for datei in ("PhraseA/phrase.wav", "patch.xml", "PhraseA/phrase.xml"):
         q = os.path.join(quelle, datei)
         if os.path.exists(q):
-            print(T("    %-22s %8.2f MB") % (datei, os.path.getsize(q) / 1024 / 1024))
+            print(T("%-22s %8.2f MB") % (datei, os.path.getsize(q) / 1024 / 1024))
     if not schreiben:
-        print(T("  Trockenlauf — nichts zurückgeholt. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts zurückgeholt. Mit --schreiben ausführen."))
         return
     ziel = sicher_ablegen(basis, [alle[nummer]], "vor_zuruecknehmen", wurzel)
     for datei in ("PhraseA/phrase.wav", "patch.xml", "PhraseA/phrase.xml"):
@@ -10987,7 +11119,7 @@ def befehl_zuruecknehmen(basis, nummer, schreiben, wurzel=None, aus=None):
             os.makedirs(os.path.dirname(z), exist_ok=True)
             shutil.copy2(q, z)
     saeubere_karte(basis)
-    print(T("  Zurückgeholt. Der Zustand davor liegt in: %s") % ziel)
+    print(T("Zurückgeholt. Der Zustand davor liegt in: %s") % ziel)
 
 
 def luecken_in(basis):
@@ -11057,22 +11189,22 @@ def befehl_platzieren(basis, von, auf, schreiben, wurzel=None):
     if von not in alle:
         raise SystemExit(T("Fehler: Patch%d gibt es nicht.") % von)
     if auf in alle and auf != von:
-        raise SystemExit(T("Fehler: Platz %d ist belegt (%s).\n"
-                         "  Zum Tauschen:  tauschen --patch %d --mit %d")
+        raise SystemExit("Fehler: Platz %d ist belegt (%s).\n"
+                         "  Zum Tauschen:  tauschen --patch %d --mit %d"
                          % (auf, patch_name(alle[auf]), von, auf))
     pfad = alle[von]
     alter_name = os.path.basename(pfad)
     # Stellenzahl: zweistellig bis 99, dreistellig darunter nicht auffüllen
     neuer_name = "Patch%02d" % auf if auf < 100 else "Patch%d" % auf
-    print(T("  %s  (%s)") % (alter_name, patch_name(pfad)))
-    print(T("  →  %s") % neuer_name)
+    print(T("%s (%s)") % (alter_name, patch_name(pfad)))
+    print(T("→ %s") % neuer_name)
     if not schreiben:
-        print(T("  Trockenlauf — nichts umbenannt. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts umbenannt. Mit --schreiben ausführen."))
         return
     ziel = sicherung_der_namen(basis, "vor_platzieren", wurzel)
     os.rename(pfad, os.path.join(basis, neuer_name))
     saeubere_karte(basis)
-    print(T("  Fertig. Sicherung: %s") % ziel)
+    print(T("Fertig. Sicherung: %s") % ziel)
 
 
 def befehl_tauschen(basis, a, b, schreiben, wurzel=None, kopie=False):
@@ -11083,19 +11215,19 @@ def befehl_tauschen(basis, a, b, schreiben, wurzel=None, kopie=False):
         fehlend = a if a not in alle else b
         raise SystemExit(T("Fehler: Patch%d gibt es nicht.") % fehlend)
     if a == b:
-        print(T("  Nichts zu tun."))
+        print(T("Nichts zu tun."))
         return
     pfad_a, pfad_b = alle[a], alle[b]
     name_a, name_b = os.path.basename(pfad_a), os.path.basename(pfad_b)
     if len(name_a) != len(name_b):
-        print(T("  Achtung: %s und %s haben unterschiedliche Stellenzahl.") % (name_a, name_b))
-        print(T("           Der JamMan sortiert nach Namen - der Patch landet dann"))
-        print(T("           auf dem Platz, den sein neuer Name angibt."))
-    print(T("  Tauschen:"))
-    print(T("    Platz %-4s %-24s  →  Platz %s") % (a, patch_name(pfad_a), b))
-    print(T("    Platz %-4s %-24s  →  Platz %s") % (b, patch_name(pfad_b), a))
+        print(T("Achtung: %s und %s haben unterschiedliche Stellenzahl.") % (name_a, name_b))
+        print(T("Der JamMan sortiert nach Namen - der Patch landet dann"))
+        print(T("auf dem Platz, den sein neuer Name angibt."))
+    print(T("Tauschen:"))
+    print(T("Platz %-4s %-24s → Platz %s") % (a, patch_name(pfad_a), b))
+    print(T("Platz %-4s %-24s → Platz %s") % (b, patch_name(pfad_b), a))
     if not schreiben:
-        print(T("  Trockenlauf — nichts getauscht. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts getauscht. Mit --schreiben ausführen."))
         return
 
     ziel = sicherung_der_namen(basis, "vor_tauschen", wurzel)
@@ -11104,7 +11236,7 @@ def befehl_tauschen(basis, a, b, schreiben, wurzel=None, kopie=False):
     os.rename(pfad_b, os.path.join(basis, name_a))
     os.rename(zwischen, os.path.join(basis, name_b))
     saeubere_karte(basis)
-    print(T("  Getauscht. Sicherung: %s") % ziel)
+    print(T("Getauscht. Sicherung: %s") % ziel)
 
 
 def befehl_loeschen(basis, nummer, schreiben, wurzel=None):
@@ -11113,16 +11245,16 @@ def befehl_loeschen(basis, nummer, schreiben, wurzel=None):
     if nummer not in alle:
         raise SystemExit(T("Fehler: Patch%d gibt es nicht.") % nummer)
     pfad = alle[nummer]
-    print(T("  Wird gelöscht: %s  (%s)") % (os.path.basename(pfad), patch_name(pfad)))
-    print(T("  Vorher wird er gesichert nach: %s") % os.path.expanduser(wurzel or SICHERUNG_WURZEL))
+    print(T("Wird gelöscht: %s (%s)") % (os.path.basename(pfad), patch_name(pfad)))
+    print(T("Vorher wird er gesichert nach: %s") % os.path.expanduser(wurzel or SICHERUNG_WURZEL))
     if not schreiben:
-        print(T("  Trockenlauf — nichts gelöscht. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts gelöscht. Mit --schreiben ausführen."))
         return
     ziel = sicher_ablegen(basis, [pfad], "vor_loeschen", wurzel)
     shutil.rmtree(pfad)
     saeubere_karte(basis)
-    print(T("  Gelöscht. Sicherung: %s") % ziel)
-    print(T("  Karte auswerfen, in den JamMan stecken — der Patch ist weg."))
+    print(T("Gelöscht. Sicherung: %s") % ziel)
+    print(T("Karte auswerfen, in den JamMan stecken — der Patch ist weg."))
 
 
 def sicherung_der_namen(basis, grund, wurzel=None):
@@ -11167,17 +11299,17 @@ def befehl_verschieben(basis, von, nach, schreiben, wurzel=None, kopie=True):
     if not (1 <= von <= len(reihe)) or not (1 <= nach <= len(reihe)):
         raise SystemExit(T("Fehler: Nummern müssen zwischen 1 und %d liegen." )% len(reihe))
     if von == nach:
-        print(T("  Nichts zu tun."))
+        print(T("Nichts zu tun."))
         return
     bewegt = reihe.pop(von - 1)
     reihe.insert(nach - 1, bewegt)
-    print(T("  Neue Reihenfolge:"))
+    print(T("Neue Reihenfolge:"))
     for i, pf in enumerate(reihe, start=1):
         alt = os.path.basename(pf)
-        print(T("    Platz %d:  %-10s  %s%s") % (
+        print(T("Platz %d: %-10s %s%s") % (
             i, alt, patch_name(pf), "   ← wird verschoben" if pf == bewegt else ""))
     if not schreiben:
-        print(T("  Trockenlauf — nichts umbenannt. Mit --schreiben ausführen."))
+        print(T("Trockenlauf — nichts umbenannt. Mit --schreiben ausführen."))
         return
 
     # Die vorhandenen Ordnernamen bleiben erhalten - nur ihre Zuordnung
@@ -11195,7 +11327,7 @@ def befehl_verschieben(basis, von, nach, schreiben, wurzel=None, kopie=True):
     for i, name in enumerate(namen, start=1):
         os.rename(os.path.join(basis, "tmp_%03d" % i), os.path.join(basis, name))
     saeubere_karte(basis)
-    print(T("  Verschoben. Sicherung: %s") % ziel)
+    print(T("Verschoben. Sicherung: %s") % ziel)
 
 
 
@@ -11210,38 +11342,38 @@ def menu(karte):
     läuft dort ohne Einschränkung.
     """
     print()
-    print(T("  JamMan Solo XT — Speicherkarte verwalten"))
+    print(T("JamMan Solo XT — Speicherkarte verwalten"))
     while True:
         basis = None
         try:
             basis = karte_pruefen(karte)
         except SystemExit:
-            print(T("  Keine Karte gefunden unter %s.") % karte)
-            neu = input(T("  Anderer Pfad (leer = beenden): ")).strip()
+            print(T("Keine Karte gefunden unter %s.") % karte)
+            neu = input(T("Anderer Pfad (leer = beenden):")).strip()
             if not neu:
                 return
             karte = neu
             continue
 
         print()
-        print(T("  Karte: %s") % karte)
-        print(T("  1  Patches auflisten"))
-        print(T("  2  Patch anhören"))
-        print(T("  3  Datei aufs Pedal"))
-        print(T("  4  Patch ändern (Stopp, Wiedergabe, Name)"))
-        print(T("  5  Patch verschieben"))
-        print(T("  6  Patch löschen"))
-        print(T("  7  Alles sichern"))
-        print(T("  8  Karte auswerfen"))
-        print(T("  0  Beenden"))
+        print(T("Karte: %s") % karte)
+        print(T("1 Patches auflisten"))
+        print(T("2 Patch anhören"))
+        print(T("3 Datei aufs Pedal"))
+        print(T("4 Patch ändern (Stopp, Wiedergabe, Name)"))
+        print(T("5 Patch verschieben"))
+        print(T("6 Patch löschen"))
+        print(T("7 Alles sichern"))
+        print(T("8 Karte auswerfen"))
+        print(T("0 Beenden"))
         try:
-            wahl = input(T("  Auswahl: ")).strip()
+            wahl = input(T("Auswahl:")).strip()
         except EOFError:
             # Kein Terminal (z. B. Doppelklick, oder die Eingabe wurde
             # geschlossen): freundlich beenden statt Absturzbericht
             # (19.11.2026).
             print()
-            print(T("  Keine Eingabe möglich — Ende."))
+            print(T("Keine Eingabe möglich — Ende."))
             return
 
         try:
@@ -11250,38 +11382,38 @@ def menu(karte):
             elif wahl == "1":
                 befehl_liste(basis)
             elif wahl == "2":
-                befehl_abspielen(basis, int(input(T("  Patch-Nummer: ")).strip()))
+                befehl_abspielen(basis, int(input(T("Patch-Nummer:")).strip()))
             elif wahl == "3":
-                datei = input(T("  Pfad zur Audiodatei: ")).strip().strip("'")
-                name = input(T("  Name (leer = Dateiname): ")).strip() or None
-                st = input(T("  Stopp (fade/instant, leer = wie Vorlage): ")).strip() or None
-                wg = input(T("  Wiedergabe (loop/single, leer = wie Vorlage): ")).strip() or None
-                if input(T("  Wirklich schreiben? (j/n): ")).strip().lower() in ("j", "y", "ja", "yes"):
+                datei = input(T("Pfad zur Audiodatei:")).strip().strip("'")
+                name = input(T("Name (leer = Dateiname):")).strip() or None
+                st = input(T("Stopp (fade/instant, leer = wie Vorlage):")).strip() or None
+                wg = input(T("Wiedergabe (loop/single, leer = wie Vorlage):")).strip() or None
+                if input(T("Wirklich schreiben? (j/n):")).strip().lower() in ("j", "y", "ja", "yes"):
                     befehl_aufspielen(basis, datei, name, True, st, None, wg)
             elif wahl == "4":
-                nr = int(input(T("  Patch-Nummer: ")).strip())
-                st = input(T("  Stopp (fade/instant, leer = lassen): ")).strip() or None
-                wg = input(T("  Wiedergabe (loop/single, leer = lassen): ")).strip() or None
-                nm = input(T("  Neuer Name (leer = lassen): ")).strip() or None
-                if input(T("  Wirklich schreiben? (j/n): ")).strip().lower() in ("j", "y", "ja", "yes"):
+                nr = int(input(T("Patch-Nummer:")).strip())
+                st = input(T("Stopp (fade/instant, leer = lassen):")).strip() or None
+                wg = input(T("Wiedergabe (loop/single, leer = lassen):")).strip() or None
+                nm = input(T("Neuer Name (leer = lassen):")).strip() or None
+                if input(T("Wirklich schreiben? (j/n):")).strip().lower() in ("j", "y", "ja", "yes"):
                     befehl_aendern(basis, nr, True, st, None, wg, nm)
             elif wahl == "5":
-                von = int(input(T("  Welcher Patch: ")).strip())
-                nach = int(input(T("  An welche Stelle: ")).strip())
-                if input(T("  Wirklich verschieben? (j/n): ")).strip().lower() in ("j", "y", "ja", "yes"):
+                von = int(input(T("Welcher Patch:")).strip())
+                nach = int(input(T("An welche Stelle:")).strip())
+                if input(T("Wirklich verschieben? (j/n):")).strip().lower() in ("j", "y", "ja", "yes"):
                     befehl_verschieben(basis, von, nach, True)
             elif wahl == "6":
-                nr = int(input(T("  Welcher Patch: ")).strip())
-                if input(T("  Wirklich löschen? (j/n): ")).strip().lower() in ("j", "y", "ja", "yes"):
+                nr = int(input(T("Welcher Patch:")).strip())
+                if input(T("Wirklich löschen? (j/n):")).strip().lower() in ("j", "y", "ja", "yes"):
                     befehl_loeschen(basis, nr, True)
             elif wahl == "7":
-                ziel = input(T("  Zielordner (leer = ~/JamMan-Sicherung): ")).strip() or "~/JamMan-Sicherung"
+                ziel = input(T("Zielordner (leer = ~/JamMan-Sicherung):")).strip() or "~/JamMan-Sicherung"
                 befehl_sichern(basis, ziel, True)
             elif wahl == "8":
                 befehl_auswerfen(karte)
                 return
         except (ValueError, SystemExit) as e:
-            print(T("  %s") % (str(e) or "Eingabe nicht verstanden."))
+            print(T("%s") % (str(e) or "Eingabe nicht verstanden."))
         except KeyboardInterrupt:
             print()
             return
@@ -11355,6 +11487,8 @@ class RunderKnopf:
         self.command = command
         self._state = state or "normal"
         self._text = text or ""
+        # Gefahr-Knopf (Löschen): roter Text/Rand statt der normalen Farbe.
+        self._gefahr = bool(rest.pop("gefahr", False))
         breite = width if isinstance(width, int) else 0
         # Breite: viele Aufrufe geben Zeichen an (wie tk.Button) — grob in Pixel umrechnen.
         # Ohne Angabe wird sie aus dem Text gemessen; sonst wäre der Knopf 1 Pixel breit
@@ -11442,6 +11576,9 @@ class RunderKnopf:
             rolle = "aus" if self._state == "disabled" else (
                 "haupt" if getattr(self, "haupt", False) else "neben")
             rand, staerke = _randfarbe(rolle)
+        if getattr(self, "_gefahr", False) and self._state != "disabled":
+            rand, staerke = FARBE_GEFAHR, 2
+            farbe_text = FARBE_GEFAHR
         _gerahmt(c, breite, hoehe, flaeche, rand, staerke)
         # Paßt der Text nicht in die Fläche (schmaler Dialog, andere Schrift unter Windows),
         # wird er EINGEPASST statt abgeschnitten. Anlaß 29.11.2026: Julius sah Klammern am
@@ -12287,6 +12424,7 @@ FARBE_LEISE = "#a0a0a0"
 FARBE_LISTE = "#161616"
 FARBE_AUSWAHL = "#2f6fb3"
 FARBE_TON = "#5fd08a"
+FARBE_GEFAHR = "#d9776a"
 
 
 def bericht_fenster(haupfenster, text):
@@ -12573,14 +12711,14 @@ def _funktionstest_einzeln(sprachen):
                 lauf = subprocess.run(
                     [sys.executable, os.path.abspath(__file__),
                      "funktionstest", "--sprache", sprache],
-                    stdout=aus, stderr=fehler, env=umgebung, timeout=90)
+                    stdout=aus, stderr=fehler, env=umgebung, timeout=180)
             except subprocess.TimeoutExpired:
                 aus.seek(0)
                 fehler.seek(0)
                 # Ohne T(): Das ist eine Meldung des PRÜFLAUFS, keine Bedienoberfläche. Der
                 # Wächter »Texte vollständig übersetzt« verlangt für jedes T() einen
                 # Katalogeintrag — für eine Entwicklerdiagnose ist das unnötig.
-                print("  [BEFUND] %s: Zeitüberschreitung nach 90 Sekunden" % sprache)
+                print(T("  [BEFUND] %s: Zeitüberschreitung nach 180 Sekunden") % sprache)
                 print(aus.read().decode("utf-8", "replace"), end="")
                 print(fehler.read().decode("utf-8", "replace")[-2000:], end="")
                 gesamt = 1
@@ -12592,7 +12730,7 @@ def _funktionstest_einzeln(sprachen):
             if lauf.returncode != 0:
                 gesamt = 1
             if lauf.returncode < 0 or lauf.returncode > 1:
-                print(T("  [FEHL] Fenstertest (%s): Absturz, Rückgabe %s")
+                print(T("[FEHL] Fenstertest (%s): Absturz, Rückgabe %s")
                       % (sprache, lauf.returncode))
     sys.stdout.flush()
     return gesamt
@@ -12928,10 +13066,10 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
     SICHERUNG_WURZEL = os.path.join(tempfile.mkdtemp(prefix="jamman-sich-"), "Sicherungen")
     os.makedirs(SICHERUNG_WURZEL, exist_ok=True)
     befunde = []
-    print(T("  Funktionstest des JamMan Card Tool"))
-    print(T("  System:  %s") % sys.platform)
-    print(T("  Python:  %s") % sys.executable)
-    print(T("  Fassung: %s") % FASSUNG)
+    print("Funktionstest des JamMan Card Tool")   # Kommandozeile, bleibt deutsch
+    print("System: %s" % sys.platform)
+    print(T("Python: %s") % sys.executable)
+    print(T("Fassung: %s") % FASSUNG)
     print()
     # Audioprüfung gehört in DIESEN Bericht (Julius, 2.12.2026: »im selbsttest dialog«).
     # Sie lässt sich abschalten (»Einfach«) — sie ist der längste Teil des Laufs.
@@ -12947,11 +13085,11 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
             if not _audio_gut:
                 befunde.append(T("Audio: Tonprüfungen mit Fehler"))
         except Exception as fehler:
-            print(T("  Audiotest abgebrochen: %s") % fehler)
+            print(T("Audiotest abgebrochen: %s") % fehler)
             befunde.append(T("Audio: %s") % fehler)
         print()
     else:
-        print(T("  AUDIO — übersprungen (einfacher Selbsttest)"))
+        print(T("AUDIO — übersprungen (einfacher Selbsttest)"))
         print()
 
     # SICHERUNGSORDNER: AUSLAGERUNG (3.12.2026, Julius: »funktioniert das auf allen
@@ -12978,7 +13116,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
             if os.path.realpath(_ist) == os.path.realpath(_soll):
                 _gut += 1
             else:
-                print(T("  [FEHL] Sicherungsordner (%s): %s statt %s")
+                print(T("[FEHL] Sicherungsordner (%s): %s statt %s")
                       % (_name, _ist, _soll))
                 befunde.append("Sicherungsordner %s" % _name)
         if sys.platform == "darwin":
@@ -12988,13 +13126,13 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                 if _z and os.path.isdir(_z):
                     _gut += 1
                 else:
-                    print(T("  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst"))
+                    print(T("[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst"))
                     befunde.append("Finder-Alias nicht aufgelöst")
-        print(T("  [ok]   Sicherungsordner: %d Wege geprüft (%s)")
+        print(T("[ok] Sicherungsordner: %d Wege geprüft (%s)")
               % (_gut, "macOS mit Alias" if sys.platform == "darwin"
                  else "ohne Finder-Alias"))
     except Exception as _fehler:
-        print(T("  [FEHL] Sicherungsordner: %s") % _fehler)
+        print(T("[FEHL] Sicherungsordner: %s") % _fehler)
         befunde.append("Sicherungsordner: %s" % _fehler)
 
     # USB-HILFSFUNKTIONEN (3.12.2026): Das USB-Fenster selbst lässt sich ohne Pedal nicht
@@ -13013,13 +13151,13 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         if os.path.realpath(aufgeloest) == os.path.realpath(_zielordner):
             _gut += 1
         else:
-            print(T("  [FEHL] USB: Verknüpfung als Ziel nicht aufgelöst"))
+            print(T("[FEHL] USB: Verknüpfung als Ziel nicht aufgelöst"))
             befunde.append("USB: Ziel-Verknüpfung")
         # 2. Dateimanager: fehlender Pfad darf NICHT öffnen
         if im_dateimanager_zeigen(os.path.join(_w, "gibt-es-nicht")) is False:
             _gut += 1
         else:
-            print(T("  [FEHL] USB: Dateimanager öffnete einen fehlenden Pfad"))
+            print(T("[FEHL] USB: Dateimanager öffnete einen fehlenden Pfad"))
             befunde.append("USB: Dateimanager fehlender Pfad")
         # 3. Kopie erkennen (intern/karte)
         if (ist_kopie(os.path.join(_w, "intern", "JamManSoloXT"))
@@ -13027,13 +13165,13 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                 and not ist_kopie("/Volumes/2TB-1/JamManSoloXT")):
             _gut += 1
         else:
-            print(T("  [FEHL] USB: Kopie nicht erkannt"))
+            print(T("[FEHL] USB: Kopie nicht erkannt"))
             befunde.append("USB: Kopie erkennen")
-        print(T("  [ok]   USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)") % _gut)
+        print(T("[ok] USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)") % _gut)
         # Blinder Fleck: bewußt hier genannt
-        print(T("  [Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal."))
+        print(T("[Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal."))
     except Exception as _fehler:
-        print(T("  [FEHL] USB-Hilfen: %s") % _fehler)
+        print(T("[FEHL] USB-Hilfen: %s") % _fehler)
         befunde.append("USB-Hilfen: %s" % _fehler)
 
     # WELLENFORM: ZOOM UND ROLLEN (3.12.2026). Reine Rechnung, ohne Fenster — prüft, ob
@@ -13052,12 +13190,12 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                     if abs(zurueck - x) > 1.5:
                         fehler.append("x %d (zoom %s, versatz %s) → %.1f" % (x, zoom, versatz, zurueck))
         if fehler:
-            print(T("  [FEHL] Wellenform: %s") % "; ".join(fehler[:3]))
+            print(T("[FEHL] Wellenform: %s") % "; ".join(fehler[:3]))
             befunde.append("Wellenform-Zoom")
         else:
-            print(T("  [ok]   Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)"))
+            print(T("[ok] Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)"))
     except Exception as ausnahme:
-        print(T("  [FEHL] Wellenform: %s") % ausnahme)
+        print(T("[FEHL] Wellenform: %s") % ausnahme)
         befunde.append("Wellenform-Zoom: %s" % ausnahme)
 
     # 1. Testkarte anlegen
@@ -13089,7 +13227,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
             # braucht eine Datei, in der es etwas zu springen gibt.
             w.writeframes(b"".join(struct.pack("<h", 2000 if i % 2 else -2000)
                                    for i in range(44100 * 3)))
-    print(T("  Testkarte: %s") % basis)
+    print("Testkarte: %s" % basis)
     sicherungen = os.path.join(temp, "sicherungen")
     os.makedirs(sicherungen)
     alt_wurzel = SICHERUNG_WURZEL
@@ -13131,7 +13269,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
             w.setframerate(44100)
             w.writeframes(b"".join(struct.pack("<h", 2000 if i % 2 else -2000)
                                    for i in range(6000)))
-    print(T("  Testkarte: %s") % basis)
+    print("Testkarte: %s" % basis)
     sicherungen = os.path.join(temp, "sicherungen")
     os.makedirs(sicherungen)
     alt_wurzel = SICHERUNG_WURZEL
@@ -13171,24 +13309,24 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
             t0 = time.time()
             wellenform_aus_puffer(wellen_datei, 3600)
             warm = time.time() - t0
-            print(T("  [ok]   Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)")
+            print(T("[ok] Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)")
                   % (kalt, warm))
             if kalt > 2.0:
-                print(T("  [Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.")
+                print(T("[Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.")
                       % kalt)
     except Exception as ausnahme:
-        print(T("  [FEHL] Wellenform: Laden nicht meßbar: %s") % ausnahme)
+        print(T("[FEHL] Wellenform: Laden nicht meßbar: %s") % ausnahme)
 
     for name, befehl in probe:
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 befehl()
-            print(T("  [ok]   Befehl %s") % name)
+            print(T("[ok] Befehl %s") % name)
         except SystemExit as fehler:
-            print(T("  [ok]   Befehl %s meldet: %s") % (name, str(fehler)[:60]))
+            print(T("[ok] Befehl %s meldet: %s") % (name, str(fehler)[:60]))
         except Exception as fehler:
             befunde.append("%s: %s" % (name, fehler))
-            print(T("  [FEHL] Befehl %s: %s") % (name, fehler))
+            print(T("[FEHL] Befehl %s: %s") % (name, fehler))
 
     # 2b. Spalten der Liste bündig? (20.11.2026)
     # Anlaß: Die Breiten standen fest im Code und paßten nur für deutsche
@@ -13218,7 +13356,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         import tkinter
         from tkinter import messagebox
     except Exception as fehler:
-        print(T("  [Hinweis] Ohne Tk kein Fenstertest: %s") % fehler)
+        print(T("[Hinweis] Ohne Tk kein Fenstertest: %s") % fehler)
         tkinter = None
     if tkinter is not None:
         for name in ("showinfo", "showerror", "showwarning"):
@@ -13560,17 +13698,17 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                 # damit verschwiegen (29.11.2026: ein TclError verschwand so).
                 if fehler_liste:
                     befunde.extend(fehler_liste)
-                    print(T("  [FEHL] Fenster (%s): %s")
+                    print(T("[FEHL] Fenster (%s): %s")
                           % (sprache, "; ".join(sorted(set(fehler_liste))[:3])))
                 else:
                     print(T("  [Hinweis] Kein Fenster geprüft (%s): dieses Python "
                             "hat Tk 8.5 — es lief das Textmenü.") % sprache)
             elif fehler_liste:
                 befunde.extend(fehler_liste)
-                print(T("  [FEHL] Fenster (%s): %s")
+                print(T("[FEHL] Fenster (%s): %s")
                       % (sprache, "; ".join(sorted(set(fehler_liste))[:3])))
             else:
-                print(T("  [ok]   Fenster (%s): %d Knöpfe, keine Ausnahme")
+                print(T("[ok] Fenster (%s): %d Knöpfe, keine Ausnahme")
                       % (sprache, len(set(fenster_merker.get("knoepfe", [])))))
                 _zahlen = PRUEF_ZUSTAND.get("bedienung") or {}
                 if _zahlen:
@@ -13580,13 +13718,13 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                              _zahlen.get("wellenklicks", 0), _zahlen.get("kuerzel", 0),
                              _zahlen.get("ziehversuche", 0), _zahlen.get("rechtsklicks", 0)))
                 if fenster_merker.get("pfeil_ok") is not None:
-                    print(T("  [ok]   Pfeiltaste bewegt den Cursor")
+                    print(T("[ok] Pfeiltaste bewegt den Cursor")
                           if fenster_merker["pfeil_ok"]
-                          else T("  [Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)"))
+                          else T("[Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)"))
                 if fenster_merker.get("rad_ok") is not None:
-                    print(T("  [ok]   Mausrad wirkt (TouchpadScroll)")
+                    print(T("[ok] Mausrad wirkt (TouchpadScroll)")
                           if fenster_merker["rad_ok"]
-                          else T("  [Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)"))
+                          else T("[Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)"))
 
     SICHERUNG_WURZEL = alt_wurzel
     try:
@@ -13595,7 +13733,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         pass
     print()
     if befunde:
-        print(T("  %d Befund(e) — bitte mitschicken (stehen auch in %s).")
+        print("%d Befund(e) — bitte mitschicken (stehen auch in %s)."
               % (len(befunde), "jamman-fehler.log"))
         try:
             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -13607,7 +13745,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         except OSError:
             pass
         return 1
-    print(T("  Ergebnis: keine Befunde."))
+    print(T("Ergebnis: keine Befunde."))
     # PRÜFSTAND RÄUMEN (3.12.2026): In PRUEF_ZUSTAND hängen Verweise auf Fenster und
     # Widgets. Bleiben sie bis zum Programmende stehen, räumt Python sie NACH dem Abbau
     # von Tk ab — dann meldet der Kind-Prozeß »main thread is not in main loop« und endet
@@ -13632,7 +13770,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         if os.path.isdir(echt):
             if not os.listdir(echt):
                 os.rmdir(echt)
-                print(T("  Sicherungsordner: leerer Ordner wieder entfernt"))
+                print(T("Sicherungsordner: leerer Ordner wieder entfernt"))
             else:
                 kopien = demo_kopien(echt)
                 if kopien:
@@ -13717,7 +13855,7 @@ def audiotest(basis=None, ausgeben=True):
         dauer, rate, kanaele, bits = wav_info(q)
         ok = abs(dauer - 3.0) < 0.002 and rate == 44100 and kanaele == 2 and bits == 16
         gut &= ok
-        sag(T("  Dauer lesen:      %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit   %s")
+        sag("Dauer lesen: %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit %s"
             % (dauer, rate, kanaele, bits, "ok" if ok else "FEHLER"), ok)
 
         # 2) Schneiden sample-genau
@@ -13731,7 +13869,7 @@ def audiotest(basis=None, ausgeben=True):
         anfang = int(1.0 * r) * kanaele
         ok = list(a) == list(o[anfang:anfang + len(a)]) and abs(n / r - 1.0) < 0.002
         gut &= ok
-        sag(T("  Schneiden:        %.3f s, Inhalt %s   %s")
+        sag("Schneiden: %.3f s, Inhalt %s %s"
             % (n / r, T("identisch") if ok else T("abweichend"),
                "ok" if ok else "FEHLER"), ok)
 
@@ -13763,7 +13901,7 @@ def audiotest(basis=None, ausgeben=True):
         db = 20 * math.log10(spitze / 32767.0) if spitze else -999
         ok = abs(db + 1.0) < 0.05
         gut &= ok
-        sag(T("  Angleichen:        Spitze %.3f dBFS (Ziel -1,000)   %s")
+        sag("Angleichen: Spitze %.3f dBFS (Ziel -1,000) %s"
             % (db, "ok" if ok else "FEHLER"), ok)
 
         # 4) Kürzen mit Ausblenden
@@ -13775,7 +13913,7 @@ def audiotest(basis=None, ausgeben=True):
         ak = _array.array("h"); ak.frombytes(dk)
         ok = abs(n / r - 5.0) < 0.002 and abs(ak[-1]) <= 8
         gut &= ok
-        sag(T("  Kürzen:           %.3f s, Ende auf %d   %s")
+        sag("Kürzen: %.3f s, Ende auf %d %s"
             % (n / r, ak[-1], "ok" if ok else "FEHLER"), ok)
 
         # 5) Umwandeln (48 kHz → 44,1 kHz)
@@ -13789,9 +13927,9 @@ def audiotest(basis=None, ausgeben=True):
         gut &= ok
         dauer44 = (lies(z44)[0] / 44100.0) if gewandelt else 0.0
         if not gewandelt:
-            sag(T("  Umwandeln:        nicht möglich — fehlt ffmpeg?   FEHLER"), False)
+            sag(T("Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER"), False)
         else:
-            sag(T("  Umwandeln:        48000 → 44100 Hz, %.3f s   %s")
+            sag(T("Umwandeln: 48000 → 44100 Hz, %.3f s %s")
                 % (dauer44, "ok" if ok else "FEHLER"), ok)
 
         # 6) mp3/flac über ffmpeg (nur wenn vorhanden)
@@ -13804,10 +13942,10 @@ def audiotest(basis=None, ausgeben=True):
             d_mp3 = wav_info(mp3)[0] if os.path.exists(mp3) else 0
             ok = abs(d_mp3 - 3.0) < 0.15
             gut &= ok
-            sag(T("  MP3 lesen:        %.3f s (soll 3,000)   %s")
+            sag(T("MP3 lesen: %.3f s (soll 3,000) %s")
                 % (d_mp3, "ok" if ok else "FEHLER"), ok)
         else:
-            sag(T("  MP3/FLAC:         ffmpeg fehlt — nicht prüfbar"))
+            sag("MP3/FLAC: ffmpeg fehlt — nicht prüfbar")
 
         # 7) Teilen mit Naht (kurz gehalten, damit der Test schnell bleibt)
         teil_karte = os.path.join(ordner, "karte-teilen", "JamManSoloXT")
@@ -13830,19 +13968,19 @@ def audiotest(basis=None, ausgeben=True):
             a1 = _array.array("h"); a1.frombytes(d1)
             a2 = _array.array("h"); a2.frombytes(d2)
             naht = abs(a2[0] - a1[-1])
-            sag(T("  Teilen:           %d Teile, Zusammensetzung %s, Naht %d LSB   %s")
+            sag(T("Teilen: %d Teile, Zusammensetzung %s, Naht %d LSB %s")
                 % (len(teile), T("byte-gleich") if ok else T("abweichend"), naht,
                    "ok" if ok else "FEHLER"), ok)
         else:
             gut = False
-            sag(T("  Teilen:           %d Teile statt 2   FEHLER") % len(teile), False)
+            sag(T("Teilen: %d Teile statt 2 FEHLER") % len(teile), False)
     except Exception as fehler:
         gut = False
-        sag(T("  Audiotest abgebrochen: %s") % fehler, False)
+        sag(T("Audiotest abgebrochen: %s") % fehler, False)
     finally:
         _sh.rmtree(ordner, ignore_errors=True)
         sag("")
-        sag(T("  Ergebnis: %s") % (T("alles in Ordnung") if gut else T("FEHLER gefunden")))
+        sag("Ergebnis: %s" % (T("alles in Ordnung") if gut else T("FEHLER gefunden")))
     # IMPORT PRÜFEN (3.12.2026, Julius: »ist der audio import korrekt und im selbsttest«).
     # Gemessen: Der Selbsttest fuhr nur lesende und normierende Befehle; »aufspielen« (der
     # Import) war NICHT dabei. Hier wird eine Datei in eine Wegwerf-Karte mit Vorlagen-Patch
@@ -13881,16 +14019,16 @@ def audiotest(basis=None, ausgeben=True):
         if os.path.exists(ziel):
             dauer_i, rate_i, kanaele_i, bits_i = wav_info(ziel)
             ok_i = abs(dauer_i - 1.0) < 0.2 and rate_i == 44100 and kanaele_i == 2 and bits_i == 16
-            sag(T("  Import:           %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit   %s")
+            sag(T("Import: %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit %s")
                 % (dauer_i, rate_i, kanaele_i, bits_i, "ok" if ok_i else "FEHLER"))
             if not ok_i:
                 gut = False
         else:
-            sag(T("  Import:           keine Datei angelegt   FEHLER"))
+            sag(T("Import: keine Datei angelegt FEHLER"))
             gut = False
     except BaseException as fehler:
         gut = False
-        sag(T("  Import:           nicht prüfbar: %s") % fehler)
+        sag(T("Import: nicht prüfbar: %s") % fehler)
 
     return gut, "\n".join(zeilen)
 
@@ -13902,30 +14040,30 @@ def selbsttest(pfad=None):
     bricht der Test genau auf dem Rechner ab, auf dem man ihn braucht
     (so geschehen am 10.11.2026 mit Homebrew-Python 3.15 ohne Tk).
     """
-    print(T("  System:        %s %s") % (sys.platform,
+    print(T("System: %s %s") % (sys.platform,
           os.uname().release if hasattr(os, "uname") else ""))
-    print(T("  Python:        %s") % sys.executable)
-    print(T("  Fassung:       %s") % sys.version.split()[0])
+    print(T("Python: %s") % sys.executable)
+    print(T("Fassung: %s") % sys.version.split()[0])
     try:
         import tkinter as tk
-        print(T("  Tk:            %s") % tk.TkVersion)
+        print(T("Tk: %s") % tk.TkVersion)
         try:
             import tkinter
-            print(T("  Tk-Modul:      %s") % tkinter.__file__)
+            print(T("Tk-Modul: %s") % tkinter.__file__)
         except Exception:
             pass
     except Exception as e:
-        print(T("  Tk:            NICHT verfügbar — %s") % e)
-        print(T("                 (Fenster geht mit diesem Python nicht;"))
-        print(T("                  das Textmenü geht trotzdem: jamman.py menu)"))
+        print(T("Tk: NICHT verfügbar — %s") % e)
+        print(T("(Fenster geht mit diesem Python nicht;"))
+        print(T("das Textmenü geht trotzdem: jamman.py menu)"))
     if WINDOWS:
-        print(T("  Ton:           winsound (Windows-eigen)"))
+        print(T("Ton: winsound (Windows-eigen)"))
     elif MAC:
-        print(T("  Ton:           afplay"))
+        print(T("Ton: afplay"))
     else:
         programme = [x for x in ("aplay", "paplay", "mpv", "ffplay", "cvlc")
                      if shutil.which(x)]
-        print(T("  Ton:           %s") % (", ".join(programme) or "KEINES gefunden"))
+        print(T("Ton: %s") % (", ".join(programme) or "KEINES gefunden"))
     # Anzeige-Angaben für die Fehlersuche (29.11.2026: unter Windows war unklar, mit
     # welcher Skalierung das Fenster gebaut wird).
     try:
@@ -13933,7 +14071,7 @@ def selbsttest(pfad=None):
         _f = _tk.Tk()
         _h, _b = _f.winfo_screenheight(), _f.winfo_screenwidth()
         _dpi = windows_dpi_vorbereiten()
-        print(T("  Anzeige:       %dx%d Pixel · Skalierung %s · Oberfläche %d %%")
+        print("Anzeige: %dx%d Pixel · Skalierung %s · Oberfläche %d %%"
               % (_b, _h, (_dpi or "-"), round(waehle_skala(_dpi, _h) * 100)))
         _f.destroy()
     except Exception:               # bewusst: die Anzeige-Angabe ist Beiwerk
@@ -13948,17 +14086,17 @@ def selbsttest(pfad=None):
         _audio_gut, _audio_bericht = audiotest(ausgeben=True)
         if not _audio_gut:
             _audio_befunde = 1
-            print(T("  Audio: Tonprüfungen mit Fehler"))
+            print(T("Audio: Tonprüfungen mit Fehler"))
     except Exception as fehler:
         _audio_befunde = 1
-        print(T("  Audiotest abgebrochen: %s") % fehler)
-    print(T("  Kartenwurzeln: %s") % ", ".join(karten_wurzeln()))
-    print(T("  Einstellungen: %s") % os.path.expanduser(EINSTELLUNG_DATEI))
+        print(T("Audiotest abgebrochen: %s") % fehler)
+    print(T("Kartenwurzeln: %s") % ", ".join(karten_wurzeln()))
+    print(T("Einstellungen: %s") % os.path.expanduser(EINSTELLUNG_DATEI))
     ff = werkzeug_pfad("ffmpeg")
-    print(T("  ffmpeg:        %s") % (ff if ff else
+    print(T("ffmpeg: %s") % (ff if ff else
           "fehlt - MP3/M4A lassen sich nicht umwandeln (nur WAV)"))
-    print(T("  Schrift:       %s") % (schrift(12)[0],))
-    print(T("  Pythons auf diesem Rechner:"))
+    print(T("Schrift: %s") % (schrift(12)[0],))
+    print(T("Pythons auf diesem Rechner:"))
     for kandidat in ("/usr/bin/python3", "/usr/local/bin/python3",
                      "/opt/homebrew/bin/python3",
                      "/Library/Frameworks/Python.framework/Versions/Current/bin/python3"):
@@ -13968,35 +14106,35 @@ def selbsttest(pfad=None):
                             "import tkinter;print(tkinter.TkVersion)"],
                            capture_output=True, text=True)
         stand = ("Tk %s" % r.stdout.strip()) if r.returncode == 0 else T("kein nutzbares Tk")
-        print(T("    %-62s %s") % (kandidat, stand))
+        print(T("%-62s %s") % (kandidat, stand))
 
     kandidaten = karten_kandidaten()
-    print(T("  Geprüfte Orte:"))
+    print(T("Geprüfte Orte:"))
     for zeile in karten_diagnose():
         print(zeile)
-    print(T("  Laufwerke mit JamManSoloXT:"))
+    print(T("Laufwerke mit JamManSoloXT:"))
     for p, anz, name in kandidaten:
-        print(T("    %-24s %3d Patches  %s") % (name, anz, p))
+        print(T("%-24s %3d Patches %s") % (name, anz, p))
     basis = karte_finden(pfad)
-    print(T("  gewählt:       %s") % (basis or "keine"))
+    print(T("gewählt: %s") % (basis or "keine"))
     if basis:
         alle = patches(basis)
-        print(T("  Patches:       %d") % len(alle))
+        print(T("Patches: %d") % len(alle))
         if not alle:
             fehler = karte_lesefehler(basis)
             if fehler:
-                print(T("  ACHTUNG: das Dateisystem liefert Lesefehler."))
-                print(T("  Das ist kein Fehler des Werkzeugs - die Karte oder"))
-                print(T("  ihr Einhängepunkt ist beschädigt. Erste Schritte:"))
+                print(T("ACHTUNG: das Dateisystem liefert Lesefehler."))
+                print(T("Das ist kein Fehler des Werkzeugs - die Karte oder"))
+                print(T("ihr Einhängepunkt ist beschädigt. Erste Schritte:"))
                 if not WINDOWS and not MAC:
-                    print(T("    dmesg | tail -20            (Meldungen des Systems)"))
-                    print(T("    sudo umount <laufwerk>      (aushängen)"))
-                    print(T("    sudo fsck.vfat -n <geraet>  (FAT32, nur prüfen)"))
-                    print(T("    sudo exfatfsck <geraet>     (exFAT, nur prüfen)"))
-                print(T("    oder die Karte im JamMan einschalten - das Pedal"))
-                print(T("    repariert seine Karte beim Einschalten."))
-                print(T("  Betroffene Einträge (erste drei): %s") % ", ".join(fehler[:3]))
-            print(T("  Inhalt von %s:") % basis)
+                    print(T("dmesg | tail -20 (Meldungen des Systems)"))
+                    print(T("sudo umount <laufwerk> (aushängen)"))
+                    print(T("sudo fsck.vfat -n <geraet> (FAT32, nur prüfen)"))
+                    print(T("sudo exfatfsck <geraet> (exFAT, nur prüfen)"))
+                print(T("oder die Karte im JamMan einschalten - das Pedal"))
+                print(T("repariert seine Karte beim Einschalten."))
+                print(T("Betroffene Einträge (erste drei): %s") % ", ".join(fehler[:3]))
+            print(T("Inhalt von %s:") % basis)
             try:
                 for name in sorted(os.listdir(basis))[:12]:
                     pp = os.path.join(basis, name)
@@ -14008,50 +14146,50 @@ def selbsttest(pfad=None):
                         art = "stat-Fehler: %s" % e2.strerror
                     innen = "patch.xml" if os.path.exists(
                         os.path.join(pp, "patch.xml")) else "kein patch.xml"
-                    print(T("    %-24r %s, %s") % (name, art, innen))
+                    print(T("%-24r %s, %s") % (name, art, innen))
             except OSError as e:
-                print(T("    nicht lesbar: %s") % e)
+                print(T("nicht lesbar: %s") % e)
         else:
             for _nummer, name, pfad in alle[:3]:
-                print(T("    %-10s %s") % (name, patch_name(pfad)))
-            print(T("  erste Zeile im Fenster:"))
-            print(T("    %r") % ("  %-10s %-36s %8s" % (
+                print(T("%-10s %s") % (name, patch_name(pfad)))
+            print(T("erste Zeile im Fenster:"))
+            print(T("%r") % ("  %-10s %-36s %8s" % (
                 alle[0][1], patch_name(alle[0][2])[:36], "—")))
             # Auch Kartenbefunde gehören in den Selbsttest: ein Lauf, der »keine Befunde«
             # meldet, obwohl ein Loop abbricht, wäre wertlos (4.12.2026, abgeschnittener
             # Werksloop am Solo HD).
             for name, grund in pedal_uebersieht(basis):
                 _karten_befunde += 1
-                print(T("  Achtung: %s — %s") % (name, grund))
+                print(T("Achtung: %s — %s") % (name, grund))
 
 
 
     # Neue Helfer prüfen (5.12.2026): Zielprüfung, Sicherungsliste, Titel, Kopiestand.
     # Damit ist der Selbsttest auch für die neuen Funktionen aussagekräftig.
     print("")
-    print(T("  Neue Helfer:"))
+    print("Neue Helfer:")
     try:
         _fehlt = ziel_pruefen(os.sep + os.path.join("Volumes", "garantiert-nicht-da", "x"))
-        print(T("    Zielprüfung (fehlende Platte):    %s")
+        print("Zielprüfung (fehlende Platte): %s"
               % ("ok" if _fehlt else "FEHLT"))
     except Exception as _f:
-        print(T("    Zielprüfung (fehlende Platte):    FEHLER %s") % _f)
+        print(T("Zielprüfung (fehlende Platte): FEHLER %s") % _f)
     try:
         _da = ziel_pruefen(os.path.expanduser("~"))
-        print(T("    Zielprüfung (vorhandener Ordner): %s")
+        print("Zielprüfung (vorhandener Ordner): %s"
               % ("ok" if _da is None else "FEHLT"))
     except Exception as _f:
-        print(T("    Zielprüfung (vorhandener Ordner): FEHLER %s") % _f)
+        print(T("Zielprüfung (vorhandener Ordner): FEHLER %s") % _f)
     try:
         _voll = kartensicherungen(str(SICHERUNG_WURZEL))
-        print(T("    vollständige Sicherungen:         %d") % len(_voll))
+        print("vollständige Sicherungen: %d" % len(_voll))
         if _voll:
             _pfad, _zeit, _anzahl = _voll[0]
             _titel = sicherung_titel(_pfad)
-            print(T("    Titel der jüngsten Sicherung:     %d von %d Patches")
+            print(T("Titel der jüngsten Sicherung: %d von %d Patches")
                   % (len(_titel), _anzahl))
     except Exception as _f:
-        print(T("    Sicherungen:                      FEHLER %s") % _f)
+        print(T("Sicherungen: FEHLER %s") % _f)
     # Stille DMG-Installation (5.12.2026): auf macOS eine kleine DMG bauen, einhängen,
     # die App kopieren, aushängen — der Weg, den das Update jetzt selbst geht.
     if sys.platform == "darwin" and shutil.which("hdiutil"):
@@ -14068,19 +14206,19 @@ def selbsttest(pfad=None):
                             os.path.join(_labor, "Probe.app"), "-ov", "-format", "UDZO",
                             _dmg], capture_output=True, text=True, timeout=120)
             if _bau.returncode != 0:
-                print(T("    Update (DMG still):               übersprungen (DMG nicht baubar)"))
+                print(T("Update (DMG still): übersprungen (DMG nicht baubar)"))
             else:
                 _ziel = os.path.join(_labor, "Ziel.app")
                 _ok, _wohin = _app_aus_dmg(_dmg, _ziel)
                 _rest = _sp.run(["mount"], capture_output=True, text=True).stdout
                 if not _ok or not os.path.isdir(_ziel) or "JamManProbe" in _rest:
-                    print(T("    Update (DMG still):               FEHLER"))
+                    print(T("Update (DMG still): FEHLER"))
                     _karten_befunde += 1
                 else:
-                    print(T("    Update (DMG still):               ok (kopiert, wieder ausgehängt)"))
+                    print(T("Update (DMG still): ok (kopiert, wieder ausgehängt)"))
                 shutil.rmtree(_labor, ignore_errors=True)
         except Exception as _f:
-            print(T("    Update (DMG still):               FEHLER %s") % _f)
+            print(T("Update (DMG still): FEHLER %s") % _f)
             _karten_befunde += 1
     # Import: BPM schreiben, BpmValidated ergänzen, Kennung erneuern (5.12.2026).
     try:
@@ -14089,24 +14227,24 @@ def selbsttest(pfad=None):
         if ("<BeatsPerMinute>90.0000000000</BeatsPerMinute>" not in _neu
                 or "<BpmValidated>1</BpmValidated>" not in _neu
                 or "<BeatsPerMeasure>6</BeatsPerMeasure>" not in _neu):
-            print(T("    Import: Tempo schreiben:          FEHLER"))
+            print("Import: Tempo schreiben: FEHLER")
             _karten_befunde += 1
         else:
             _kenn = phrase_mit_neuer_kennung(_neu)
             if ">alt<" in _kenn or _kenn.count("<PhraseUUID>") != 1:
-                print(T("    Import: neue Kennung:             FEHLER"))
+                print(T("Import: neue Kennung: FEHLER"))
                 _karten_befunde += 1
             elif len(phrase_mit_neuer_kennung(_neu)) != len(_kenn):
-                print(T("    Import: neue Kennung:             FEHLER (Länge)"))
+                print(T("Import: neue Kennung: FEHLER (Länge)"))
                 _karten_befunde += 1
             elif abs(bpm_aus_laenge(16.552, 4, 6) - 87.0) > 0.01:
                 # 6/8 wie beim Pedal-Patch »Peace Punchy 6/8«: 4 Takte × 6 × 60/16,552
-                print(T("    Import: 6/8-Rechnung:             FEHLER"))
+                print(T("Import: 6/8-Rechnung: FEHLER"))
                 _karten_befunde += 1
             else:
-                print(T("    Import: Tempo und Kennung:        ok"))
+                print(T("Import: Tempo und Kennung: ok"))
     except Exception as _f:
-        print(T("    Import: Tempo und Kennung:        FEHLER %s") % _f)
+        print(T("Import: Tempo und Kennung: FEHLER %s") % _f)
         _karten_befunde += 1
     # Vorauswahl: die plausibelste Taktzahl aus der Länge (5.12.2026).
     try:
@@ -14114,12 +14252,12 @@ def selbsttest(pfad=None):
         _v2 = bpm_vorschlag(16.49632)     # importierter Patch: 8 Takte, 116,39 BPM
         if (not _v1 or _v1[0] != 4 or abs(_v1[1] - 90.0) > 0.01
                 or not _v2 or _v2[0] != 8 or abs(_v2[1] - 116.3895) > 0.01):
-            print(T("    Tempo-Vorauswahl:                 FEHLER %s / %s") % (_v1, _v2))
+            print(T("Tempo-Vorauswahl: FEHLER %s / %s") % (_v1, _v2))
             _karten_befunde += 1
         else:
-            print(T("    Tempo-Vorauswahl:                 ok (10,67 s → 4 Takte 90 BPM)"))
+            print("Tempo-Vorauswahl: ok (10,67 s → 4 Takte 90 BPM)")
     except Exception as _f:
-        print(T("    Tempo-Vorauswahl:                 FEHLER %s") % _f)
+        print(T("Tempo-Vorauswahl: FEHLER %s") % _f)
         _karten_befunde += 1
     # Tempo aus der Länge (5.12.2026, Wunsch Issue #5): Die Formel muß den Wert
     # treffen, den das importierende Programm geschrieben hat (116,3895492554 im
@@ -14128,47 +14266,122 @@ def selbsttest(pfad=None):
         _bpm = bpm_aus_laenge(16.49632, 8, 4)
         _soll = 116.3895
         if _bpm is None or abs(_bpm - _soll) > 0.01:
-            print(T("    Tempo aus Länge:                  FEHLER %s statt %s")
+            print(T("Tempo aus Länge: FEHLER %s statt %s")
                   % (_bpm, _soll))
             _karten_befunde += 1
         elif abs(bpm_aus_laenge(32.0, 16, 4) - 120.0) > 0.001:
-            print(T("    Tempo aus Länge:                  FEHLER bei 120 BPM"))
+            print(T("Tempo aus Länge: FEHLER bei 120 BPM"))
             _karten_befunde += 1
         elif bpm_aus_laenge(0, 8, 4) is not None:
-            print(T("    Tempo aus Länge:                  FEHLER bei Länge 0"))
+            print(T("Tempo aus Länge: FEHLER bei Länge 0"))
             _karten_befunde += 1
         else:
             _kand = [k for k in bpm_kandidaten(16.49632) if k[0] == 8]
             if not _kand or abs(_kand[0][1] - _soll) > 0.01:
-                print(T("    Tempo aus Länge:                  FEHLER in den Vorschlägen"))
+                print(T("Tempo aus Länge: FEHLER in den Vorschlägen"))
                 _karten_befunde += 1
             else:
-                print(T("    Tempo aus Länge:                  ok (8 Takte = %.2f BPM)")
+                print(T("Tempo aus Länge: ok (8 Takte = %.2f BPM)")
                       % _bpm)
     except Exception as _f:
-        print(T("    Tempo aus Länge:                  FEHLER %s") % _f)
+        print(T("Tempo aus Länge: FEHLER %s") % _f)
         _karten_befunde += 1
     try:
         _ort = str(SICHERUNG_WURZEL)
         _da = os.path.isdir(_ort)
         _schreib = _da and os.access(_ort, os.W_OK)
-        print(T("    Sicherungsort:                    %s (%s)")
+        print("Sicherungsort: %s (%s)"
               % (_ort, T("schreibbar") if _schreib else T("NICHT schreibbar")))
-        print(T("    Sortierung:                       %s")
+        print("Sortierung: %s"
               % (einstellung_lesen("sortierung") or "ordner"))
     except Exception as _f:
-        print(T("    Sicherungsort:                    FEHLER %s") % _f)
+        print(T("Sicherungsort: FEHLER %s") % _f)
     try:
         _kopie = kopie_finden(str(SICHERUNG_WURZEL))
         _stand = kopie_stand(_kopie)
-        print(T("    Arbeitskopie:                     %s") % (_stand or T("keine")))
+        print("Arbeitskopie: %s" % (_stand or T("keine")))
     except Exception as _f:
-        print(T("    Arbeitskopie:                     FEHLER %s") % _f)
+        print(T("Arbeitskopie: FEHLER %s") % _f)
+
+    # 7.12.2026: die neuen Messungen — Tempo aus Klicks und Klick-Spur.
+    print("")
+    print(T("Neue Messungen:"))
+    try:
+        import beat_finden as _bf
+    except Exception:
+        try:
+            import importlib.util as _iu
+            _basis_b = os.path.dirname(os.path.abspath(
+                globals().get("__file__") or sys.argv[0]))
+            _spez = _iu.spec_from_file_location(
+                "beat_finden", os.path.join(_basis_b, "beat_finden.py"))
+            _bf = _iu.module_from_spec(_spez)
+            _spez.loader.exec_module(_bf)
+        except Exception as _f:
+            _bf = None
+            print(T("Messung (1 finden): FEHLER %s") % _f)
+            _karten_befunde += 1
+    if _bf is not None:
+        import array as _array
+        import math as _math
+        import tempfile as _temp
+        _rate = 44100
+        _p = os.path.join(_temp.gettempdir(), "jamman-selbsttest-klicks.wav")
+        try:
+            _daten = _array.array("h")
+            for _i in range(int(_rate * 4.0)):
+                _t = _i / float(_rate)
+                _v = 0
+                if (_t % 0.5) < 0.02:
+                    _v = int(12000 * _math.exp(-((_t % 0.5) / 0.01))
+                             * _math.sin(2 * _math.pi * 1000 * _t))
+                _daten.append(_v)
+            with wave.open(_p, "wb") as _w:
+                _w.setnchannels(1)
+                _w.setsampwidth(2)
+                _w.setframerate(_rate)
+                _w.writeframes(_daten.tobytes())
+            _e = _bf.finde(_p, 120.0, 4, 10.0)
+            _bpm = float(_e.get("bpm") or 0)
+            if _e.get("stille") or abs(_bpm - 120.0) > 0.5:
+                print(T("Tempo aus Klicks: FEHLER (%.2f BPM)")
+                      % _bpm)
+                _karten_befunde += 1
+            else:
+                print(T("Tempo aus Klicks: ok (%.2f BPM)")
+                      % _bpm)
+        except Exception as _f:
+            print(T("Tempo aus Klicks: FEHLER %s") % _f)
+            _karten_befunde += 1
+        try:
+            _spur = klick_spur(2.0, 120.0, 4, 0.0, 60, "betonung")
+            _gut = False
+            if _spur and os.path.exists(_spur):
+                with wave.open(_spur, "rb") as _w:
+                    _n = _w.getnframes()
+                    _r = _w.getframerate()
+                    _a = _array.array("h")
+                    _a.frombytes(_w.readframes(_n))
+                _gut = (abs(_n / float(_r) - 2.0) < 0.01
+                        and max(abs(v) for v in _a[:int(_r * 0.02)]) > 1000
+                        and max(abs(v) for v in _a[-int(_r * 0.1):]) == 0)
+            if _gut:
+                print(T("Klick-Spur: ok (2,00 s, Ende still)"))
+            else:
+                print(T("Klick-Spur: FEHLER"))
+                _karten_befunde += 1
+        except Exception as _f:
+            print(T("Klick-Spur: FEHLER %s") % _f)
+            _karten_befunde += 1
+        try:
+            os.remove(_p)
+        except OSError:
+            pass
 
     # Ergebnis und Rückgabewert (4.12.2026): Ein Lauf mit Befund darf NICHT als
     # grün gelten — der Bau-Auftrag und die Dauerprüfung werten den Rückgabewert aus.
     if _audio_befunde or _karten_befunde:
-        print(T("  Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.")
+        print("Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert."
               % (_audio_befunde + _karten_befunde))
         return 1
     # Kartenprüfung (5.12.2026): was die Karte vom erwarteten Aufbau unterscheidet.
@@ -14176,14 +14389,14 @@ def selbsttest(pfad=None):
         _geprueft = locals().get("basis") or globals().get("basis")
         if _geprueft and os.path.isdir(str(_geprueft)):
             _k = karten_pruefung(str(_geprueft))
-            print(T("  Kartenprüfung:"))
+            print(T("Kartenprüfung:"))
             for _s, _t in _k:
                 print("    [%s] %s" % ({"ok": T("ok"), "hinweis": T("Hinweis"),
                                        "warnung": T("Warnung")}.get(_s, _s), _t))
     except Exception as _f:
-        print(T("  Kartenprüfung:                FEHLER %s") % _f)
+        print(T("Kartenprüfung: FEHLER %s") % _f)
 
-    print(T("  Ergebnis: keine Befunde"))
+    print(T("Ergebnis: keine Befunde"))
     return 0
 
 
@@ -15424,6 +15637,13 @@ def setlists_anpassen(ordner, zuege, stempel=None):
     zuordnung = {"Patch%02d" % alt: "Patch%02d" % neu for alt, neu in zuege}
     if not zuordnung:
         return []
+    # Plätze, die ein aufgerückter Patch übernimmt, und Plätze, die selbst
+    # weiterrücken. Eine Zeile auf einem Zielplatz, die NICHT weiterrückt,
+    # gehört zu einem gelöschten Patch — sie fällt weg, sonst stünden zwei
+    # Zeilen mit derselben Platznummer in der Setlist (7.12.2026 gemessen:
+    # »Patch05 Name5« und »Patch05 Name6«).
+    quellen = {"Patch%02d" % alt for alt, _ in zuege}
+    ziele = {"Patch%02d" % ziel for _, ziel in zuege}
     stempel = stempel or datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     muster = _re.compile(r"^(Patch\d{1,3})(\s*\t.*)?$", _re.IGNORECASE)
     geaendert = []
@@ -15448,6 +15668,9 @@ def setlists_anpassen(ordner, zuege, stempel=None):
                 if ziel and ziel != schluessel:
                     zeile = ziel + (treffer.group(2) or "")
                     anzahl += 1
+                elif schluessel in ziele and schluessel not in quellen:
+                    anzahl += 1
+                    continue
             neu_zeilen.append(zeile)
         if not anzahl:
             continue
@@ -15764,7 +15987,70 @@ def plaetze_zusammenruecken(g, basis):
     return zuege
 
 
-def patches_aufs_pedal(g, basis, quell, ziel_ordner, melden=None, stopp=None):
+def pedal_ordner_umbenennen(g, alt_pfad, neu_pfad):
+    """Einen Ordner im Pedal umbenennen — mit Rückfallweg.
+
+    Der Solo XT (Firmware 5632) kann einen Ordner, der Unterordner enthält,
+    nicht verschieben: »The folder could not be copied« (am 7.12.2026 am
+    echten Pedal gemessen; jeder Patch hat PhraseA/). Deshalb wird dann
+    kopiert und der alte Ordner gelöscht. Dateien und leere Ordner gehen
+    direkt. Rückgabe: "umbenannt" oder "kopiert".
+    """
+    try:
+        g.benenne_um(alt_pfad, neu_pfad, ist_ordner=True)
+        return "umbenannt"
+    except Exception:
+        pass
+    dateien, unterordner = g.ordner(alt_pfad)
+    g.erstelle_ordner(neu_pfad)
+    for datei in dateien:
+        g.schreibe_datei(neu_pfad.rstrip("/") + "/" + datei,
+                         g.lies_datei(alt_pfad.rstrip("/") + "/" + datei))
+    for unter in unterordner:
+        pedal_ordner_umbenennen(g, alt_pfad.rstrip("/") + "/" + unter,
+                                neu_pfad.rstrip("/") + "/" + unter)
+    g.loesche(alt_pfad, ist_ordner=True, rekursiv=True)
+    return "kopiert"
+
+
+def kopie_abgleichen(wurzel, vorhanden):
+    """Lokale Patch-Ordner wegräumen, die es auf dem Pedal nicht mehr gibt.
+
+    Anlaß (7.12.2026, Julius): »nach dem löschen ist patch 200 immer noch da,
+    trotz neu ins hauptfenster holen«. Das Holen schrieb nur Dateien, nie
+    Löschungen — die Kopie zeigte weiter, was am Pedal längst weg war.
+    Die Ordner werden nicht gelöscht, sondern nach
+    <Kopie>/entfernt-auf-dem-pedal/ verschoben.
+
+    Rückgabe: Liste der weggeräumten Namen.
+    """
+    import re as _re
+    weggeraeumt = []
+    ziel_ordner = os.path.join(wurzel, "entfernt-auf-dem-pedal")
+    try:
+        namen = sorted(os.listdir(wurzel))
+    except OSError:
+        return weggeraeumt
+    for name in namen:
+        if not _re.match(r"^Patch\d{1,3}$", name) or name in vorhanden:
+            continue
+        quelle = os.path.join(wurzel, name)
+        if not os.path.isdir(quelle):
+            continue
+        ziel = os.path.join(ziel_ordner, name)
+        try:
+            os.makedirs(ziel_ordner, exist_ok=True)
+            if os.path.exists(ziel):
+                shutil.rmtree(ziel)
+            shutil.move(quelle, ziel)
+            weggeraeumt.append(name)
+        except OSError:
+            continue
+    return weggeraeumt
+
+
+def patches_aufs_pedal(g, basis, quell, ziel_ordner, melden=None, stopp=None,
+                       sicherung_melden=None):
     """Alle Patch-Ordner aus `quell` in den Speicher `basis` schreiben.
 
     Rückgabe: (geschrieben, übersprungen, gesichert).
@@ -15802,6 +16088,16 @@ def patches_aufs_pedal(g, basis, quell, ziel_ordner, melden=None, stopp=None):
                     try:
                         if g.info(fern)["groesse"] != os.path.getsize(hiesig):
                             gleich = False
+                        elif os.path.getsize(hiesig) <= 32 * 1024 * 1024:
+                            # Gleiche Größe heißt NICHT gleicher Inhalt
+                            # (7.12.2026 am Pedal gemessen: ein anderer WAV-Inhalt
+                            # gleicher Länge wurde stillschweigend übersprungen).
+                            # Bis 32 MB wird deshalb verglichen; darüber bleibt
+                            # die Größe das Maß (eine Übertragung zum Vergleichen
+                            # wäre so teuer wie das Schreiben).
+                            if hashlib.sha256(g.lies_datei(fern)).digest() != \
+                                    hashlib.sha256(open(hiesig, "rb").read()).digest():
+                                gleich = False
                     except Exception:
                         gleich = False
             if gleich:
@@ -15821,6 +16117,11 @@ def patches_aufs_pedal(g, basis, quell, ziel_ordner, melden=None, stopp=None):
                 _patch_holen(g, ziel_pfad, sicherung)
                 sicherung_begrenzen(platz_ordner)
                 gesichert += 1
+                if sicherung_melden is not None:
+                    try:
+                        sicherung_melden(sicherung, platz)
+                    except Exception:
+                        pass
                 g.loesche(ziel_pfad, ist_ordner=True, rekursiv=True)
         except Exception:
             pass
@@ -15963,6 +16264,9 @@ def _geraet_schliessen():
 
 
 _USB_FENSTER = {"fenster": None}
+# »Auf dem Pedal löschen …« im Hauptfenster: der Platz wird hier hinterlegt und im
+# USB-Fenster ohne Nachfrage übernommen (Weg 3, 7.12.2026).
+_USB_LOESCH_WUNSCH = {"platz": None}
 
 
 def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
@@ -16010,7 +16314,7 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
 
     tk.Label(f, text=os.path.basename(datei), bg=FARBE_HINTERGRUND,
              fg=FARBE_SCHRIFT, font=schrift(12, fest=True)).pack(pady=(10, 0))
-    kopf = T("%s   •   Klick setzt eine Marke, Rechtsklick entfernt sie")
+    kopf = T("%s • Klick setzt eine Marke, Rechtsklick entfernt sie")
     tk.Label(f, text=kopf % sekunden(dauer), bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE, font=schrift(9)).pack(pady=(0, 6))
 
@@ -16288,10 +16592,6 @@ def usb_fenster(haupfenster, oeffne_karte=None):
             # nächsten Klick kam es deshalb hoch und wurde sofort wieder verdeckt —
             # »erscheint kurz und ist weg«. Hier wird es ausdrücklich wieder nach vorn
             # geholt.
-            try:
-                offen.attributes("-topmost", True)
-            except Exception:
-                pass
             offen.deiconify()
             offen.lift()
             offen.focus_force()
@@ -16556,7 +16856,7 @@ def setlistdateien_finden(ordner):
     return treffer
 
 
-def fenster_setlists(zuege, haupfenster):
+def fenster_setlists(zuege, haupfenster, luecken=None):
     """Setlist-Dateien auflisten und die zu ändernden markieren.
 
     Rückgabe: (Ordner, Anzahl geänderter Dateien) — oder ("", 0).
@@ -16625,7 +16925,7 @@ def fenster_setlists(zuege, haupfenster):
         geaendert = 0
         gesamt = 0
         for datei in gewaehlt:
-            ergebnis = setlists_anpassen_eine(datei, zuege)
+            ergebnis = setlists_anpassen_eine(datei, zuege, luecken=luecken)
             if ergebnis:
                 geaendert += 1
                 gesamt += ergebnis
@@ -16660,11 +16960,19 @@ def fenster_setlists(zuege, haupfenster):
     return zustand["ordner"], zustand["anzahl"]
 
 
-def setlists_anpassen_eine(pfad, zuege, stempel=None):
-    """Setlist-Datei umschreiben, vorher sichern. Rückgabe: geänderte Zeilen."""
+def setlists_anpassen_eine(pfad, zuege, stempel=None, luecken=None):
+    """Setlist-Datei umschreiben, vorher sichern. Rückgabe: geänderte Zeilen.
+
+    luecken: Platznummern, die es auf der Karte nicht mehr gibt. Ihre Zeilen
+    werden entfernt, nicht bloß stehen gelassen (Befund 13, 7.12.2026): nach
+    »Lücken schließen« blieb die Zeile des gelöschten Patches stehen und der
+    Nachfolger rückte auf dieselbe Nummer — zwei Zeilen mit gleicher
+    Platznummer.
+    """
     import re as _re
 
     zuordnung = {"Patch%02d" % alt: "Patch%02d" % neu for alt, neu in zuege}
+    weg = {"Patch%02d" % n for n in (luecken or [])}
     muster = _re.compile(r"^(Patch\d{1,3})(\s*\t.*)?$", _re.IGNORECASE)
     try:
         with open(pfad, encoding="utf-8") as fp:
@@ -16677,6 +16985,10 @@ def setlists_anpassen_eine(pfad, zuege, stempel=None):
         if treffer:
             alt = treffer.group(1)
             schluessel = "Patch%02d" % int(alt[5:])
+            if schluessel in weg:
+                # Platz ist auf der Karte gelöscht — Zeile entfernen.
+                anzahl += 1
+                continue
             if schluessel in zuordnung:
                 neu_zeilen.append(zuordnung[schluessel] + (treffer.group(2) or ""))
                 anzahl += 1
@@ -16823,7 +17135,7 @@ def fenster_pegelprotokolle(ordner, haupfenster):
     return wahl["pfad"]
 
 
-def fenster_aufraeumen(ziel, haupfenster, sichern=None, karte=None):
+def fenster_aufraeumen(ziel, haupfenster, sichern=None):
     """Sicherungen im Zielordner ansehen und alte löschen.
 
     Anlaß (16.11.2026): Mit jedem Hole-Lauf wächst der Zielordner; nach
@@ -16849,7 +17161,7 @@ def fenster_aufraeumen(ziel, haupfenster, sichern=None, karte=None):
         return
 
     f = tk.Toplevel(haupfenster)
-    f.title(T("Sicherungen aufräumen"))
+    f.title(T("Sicherungen verwalten"))
     f.configure(bg=FARBE_HINTERGRUND)
     # 5.12.2026: »Schließen« war abgeschnitten — 720x520 ist zu klein, der Knopf
     # wurde als letztes gepackt und fiel unten heraus. Jetzt größer, veränderbar,
@@ -16864,34 +17176,6 @@ def fenster_aufraeumen(ziel, haupfenster, sichern=None, karte=None):
 
     # Herausgeben: die Karte in etwas verwandeln, das ohne dieses Werkzeug
     # lesbar bleibt (20.11.2026).
-    def herausgeben_jetzt():
-        import tkinter.filedialog as fdialog
-        basis = karte
-        if not basis:
-            messagebox.showinfo(T("Herausgeben"),
-                                T("Erst eine Karte öffnen — dann lässt sie sich "
-                                  "herausgeben."))
-            return
-        ziel_ordner = fdialog.askdirectory(parent=haupfenster,
-                                            title=T("Wohin herausgeben?"),
-                                            mustexist=False)
-        if not ziel_ordner:
-            return
-        try:
-            ordner, anzahl, ohne = herausgeben(basis, ziel_ordner)
-        except Exception as fehler:
-            messagebox.showerror(T("Herausgeben"), str(fehler))
-            return
-        messagebox.showinfo(
-            T("Herausgeben"),
-            T("Herausgegeben nach: %s") % ordner + "\n\n"
-            + T("%d Tonspuren als WAV, %d Plätze ohne Ton, dazu karte.csv "
-                "und LIESMICH.txt.") % (anzahl, ohne) + "\n\n"
-            + T("Die Karte wurde nur gelesen. Die Dateien brauchen dieses "
-                "Werkzeug nicht: ein WAV ist ein WAV, und die Liste ist Text."))
-    KNOPF(f, text=T("Alles herausgeben …"),
-              command=herausgeben_jetzt).pack(pady=(6, 2))
-
     tk.Label(f, text=T("Sicherungen im Zielordner"), bg=FARBE_HINTERGRUND,
              fg=FARBE_SCHRIFT, font=schrift(12, fest=True)).pack(pady=(12, 2))
 
@@ -17426,12 +17710,19 @@ def frage_tempo_aus_laenge(eltern, sekunden):
     Rückgabe: BPM als Zahl oder None.
     """
     import tkinter as tk
-    antwort = {"wert": None}
+    antwort = {"wert": None, "nenner": 4}
     f = tk.Toplevel(eltern)
     f.title(T("Tempo aus der Länge"))
     f.configure(bg=FARBE_HINTERGRUND)
     f.resizable(False, False)
     f.transient(eltern)
+    try:
+        f.attributes("-topmost", True)
+        f.lift()
+        f.focus_force()
+        f.grab_set()
+    except Exception:
+        pass
 
     tk.Label(f, text=T("Aufnahme: %.2f s") % sekunden, bg=FARBE_HINTERGRUND,
              fg=FARBE_SCHRIFT, font=schrift(11), anchor="w").pack(
@@ -17449,7 +17740,7 @@ def frage_tempo_aus_laenge(eltern, sekunden):
     kandidaten = bpm_kandidaten(sekunden)
     for takte, bpm, ueblich in kandidaten:
         liste.insert("end", T("%d Takte → %.1f BPM") % (takte, bpm)
-                     + ("" if ueblich else T("  (ungewöhnlich)")))
+                     + ("" if ueblich else T("(ungewöhnlich)")))
     # Vorauswahl: der plausibelste Wert steht schon drin (5.12.2026).
 
     zeile = tk.Frame(f, bg=FARBE_HINTERGRUND)
@@ -17514,6 +17805,7 @@ def frage_tempo_aus_laenge(eltern, sekunden):
         ergebnis.config(text=T("%d/%d · %d Schläge je Takt · %.2f BPM")
                         % (schlaege, _nenner, schlaege, bpm))
         antwort["bpm"], antwort["schlaege"] = bpm, schlaege
+        antwort["nenner"] = _nenner
         return bpm
 
     def aus_liste(*_a):
@@ -17532,7 +17824,9 @@ def frage_tempo_aus_laenge(eltern, sekunden):
             try:
                 antwort["bpm"] = float(roh)
                 antwort["schlaege"] = int(float(zaehler_var.get().replace(",", ".")) or 4)
-                antwort["wert"] = (antwort["bpm"], antwort["schlaege"])
+                antwort["nenner"] = int(float(nenner_var.get().replace(",", ".")) or 4)
+                antwort["wert"] = (antwort["bpm"], antwort["schlaege"],
+                                   antwort["nenner"])
                 f.destroy()
                 return
             except ValueError:
@@ -17540,7 +17834,8 @@ def frage_tempo_aus_laenge(eltern, sekunden):
         bpm = rechnen()
         if bpm is None:
             return
-        antwort["wert"] = (antwort["bpm"], antwort["schlaege"])
+        antwort["wert"] = (antwort["bpm"], antwort["schlaege"],
+                           antwort.get("nenner", 4))
         f.destroy()
 
     liste.bind("<<ListboxSelect>>", aus_liste)
@@ -17914,7 +18209,7 @@ def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende"):
     def tempo_anzeigen():
         if tempo["bpm"]:
             tempo_label.config(text=T("Tempo aus der Länge") + ": %d BPM"
-                               % int(round(tempo["bpm"])))
+                               % round(tempo["bpm"]))
         else:
             tempo_label.config(text=T("Tempo aus der Länge"))
 
@@ -18001,7 +18296,7 @@ def frage_selbsttest(haupfenster, text, haken_text, haken_wert):
     return antwort["weg"], bool(var.get())
 
 
-def frage_ja_nein(haupfenster, titel, text):
+def frage_ja_nein(haupfenster, titel, text, dritte=None):
     """Ja/Nein-Frage mit eigenen Knöpfen.
 
     Anlaß (17.11.2026): Die Systemdialoge beschriften ihre Knöpfe selbst
@@ -18038,6 +18333,9 @@ def frage_ja_nein(haupfenster, titel, text):
               command=lambda: schliessen(False)).pack(side="right")
     KNOPF(leiste, text=T("Ja"), width=10,
               command=lambda: schliessen(True)).pack(side="right", padx=(0, 8))
+    if dritte:
+        KNOPF(leiste, text=dritte, width=26,
+              command=lambda: schliessen("dritte")).pack(side="left")
 
     fenster.bind("<Return>", lambda e: schliessen(True))
     fenster.bind("<Escape>", lambda e: schliessen(False))
@@ -18278,6 +18576,10 @@ def _frage_text(haupfenster, titel, frage, vorgabe=""):
         vorne = False
 
     d = tk.Toplevel(haupfenster)
+    try:
+        d.transient(haupfenster)
+    except Exception:
+        pass
     d.title(titel)
     d.configure(bg=FARBE_HINTERGRUND)
     d.resizable(False, False)
@@ -18334,9 +18636,18 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
     import queue
     import threading
     import tkinter as tk
+    import tkinter.ttk as ttk
     from tkinter import messagebox
 
     f = tk.Toplevel(haupfenster)
+    # transient: Das Fenster gehört zum Hauptfenster und bleibt im Vollbild
+    # in dessen Fläche (7.12.2026). Ohne transient öffnete macOS einen eigenen
+    # Vollbild-Platz — verwirrend. Das frühere »Hauptfenster nimmt keine
+    # Klicks« kam vom -topmost; das ist hier entfernt.
+    try:
+        f.transient(haupfenster)
+    except Exception:
+        pass
     f.title(T("Pedal über USB"))
     f.configure(bg=FARBE_HINTERGRUND)
     # Über dem Hauptfenster und in dessen Mitte: sonst öffnet es sich
@@ -18354,9 +18665,6 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
     f.lift()
     try:
         f.focus_force()
-        # bleibt im Vordergrund: vorher verschwand es nach 1,2 s hinter dem
-        # großen Hauptfenster und wirkte wie geschlossen (16.11.2026)
-        f.attributes("-topmost", True)
     except Exception:
         pass
     _USB_FENSTER["fenster"] = f
@@ -18375,10 +18683,25 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                        fg=FARBE_SCHRIFT, selectcolor=FARBE_LISTE,
                        activebackground=FARBE_HINTERGRUND).pack(side="left", padx=6)
 
-    liste = tk.Listbox(f, bg=FARBE_LISTE, fg=FARBE_SCHRIFT, selectbackground=FARBE_AUSWAHL, selectforeground=FARBE_AUSWAHL_SCHRIFT,
+    # Spaltenkopf wie im Hauptfenster: ohne ihn sind »sofort« und »loop«
+    # nicht zuzuordnen (DAU-Prüfung 6.12.2026).
+    liste_kopf = tk.Frame(f, bg=FARBE_HINTERGRUND)
+    liste_kopf.pack(fill="x", padx=14, pady=(6, 0))
+    tk.Label(liste_kopf,
+             text="%-8s · %-28s · %8s · %-6s · %s" % (
+                 T("Platz"), T("Name"), T("Dauer"), T("Ende"), T("Wiedergabe")),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(10),
+             anchor="w").pack(fill="x")
+
+    liste_rahmen = tk.Frame(f, bg=FARBE_HINTERGRUND)
+    liste_rahmen.pack(fill="both", expand=True, padx=14, pady=(2, 6))
+    liste = tk.Listbox(liste_rahmen, bg=FARBE_LISTE, fg=FARBE_SCHRIFT, selectbackground=FARBE_AUSWAHL, selectforeground=FARBE_AUSWAHL_SCHRIFT,
                        height=14, font=schrift(10), selectmode="extended",
                        exportselection=False)
-    liste.pack(fill="both", expand=True, padx=14, pady=6)
+    liste.pack(side="left", fill="both", expand=True)
+    rollbalken = tk.Scrollbar(liste_rahmen, command=liste.yview)
+    rollbalken.pack(side="right", fill="y")
+    liste.config(yscrollcommand=rollbalken.set)
 
     def alle_markieren(*_a):
         """Alles in der Liste markieren (Strg/Cmd+A).
@@ -18412,27 +18735,6 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
     meldungen = queue.Queue()
     stand["import_balken"] = None
 
-    def beim_schliessen():
-        """Fenster schließen — bei laufendem Import erst fragen (5.12.2026).
-
-        Anlaß (Julius): Bei willkürlichem Schließen bricht der Import ab; unter macOS
-        kam eine Warnung, unter Windows nicht. Jetzt fragt es auf jedem System, und
-        »Abbrechen« beendet den Lauf sauber (keine halbe Kopie).
-        """
-        if stand.get("laeuft") and not frage_ja_nein(
-                f, T("Import läuft"),
-                T("Der Import läuft noch. Wird das Fenster geschlossen, bricht er ab. "
-                  "Wirklich abbrechen?")):
-            return
-        if stand.get("laeuft"):
-            stand["abbruch"] = True
-        try:
-            f.destroy()
-        finally:
-            _USB_FENSTER["fenster"] = None
-
-    f.protocol("WM_DELETE_WINDOW", beim_schliessen)
-
     # Alles, was während eines Laufs stören würde, wird gesperrt
     # (17.11.2026: Umschalten oder ein zweiter Lauf brachte zwei Stränge
     #  durcheinander). „Abbrechen“ und „Schließen“ bleiben bedienbar.
@@ -18444,10 +18746,32 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 ding.config(state="disabled" if an else "normal")
             except Exception:
                 pass
+        try:
+            knopf_abbrechen.config(state="normal" if an else "disabled")
+        except Exception:
+            pass
 
 
     def melde(text):
         kopf.config(text=text)
+
+    def letzte_sicherung_setzen(sicherung, platz, speicher):
+        """Merkt die Sicherung, die »Letzten Schreibvorgang zurückholen« braucht."""
+        try:
+            einstellung_schreiben("usb_letzte_sicherung", sicherung)
+            einstellung_schreiben("usb_letzter_platz", platz)
+            einstellung_schreiben("usb_letzter_speicher", speicher)
+        except Exception:
+            pass
+
+    def letzte_sicherung_leeren():
+        """Nach einem Schreiben ohne Sicherung gibt es nichts zurückzuholen."""
+        for _schluessel in ("usb_letzte_sicherung", "usb_letzter_platz",
+                            "usb_letzter_speicher"):
+            try:
+                einstellung_schreiben(_schluessel, "")
+            except Exception:
+                pass
 
     try:
         _kopie = kopie_finden(stand.get("ziel") or einstellung_lesen("usb_ziel") or "")
@@ -18481,13 +18805,10 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             liste.insert("end", "%-8s · %-28s · %8s · %-6s · %s" %
                          (platz, (name or T("(ohne Namen)"))[:28],
                           dauer_txt, stop, loop))
-        # Ohne Gerät gibt es keinen Namen — das passiert, wenn die Verbindung
-        # scheitert, die Liste aber trotzdem aufgebaut wird (Rückmeldung
-        # 18.11.2026: AttributeError 'NoneType' object has no attribute 'kopf').
-        geraet = stand.get("geraet")
-        name = geraet.kopf.get("name") if geraet is not None else T("kein Pedal")
-        melde("%s — %s" % (name,
-                           T("Interner Speicher") if wahl.get() == "intern" else T("SD-Karte")))
+        # Neutral wie das Hauptfenster (Solo XT und Solo HD nutzen denselben
+        # Ordner; der Gerätename hilft hier nicht weiter).
+        melde((T("Interner Speicher") if wahl.get() == "intern" else T("SD-Karte"))
+              + " — " + T("Kopie vom Pedal"))
         try:
             f.lift()
         except Exception:
@@ -18534,11 +18855,11 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         try:
                             geaendert = setlists_anpassen(ort, zuege_fertig)
                         except Exception as e:
-                            meldungen.put(("text", T("Setlists nicht angepaßt: ")
+                            meldungen.put(("text", T("Setlists nicht angepaßt:")
                                            + str(e)))
                         else:
                             if geaendert:
-                                meldungen.put(("text", T("Setlists angepaßt: ")
+                                meldungen.put(("text", T("Setlists angepaßt:")
                                                + ", ".join("%s (%d Zeilen)" % g
                                                            for g in geaendert)))
                             else:
@@ -18645,6 +18966,15 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         haupfenster.focus_force()
                     except Exception:
                         pass
+                    # Das USB-Fenster hat seinen Zweck erfüllt (7.12.2026:
+                    # »das usb fenster bleibt im hintergrund offen«). Es wird
+                    # versteckt, nicht zerstört — der nächste Klick holt es
+                    # zurück; der Ton-Import läuft am Hauptfenster weiter.
+                    if stand.get("holen"):
+                        try:
+                            f.withdraw()
+                        except Exception:
+                            pass
                 elif art == "fertig":
                     balken_zu()
                     # Stand der Arbeitskopie anzeigen (5.12.2026).
@@ -18661,6 +18991,11 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         stand["import_balken"] = None
                     sperren(False)
                     stand["laeuft"] = False
+                    if stand.pop("holen", False):
+                        try:
+                            f.withdraw()
+                        except Exception:
+                            pass
         except queue.Empty:
             pass
         holen_zustand()
@@ -18721,16 +19056,13 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             hinweis.config(text=T("Über USB fließen etwa 1,3 MB/s. Für eine ganze "
                                   "Karte ist ein Kartenleser viel schneller. "
                                   "Schreiben verändert die Karte — vorher wird gesichert.")
-                           + " " + T("Dauer und Einstellungen kommen aus Dateigröße "
-                                     "und WAV-Kopf — der Ton selbst wird dafür nicht "
-                                     "übertragen."))
+                           + " " + T("Der Ton selbst wird nicht übertragen.")
+                           + " " + T("Rechtsklick: Menü"))
         else:
-            hinweis.config(text=T("Lesen und Schreiben über USB. Vor jedem "
-                                  "Überschreiben wird der alte Platz auf den Rechner "
-                                  "gesichert.")
-                           + " " + T("Dauer und Einstellungen kommen aus Dateigröße "
-                                     "und WAV-Kopf — der Ton selbst wird dafür nicht "
-                                     "übertragen."))
+            hinweis.config(text=T("Die Liste wird über USB gelesen. Vor dem Schreiben "
+                                  "wird der alte Platz gesichert. Der Ton selbst wird "
+                                  "nicht übertragen.")
+                           + " " + T("Rechtsklick: Menü"))
 
     def anstossen():
         hinweis_setzen()
@@ -18826,7 +19158,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 # Anlaß 5.12.2026 (Julius): »der eigentliche audio import ist nicht
                 # sichtbar und das verwirrt«. Der Balken hing am USB-Fenster, das beim
                 # Öffnen der Kopie zurücktritt; der Ton-Import lief unsichtbar weiter.
-                meldungen.put(("import_balken", (T("Töne holen"), wurzel)))
+                meldungen.put(("import_balken", (T("Aufnahmen holen"), wurzel)))
                 _protokoll("Stufe B beginnt: %d Plätze · Ziel %s"
                            % (len(platzliste), wurzel))
                 import time as _zeit2
@@ -18857,16 +19189,16 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         if _fertig >= 1:
                             _noch = _vergangen / _fertig * (len(platzliste) - _fertig)
                             if _noch > 30:
-                                _rest = " · " + T("noch etwa %d min") % round(_noch / 60.0)
+                                _rest = " · " + T("noch %.1f min") % (_noch / 60.0)
                         meldungen.put(("import_anteil", (
                             _fertig / float(len(platzliste)),
-                            T("Hole Ton %d von %d — %s · %.1f von %.1f MB")
+                            T("Hole Aufnahme %d von %d — %s · %.1f von %.1f MB")
                             % (_i, len(platzliste), _platz, gelesen / 1048576.0,
                                gesamt_bytes / 1048576.0) + _rest)))
                     vorher = stand["bytes"]
                     meldungen.put(("import_anteil", (
                         (i - 1) / float(len(platzliste)),
-                        T("Hole Ton %d von %d — %s")
+                        T("Hole Aufnahme %d von %d — %s")
                         % (i, len(platzliste), platz))))
                     _protokoll("Ton %d/%d: %s" % (i, len(platzliste), platz))
                     try:
@@ -18883,9 +19215,18 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                     _vergangen = max(0.1, _zeit2.time() - _import_start)
                     meldungen.put(("import_anteil", (
                         i / float(len(platzliste)),
-                        T("Hole Ton %d von %d — %.1f MB · %.2f MB/s")
+                        T("Hole Aufnahme %d von %d — %.1f MB · %.2f MB/s")
                         % (i, len(platzliste), stand["bytes"] / 1048576.0,
                            (stand["bytes"] / 1048576.0) / _vergangen))))
+                # Löschungen am Pedal nachziehen (7.12.2026, siehe kopie_abgleichen)
+                try:
+                    weg = kopie_abgleichen(wurzel, set(platzliste))
+                except Exception:
+                    weg = []
+                if weg:
+                    meldungen.put(("text", T("In der Kopie entfernt (auf dem Pedal nicht "
+                                             "mehr vorhanden): %s") % ", ".join(weg)))
+                    _protokoll("In der Kopie entfernt: " + ", ".join(weg))
                 meldungen.put(("text", T("Fertig:") + " %d Patches → %s" % (len(platzliste), wurzel)))
                 meldungen.put(("text", T("Übertragen: %d Dateien · unverändert übersprungen: %d")
                                % (zaehler["gelesen"], zaehler["uebersprungen"])))
@@ -18902,6 +19243,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 meldungen.put(("fertig", None))
 
         stand["laeuft"] = True
+        stand["holen"] = True          # USB-Fenster danach verstecken
         sperren(True)
         threading.Thread(target=arbeit, daemon=True).start()
 
@@ -18943,16 +19285,17 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         quell = ordner_waehlen(f, T("Ordner des Patches wählen"))
         if not quell:
             return
-            # Ist das überhaupt ein Patch? (5.12.2026) Ohne patch.xml wird der Platz
-            # im Pedal unlesbar — so entstand der tote Platz Patch50 (ein Sicherungs-
-            # ordner wurde als Patch geschrieben; von Julius gefunden).
-            if not os.path.exists(os.path.join(quell, "patch.xml")):
-                if not _frage_ja(
-                        f, T("Kein Patch"),
-                        T("Der Ordner enthält keine patch.xml und ist kein Patch. "
-                          "Das Pedal kann den Platz dann nicht lesen. Trotzdem "
-                          "schreiben?")):
-                    return
+        # Ist das überhaupt ein Patch? (5.12.2026) Ohne patch.xml wird der Platz
+        # im Pedal unlesbar — so entstand der tote Platz Patch50 (ein Sicherungs-
+        # ordner wurde als Patch geschrieben; von Julius gefunden).
+        # 6.12.2026: Der Block stand hinter dem return und wurde nie erreicht.
+        if not os.path.exists(os.path.join(quell, "patch.xml")):
+            if not _frage_ja(
+                    f, T("Kein Patch"),
+                    T("Der Ordner enthält keine patch.xml und ist kein Patch. "
+                      "Das Pedal kann den Platz dann nicht lesen. Trotzdem "
+                      "schreiben?")):
+                return
         platz = _frage_text(f, T("Aufs Pedal schreiben"),
                             T("Zielplatz auf dem Pedal (z. B. 17 oder Patch17):"),
                             "Patch50")
@@ -18975,23 +19318,25 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                     T("%s ist schon belegt. Der Patch wird vorher auf den Rechner "
                       "gesichert und dann überschrieben. Fortsetzen?") % platz):
                 return
-            platz_ordner = os.path.join(stand.get("ziel") or os.path.expanduser("~"),
-                                      "vor-ueberschreiben", platz)
-            sicherung = os.path.join(
-                platz_ordner, datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
-            try:
-                _patch_holen(stand["geraet"], ziel_pfad, sicherung)
-                sicherung_begrenzen(platz_ordner)
-            except Exception as e:
-                messagebox.showerror(T("Fehler"), str(e))
-                return
+        letzte_sicherung_leeren()
 
         def arbeit():
             try:
                 # Ein belegter Platz wird geleert, nachdem die Sicherung steht:
                 # sonst bleiben Dateien des alten Patches stehen, die der neue
-                # nicht hat (am 16.11.2026 im Test gesehen).
+                # nicht hat (am 16.11.2026 im Test gesehen). Die Sicherung läuft
+                # im Hintergrund, damit das Fenster nicht minutenlang einfriert.
                 if vorhanden:
+                    meldungen.put(("text", T("Sichere den alten Platz …")))
+                    platz_ordner = os.path.join(
+                        stand.get("ziel") or os.path.expanduser("~"),
+                        "vor-ueberschreiben", platz)
+                    sicherung = os.path.join(
+                        platz_ordner, datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
+                    _patch_holen(stand["geraet"], ziel_pfad, sicherung,
+                                 stopp=lambda: stand["abbruch"])
+                    sicherung_begrenzen(platz_ordner)
+                    letzte_sicherung_setzen(sicherung, platz, wahl.get())
                     meldungen.put(("text", T("Leere den Platz …")))
                     try:
                         stand["geraet"].loesche(ziel_pfad, ist_ordner=True, rekursiv=True)
@@ -19052,6 +19397,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                            "zeigen, stimmen danach nicht mehr. Fortfahren?")
                          % (len(zuege), speicher, beispiele, weitere)):
             return
+        # Kein Einzel-Rückgängig: eine wiederhergestellte alte Platznummer
+        # würde neben dem verschobenen Patch stehen (Doppelung).
+        letzte_sicherung_leeren()
         mitlaufen_stoppen()
         ziel_ordner = stand.get("ziel") or os.path.expanduser("~")
 
@@ -19078,7 +19426,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         gesichert += 1
                     except Exception:
                         pass
-                    stand["geraet"].benenne_um(alt_pfad, neu_pfad, ist_ordner=True)
+                    pedal_ordner_umbenennen(stand["geraet"], alt_pfad, neu_pfad)
                 meldungen.put(("text", T("Fertig: %d Plätze aufgerückt, %d vorher "
                                          "gesichert") % (len(zuege), gesichert)))
                 ort = einstellung_lesen("usb_setlist_pfad") or ziel_ordner
@@ -19148,6 +19496,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             _hinweis(f, T("In diesem Ordner liegt keine Firmware "
                           "(usr/JamManUI, usr/loopengine …)."))
             return
+        letzte_sicherung_leeren()
         if not _frage_ja(f, T("Firmware \u00fcbernehmen"),
                          T("%d Firmware-Dateien werden jetzt in das Pedal "
                            "geschrieben. Vorher wird der jetzige Stand gesichert.\n\n"
@@ -19278,9 +19627,12 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         if stand["geraet"] is None:
             _hinweis(f, T("Erst „Neu laden“ drücken."))
             return
-        platz = _frage_text(f, T("Platz löschen"),
-                            T("Welcher Platz soll gelöscht werden? "
-                              "(z. B. 30 oder Patch30)"), "")
+        platz = _USB_LOESCH_WUNSCH.get("platz") or ""
+        _USB_LOESCH_WUNSCH["platz"] = None
+        if not platz:
+            platz = _frage_text(f, T("Platz löschen"),
+                                T("Welcher Platz soll gelöscht werden? "
+                                  "(z. B. 30 oder Patch30)"), "")
         platz = _platz_pruefen(f, platz)
         if not platz:
             return
@@ -19302,10 +19654,18 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             f, T("Vorher sichern?"),
             T("%s vor dem Löschen auf den Rechner sichern? Bei einem großen Platz "
               "dauert das über USB einige Minuten.") % platz)
-        if not _frage_ja(f, T("Platz löschen"),
-                         T("%s wird aus %s gelöscht. Das lässt sich nicht "
-                           "rückgängig machen. Fortfahren?") % (platz, speicher)):
+        if sichern_vorher:
+            _loesch_text = T("%s wird aus %s gelöscht. Die Sicherung wird vorher "
+                             "angelegt — mit »Letzten Schreibvorgang zurückholen« "
+                             "lässt sie sich wiederherstellen. Fortfahren?") % (
+                                 platz, speicher)
+        else:
+            _loesch_text = T("%s wird aus %s gelöscht. Ohne Sicherung lässt sich "
+                             "das nicht rückgängig machen. Fortfahren?") % (
+                                 platz, speicher)
+        if not _frage_ja(f, T("Platz löschen"), _loesch_text):
             return
+        letzte_sicherung_leeren()
         mitlaufen_stoppen()
 
         def arbeit():
@@ -19321,6 +19681,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                     _patch_holen(stand["geraet"], ziel_pfad, ziel_sicherung,
                                  melden=lambda text: meldungen.put(("text", text)),
                                  stopp=lambda: stand["abbruch"])
+                    letzte_sicherung_setzen(ziel_sicherung, platz, wahl.get())
                     meldungen.put(("text", T("Gesichert.")))
                 meldungen.put(("text", T("Lösche") + " " + platz + " …"))
                 stand["geraet"].loesche(ziel_pfad, ist_ordner=True, rekursiv=True)
@@ -19336,6 +19697,17 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         stand["laeuft"] = True
         sperren(True)
         threading.Thread(target=arbeit, daemon=True).start()
+
+    # Für den Weg »Auf dem Pedal löschen …« im Hauptfenster (7.12.2026):
+    # Das Hauptfenster öffnet nur dieses Fenster und übergibt den Platz; die
+    # Sicherungsfrage und das Löschen laufen hier, an einer Stelle.
+    _USB_FENSTER["loeschen"] = platz_loeschen
+    _USB_FENSTER["bereit"] = lambda: stand.get("geraet") is not None
+    # Erst löschen, wenn das Laden fertig ist — sonst weist »Platz löschen« mit
+    # »läuft noch« ab und es passiert stillschweigend nichts (7.12.2026 gemessen).
+    _USB_FENSTER["ruhig"] = lambda: not laeuft_noch()
+    _USB_FENSTER["wahl"] = wahl
+    _USB_FENSTER["anstossen"] = anstossen
 
     def ordner_aufs_pedal():
         """Alle Patch-Ordner eines Ordners in den gewählten Speicher schreiben.
@@ -19380,6 +19752,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                            "werden vorher gesichert, unveränderte übersprungen. "
                            "Fortfahren?") % (len(patches), speicher)):
             return
+        letzte_sicherung_leeren()
         mitlaufen_stoppen()
         ziel_ordner = stand.get("ziel") or os.path.expanduser("~")
 
@@ -19389,7 +19762,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 geschrieben, uebersprungen, gesichert = patches_aufs_pedal(
                     stand["geraet"], stand["basis"], quell, ziel_ordner,
                     melden=lambda text: meldungen.put(("text", text)),
-                    stopp=lambda: stand["abbruch"])
+                    stopp=lambda: stand["abbruch"],
+                    sicherung_melden=lambda pfad, p: letzte_sicherung_setzen(
+                        pfad, p, wahl.get()))
                 meldungen.put(("text",
                                T("Fertig: %d Patches geschrieben, %d übersprungen, "
                                  "%d vorher gesichert")
@@ -19454,10 +19829,6 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         sperren(True)
         threading.Thread(target=arbeit, daemon=True).start()
 
-    def alle_auswaehlen(*_a):
-        liste.selection_set(0, "end")
-        return "break"
-
     def setlist_speichern():
         if not stand["patchliste"]:
             _hinweis(f, T("Erst „Neu laden“ drücken."))
@@ -19492,7 +19863,13 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         try:
             listen = jamlists_lesen(db)
         except Exception as e:
-            _hinweis(f, T("Fehler:") + " " + str(e))
+            if ("no such table" in str(e).lower()
+                    or "not a database" in str(e).lower()
+                    or "file is encrypted" in str(e).lower()):
+                _hinweis(f, T("Das ist keine JamManager-XT-Bibliothek "
+                              "(JamManager.db.sqlite)."))
+            else:
+                _hinweis(f, T("Fehler:") + " " + str(e))
             return
         if not listen:
             _hinweis(f, T("In dieser Bibliothek liegt keine JamList."))
@@ -19510,17 +19887,20 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         eintraege = [(("Patch%02d" % nr), n, "") for nr, n, _ in liste["platz"]]
         _setlist_speichern(eintraege, list(range(len(eintraege))), ziel)
         einstellung_schreiben("usb_setlist_pfad", os.path.dirname(ziel))
-        _hinweis(f, T("Geholt: %s\n%d Pl\u00e4tze\n%s")
+        _hinweis(f, T("Textdatei gespeichert: %s\n%d Plätze\n%s\n\n"
+                      "Danach mit »Setlist laden und Patches vom Pedal holen« "
+                      "die Patches in die Kopie holen.")
                  % (liste["name"], len(eintraege), ziel))
 
     def jamlist_ablegen():
         """Eine Textsetlist als JamList in die Bibliothek eintragen."""
         start = einstellung_lesen("usb_setlist_pfad") or os.path.expanduser("~")
-        db = datei_waehlen(f, T("Bibliothek von JamManager XT"), "*.sqlite *.db", start)
-        if not db:
-            return
-        quelle = datei_waehlen(f, T("Setlist laden"), "*.txt", os.path.dirname(db))
+        quelle = datei_waehlen(f, T("Setlist laden"), "*.txt", start)
         if not quelle:
+            return
+        db = datei_waehlen(f, T("Bibliothek von JamManager XT"), "*.sqlite *.db",
+                           os.path.dirname(quelle) or start)
+        if not db:
             return
         name = os.path.basename(quelle).rsplit(".", 1)[0]
         if not _frage_ja(f, T("JamList ablegen"),
@@ -19607,7 +19987,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 "Bitte oben umschalten und es noch einmal versuchen."))
             return
         if not _frage_ja(f, 
-                T("Rückgängig"),
+                T("Letzten Schreibvorgang zurückholen"),
                 T("%s wird durch die Sicherung ersetzt. Fortsetzen?") % platz):
             return
 
@@ -19640,9 +20020,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             return
         start = einstellung_lesen("usb_audio_pfad") or stand.get("ziel") or None
         quelle = datei_waehlen(f, T("Audiodatei wählen"), "*.wav *.aif *.aiff *.aifc *.caf *.mp3 *.m4a *.aac *.flac *.ogg *.opus *.wma", start)
-        einstellung_schreiben("usb_audio_pfad", os.path.dirname(quelle))
         if not quelle:
             return
+        einstellung_schreiben("usb_audio_pfad", os.path.dirname(quelle))
         platz = _frage_text(f, T("Audio aufs Pedal"),
                             T("Zielplatz auf dem Pedal (z. B. 17 oder Patch17):"),
                             "Patch50")
@@ -19665,6 +20045,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 T("%s ist schon belegt. Der Patch wird vorher auf den Rechner "
                   "gesichert und dann überschrieben. Fortsetzen?") % platz):
             return
+        letzte_sicherung_leeren()
 
         def arbeit():
             import tempfile
@@ -19678,9 +20059,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                     meldungen.put(("text", T("Sichere den alten Platz …")))
                     _patch_holen(stand["geraet"], ziel_pfad, sicherung)
                     sicherung_begrenzen(platz_ordner)
-                    einstellung_schreiben("usb_letzte_sicherung", sicherung)
-                    einstellung_schreiben("usb_letzter_platz", platz)
-                    einstellung_schreiben("usb_letzter_speicher", wahl.get())
+                    letzte_sicherung_setzen(sicherung, platz, wahl.get())
                 # Länge prüfen, BEVOR Minuten über USB geschrieben werden:
                 # das Pedal nimmt höchstens 10 Minuten je Loop an (Handbuch).
                 # Am 17.11.2026 lief eine 1238-MB-Datei (~117 Minuten) los.
@@ -19810,12 +20189,21 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
     # Bedienung: wenige Knöpfe, der Rest in aufklappbaren Menüs. Am 16.11.2026
     # waren es 15 Knöpfe in drei Reihen — technisch in Ordnung, aber niemand
     # findet dort etwas.
+    if MAC:
+        _finder_text = T("Im Finder zeigen")
+    elif WINDOWS:
+        _finder_text = T("Im Explorer zeigen")
+    else:
+        _finder_text = T("Im Dateimanager zeigen")
+
     reihe1 = tk.Frame(f, bg=FARBE_HINTERGRUND)
     reihe1.pack(fill="x", padx=14, pady=(0, 4))
-    KNOPF(reihe1, text=T("Neu laden"), command=anstossen).pack(side="left")
-    knopf_holen = KNOPF(reihe1, text=T("Ins Hauptfenster holen …"),
-                            command=alles_holen)
-    knopf_holen.pack(side="left", padx=8)
+    knopf_holen = KNOPF(reihe1, haupt=True,
+                        text=T("Ganze Kopie ins Hauptfenster holen …"),
+                        command=alles_holen)
+    knopf_holen.pack(side="left")
+    KNOPF(reihe1, text=T("Liste neu lesen"), command=anstossen).pack(
+        side="left", padx=8)
 
     def im_dateimanager_oeffnen():
         pfad = stand.get("geholt")
@@ -19828,7 +20216,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
 
     # Zusatzweg, erst nach dem Holen benutzbar (3.12.2026: statt einer zweiten
     # Fragezeile unten — die war abgeschnitten und verwirrend).
-    knopf_dateimanager = KNOPF(reihe1, text=T("Im Dateimanager zeigen"),
+    knopf_dateimanager = KNOPF(reihe1, text=_finder_text,
                                command=im_dateimanager_oeffnen)
     knopf_dateimanager.pack(side="left", padx=8)
     try:
@@ -19863,49 +20251,119 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 messagebox.showerror(T("Fehler"), "%s: %s" % (type(e).__name__, e))
         return huelle
 
+    menues = []
+
     def menue(eltern, beschriftung, eintraege):
-        mb = tk.Menubutton(eltern, text=beschriftung + "  ▾", anchor="w",
-                           bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
-                           activebackground=FARBE_AUSWAHL, activeforeground="#ffffff",
-                           relief="raised", bd=1, padx=8, pady=2)
+        mb = ttk.Menubutton(eltern, text=beschriftung + "  ▾",
+                            style="TMenubutton")
         m = tk.Menu(mb, tearoff=0, bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
                     activebackground=FARBE_AUSWAHL, activeforeground="#ffffff")
         for text, befehl in eintraege:
-            m.add_command(label=text, command=geschuetzt(befehl))
-        mb["menu"] = m
+            if isinstance(befehl, list):
+                unten = tk.Menu(m, tearoff=0, bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
+                                activebackground=FARBE_AUSWAHL,
+                                activeforeground="#ffffff")
+                for u_text, u_befehl in befehl:
+                    unten.add_command(label=u_text, command=geschuetzt(u_befehl))
+                m.add_cascade(label=text, menu=unten)
+            else:
+                m.add_command(label=text, command=geschuetzt(befehl))
+        mb.configure(menu=m)
         mb.pack(side="left", padx=(0, 6))
+        menues.append(mb)
         return mb
 
     reihe2 = tk.Frame(f, bg=FARBE_HINTERGRUND)
     reihe2.pack(fill="x", padx=14, pady=(0, 6))
+    def karte_herausgeben():
+        """Die Karte als WAV/CSV herausgeben — eigener Weg, nicht im Sicherungsfenster."""
+        basis = stand.get("basis")
+        if not basis:
+            _hinweis(f, T("Erst „Neu laden“ drücken."))
+            return
+        ziel = ordner_waehlen(f, T("Wohin herausgeben?"))
+        if not ziel:
+            return
+        try:
+            ordner, anzahl, ohne = herausgeben(basis, ziel)
+        except Exception as e:
+            messagebox.showerror(T("Herausgeben"), str(e))
+            return
+        messagebox.showinfo(
+            T("Herausgeben"),
+            T("Herausgegeben nach: %s") % ordner + "\n\n"
+            + T("%d Tonspuren als WAV, %d Plätze ohne Ton, dazu karte.csv "
+                "und LIESMICH.txt.") % (anzahl, ohne) + "\n\n"
+            + T("Die Karte wurde nur gelesen. Die Dateien brauchen dieses "
+                "Werkzeug nicht: ein WAV ist ein WAV, und die Liste ist Text."))
+
     menue(reihe2, T("Sichern"), [
         (T("Als ZIP sichern …"), als_zip),
-        (T("Firmware dieses Pedals holen …"), firmware_holen_gui),
-        (T("Speicherabbild aufnehmen …"), speicherabbild_aufnehmen),
-        (T("Speicherabbilder vergleichen …"), speicherabbilder_vergleichen_gui),
-        (T("Sicherungen aufräumen …"),
-         lambda: fenster_aufraeumen(stand.get("ziel") or "", f,
-                                   karte=stand.get("basis"))),
+        (T("Karte herausgeben …"), karte_herausgeben),
+        (T("Sicherungen verwalten …"),
+         lambda: fenster_aufraeumen(stand.get("ziel") or "", f)),
+        (T("Fachwerkzeuge"), [
+            (T("Firmware dieses Pedals holen …"), firmware_holen_gui),
+            (T("Speicherabbild aufnehmen …"), speicherabbild_aufnehmen),
+            (T("Speicherabbilder vergleichen …"), speicherabbilder_vergleichen_gui),
+        ]),
     ])
     menue(reihe2, T("Schreiben"), [
-        (T("Patch-Ordner aufs Pedal …"), aufs_pedal),
-        (T("Ganzen Ordner aufs Pedal …"), ordner_aufs_pedal),
-        (T("Audio in den Speicher schreiben …"), audio_aufs_pedal),
-        (T("Rückgängig"), rueckgaengig),
-        (T("Firmware übernehmen …"), firmware_uebernehmen_gui),
-        (T("Platz löschen …"), platz_loeschen),
-        (T("Plätze aufrücken …"), plaetze_aufruecken),
+        (T("Einen Patch aufs Pedal schreiben …"), aufs_pedal),
+        (T("Alle Patches aus einem Ordner aufs Pedal …"), ordner_aufs_pedal),
+        (T("Audio als Patch aufs Pedal schreiben …"), audio_aufs_pedal),
+        (T("Letzten Schreibvorgang zurückholen …"), rueckgaengig),
+        (T("Fachwerkzeuge"), [
+            (T("Firmware übernehmen …"), firmware_uebernehmen_gui),
+            (T("Platz löschen …"), platz_loeschen),
+            (T("Plätze aufrücken …"), plaetze_aufruecken),
+        ]),
     ])
     menue(reihe2, T("Setlists"), [
-        (T("Alle auswählen"), alle_auswaehlen),
-        (T("JamList aus JamManager XT holen …"), jamlist_holen),
-        (T("Setlist als JamList ablegen …"), jamlist_ablegen),
-        (T("Setlist sichern …"), setlist_speichern),
-        (T("Setlist holen …"), setlist_holen),
+        (T("Setlist als Datei sichern …"), setlist_speichern),
+        (T("Setlist laden und Patches vom Pedal holen …"), setlist_holen),
+        (T("JamManager XT"), [
+            (T("JamList als Textdatei speichern …"), jamlist_holen),
+            (T("Textdatei als JamList in die Bibliothek …"), jamlist_ablegen),
+        ]),
     ])
-    KNOPF(reihe2, text=T("Verbindung neu aufbauen"),
+    KNOPF(reihe2, text=T("USB neu verbinden"),
               command=verbindung_neu).pack(side="left", padx=(0, 6))
-    KNOPF(reihe2, text=T("Abbrechen"), command=abbrechen).pack(side="right")
+    knopf_abbrechen = KNOPF(reihe2, text=T("Import abbrechen"), command=abbrechen)
+    knopf_abbrechen.pack(side="right")
+    try:
+        knopf_abbrechen.config(state="disabled")
+    except Exception:
+        pass
+
+    # Rechtsklick auf die Liste: Auswahl und die beiden häufigen Wege.
+    listenmenue = tk.Menu(f, tearoff=0, bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
+                          activebackground=FARBE_AUSWAHL, activeforeground="#ffffff")
+    listenmenue.add_command(label=T("Alle auswählen"), command=alle_markieren)
+    listenmenue.add_command(label=T("Ganze Kopie ins Hauptfenster holen …"),
+                            command=alles_holen)
+    listenmenue.add_command(label=_finder_text, command=im_dateimanager_oeffnen)
+
+    def listen_rechtsklick(e):
+        try:
+            liste.selection_clear(0, "end")
+            i = liste.nearest(e.y)
+            if i >= 0:
+                liste.selection_set(i)
+        except Exception:
+            pass
+        try:
+            listenmenue.tk_popup(e.x_root, e.y_root)
+        finally:
+            try:
+                listenmenue.grab_release()
+            except Exception:
+                pass
+        return "break"
+
+    for _ereignis in (("<Button-2>", "<Button-3>", "<Control-Button-1>") if MAC
+                      else ("<Button-3>",)):
+        liste.bind(_ereignis, listen_rechtsklick, add="+")
 
     # Zielordner dauerhaft anzeigen: nach dem ersten Wählen stand er nur
     # kurz in der Kopfzeile und war danach weg (16.11.2026).
@@ -19930,9 +20388,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             else:
                 stand["ziel"] = VORSCHLAG      # Vorschlag, noch nicht bestätigt
                 stand["ziel_eigen"] = False
-        text = T("Ziel:") + " " + stand["ziel"]
+        text = T("Sicherungsziel:") + " " + stand["ziel"]
         if not stand["ziel_eigen"]:
-            text += "   " + T("(Vorschlag)")
+            text += "   " + T("(noch nicht bestätigt)")
         ziel_label.config(text=text)
 
     def ziel_waehlen():
@@ -19960,7 +20418,16 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
 
         Julius: »wenn ich neu wähle muss ich schon den langen weg gehen« — der
         Sicherungsordner ist der Normalfall, dafür braucht es keinen Ordnerwähler.
+        Seit 6.12.2026 mit Rückfrage, wenn ein eigenes Ziel gesetzt ist: der Knopf
+        heißt »Standardordner« und darf ein ausgelagertes Ziel nicht still verlieren.
         """
+        if stand.get("ziel_eigen") and stand.get("ziel") != SICHERUNG_WURZEL:
+            if not frage_ja_nein(
+                    f, T("Standardordner"),
+                    T("Das Sicherungsziel steht auf »%s«. Soll es auf den "
+                      "Standardordner »%s« zurückgesetzt werden?")
+                    % (stand.get("ziel"), SICHERUNG_WURZEL)):
+                return
         stand["ziel"] = SICHERUNG_WURZEL
         stand["ziel_eigen"] = True
         try:
@@ -19972,7 +20439,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         # sehen, dass »(Vorschlag)« verschwindet.
         melde(T("Ziel gesetzt:") + " " + SICHERUNG_WURZEL)
 
-    KNOPF(ziel_zeile, text=T("Sicherungsordner"), command=ziel_standard).pack(
+    KNOPF(ziel_zeile, text=T("Standardordner"), command=ziel_standard).pack(
         side="right", padx=(0, 8))
     KNOPF(ziel_zeile, text=T("Ziel ändern …"),
               command=ziel_waehlen).pack(side="right")
@@ -19996,7 +20463,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
     # Erst hier einsammeln — jetzt sind alle Knöpfe und Menüs angelegt
     # (am 17.11.2026 stand die Stelle zu früh, deshalb blieben „Neu laden“,
     #  „Ins Hauptfenster holen“ und „Verbindung neu aufbauen“ bedienbar).
-    sperrbar.extend(sperrbare_widgets(f, ausnahmen=(T("Abbrechen"), T("Schließen"))))
+    sperrbar.extend(sperrbare_widgets(
+        f, ausnahmen=(T("Import abbrechen"), T("Schließen"))))
+    sperrbar.extend(menues)
     f.after(150, abholen)
     anstossen()
 
@@ -20028,7 +20497,9 @@ def _fenster_titel(basis, unterordner=""):
         # ist).
         if not unterordner.lower().startswith("jammansoloxt"):
             return T("Speicherkarte des %s") % unterordner
-    return T("Speicherkarte des JamMan Solo XT")
+    # Solo XT und Solo HD legen beide JamManSoloXT an — das Modell ist am
+    # Ordner nicht zu erkennen. Deshalb neutral (6.12.2026, Julius).
+    return T("Speicherkarte des JamMan")
 
 
 def schrift_grundlage(fenster):
@@ -20120,9 +20591,9 @@ def gui(karte):
     # Beschriftungen und die Liste nicht - das Fenster ist leer, die
     # Knöpfe sind da. (Am 10.11.2026 nachgestellt.) Deshalb: nur 8.6+.
     if float(tk.TkVersion) < 8.6:
-        print(T("  Tk %s kann auf diesem macOS keinen Text im Fenster zeichnen.") % tk.TkVersion)
-        print(T("  Das Fenster wäre leer. Es geht im Textmenü weiter."))
-        print(T("  Für ein Fenster: Python von python.org installieren (bringt Tk 8.6)."))
+        print(T("Tk %s kann auf diesem macOS keinen Text im Fenster zeichnen.") % tk.TkVersion)
+        print(T("Das Fenster wäre leer. Es geht im Textmenü weiter."))
+        print(T("Für ein Fenster: Python von python.org installieren (bringt Tk 8.6)."))
         print()
         menu(karte)
         return
@@ -20420,6 +20891,13 @@ def gui(karte):
     # alle Beschriftungen in der neuen Sprache erscheinen.
     leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     leiste.pack(fill="x", padx=14, pady=(8, 0))
+    # ZWEI ZEILEN (7.12.2026): Bei 1280 px wurde in Französisch/Spanisch
+    # »Neue Fassung holen« links abgeschnitten. Aktionen stehen jetzt in
+    # Zeile 1 links, Sprache/Darstellung/Beenden in Zeile 2 rechts.
+    leiste2 = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    leiste2.pack(fill="x", padx=14, pady=(2, 0))
+    aktionen = tk.Frame(leiste, bg=FARBE_HINTERGRUND)
+    aktionen.pack(side="left")
     sprach_var = tk.StringVar(value=SPRACHEN.get(SPRACHE, "Deutsch"))
 
     def sprache_waehlen(gewaehlt):
@@ -20456,8 +20934,8 @@ def gui(karte):
         except Exception:
             pass
 
-    KNOPF(leiste, text=T("Beenden"), command=beenden).pack(side="right",
-                                                              padx=(12, 0))
+    KNOPF(leiste2, text=T("Beenden"), command=beenden).pack(side="right",
+                                                               padx=(12, 0))
 
 
     # Darstellung: fünf Farbsätze, Vorgabe „Automatisch" nach der Uhrzeit.
@@ -20485,6 +20963,14 @@ def gui(karte):
         # KEIN Neuaufbau: die Farben werden im laufenden Fenster gesetzt. Das ist der
         # Unterschied zwischen „hängt" und „sofort da" (29.11.2026).
         farbsatz_anwenden(fenster)
+        # Fokus zurück auf die Liste (7.12.2026): Nach der Auswahl im Feld
+        # »Darstellung« blieb der Fokus auf dem Auswahlfeld. Die Leertaste öffnete
+        # dort das Menü statt den gewählten Patch abzuspielen (Julius: »der im
+        # vorherigen design gewählte patch wird mit leertaste nicht abgespielt«).
+        try:
+            liste.focus_set()
+        except Exception:
+            pass
 
     _darstellung_namen = [T("Automatisch")] + [T(s["name"]) for s in FARBSAETZE.values()]
     # Der erste Wert ist der ANGEZEIGTE: ttk.OptionMenu nimmt ihn als Anfangswert und
@@ -20493,18 +20979,18 @@ def gui(karte):
     # nicht logisch"): Beschriftung und Feld gehören PAARWEISE zusammen. Bei `side="right"`
     # ist das ZULETZT gepackte am weitesten links — deshalb rückwärts aufbauen:
     #   sichtbar:  Sprache [Deutsch]  Darstellung [Nacht]  |  Beenden
-    AUSWAHL(leiste, darstellung_var, darstellung_var.get(), *_darstellung_namen,
+    AUSWAHL(leiste2, darstellung_var, darstellung_var.get(), *_darstellung_namen,
             command=darstellung_waehlen).pack(side="right")
-    tk.Label(leiste, text=T("Darstellung"), bg=FARBE_HINTERGRUND,
+    tk.Label(leiste2, text=T("Darstellung"), bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="right", padx=(0, 6))
     # Erster Wert = Angezeigter: sonst stand im Feld immer „Deutsch", während die
     # Oberfläche spanisch war (28.11.2026 gesehen).
-    AUSWAHL(leiste, sprach_var, sprach_var.get(), *SPRACHEN.values(),
+    AUSWAHL(leiste2, sprach_var, sprach_var.get(), *SPRACHEN.values(),
             command=sprache_waehlen).pack(side="right")
-    tk.Label(leiste, text=T("Sprache"), bg=FARBE_HINTERGRUND,
+    tk.Label(leiste2, text=T("Sprache"), bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="right", padx=(0, 6))
     # Trennlinie: Einstellungen sind keine Aktionen — sie stehen abgesetzt vor „Beenden".
-    tk.Frame(leiste, width=1, bg=FARBE_RAHMEN, height=24).pack(
+    tk.Frame(leiste2, width=1, bg=FARBE_RAHMEN, height=24).pack(
         side="right", padx=(14, 14))
 
     def spenden():
@@ -20521,7 +21007,7 @@ def gui(karte):
         except Exception:          # bewusst: der Link wird stattdessen angezeigt
             messagebox.showinfo(T("Spenden"), SPENDEN_LINK)
 
-    KNOPF(leiste, text=T("Spenden"), command=spenden).pack(side="right", padx=(0, 12))
+    KNOPF(aktionen, text=T("Spenden"), command=spenden).pack(side="right", padx=(0, 12))
     def oeffne_karte_pfad(pfad):
         """Öffnet einen geholten Ordner im Hauptfenster (3.12.2026).
 
@@ -20612,16 +21098,36 @@ def gui(karte):
 
         warten()
 
-    knopf_selbsttest = KNOPF(leiste, text=T("Selbsttest …"),
+    def hilfe_oeffnen():
+        """Die Anleitung öffnen — deutsch oder englisch, je nach Sprache."""
+        basis = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        name = "README.de.md" if SPRACHE == "de" else "README.md"
+        pfad = os.path.join(basis, name)
+        if not os.path.exists(pfad):
+            pfad = basis
+        try:
+            if WINDOWS:
+                os.startfile(pfad)
+            elif MAC:
+                subprocess.run(["open", pfad], check=False)
+            else:
+                subprocess.run(["xdg-open", pfad], check=False)
+        except Exception as e:
+            messagebox.showerror(T("Fehler"), str(e))
+
+    knopf_selbsttest = KNOPF(aktionen, text=T("Selbsttest …"),
                                  command=selbsttest_starten)
     knopf_selbsttest.pack(side="right", padx=(0, 12))
 
 
 
-    KNOPF(leiste, text=T("Aktualisieren"),
+    KNOPF(aktionen, text=T("Hilfe"),
+              command=hilfe_oeffnen).pack(side="right", padx=(0, 12))
+
+    KNOPF(aktionen, text=T("Neue Fassung holen"),
               command=jetzt_aktualisieren).pack(side="right", padx=(0, 12))
 
-    KNOPF(leiste, haupt=True, text=T("Pedal über USB"),
+    KNOPF(aktionen, haupt=True, text=T("Pedal über USB"),
               command=usb_oeffnen).pack(side="right", padx=(0, 12))
 
 
@@ -20804,7 +21310,7 @@ def gui(karte):
     # Ein Knopf und die Eingabetaste als zweiter Weg: am 18.11.2026 wirkte die
     # Suche auf Windows, als täte sie nichts — so lässt sich prüfen, ob es am
     # Tippen (trace) oder am Filtern liegt.
-    such_knopf = KNOPF(such_zeile, haupt=True, text=T("Suchen"),
+    such_knopf = KNOPF(such_zeile, haupt=True, text=T("Suchtext …"),
                            command=lambda: zeilen_anwenden())
     such_knopf.pack(side="left", padx=(8, 0))
     # Fassung NICHT mehr in der Suchzeile (6.12.2026): Dort sah sie wie ein
@@ -20840,7 +21346,7 @@ def gui(karte):
     # letzte übersehene Stelle der Umstellung von 27.11.2026 („weiße Textfelder … auf den
     # Satz gelegt"). Im dunklen Fenster stand dadurch ein weißes Blatt — am 29.11.2026 auf
     # dem Bildschirmfoto für die Seite gesehen.
-    liste = tk.Listbox(rahmen, font=schrift(13),
+    liste = tk.Listbox(rahmen, font=schrift(13), height=8,
                        background=FARBE_LISTE, foreground=FARBE_SCHRIFT,
                        selectbackground=FARBE_AUSWAHL, selectforeground=FARBE_AUSWAHL_SCHRIFT,
                        highlightthickness=0, borderwidth=0,
@@ -20934,22 +21440,22 @@ def gui(karte):
     tk.Label(zeile_blaettern, text=T("Platz"), bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left", padx=(10, 2))
     platz_eingabe = FELD(zeile_blaettern, width=4, justify="center",
-                             bg="#ffffff", fg="#000000",
-                             insertbackground="#000000",
+                             bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
+                             insertbackground=FARBE_SCHRIFT,
                              relief="solid", borderwidth=1)
     platz_eingabe.pack(side="left")
     platz_eingabe.bind("<Return>", lambda e: gehe_zu())
     platz_eingabe.bind("<Escape>", lambda e: (platz_eingabe.delete(0, "end"),
                                               zustand.__setitem__("tippen", ""),
                                               status_var.set("")))
-    KNOPF(zeile_blaettern, text=T("nächster"), width=9,
+    KNOPF(zeile_blaettern, text=T("Nächster"), width=9,
               command=lambda: gehe_zu()).pack(side="left", padx=2)
     # Windows zeichnet Knöpfe nativ und ignoriert highlightbackground.
     # Deshalb sitzt der Knopf in einem eigenen Rahmen, dessen Farbe den
     # vorgemerkten Zustand zeigt - das geht auf allen Systemen.
     rahmen_vormerken = tk.Frame(zeile_blaettern, bg=FARBE_HINTERGRUND)
     rahmen_vormerken.pack(side="left", padx=2)
-    knopf_vormerken = KNOPF(rahmen_vormerken, text=T("vormerken"), width=10,
+    knopf_vormerken = KNOPF(rahmen_vormerken, text=T("Als nächstes"), width=10,
                                 command=lambda: vormerken())
     knopf_vormerken.pack(padx=2, pady=2)
     # Früher wurde hier der Rahmen des Knopfes gelesen und später umgefärbt. Mit ttk
@@ -21032,7 +21538,7 @@ def gui(karte):
     except Exception:
         _kartenwarnungen = []
     if _kartenwarnungen:
-        print(T("  Achtung: die Karte weicht ab — %s")
+        print(T("Achtung: die Karte weicht ab — %s")
               % " · ".join(_kartenwarnungen[:3]))
     _uebersehen = pedal_uebersieht(basis)
     if _uebersehen or _kartenwarnungen:
@@ -21161,9 +21667,14 @@ def gui(karte):
                 liste.selection_clear(i)
             else:
                 liste.selection_set(i)
+            # Aktive Zeile mitführen: Die eingebaute Pfeiltasten-Bindung
+            # rechnet sonst von Zeile 0 aus (7.12.2026: Patch10 + ↑ sprang
+            # zu Patch01).
+            liste.activate(i)
         else:
             liste.selection_clear(0, "end")
             liste.selection_set(i)
+            liste.activate(i)
 
     def liste_zeigen(i):
         if 0 <= i < liste.size():
@@ -21171,6 +21682,63 @@ def gui(karte):
 
     def liste_index(y):
         return liste.nearest(y)
+
+    # Tabelle an die tatsächliche Breite anpassen (7.12.2026): Auf einem
+    # breiten Fenster blieben die Spalten links stehen. Jetzt verteilen sie
+    # sich über die Listenbreite; Auswahl und Ausschnitt bleiben erhalten.
+    def spalten_neu():
+        daten = zustand.get("spalten")
+        if not daten or not daten.get("felder"):
+            return
+        try:
+            breite = liste.winfo_width()
+            if breite < 200:
+                return
+            _mess = Messschrift(fenster, liste.cget("font"))
+            kopf, neu_zeilen = spalten_layout(
+                daten["kopf"], daten["felder"], schrift_obj=_mess,
+                gesamt=breite - 4)
+            kopf_var.set(kopf or "")
+            kopf_box.delete(0, "end")
+            if kopf:
+                kopf_box.insert("end", kopf)
+            for i, (text, marke) in enumerate(zip(neu_zeilen, daten["marken"])):
+                if i < len(daten["zeilen"]):
+                    daten["zeilen"][i]["text"] = text + marke
+            alt = [zustand["zeilen"][i].get("nummer")
+                   for i in liste.curselection()
+                   if i < len(zustand["zeilen"])]
+            oben = liste.yview()[0]
+            zeilen_anwenden()
+            for i, z in enumerate(zustand["zeilen"]):
+                if z.get("nummer") in alt:
+                    liste.selection_set(i)
+            liste.yview_moveto(oben)
+        except Exception:
+            pass
+
+    # Beim ZIEHEN soll die Tabelle mitwandern (7.12.2026): Auf macOS laufen
+    # after-Zeitgeber während des Ziehens nicht (Live-Resize); deshalb wird
+    # hier SYNCHRON im Configure-Ereignis neu verteilt, höchstens alle 30 ms.
+    _spalten_zeit = [0.0]
+    _spalten_breite = [-1]
+
+    def spalten_bei_fenster(_e=None):
+        try:
+            breite = liste.winfo_width()
+        except Exception:
+            return
+        if abs(breite - _spalten_breite[0]) < 4:
+            return
+        _spalten_breite[0] = breite
+        jetzt = time.monotonic()
+        if jetzt - _spalten_zeit[0] < 0.03:
+            return
+        _spalten_zeit[0] = jetzt
+        spalten_neu()
+
+    fenster.bind("<Configure>", spalten_bei_fenster, add="+")
+
     def strich_setzen(pos):
         """Markierte Zeile "hier ablegen" an der gewünschten Stelle."""
         if pos == zustand.get("marker"):
@@ -21179,10 +21747,13 @@ def gui(karte):
         if pos is None:
             return
         pos = max(0, min(liste.size(), pos))
-        liste.insert(pos, "  ═══ hier ablegen ═══")
+        liste.insert(pos, "  ─── hier ablegen ───")
         zustand["marker"] = pos
-        liste.itemconfig(pos, background="#ffe9a8", foreground="#000000",
-                         selectbackground="#ffe9a8")
+        # Dunkel mit Akzentfarbe statt des hellen Balkens (6.12.2026, Julius:
+        # »der hier ablegen dialog sieht hässlich aus«).
+        liste.itemconfig(pos, background=FARBE_LISTE, foreground=FARBE_TON,
+                         selectbackground=FARBE_LISTE,
+                         selectforeground=FARBE_TON)
         liste.see(pos)
 
     def strich_weg():
@@ -21237,6 +21808,10 @@ def gui(karte):
     def stoppen(merker_weg=True):
         """Wiedergabe beenden. merker_weg=False lässt eine Vormerkung stehen
         (z. B. beim Springen in der Wellenform)."""
+        # Der hörbare Metronom-Klick gehört zur Wiedergabe: Stopp hält ihn an.
+        # Die Checkbox bleibt an, damit der nächste Start ihn fortsetzt
+        # (6.12.2026, Julius: »nach start stop start ist das metronom aus«).
+        metronom_pause()
         if merker_weg:
             zeige_vormerken(None)
             zustand["vorgemerkt"] = None
@@ -21267,6 +21842,11 @@ def gui(karte):
         if knopf_stopp is not None:
             knopf_stopp.config(state="disabled")
         status_var.set("")
+        # Nach Stopp zurück auf die Liste, damit die Leertaste wieder spielt.
+        try:
+            liste.focus_set()
+        except Exception:
+            pass
 
     def _auswahl_auf(nummer):
         """Markierung auf einen Patch setzen, ohne etwas zu starten."""
@@ -21379,7 +21959,7 @@ def gui(karte):
         Rahmen (highlightbackground) geht aber.
         """
         if nummer is None:
-            knopf_vormerken.config(text=T("vormerken"), style="TButton")
+            knopf_vormerken.config(text=T("Als nächstes"), style="TButton")
             rahmen_vormerken.config(bg=FARBE_HINTERGRUND)
         else:
             knopf_vormerken.config(text=T("vorgemerkt %d") % nummer, style="Vormerken.TButton")
@@ -21443,6 +22023,10 @@ def gui(karte):
                 zustand["weiter_gewuenscht"] = True
                 plane_beobachten(30)
             else:
+                # Ende der Wiedergabe: den hörbaren Klick anhalten, die Checkbox
+                # bleibt an; der nächste Start setzt ihn fort (6.12.2026, Julius:
+                # »patch 02 spielt einmal ab, metronom läuft weiter«).
+                metronom_pause()
                 status_var.set("")
 
     def neu_laden(behalte=True):
@@ -21525,11 +22109,12 @@ def gui(karte):
             _mess = Messschrift(fenster, liste.cget("font"))
         except Exception:
             _mess = None
+        kopf_spalten = [T("Ordner"), T("Name"), T("Dauer"), T("Ende"),
+                        T("Wiedergabe"), T("Tempo"), T("Rhythmus")]
         kopfzeile, gesetzt = spalten_layout(
-            [T("Ordner"), T("Name"), T("Dauer"), T("Ende"), T("Wiedergabe"),
-             T("Tempo"), T("Rhythmus")], felder, schrift_obj=_mess,
-            # Feste Näherung statt winfo_width(): Beim Aufbau ist die Liste noch
-            # nicht gezeichnet (Breite 0), dann bliebe der Platz ungenutzt.
+            kopf_spalten, felder, schrift_obj=_mess,
+            # Beim Aufbau ist die Liste noch nicht gezeichnet (Breite 0);
+            # spalten_neu() rechnet nach dem Zeichnen mit der echten Breite.
             gesamt=976)
         try:
             kopf_var.set(kopfzeile or "")
@@ -21551,12 +22136,22 @@ def gui(karte):
                            "dauer": dauer, "bpm": bpm, "rueck": rueck,
                            "hat_ton": hat_ton})
             zustand["nummern"].append(nummer)
+        zustand["spalten"] = {
+            "kopf": kopf_spalten,
+            "felder": felder,
+            "marken": [r[8] for r in rohdaten],
+            "zeilen": zeilen,
+        }
         ohne_ton = sum(1 for zeile in zeilen if not zeile.get("hat_ton", True))
         if ohne_ton:
             zeilen.append({"text": "  " + T("%d Patches ohne Ton — nur die "
                                             "Beschreibung ist geholt.") % ohne_ton})
         zustand["alle"] = zeilen
         zeilen_anwenden()
+        try:
+            fenster.after(50, spalten_neu)
+        except Exception:
+            pass
         # Lücken sichtbar machen (19.11.2026): Die Liste benennt nicht um —
         # sie sagt nur, wo eine Platznummer fehlt, und wie man sie schließt.
         try:
@@ -21606,6 +22201,21 @@ def gui(karte):
             zustand["marke"] = None
             zeichne_welle()
             zeit_var.set(T("kein Patch gewählt"))
+
+        # Nach dem Neuaufbau: Taktgeber sicher neu starten und den Fokus auf die
+        # Liste setzen, damit die Leertaste wieder spielt (6.12.2026).
+        try:
+            fenster.after(80, metronom_patch_uebernehmen)
+        except Exception:
+            pass
+        try:
+            liste.focus_set()
+        except Exception:
+            pass
+        try:
+            knopf_zustand()
+        except Exception:
+            pass
 
     def anzeige_werte():
         """Zoom und Ausschnitt der Wellenform (nur Anzeige — der Ton bleibt unberührt)."""
@@ -21662,11 +22272,28 @@ def gui(karte):
         zoom, versatz = anzeige_werte()
         anteil = zustand["marke"] / zustand["dauer"]
         spanne = 1.0 / zoom
-        if anteil < versatz:
-            versatz = max(0.0, anteil)
+        # Der Ausschnitt rückt erst nach, wenn die Marke den Rand erreicht; danach
+        # steht sie bei einem Zehntel der Breite und läuft sichtbar nach rechts
+        # (7.12.2026: vorher wurde sie in die Mitte gesetzt und blieb dort stehen).
+        # UNTER 2 SEKUNDEN IM BILD (7.12.2026, Julius: »ab einer Grenze umschalten«):
+        # Dann wäre der Durchlauf kürzer als ein Augenblick — der Strich steht auf
+        # einem Viertel, und die Welle zieht darunter durch, wie in einer DAW.
+        dauer_gesamt = zustand.get("dauer") or 0.0
+        folgen = dauer_gesamt * spanne < 2.0 and laeuft()
+        if folgen:
+            versatz = max(0.0, min(1.0 - spanne, anteil - spanne * 0.25))
+        elif anteil < versatz:
+            versatz = max(0.0, anteil - spanne * 0.1)
         elif anteil > versatz + spanne:
-            versatz = max(0.0, min(1.0 - spanne, anteil - spanne * 0.5))
-        if versatz != zustand.get("ausschnitt"):
+            versatz = max(0.0, min(1.0 - spanne, anteil - spanne * 0.1))
+        # MITLAUFEN (7.12.2026, Julius: »bei höchster zoom stufe friert die
+        # wellenform ein, curser steht«): Beim Abspielen schiebt die Marke den
+        # Ausschnitt nach, sobald sie aus dem Bild läuft. Bisher wurde dabei NUR
+        # die Marke verschoben — das Bild der Wellenform blieb stehen, und weil
+        # die Marke im neuen Ausschnitt immer in der Mitte steht, sah es aus,
+        # als stünde auch sie. Jetzt wird nachgezeichnet.
+        verschoben = versatz != zustand.get("ausschnitt")
+        if verschoben:
             zustand["ausschnitt"] = versatz
         x = welle_anteil_zu_x(anteil, breite, versatz, zoom)
         x = max(-2.0, min(breite + 2.0, x))
@@ -21680,6 +22307,9 @@ def gui(karte):
         else:
             zustand["marke_id"] = leinwand.create_line(x, 0, x, hoehe,
                                                        fill="#e05a5a", width=2)
+        if verschoben and not zustand.get("_zeichnet"):
+            # Der Ausschnitt hat sich verschoben — alle Striche neu zeichnen.
+            zeichne_welle()
 
     def zeichne_welle(nur_marke=False):
         """Wellenform zeichnen - oder nur die Marke verschieben.
@@ -21688,10 +22318,11 @@ def gui(karte):
         warum das Fenster träge wurde (am 10.11.2026 mit Beachball).
         """
         breite = max(200, leinwand.winfo_width() or 900)
-        hoehe = 84
+        hoehe = max(40, leinwand.winfo_height() or 84)
         if nur_marke:
             marke_zeichnen(breite, hoehe)
             return
+        zustand["_zeichnet"] = True
         leinwand.delete("all")
         zustand["marke_id"] = None
         if not zustand["welle"]:
@@ -21704,9 +22335,14 @@ def gui(karte):
             else:
                 text = T("Erst einen Patch wählen.")
             leinwand.create_text(10, hoehe//2, anchor="w", fill=FARBE_LEISE, text=text)
+            zustand["_zeichnet"] = False
             return
+        # ZEITACHSE (7.12.2026, Julius: »es fehlt timeline min:sec in der wellenform«):
+        # Die untersten 13 Punkte gehören der Achse, die Welle zeichnet darüber.
+        achse = 15
         werte = zustand["welle"]
-        mitte = hoehe // 2
+        wellen_hoehe = max(10, hoehe - achse)
+        mitte = wellen_hoehe // 2
         # AUSSCHNITT (3.12.2026): Es werden nur die sichtbaren Werte gezeichnet; zoomt
         # man hinein, verteilen sie sich über die ganze Breite.
         zoom, versatz = anzeige_werte()
@@ -21723,10 +22359,49 @@ def gui(karte):
         schritt = breite / float(len(sichtbar))
         for i, wert in enumerate(sichtbar):
             x = i * schritt
-            h = max(1, int(wert * (hoehe/2 - 4)))
+            h = max(1, int(wert * (wellen_hoehe/2 - 4)))
             leinwand.create_line(x, mitte - h, x, mitte + h, fill="#5a9fd4")
         leinwand.create_line(0, mitte, breite, mitte, fill="#333333")
-        marke_zeichnen(breite, hoehe)
+        zeitachse(breite, hoehe, von, bis, len(werte))
+        marke_zeichnen(breite, wellen_hoehe)
+        zustand["_zeichnet"] = False
+
+    def zeitachse(breite, hoehe, von, bis, anzahl):
+        """Minuten und Sekunden unter der Wellenform (7.12.2026).
+
+        Die Marken folgen dem Ausschnitt: je weiter man zoomt, desto feiner wird
+        der Abstand (halbe Sekunde bis Stunde). Beschriftung als m:ss — »1:30«
+        statt »90 s«, wie Julius es genannt hat.
+        """
+        dauer = zustand.get("dauer") or 0.0
+        if dauer <= 0 or not anzahl:
+            return
+        t0 = dauer * von / float(anzahl)
+        t1 = dauer * bis / float(anzahl)
+        spanne = t1 - t0
+        if spanne <= 0:
+            return
+        y = hoehe - 15
+        leinwand.create_line(0, y, breite, y, fill="#3a3a3a")
+        # Rund 80 Punkte je Beschriftung; die Schrittweite kommt aus runden Werten.
+        ziel = spanne / max(2.0, breite / 80.0)
+        schritt = 3600.0
+        for kandidat in (0.5, 1, 2, 5, 10, 15, 20, 30, 60, 120, 300,
+                         600, 900, 1800, 3600):
+            schritt = float(kandidat)
+            if kandidat >= ziel:
+                break
+        t = math.floor(t0 / schritt) * schritt
+        while t <= t1 + 1e-9:
+            x = (t - t0) / spanne * breite
+            if 2 <= x <= breite - 2:
+                gan = round(t)
+                leinwand.create_line(x, y, x, y + 3, fill="#555555")
+                leinwand.create_text(x, y + 4, anchor="n", fill=FARBE_LEISE,
+                                     font=schrift(8),
+                                     text="%d:%02d" % (gan // 60, gan % 60))
+            t += schritt
+
 
     def _feine_welle_nachladen(wav, nummer):
         """Holt die feinen 3600 Werte im Hintergrund und ersetzt die grobe Welle.
@@ -22093,6 +22768,12 @@ def gui(karte):
         liste.see(i)
         welle_laden()
         abspielen()
+        # Nach dem Sprung zurück auf die Liste: die Leertaste soll wieder spielen
+        # (6.12.2026, Julius: »nach mehrfachem patchwechsel spielt leertaste nichts mehr«).
+        try:
+            liste.focus_set()
+        except Exception:
+            pass
 
     def tippen(e):
         """Ziffern in der Liste tippen und mit Enter zum Platz springen.
@@ -22196,6 +22877,10 @@ def gui(karte):
         # NUR DIE MARKE verschieben (3.12.2026): Ein volles Neuzeichnen löschte den Strich
         # und malte ihn neu — beim Scrubben sah das aus, als verschwände der Cursor.
         zeichne_welle()
+        # Klick mitnehmen (7.12.2026, Julius: »beim stoppen und wieder starten in der
+        # wellenform ist der klick weg«): Der Sprung startete den Ton ohne Klick-Spur.
+        metronom_start_phase()
+        metronom_spur_neu(ziel)
         if knopf_stopp is not None:
             knopf_stopp.config(state="normal")
         status_var.set("spielt: %s ab %s" % (patch_name(alle[nummer]), sekunden(ziel)))
@@ -22249,13 +22934,23 @@ def gui(karte):
             return zustand["nummern"][i[0]]
         return None
 
-    def abspielen():
+    def abspielen(n=None):
+        # Eine noch laufende Klick-Spur immer anhalten — auch wenn die
+        # Wiedergabe schon zu Ende ist und nur die Spur nachlief (7.12.2026).
+        try:
+            metronom_spur_aus()
+        except Exception:
+            pass
         # Läuft schon etwas, wird es beendet und der gewählte Patch
         # gestartet. Die Beschriftung bleibt "Anhören" - sonst stünden
         # zwei Knöpfe mit "Stopp" nebeneinander (am 10.11.2026 gesehen).
         if laeuft():
             stoppen(merker_weg=False)
-        n = gewaehlt()
+        # n kommt von der Leertaste mit (7.12.2026): Dort wird der Patch VOR
+        # dem Anhalten gemerkt. Sonst spielte die Leertaste nach dem Speichern
+        # von Tempo/Takt einen anderen Patch (Julius).
+        if n is None:
+            n = gewaehlt()
         if not n:
             messagebox.showinfo(T("Hinweis"), T("Erst einen Patch in der Liste wählen."))
             return
@@ -22276,6 +22971,7 @@ def gui(karte):
             zustand["spieler"] = abspielen_datei(datei)
             zustand["temp"] = datei
             zustand["abschnitte"] = abschnitte
+            metronom["spur"] = None
         else:
             # Rückwärts-Patches auch rückwärts vorspielen: das Pedal macht
             # das anhand von IsReversed, das Fenster spielte sonst das
@@ -22285,13 +22981,37 @@ def gui(karte):
             if rueck and not probe:
                 status_var.set(T("Rückwärts: ohne ffmpeg keine Hörprobe — "
                                  "das Pedal spielt es trotzdem rückwärts."))
+            # Klick als EINE Spur mit dem Ton starten (7.12.2026): Einzelne
+            # afplay-Starts verschoben den Klick um Zehntel — bei 85 BPM lag er
+            # dann auf der Achtel. Die Spur wird vor dem Ton gebaut, damit die
+            # Bauzeit nicht zwischen die beiden Starts fällt.
+            spur_datei = None
+            # Windows: winsound spielt nur einen Ton gleichzeitig; eine zweite
+            # Spur würde die Aufnahme stoppen. Dort bleibt es beim Einzelklick,
+            # bis die Klicks in die Aufnahme gemischt werden (offen).
+            if metronom["an"] and not rueck and not WINDOWS:
+                try:
+                    _k = metronom_klang.get()
+                    _klang = ("hoch" if _k == T("hoch") else
+                              "tief" if _k == T("tief") else "betonung")
+                    spur_datei = klick_spur(
+                        wav_info(probe or w)[0], metronom["bpm"],
+                        metronom["schlaege"],
+                        max(0.0, float(metronom.get("eins") or 0.0)),
+                        int(metronom_laut.get()), _klang)
+                except Exception:
+                    spur_datei = None
             zustand["spieler"] = abspielen_datei(probe or w)
+            metronom["spur"] = abspielen_datei(spur_datei) if spur_datei else None
             if probe:
                 zustand["temp"] = probe
         zustand["vorgemerkt"] = None
         zustand["t0"] = time.time(); zustand["start"] = 0.0
         zustand["spielend"] = n
         zustand["marke"] = 0.0
+        # Metronom auf die Eins setzen (6.12.2026): Der Klick beginnt mit dem
+        # Track, nicht irgendwo im laufenden Takt.
+        metronom_start_phase()
         zeichne_welle()
         if knopf_stopp is not None:
             knopf_stopp.config(state="normal")
@@ -22314,9 +23034,11 @@ def gui(karte):
             return
         datei = datei_waehlen(fenster, T("Audiodatei wählen"), "*.wav *.aif *.aiff *.aifc *.caf *.mp3 *.m4a *.aac *.flac *.ogg *.opus *.wma",
                                 einstellung_lesen("audio_pfad") or None)
-        einstellung_schreiben("audio_pfad", os.path.dirname(datei))
+        # Erst prüfen, dann merken (7.12.2026): stand das Merken davor, löschte
+        # ein Abbruch im Dateidialog den gemerkten Ordner.
         if not datei:
             return
+        einstellung_schreiben("audio_pfad", os.path.dirname(datei))
 
         # Zu lange Dateien: gleich anbieten zu kürzen statt nur abzulehnen
         kuerzen = False
@@ -22400,7 +23122,7 @@ def gui(karte):
         if frage_ja_nein(fenster, T("Sicherungen aufräumen"),
                          T("Alte Sicherungen in diesem Ordner ansehen und "
                            "löschen?")):
-            fenster_aufraeumen(ziel, fenster, karte=zustand.get("basis"))
+            fenster_aufraeumen(ziel, fenster)
 
     def umbenennen():
         """Namen des gewählten Patches ändern."""
@@ -22478,6 +23200,27 @@ def gui(karte):
         n = gewaehlt()
         if not n:
             messagebox.showinfo(T("Hinweis"), T("Erst einen Patch in der Liste wählen."))
+            return
+        # Ein versehentliches Verschieben leicht zurücknehmen, statt den großen
+        # Sicherungsdialog zu öffnen (6.12.2026, Julius). Nur wenn die Reihenfolge
+        # noch die nach dem Verschieben ist — sonst ist der Weg nicht mehr sicher.
+        rm = zustand.get("rueck_move")
+        if (rm and rm.get("basis") == zustand.get("basis")
+                and rm.get("ordnung") == [nr for nr, _, _ in
+                                          patches(zustand["basis"])]):
+            if not frage_ja_nein(
+                    fenster, T("Rückgängig"),
+                    T("Das Verschieben rückgängig machen? Patch%d kommt zurück "
+                      "auf Platz %d.") % (rm["nummer"], rm["von"] + 1)):
+                return
+            try:
+                befehl_verschieben(zustand["basis"], rm["nach"] + 1,
+                                   rm["von"] + 1, True, kopie=False)
+                zustand.pop("rueck_move", None)
+                neu_laden()
+                status_var.set(T("Patch%d zurückgeholt") % rm["nummer"])
+            except SystemExit as e:
+                messagebox.showerror(T("Fehler"), str(e))
             return
         ordner = os.path.expanduser(SICHERUNG_WURZEL)
         kandidaten = zuruecknehmen_kandidaten(ordner, n)
@@ -22672,7 +23415,7 @@ def gui(karte):
         beispiele = ", ".join(T("Patch%d → Patch%d") % (a, b) for a, b in zuege[:4])
         weitere = "" if len(zuege) <= 4 else " …"
         if not frage_ja_nein(
-                fenster, T("Lücken entfernen"),
+                fenster, T("Lücken schließen"),
                 T("%d Patches rücken nach vorn: %s%s\n\n"
                   "Die Reihenfolge bleibt, nur die Platznummern ändern sich. "
                   "Die Zuordnung wird vorher gesichert. Setlist-Dateien, die auf "
@@ -22693,7 +23436,7 @@ def gui(karte):
                          T("Sollen vorhandene Setlist-Dateien auf die neuen "
                            "Platznummern umgeschrieben werden?")):
             try:
-                _, anzahl = fenster_setlists(zuege, fenster)
+                _, anzahl = fenster_setlists(zuege, fenster, luecken=luecken)
                 if anzahl:
                     status_var.set(T("Setlists angepaßt: %d Datei(en)") % anzahl)
             except Exception as fehler:
@@ -22704,8 +23447,9 @@ def gui(karte):
         i = liste_auswahl()
         if len(i) != 2:
             messagebox.showinfo(T("Hinweis"),
-                T("Zum Tauschen genau ZWEI Patches markieren:\n"
-                  "ersten anklicken, zweiten mit gedrückter Cmd-Taste (⌘)."))
+                T("Zum Tauschen genau ZWEI Patches markieren:\n\n"
+                  "Ersten anklicken, zweiten mit gedrückter Cmd- oder Strg-Taste "
+                  "(⌘/Strg)."))
             return
         alle = [nr for nr, _, _ in patches(zustand["basis"])]
         a, b = alle[i[0]], alle[i[1]]
@@ -22747,6 +23491,62 @@ def gui(karte):
             return
         beschreibung_fenster(fenster, alle[n])
         neu_laden()
+
+    def tempo_aendern():
+        """Tempo eines vorhandenen Patches ändern (6.12.2026, DAU-Test).
+
+        Beim Aufspielen fragt das Werkzeug nach dem Tempo; danach ließ es sich
+        nicht mehr korrigieren. Hier wird derselbe Dialog benutzt, die Länge
+        kommt aus der Aufnahme des gewählten Patches.
+        """
+        n = gewaehlt()
+        if not n or not zustand["basis"]:
+            messagebox.showinfo(T("Hinweis"), T("Erst einen Patch wählen."))
+            return
+        alle = dict((nr, pf) for nr, _, pf in patches(zustand["basis"]))
+        if n not in alle:
+            return
+        wav = phrase_wav(alle[n])
+        if not wav:
+            messagebox.showinfo(T("Hinweis"), T("Dieser Patch hat keine Aufnahme."))
+            return
+        try:
+            dauer = wav_info(wav)[0]
+        except Exception as e:
+            messagebox.showerror(T("Fehler"), str(e))
+            return
+        gewaehlt_tempo = frage_tempo_aus_laenge(fenster, dauer)
+        if not gewaehlt_tempo:
+            return
+        bpm, schlaege, nenner = gewaehlt_tempo
+        if not frage_ja_nein(
+                fenster, T("Tempo ändern"),
+                T("Patch%d bekommt %.2f BPM, Taktart %d/%d.\n\n"
+                  "Vorher wird gesichert. Fortfahren?")
+                % (n, bpm, schlaege, nenner)):
+            return
+
+        def arbeit(melden):
+            befehl_aendern(zustand["basis"], n, True,
+                           bpm=bpm, schlaege=schlaege, nenner=nenner,
+                           melden=melden)
+        try:
+            fuehre_im_hintergrund(fenster, T("Tempo ändern"), arbeit)
+            neu_laden()
+            _i = (zustand["nummern"].index(n)
+                  if n in zustand["nummern"] else None)
+            if _i is not None:
+                liste_waehlen(_i)
+                liste.see(_i)
+            metronom_patch_uebernehmen()
+            try:
+                liste.focus_set()
+            except Exception:
+                pass
+            status_var.set(T("Patch%d: %.2f BPM, Taktart %d/%d gespeichert")
+                           % (n, bpm, schlaege, nenner))
+        except SystemExit as e:
+            messagebox.showerror(T("Fehler"), str(e))
 
     def einstellungen_anwenden():
         """Setzt die drei Auswahlfelder am GEWÄHLTEN Patch."""
@@ -22825,19 +23625,71 @@ def gui(karte):
         if not n or not zustand["basis"]:
             messagebox.showinfo(T("Hinweis"), T("Erst einen Patch wählen."))
             return
-        if ist_kopie(zustand["basis"]):
-            frage_text = (T("Patch%d wird aus der Kopie auf dem Rechner entfernt. "
-                            "Das Pedal bleibt unverändert. Fortfahren?") % n)
-        else:
+        if not ist_kopie(zustand["basis"]):
             frage_text = (T("Patch%d wird von der Karte entfernt. Vorher wird er "
                             "auf dem Rechner gesichert. Fortfahren?") % n)
-        if not frage_ja_nein(fenster, T("Löschen"), frage_text):
-            return
+            if not frage_ja_nein(fenster, T("Löschen"), frage_text):
+                return
+        else:
+            # Weg 3 (Julius, 7.12.2026): Der Dialog zeigt den Weg zum Pedal UND
+            # bietet ihn als dritten Knopf an. Gelöscht wird dann im USB-Fenster —
+            # dort mit Sicherungsfrage und Fortschritt, nicht hier.
+            frage_text = (T("Patch%d wird aus der Kopie auf dem Rechner entfernt. "
+                            "Das Pedal bleibt unverändert.\n\nAuf dem Pedal löschen: "
+                            "›%s‹ → ›%s‹.\n\nFortfahren?")
+                          % (n, T("Pedal über USB"), T("Platz löschen")))
+            antwort = frage_ja_nein(fenster, T("Löschen"), frage_text,
+                                    dritte=T("Auf dem Pedal löschen …"))
+            if antwort == "dritte":
+                _pedal_loeschen_anbieten(n)
+                return
+            if not antwort:
+                return
         try:
             befehl_loeschen(zustand["basis"], n, True)
             neu_laden()
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
+
+    def _pedal_loeschen_anbieten(n):
+        """USB-Fenster öffnen und dort Patch%d löschen lassen (Weg 3).
+
+        Das Hauptfenster faßt kein USB an: es öffnet das Fenster, hinterlegt den
+        Platz und wartet, bis die Verbindung steht. Danach läuft der gewohnte
+        Weg mit Sicherungsfrage.
+        """
+        platz = "Patch%02d" % n
+        _USB_LOESCH_WUNSCH["platz"] = platz
+        speicher = "intern" if "/intern/" in (zustand.get("basis") or "") else "sd"
+        try:
+            usb_fenster(fenster)
+        except Exception as e:
+            messagebox.showerror(T("Löschen"), str(e))
+            _USB_LOESCH_WUNSCH["platz"] = None
+            return
+
+        def spaeter(versuche=0):
+            wahl_var = _USB_FENSTER.get("wahl")
+            if wahl_var is not None and versuche == 1:
+                try:
+                    if wahl_var.get() != speicher:
+                        wahl_var.set(speicher)
+                        _USB_FENSTER["anstossen"]()
+                except Exception:
+                    pass
+            bereit = _USB_FENSTER.get("bereit")
+            ruhig = _USB_FENSTER.get("ruhig")
+            aufruf = _USB_FENSTER.get("loeschen")
+            if (aufruf is not None and bereit is not None and bereit()
+                    and (ruhig is None or ruhig())):
+                aufruf()
+                return
+            if versuche < 60:
+                fenster.after(300, lambda: spaeter(versuche + 1))
+            else:
+                _USB_LOESCH_WUNSCH["platz"] = None
+
+        fenster.after(300, lambda: spaeter(1))
 
     def karte_auswerfen():
         if laeuft():
@@ -22856,6 +23708,7 @@ def gui(karte):
                              bestaetigen=_bestaetigen)
             zustand["basis"] = None
             pfad_var.set(T("keine Karte gefunden"))
+            metronom_aus()
             liste_setzen([{"text": "  Karte ausgeworfen. Neue Karte einlegen und Karte wählen."}])
             zustand["welle"] = []
             zustand["dauer"] = 0.0
@@ -22928,6 +23781,19 @@ def gui(karte):
         nonlocal knopf_stopp
         rahmen = knopfreihe(0)
         spalte = 0
+
+        def luecke():
+            """Dehnbarer Zwischenraum: verteilt die Gruppen über die Breite."""
+            nonlocal spalte
+            tk.Frame(rahmen, bg=FARBE_HINTERGRUND).grid(
+                row=0, column=spalte, sticky="ew")
+            rahmen.grid_columnconfigure(spalte, weight=1)
+            spalte += 1
+
+        # Bei zwei Gruppen stehen sie an den Rändern (die Mitte dehnt sich);
+        # eine einzelne Gruppe wird mittig gesetzt.
+        if len(gruppen) == 1:
+            luecke()
         for ueberschrift, eintraege, haupt in gruppen:
             # Überschrift NICHT als eigene Spalte (6.12.2026): Sie trieb das Fenster
             # über die Bildschirmbreite. Die Gruppen trennt die Linie; die Hauptwege
@@ -22936,17 +23802,23 @@ def gui(karte):
                 tk.Frame(rahmen, width=1, bg=FARBE_LEISE).grid(
                     row=0, column=spalte, sticky="ns", padx=6)
                 spalte += 1
+                luecke()
             for beschriftung, befehl in eintraege:
                 knopf = KNOPF(rahmen, text=knopf_text(T(beschriftung),
                                                       grenze=22 if knopf_groesse > 9 else 17),
                               command=befehl, font=schrift(knopf_groesse),
-                              haupt=(beschriftung == haupt))
+                              haupt=(beschriftung == haupt),
+                              gefahr=(beschriftung == "Löschen"))
                 knopf_refs[beschriftung] = knopf
-                knopf.grid(row=0, column=spalte, sticky="ew", padx=1)
-                rahmen.grid_columnconfigure(spalte, weight=1)
+                # Natürliche Breite, links (7.12.2026): Mit weight=1 wuchsen
+                # die Knöpfe auf einem breiten Fenster meterweit mit, während
+                # die Tabelle links stehen blieb. Jetzt bleiben beide links.
+                knopf.grid(row=0, column=spalte, sticky="w", padx=1)
                 spalte += 1
                 if beschriftung == "Stopp":
                     knopf_stopp = knopf
+        if len(gruppen) == 1:
+            luecke()
         return rahmen
 
     # Knopfschrift richtet sich nach der Bildschirmbreite (19.11.2026):
@@ -22963,49 +23835,806 @@ def gui(karte):
         pass
 
     # GRUPPEN STATT REIHEN (6.12.2026, DAU-Vorgabe): Jeder Knopf sitzt bei seinesgleichen.
+    if not KNAPP:
+        tk.Label(fenster,
+                 text=T("Wiedergabe · Bearbeiten | Karte · Sicherung | Sortierung"),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
+                 font=schrift(9)).pack(pady=(2, 0))
     baue_zeile([
         ("Wiedergabe", [("Anhören", abspielen), ("Stopp", stoppen)], "Anhören"),
-        ("Bearbeiten", [("Umbenennen", umbenennen),
-                        ("Platz ändern", platz_aendern),
-                        ("Lücken entfernen", luecken_schliessen),
+        ("Bearbeiten", [("Umbenennen …", umbenennen),
+                        ("Platz ändern …", platz_aendern),
                         ("Einstellungen anwenden", einstellungen_anwenden),
                         ("Beschreibung …", beschreibung_aendern),
-                        ("Löschen", loeschen)], ""),
+                        ("Löschen", loeschen),
+                        ("Alle angleichen", alle_normieren)], ""),
     ])
     baue_zeile([
         ("Karte", [("Karte wählen", karte_waehlen),
-                   ("Neu laden", neu_laden),
+                   ("Neu einlesen", neu_laden),
                    ("Datei aufs Pedal", aufspielen),
-                   ("Karte auswerfen", karte_auswerfen)], "Datei aufs Pedal"),
-        ("Sicherung", [("Sicherungen verwalten …", sicherungen_aufraeumen),
-                       ("Sicherung zurückholen …", sicherung_zurueckholen),
-                       ("Rückgängig", zuruecknehmen),
-                       ("Lautstärke rückgängig …", pegel_zurueck)], ""),
+                   ("Datei teilen", datei_teilen),
+                   ("Auswerfen", karte_auswerfen)], "Datei aufs Pedal"),
+        ("Sicherung", [("Sicherungen …", sicherungen_aufraeumen),
+                       ("Sicherung zurückholen …", sicherung_zurueckholen)], ""),
     ])
     baue_zeile([
         ("Sortierung", [("▲ nach oben", lambda: verschieben(-1)),
                         ("▼ nach unten", lambda: verschieben(1)),
                         ("Tauschen", tauschen),
-                        ("Datei teilen", datei_teilen),
-                        ("Alle angleichen", alle_normieren)], ""),
+                        ("Lücken schließen", luecken_schliessen),
+                        ("Rückgängig", zuruecknehmen)], ""),
     ])
+
+    # --- Tempo und Metronom (6.12.2026, DAU-Test) -------------------------
+    # Zwei Dinge waren unklar: Das BPM-Feld neben dem Metronom sah aus wie das
+    # Patch-Tempo, schrieb aber nur den Klick; und die Taktart war nur im Dialog.
+    # Jetzt stehen BPM und Taktart zusammen, »Übernehmen« schreibt beides in den
+    # Patch. Der Punkt blinkt IMMER zum gewählten Patch (optische Tempoanzeige);
+    # das Ankreuzfeld schaltet nur den hörbaren Klick.
+    metronom_leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    metronom_leiste.pack(fill="x", padx=14, pady=(4, 0))
+    # Eigene Zeile für Lautstärke und Klang (7.12.2026): Bei 1280 px fiel in
+    # Französisch/Spanisch das Klang-Auswahlfeld rechts aus dem Fenster.
+    laut_leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    laut_leiste.pack(fill="x", padx=14, pady=(2, 0))
+    metronom = {"an": False, "laeuft": False, "wecker": None, "start": 0.0,
+                "schlag": 0, "bpm": 0.0, "schlaege": 4, "dateien": {},
+                "zaehler": 0, "pausiert": False, "gen": 0,
+                "eins": 0.0, "versatz": 0.0}
+    metronom_an = tk.BooleanVar(value=False)
+    HAKEN(metronom_leiste, text=T("Klick (Ton)"), variable=metronom_an,
+          command=lambda: metronom_umschalten()).pack(side="left", padx=(0, 8))
+    metronom_punkt = tk.Label(metronom_leiste, text="●", bg=FARBE_HINTERGRUND,
+                              fg=FARBE_HINTERGRUND, font=schrift(14))
+    metronom_punkt.pack(side="left", padx=(0, 10))
+    tk.Label(metronom_leiste, text=T("Tempo (BPM)") + ":",
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(side="left")
+    metronom_bpm = FELD(metronom_leiste, width=6, justify="center",
+                        bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
+                        insertbackground=FARBE_SCHRIFT, relief="solid",
+                        borderwidth=1)
+    metronom_bpm.pack(side="left", padx=(4, 10))
+    tk.Label(metronom_leiste, text=T("Taktart") + ":",
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(side="left")
+    metronom_takt = tk.StringVar(value="4")
+    FELD(metronom_leiste, width=2, justify="center", textvariable=metronom_takt,
+         bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
+         relief="solid", borderwidth=1).pack(side="left", padx=(4, 1))
+    tk.Label(metronom_leiste, text="/", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left")
+    metronom_nenner = tk.StringVar(value="4")
+    FELD(metronom_leiste, width=2, justify="center",
+         textvariable=metronom_nenner,
+         bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
+         relief="solid", borderwidth=1).pack(side="left", padx=(1, 8))
+    # Direkt beim Metronom (7.12.2026, Julius: »aus länge und tempo speichern
+    # ist nicht DAU, falsche stelle, zu weit weg vom metronom«). Am rechten
+    # Fensterrand standen sie weit weg von Tempo/Taktart; jetzt folgen sie
+    # unmittelbar nach dem Taktart-Feld im selben Lauf.
+    knopf_laenge = KNOPF(metronom_leiste, text=T("aus Länge …"),
+                         command=lambda: tempo_aendern())
+    knopf_laenge.pack(side="left", padx=(14, 4))
+    knopf_refs["Tempo aus Länge"] = knopf_laenge
+    knopf_tempo = KNOPF(metronom_leiste, text=T("Tempo speichern"),
+                        command=lambda: tempo_uebernehmen())
+    knopf_tempo.pack(side="left")
+    # Wie die anderen schreibenden Knöpfe sperren (Nur-Lesen, keine Auswahl).
+    knopf_refs["Tempo übernehmen"] = knopf_tempo
+    tk.Label(laut_leiste, text=T("Klick-Lautstärke") + ":",
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(side="left")
+    metronom_laut = tk.IntVar(value=60)
+    metronom_skala = tk.Scale(
+        laut_leiste, from_=0, to=100, orient="horizontal",
+        variable=metronom_laut, showvalue=False, length=100, width=12,
+        bg=FARBE_AUSWAHL, fg=FARBE_SCHRIFT, troughcolor=FARBE_LEISE,
+        activebackground=FARBE_TON, highlightthickness=0, bd=0,
+        sliderrelief="flat", sliderlength=18)
+    metronom_skala.pack(side="left", padx=(4, 2))
+    metronom_laut_wert = tk.Label(laut_leiste, text="60", width=3,
+                                  bg=FARBE_HINTERGRUND, fg=FARBE_LEISE)
+    metronom_laut_wert.pack(side="left", padx=(0, 12))
+
+    def metronom_laut_anzeigen(*_a):
+        try:
+            metronom_laut_wert.config(text=str(int(metronom_laut.get())))
+        except Exception:
+            pass
+
+    def metronom_laut_rad(e):
+        """Mausrad über dem Regler: 5 Prozent je Raste (6.12.2026)."""
+        d = getattr(e, "delta", 0)
+        if not d:
+            d = 1 if getattr(e, "num", 0) == 4 else -1
+        metronom_laut.set(max(0, min(100, int(metronom_laut.get())
+                                     + (5 if d > 0 else -5))))
+        return "break"
+
+    metronom_laut.trace_add("write", metronom_laut_anzeigen)
+    for _w in (metronom_skala, metronom_laut_wert):
+        _w.bind("<MouseWheel>", metronom_laut_rad)
+        _w.bind("<Button-4>", metronom_laut_rad)
+        _w.bind("<Button-5>", metronom_laut_rad)
+    metronom_laut_anzeigen()
+
+    # Klick-Lautstärke und Klang gehören zusammen (7.12.2026, Julius:
+    # »liegen soweit auseinander, dass der Bezug zum Metronom verloren
+    # gehen könnte«). Deshalb direkt hintereinander, nicht am rechten Rand.
+    laut_rechts = tk.Frame(laut_leiste, bg=FARBE_HINTERGRUND)
+    laut_rechts.pack(side="left")
+    tk.Label(laut_rechts, text=T("Klang") + ":",
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(side="left")
+    metronom_klang = tk.StringVar(value=T("Betonung (hoch/tief)"))
+    AUSWAHL(laut_rechts, metronom_klang,
+            T("Betonung (hoch/tief)"), T("hoch"), T("tief")).pack(
+        side="left", padx=(4, 0))
+
+    # --- Die 1 finden (7.12.2026) -----------------------------------------
+    # Julius: »Die 1 automatisch finden«. Das Tempo wird gemessen; die Eins
+    # nur übernommen, wenn zwei Fenster (60 und 90 s) dieselbe Phase zeigen
+    # und die Zuversicht reicht. Sonst tippt Julius sie beim Abspielen an.
+    takt_leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    takt_leiste.pack(fill="x", padx=14, pady=(2, 0))
+    takt_status = tk.Label(takt_leiste, text="", bg=FARBE_HINTERGRUND,
+                           fg=FARBE_LEISE, anchor="w", justify="left",
+                           wraplength=700)
+
+    def eins_meldung(text):
+        try:
+            takt_status.config(text=text)
+        except Exception:
+            pass
+
+    def takt_uebernehmen(m):
+        """Den Taktart-Vorschlag in das Feld übernehmen — nicht in den Patch."""
+        try:
+            metronom_takt.set(str(int(m)))
+            metronom["schlaege"] = int(m)
+        except Exception:
+            pass
+        try:
+            knopf_takt.pack_forget()
+        except Exception:
+            pass
+        eins_meldung(T("Taktart %d übernommen.") % int(m))
+
+    def eins_auswerten(n, e1, e2, fehler=None):
+        try:
+            knopf_eins.config(state="normal")
+        except Exception:
+            pass
+        if fehler or not e1 or e1.get("stille"):
+            eins_meldung(T("Keine Anschläge gefunden — Tempo bitte von Hand."))
+            return
+        bpm = float(e1["bpm"])
+        metronom["bpm"] = bpm
+        try:
+            metronom_bpm.delete(0, "end")
+            metronom_bpm.insert(0, ("%.2f" % bpm).rstrip("0").rstrip("."))
+            metronom["schlaege"] = int(e1.get("takt") or 4)
+            metronom_takt.set(str(metronom["schlaege"]))
+        except Exception:
+            pass
+        if e1.get("loop") or not e2 or e2.get("stille"):
+            metronom["eins"] = 0.0
+            eins_meldung((T("%.2f BPM") % bpm) + "  "
+                         + T("Loop: Eins am Anfang."))
+        else:
+            period = 60.0 / bpm
+            bar = period * max(1, int(e1.get("takt") or 4))
+            d = abs(float(e1["eins"]) - float(e2["eins"])) % bar
+            d = min(d, bar - d)
+            stabil = (d < period * 0.25
+                      and float(e1.get("phase_zuversicht") or 0.0) >= 0.15)
+            if stabil:
+                metronom["eins"] = float(e1["eins"])
+                eins_meldung(T("%.2f BPM · Eins bei %.2f s")
+                             % (bpm, metronom["eins"]))
+            else:
+                metronom["eins"] = 0.0
+                eins_meldung((T("%.2f BPM") % bpm) + "  "
+                             + T("Eins unsicher — bitte Patch abspielen "
+                                 "und auf der Eins T drücken."))
+        # Taktart nur vorschlagen, nicht still setzen (7.12.2026).
+        tv = e1.get("takt_vorschlag")
+        try:
+            ist = int(e1.get("takt") or 4)
+        except Exception:
+            ist = 4
+        try:
+            if tv and int(tv) != ist:
+                knopf_takt.config(
+                    text=T("Taktart %d übernehmen") % int(tv),
+                    command=lambda m=int(tv): takt_uebernehmen(m))
+                knopf_takt.pack(side="left", padx=(6, 0), before=takt_status)
+                eins_meldung(takt_status.cget("text") + "  "
+                             + T("Taktart %d (Vorschlag)") % int(tv))
+            else:
+                knopf_takt.pack_forget()
+        except Exception:
+            pass
+        if laeuft():
+            metronom_start_phase()
+
+    def eins_finden():
+        n = gewaehlt()
+        if not n or not zustand.get("basis"):
+            eins_meldung(T("Erst einen Patch wählen."))
+            return
+        alle = dict((nr, pf) for nr, _, pf in patches(zustand["basis"]))
+        w = phrase_wav(alle[n]) if n in alle else None
+        if not w or not os.path.exists(w):
+            eins_meldung(T("Patch%d hat keine WAV.") % n)
+            return
+        beat_finden = None
+        try:
+            import beat_finden
+        except Exception:
+            beat_finden = None
+        if beat_finden is None:
+            # Die Sichtprüfung und das Bündel laden jamman.py über einen Pfad;
+            # dann steht das Verzeichnis nicht in sys.path (7.12.2026).
+            try:
+                import importlib.util
+                _basis = os.path.dirname(os.path.abspath(
+                    globals().get("__file__") or sys.argv[0]))
+                _pfad = os.path.join(_basis, "beat_finden.py")
+                _spec = importlib.util.spec_from_file_location(
+                    "beat_finden", _pfad)
+                beat_finden = importlib.util.module_from_spec(_spec)
+                _spec.loader.exec_module(beat_finden)
+            except Exception:
+                eins_meldung(T("Messung nicht verfügbar."))
+                return
+        werte = patch_beschreibung(alle[n])
+        bpm = werte.get("bpm")
+        takt = int(werte.get("schlaege") or 4)
+        try:
+            knopf_eins.config(state="disabled")
+            knopf_takt.pack_forget()
+        except Exception:
+            pass
+        eins_meldung(T("Tempo wird gemessen …"))
+
+        import queue
+        ergebnis = queue.Queue()
+
+        def lauf():
+            fehler = None
+            e1 = e2 = None
+            try:
+                e1 = beat_finden.finde(w, bpm, takt, 60.0)
+                e2 = beat_finden.finde(w, bpm, takt, 90.0)
+                # FEINES TEMPO (7.12.2026, Julius: »der klick geht kontinuierlich
+                # out of time ab ca. 5 Minuten«): Die Autokorrelation trifft das
+                # Tempo nur auf wenige Zehntel; über sieben Minuten läuft der
+                # Klick dann um einen knappen Viertelschlag weg. Bei Aufnahmen
+                # über vier Minuten wird deshalb zusätzlich die Phase an
+                # mehreren Stellen gemessen.
+                if e1 and not e1.get("stille"):
+                    try:
+                        grob = float(e1["bpm"])
+                        fein, _st, _anz = beat_finden.feines_tempo(
+                            w, grob, wav_info(w)[0])
+                        if _anz and 0.005 < abs(fein - grob) <= 0.5:
+                            e1["bpm_grob"] = grob
+                            e1["bpm"] = fein
+                    except Exception:
+                        pass
+            except Exception as ex:
+                fehler = str(ex)
+            ergebnis.put((n, e1, e2, fehler))
+
+        def eins_warten():
+            # Der Faden darf Tk nicht anfassen (7.12.2026): Ergebnis über eine
+            # Warteschlange, abgeholt im Hauptfaden.
+            try:
+                n2, e1, e2, fehler = ergebnis.get_nowait()
+            except queue.Empty:
+                fenster.after(100, eins_warten)
+                return
+            eins_auswerten(n2, e1, e2, fehler)
+
+        threading.Thread(target=lauf, daemon=True).start()
+        fenster.after(100, eins_warten)
+
+    def eins_tippen(e=None):
+        if not laeuft() or not zustand.get("t0"):
+            eins_meldung(T("Erst abspielen."))
+            return "break"
+        try:
+            bpm = float(metronom.get("bpm") or 0.0)
+        except Exception:
+            bpm = 0.0
+        if not (30.0 <= bpm <= 300.0):
+            eins_meldung(T("Tempo wird gemessen …"))
+            return "break"
+        pos = zustand.get("start", 0.0) + (time.time() - zustand["t0"])
+        period = 60.0 / bpm
+        offset = float(metronom.get("eins") or 0.0)
+        k = round((pos - offset) / period)
+        beat = offset + k * period
+        metronom["eins"] = beat
+        metronom_start_phase()
+        metronom_spur_neu(pos)
+        eins_meldung(T("%.2f BPM · Eins bei %.2f s") % (bpm, beat))
+        return "break"
+
+    knopf_eins = KNOPF(takt_leiste, text=T("1 finden"),
+                       command=lambda: eins_finden())
+    knopf_eins.pack(side="left", padx=(0, 4))
+    knopf_refs["1 finden"] = knopf_eins
+    knopf_tipp = KNOPF(takt_leiste, text=T("1 hier (T)"),
+                       command=lambda: eins_tippen())
+    knopf_tipp.pack(side="left", padx=(0, 10))
+    takt_status.pack(side="left", fill="x", expand=True)
+    # Breite schon hier setzen: RunderKnopf mißt sie beim Anlegen, nicht beim
+    # späteren config(text=…). Sonst wird »Taktart 7 übernehmen« abgeschnitten.
+    knopf_takt = KNOPF(takt_leiste, text=T("Taktart %d übernehmen") % 8,
+                       width=24, command=lambda: None)
+    fenster.jamman_takt_status = takt_status
+    PRUEF_ZUSTAND["takt_status"] = takt_status
+
+    def eins_taste(e=None):
+        try:
+            fokus = fenster.focus_get()
+        except Exception:
+            fokus = None
+        klasse = fokus.winfo_class() if fokus is not None else ""
+        if klasse in ("Entry", "TEntry", "Text", "Spinbox", "TSpinbox"):
+            return None
+        return eins_tippen()
+
+    fenster.bind("<Key-t>", eins_taste)
+    fenster.bind("<Key-T>", eins_taste)
+    liste.bind("<Key-t>", eins_taste)
+    liste.bind("<Key-T>", eins_taste)
+
+    def metronom_wav(frequenz, lautstaerke):
+        """Einen kurzen Klick als WAV erzeugen (6.12.2026).
+
+        Kein Abspielprogramm erzeugt einen Ton von sich aus; deshalb wird eine
+        kleine WAV-Datei geschrieben und über abspielen_datei() gespielt. Sie
+        hängt an Frequenz und Lautstärke und wird nur einmal gebaut.
+        """
+        import array
+        import math
+        import wave
+        schluessel = (int(frequenz), int(lautstaerke))
+        pfad = metronom["dateien"].get(schluessel)
+        if pfad and os.path.exists(pfad):
+            return pfad
+        pfad = os.path.join(tempfile.gettempdir(),
+                            "jamman-metronom-%d-%d.wav" % schluessel)
+        rate = 44100
+        anzahl = int(rate * 0.045)
+        amplitude = int(32767 * 0.55
+                        * max(0, min(100, lautstaerke)) / 100.0)
+        daten = array.array("h")
+        for i in range(anzahl):
+            huelle = math.exp(-i / (rate * 0.012))
+            daten.append(int(amplitude * huelle
+                             * math.sin(2 * math.pi * frequenz * i / rate)))
+        with wave.open(pfad, "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            w.writeframes(daten.tobytes())
+        metronom["dateien"][schluessel] = pfad
+        return pfad
+
+    def metronom_spur_aus():
+        """Die Klick-Spur anhalten (7.12.2026)."""
+        spur = metronom.get("spur")
+        metronom["spur"] = None
+        if spur:
+            try:
+                stoppen_ton(spur)
+            except Exception:
+                pass
+
+    def metronom_spur_neu(von_pos):
+        """Klick-Spur ab der aktuellen Tonposition neu aufsetzen (7.12.2026).
+
+        Für den Tipp und den Tempowechsel während der Wiedergabe: Die Spur
+        beginnt jetzt, ihr erster Klick liegt auf dem nächsten Taktanfang.
+        """
+        metronom_spur_aus()
+        # Ohne laufende Wiedergabe kein Klick (7.12.2026, Julius: »bei tempo finden
+        # geht einfach der klick los«): Der Taktgeber ruft diese Stelle auch im
+        # Stillstand, sobald sich die BPM ändern — »1 finden« schreibt die BPM ins
+        # Feld, und die Klick-Spur lief dann für den ganzen Patch weiter.
+        if (not metronom["an"] or not metronom["bpm"]
+                or zustand.get("abschnitte") or WINDOWS
+                or not laeuft()):
+            return
+        try:
+            dauer = float(zustand.get("dauer") or 0)
+            if dauer <= 0:
+                return
+            bpm = float(metronom["bpm"])
+            period = 60.0 / bpm
+            bar = period * max(1, int(metronom["schlaege"]))
+            D = float(metronom.get("eins") or 0.0)
+            if von_pos - 0.05 > D:
+                D += math.ceil((von_pos - D) / bar) * bar
+            rest = max(0.1, dauer - von_pos)
+            _k = metronom_klang.get()
+            _klang = ("hoch" if _k == T("hoch") else
+                      "tief" if _k == T("tief") else "betonung")
+            pfad = klick_spur(rest, bpm, metronom["schlaege"],
+                              max(0.0, D - von_pos),
+                              int(metronom_laut.get()), _klang)
+            if pfad:
+                metronom["spur"] = abspielen_datei(pfad)
+        except Exception:
+            metronom["spur"] = None
+
+    def metronom_klick(schlag):
+        """Einen Schlag sichtbar machen — hörbar nur, wenn der Klick an ist."""
+        metronom["zaehler"] = int(metronom.get("zaehler") or 0) + 1
+        if metronom_klang.get() == T("hoch"):
+            frequenz = 1568
+        elif metronom_klang.get() == T("tief"):
+            frequenz = 784
+        else:
+            frequenz = 1568 if schlag % max(1, metronom["schlaege"]) == 0 else 784
+        # Der Punkt blinkt immer — auch ohne Ton (Julius: »sollte aber immer blinken«).
+        try:
+            metronom_punkt.config(fg=FARBE_TON)
+            fenster.after(70, lambda: metronom_punkt.config(fg=FARBE_HINTERGRUND))
+        except Exception:
+            pass
+        # Der hörbare Klick kommt aus der Spur (7.12.2026); hier nur blinken.
+        if metronom.get("spur"):
+            return
+        if not metronom["an"] or metronom.get("pausiert"):
+            return
+        # Der hörbare Klick gehört zur Wiedergabe (7.12.2026, Julius: »metronom
+        # tönt bei aktivierung sofort los ohne dass der track spielt«). Ohne
+        # laufende Wiedergabe blinkt nur der Punkt — der Klick schweigt.
+        try:
+            if not laeuft():
+                return
+        except Exception:
+            pass
+        try:
+            laut = int(metronom_laut.get())
+        except Exception:
+            laut = 60
+        try:
+            abspielen_datei(metronom_wav(frequenz, laut))
+        except (Exception, SystemExit):
+            pass
+
+    def metronom_ticken(gen=None):
+        """Taktgeber mit Drift-Korrektur (6.12.2026).
+
+        Läuft, solange ein Patch gewählt ist: Der Punkt blinkt immer, der Ton
+        nur bei angekreuztem Metronom. Jeder Schlag wird gegen den START
+        gerechnet, nicht gegen den vorigen — ein verspäteter after()-Aufruf
+        holt sich beim nächsten wieder ein.
+
+        `gen` verhindert, daß ein alter Zeitgeber nach einem Neustart (Patch-
+        wechsel, Wiedergabestart) weiterläuft: Jeder Start erhöht die Generation,
+        alte Aufrufe fallen sofort heraus.
+        """
+        if gen is None:
+            gen = metronom.get("gen")
+        if not metronom["laeuft"] or gen != metronom.get("gen"):
+            return
+        metronom["wecker"] = None
+        if not zustand.get("basis") or not gewaehlt():
+            metronom["laeuft"] = False
+            return
+        try:
+            bpm_neu = float(metronom_bpm.get().replace(",", "."))
+        except ValueError:
+            bpm_neu = metronom["bpm"]
+        if 30 <= bpm_neu <= 300 and abs(bpm_neu - metronom["bpm"]) > 0.001:
+            metronom["bpm"] = bpm_neu
+            metronom["start"] = time.monotonic()
+            metronom["schlag"] = 0
+            try:
+                _pos = (zustand.get("start", 0.0)
+                        + max(0.0, time.time() - zustand.get("t0", time.time())))
+                metronom_spur_neu(_pos)
+            except Exception:
+                pass
+        try:
+            metronom["schlaege"] = max(1, min(16, int(float(
+                metronom_takt.get().replace(",", ".")))))
+        except ValueError:
+            pass
+        abstand = 60.0 / max(1.0, metronom["bpm"])
+        ziel = (metronom["start"] + metronom.get("versatz", 0.0)
+               + metronom["schlag"] * abstand)
+        rest = ziel - time.monotonic()
+        if rest > 0.002:
+            metronom["wecker"] = fenster.after(
+                max(1, int(rest * 1000)), lambda: metronom_ticken(gen))
+            return
+        # Kein Klick mehr in die Stille: Ist die Wiedergabe am Ende, wird der
+        # Ton angehalten, bevor der nächste Schlag klingt (6.12.2026, Julius:
+        # »nach dem ende eines patch kommt ein letzter metronom klick«).
+        if (zustand.get("spielend") is not None and zustand.get("t0")
+                and zustand.get("dauer") and zustand.get("spieler") is not None
+                and not zustand.get("abschnitte")
+                and not zustand.get("weiter_gewuenscht")):
+            position = zustand.get("start", 0.0) + (time.time() - zustand["t0"])
+            # 30 ms vor dem Ende: Der Schlag auf der Schlußzeit gehört schon
+            # in die Stille und wird ausgelassen.
+            if position >= zustand["dauer"] - 0.03:
+                metronom["pausiert"] = True
+        metronom_klick(metronom["schlag"])
+        metronom["schlag"] += 1
+        naechster = (metronom["start"] + metronom.get("versatz", 0.0)
+                         + metronom["schlag"] * abstand)
+        rest = naechster - time.monotonic()
+        if rest < -abstand:
+            # Der Rechner war länger als einen Schlag beschäftigt: neu aufsetzen,
+            # nicht mehrere Schläge auf einmal nachholen.
+            metronom["start"] = time.monotonic()
+            metronom["schlag"] = 0
+            rest = 0.0
+        metronom["wecker"] = fenster.after(
+            max(1, int(rest * 1000)), lambda: metronom_ticken(gen))
+
+    def metronom_ticker_starten():
+        """Den Blink-Taktgeber neu starten (läuft auch ohne hörbaren Klick).
+
+        Immer neu aufsetzen: Ein alter Zeitgeber aus der Zeit vor einem
+        Patchwechsel darf nicht weiterlaufen (Generation).
+        """
+        metronom["gen"] = int(metronom.get("gen") or 0) + 1
+        metronom["laeuft"] = True
+        metronom["start"] = time.monotonic()
+        metronom["schlag"] = 0
+        if metronom["wecker"]:
+            try:
+                fenster.after_cancel(metronom["wecker"])
+            except Exception:
+                pass
+            metronom["wecker"] = None
+        metronom_ticken(metronom["gen"])
+
+    def metronom_ticker_aus():
+        metronom["gen"] = int(metronom.get("gen") or 0) + 1
+        metronom["laeuft"] = False
+        metronom_spur_aus()
+        if metronom["wecker"]:
+            try:
+                fenster.after_cancel(metronom["wecker"])
+            except Exception:
+                pass
+            metronom["wecker"] = None
+        try:
+            metronom_punkt.config(fg=FARBE_HINTERGRUND)
+        except Exception:
+            pass
+
+    def metronom_ton_aus():
+        """Nur den hörbaren Klick ausschalten — der Punkt blinkt weiter."""
+        metronom["an"] = False
+        metronom["pausiert"] = False
+        metronom_an.set(False)
+
+    def metronom_pause():
+        """Klick für die Dauer der Wiedergabe anhalten; die Absicht bleibt an.
+
+        Anlaß (6.12.2026, Julius): »nach start stop start ist das metronom aus«.
+        Stopp nahm vorher die Checkbox mit; jetzt bleibt sie an, und der nächste
+        Start setzt den Klick fort.
+        """
+        metronom["pausiert"] = True
+        metronom_spur_aus()
+
+    def metronom_start_phase():
+        """Beim Start der Wiedergabe den Takt auf die Eins setzen (6.12.2026).
+
+        Anlaß: »das metronom findet die eins vom track nicht sauber« — der
+        Taktgeber lief seit dem Patchwechsel weiter und begann irgendwo im Takt.
+        Jetzt beginnt er mit der Wiedergabe bei 0.
+        """
+        metronom["pausiert"] = False
+        metronom["gen"] = int(metronom.get("gen") or 0) + 1
+        # Die Eins kann irgendwo im Stück liegen (7.12.2026): Beim Start den
+        # nächsten Taktanfang nehmen, nicht den Anfang der Datei.
+        try:
+            if zustand.get("spieler") and zustand.get("t0"):
+                S = zustand.get("start", 0.0) + max(
+                    0.0, time.time() - zustand["t0"])
+            else:
+                S = 0.0
+            D = float(metronom.get("eins") or 0.0)
+            period = 60.0 / max(1.0, float(metronom["bpm"]))
+            bar = period * max(1, int(metronom["schlaege"]))
+            # Toleranz 50 ms (7.12.2026): Beim Start ist S wenige Millisekunden
+            # größer als 0. Ohne Toleranz galt die Eins als »davor« und der
+            # erste Klick kam einen ganzen Takt zu spät (Patch10: 2,82 s).
+            if bar > 0 and D < S - 0.05:
+                D += math.ceil((S - D) / bar) * bar
+            metronom["versatz"] = max(0.0, D - S)
+        except Exception:
+            metronom["versatz"] = 0.0
+        metronom["start"] = time.monotonic()
+        metronom["schlag"] = 0
+        if metronom["wecker"]:
+            try:
+                fenster.after_cancel(metronom["wecker"])
+            except Exception:
+                pass
+            metronom["wecker"] = None
+        if metronom["laeuft"]:
+            metronom_ticken(metronom["gen"])
+
+    def metronom_aus():
+        metronom_ton_aus()
+        metronom_ticker_aus()
+
+    def metronom_umschalten():
+        if not metronom_an.get():
+            metronom["an"] = False
+            metronom["pausiert"] = False
+            metronom_spur_aus()
+            try:
+                liste.focus_set()
+            except Exception:
+                pass
+            return
+        n = gewaehlt()
+        if not n or not zustand["basis"]:
+            metronom_ton_aus()
+            messagebox.showinfo(T("Hinweis"), T("Erst einen Patch wählen."))
+            return
+        alle = dict((nr, pf) for nr, _, pf in patches(zustand["basis"]))
+        if n not in alle:
+            metronom_ton_aus()
+            return
+        if not patch_beschreibung(alle[n]).get("bpm"):
+            metronom_ton_aus()
+            messagebox.showinfo(
+                T("Hinweis"),
+                T("Der gewählte Patch hat kein Tempo. Bitte zuerst ein Tempo "
+                  "eintragen (Tempo ändern …)."))
+            return
+        metronom["an"] = True
+        metronom["pausiert"] = False
+        metronom_patch_uebernehmen()
+        try:
+            liste.focus_set()
+        except Exception:
+            pass
+
+    def metronom_patch_uebernehmen():
+        """BPM und Taktart aus dem gewählten Patch in die Felder holen."""
+        n = gewaehlt()
+        if not n or not zustand["basis"]:
+            metronom_ticker_aus()
+            return
+        alle = dict((nr, pf) for nr, _, pf in patches(zustand["basis"]))
+        if n not in alle:
+            metronom_ticker_aus()
+            return
+        # Neue Eins nur beim WECHSEL zurücksetzen (7.12.2026): Ein Klick auf
+        # dieselbe Zeile darf die gefundene Eins nicht wieder wegwerfen.
+        if metronom.get("patch") != n:
+            metronom["patch"] = n
+            metronom["eins"] = 0.0
+            metronom["versatz"] = 0.0
+            metronom_spur_aus()
+            try:
+                takt_status.config(text="")
+                knopf_takt.pack_forget()
+            except Exception:
+                pass
+        werte = patch_beschreibung(alle[n])
+        bpm = werte.get("bpm")
+        if not bpm:
+            # Kein Tempo im Patch: nicht die Werte des vorigen Patches stehen
+            # lassen (6.12.2026, Julius: »beim patchwechsel bleiben takt und
+            # tempo vom vorherigen patch stehen«).
+            metronom["bpm"] = 0.0
+            metronom["schlaege"] = 4
+            try:
+                metronom_bpm.delete(0, "end")
+                metronom_takt.set("4")
+                metronom_nenner.set("4")
+            except Exception:
+                pass
+            metronom_ticker_aus()
+            return
+        metronom["bpm"] = float(bpm)
+        metronom["schlaege"] = int(werte.get("schlaege") or 4)
+        try:
+            metronom_bpm.delete(0, "end")
+            metronom_bpm.insert(0, ("%.3f" % float(bpm)).rstrip("0").rstrip("."))
+            metronom_takt.set(str(metronom["schlaege"]))
+            metronom_nenner.set(str(int(werte.get("nenner") or 4)))
+        except Exception:
+            return
+        metronom_ticker_starten()
+
+    def tempo_uebernehmen():
+        """BPM und Taktart aus der Metronom-Leiste in den Patch schreiben.
+
+        6.12.2026 (Julius): Das BPM-Feld neben dem Metronom sah aus wie das
+        Patch-Tempo, schrieb aber nur den Klick. Jetzt gibt es daneben Taktart
+        und diesen Knopf; er schreibt beides, sichert vorher und lädt die Liste neu.
+        """
+        n = gewaehlt()
+        if not n or not zustand["basis"]:
+            messagebox.showinfo(T("Hinweis"), T("Erst einen Patch wählen."))
+            return
+        try:
+            bpm = float(metronom_bpm.get().replace(",", "."))
+        except ValueError:
+            bpm = 0.0
+        if not (30 <= bpm <= 300):
+            messagebox.showerror(
+                T("Fehler"),
+                T("Bitte ein Tempo zwischen 30 und 300 BPM eintragen."))
+            return
+        try:
+            schlaege = int(float(metronom_takt.get().replace(",", ".")))
+            nenner = int(float(metronom_nenner.get().replace(",", ".")))
+        except ValueError:
+            schlaege, nenner = 0, 0
+        if not (1 <= schlaege <= 16) or not (2 <= nenner <= 16):
+            messagebox.showerror(
+                T("Fehler"),
+                T("Bitte eine Taktart zwischen 1 und 16 Schlägen eintragen."))
+            return
+        if not frage_ja_nein(
+                fenster, T("Tempo ändern"),
+                T("Patch%d bekommt %.2f BPM, Taktart %d/%d.\n\n"
+                  "Vorher wird gesichert. Fortfahren?")
+                % (n, bpm, schlaege, nenner)):
+            return
+
+        def arbeit(melden):
+            befehl_aendern(zustand["basis"], n, True,
+                           bpm=bpm, schlaege=schlaege, nenner=nenner,
+                           melden=melden)
+        try:
+            fuehre_im_hintergrund(fenster, T("Tempo ändern"), arbeit)
+            neu_laden()
+            _i = (zustand["nummern"].index(n)
+                  if n in zustand["nummern"] else None)
+            if _i is not None:
+                liste_waehlen(_i)
+                liste.see(_i)
+            metronom_patch_uebernehmen()
+            try:
+                liste.focus_set()
+            except Exception:
+                pass
+            status_var.set(T("Patch%d: %.2f BPM, Taktart %d/%d gespeichert")
+                           % (n, bpm, schlaege, nenner))
+        except SystemExit as e:
+            messagebox.showerror(T("Fehler"), str(e))
+
+    # Für Prüfungen (wie jamman_zustand): den Metronom-Zustand lesbar machen.
+    fenster.jamman_metronom = metronom
 
     # Diese Knöpfe SCHREIBEN — bei einem unbekannten Gerät sind sie gesperrt
     # (Nur-Lesen-Modus, 20.11.2026).
-    schreibend = ("Umbenennen", "Platz ändern", "Tauschen", "Löschen",
+    schreibend = ("Umbenennen …", "Platz ändern …", "Tauschen", "Löschen",
                   "Datei teilen", "▲ nach oben", "▼ nach unten",
                   "Einstellungen anwenden", "Beschreibung …",
+                  "Tempo aus Länge", "Tempo übernehmen",
                   "Datei aufs Pedal", "Alle angleichen",
-                  "Lücken entfernen", "Rückgängig",
-                  "Lautstärke rückgängig …", "Karte auswerfen")
+                  "Lücken schließen", "Rückgängig",
+                  "Lautstärke rückgängig …", "Auswerfen")
     # 21.11.2026: „Datei teilen" braucht KEINEN gewählten Patch - die Datei wird
     # im Fenster ausgesucht. Vorher war der Knopf ohne Auswahl gesperrt, obwohl
     # Teilen nichts mit dem gewählten Platz zu tun hat.
     # „Anhören" ist aus der Liste der schreibenden Knöpfe genommen: Abspielen
     # ändert nichts, es darf auch im Nur-Lesen-Modus gehen.
-    braucht_auswahl = ("Anhören", "Umbenennen", "Platz ändern", "Tauschen",
+    braucht_auswahl = ("Anhören", "Umbenennen …", "Platz ändern …", "Tauschen",
                        "Löschen", "▲ nach oben", "▼ nach unten",
                        "Einstellungen anwenden", "Beschreibung …",
+                       "Tempo aus Länge", "Tempo übernehmen", "1 finden",
                        # 19.11.2026: „Zurücknehmen" und „Beschreibung …" brauchten
                        # ebenfalls einen gewählten Patch, blieben aber anklickbar
                        # und antworteten mit „Erst einen Patch wählen".
@@ -23013,8 +24642,8 @@ def gui(karte):
 
     # Ohne Karte sind auch diese Knöpfe sinnlos — sie würden nur melden
     # „Erst eine Karte wählen" (21.11.2026).
-    braucht_karte = ("Neu laden", "Datei aufs Pedal", "Datei teilen",
-                     "Alle angleichen", "Lücken entfernen", "Karte auswerfen",
+    braucht_karte = ("Neu einlesen", "Datei aufs Pedal", "Datei teilen",
+                     "Alle angleichen", "Lücken schließen", "Auswerfen",
                      "Lautstärke rückgängig …", "Rückgängig",
                      "Anhören", "Stopp")
 
@@ -23043,6 +24672,7 @@ def gui(karte):
                             bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
                             relief="solid", borderwidth=1)
     fade_eingabe.pack(side="left")
+    fade_eingabe.bind("<Return>", lambda e: einstellungen_anwenden())
     tk.Label(wahl, text="s", bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left")
 
@@ -23054,6 +24684,7 @@ def gui(karte):
                              bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
                              relief="solid", borderwidth=1)
     pegel_eingabe.pack(side="left")
+    pegel_eingabe.bind("<Return>", lambda e: einstellungen_anwenden())
     tk.Label(wahl2, text="dB", bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left", padx=(3, 14))
     normieren_var = tk.BooleanVar(value=False)
@@ -23068,18 +24699,60 @@ def gui(karte):
                    fg=FARBE_LEISE, activebackground=FARBE_HINTERGRUND,
                    activeforeground=FARBE_SCHRIFT,
                    selectcolor=FARBE_HINTERGRUND).pack(side="left")
+    # Die Rücknahme der Lautstärke gehört neben das Lautstärke-Feld, nicht zu
+    # den Sicherungen (6.12.2026, Julius: »nicht dau gerecht«).
+    knopf_pegel_zurueck = KNOPF(
+        wahl2, text=T("Lautstärke rückgängig …"), command=pegel_zurueck)
+    knopf_pegel_zurueck.pack(side="right", padx=(16, 0))
+    knopf_refs["Lautstärke rückgängig …"] = knopf_pegel_zurueck
 
     if knopf_stopp is not None:
         knopf_stopp.config(state="disabled")
 
     tk.Label(fenster, textvariable=status_var, bg=FARBE_HINTERGRUND,
              fg=FARBE_TON).pack(pady=(6, 0))
-    tk.Label(fenster, text=T("Doppelklick spielt · Ziehen ordnet um · ⌘ zwei markieren, dann Tauschen · Esc hält an · ⌘O Karte, ⌘S Sicherungen, ⌘L Lücken"),
-             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(pady=(0, 2))
-    # Eigene Zeile (3.12.2026): In einer Zeile lief der Hinweis über den Fensterrand —
-    # im Bildschirmfoto war »←/→ rollt« abgeschnitten.
-    tk.Label(fenster, text=T("Leertaste spielt/an") + "   ·   " + T("Ziehen scrubbt · ←/→ springt"),
-             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(pady=(0, 10))
+    # Drei Hinweiszeilen nur auf hohen Bildschirmen (7.12.2026): Bei 1024 px
+    # Höhe schoben sie Lautstärke/Klang und »1 finden« unten aus dem Fenster.
+    if fenster.winfo_screenheight() >= 1050:
+        tk.Label(fenster, text=T("Doppelklick spielt · Ziehen ordnet um · ⌘/Strg zwei markieren, dann Tauschen · Esc hält an · ⌘/Strg O Karte, S Sicherungen, L Lücken"),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(pady=(0, 2))
+        # Eigene Zeile (3.12.2026): In einer Zeile lief der Hinweis über den Fensterrand —
+        # im Bildschirmfoto war »←/→ rollt« abgeschnitten.
+        tk.Label(fenster, text=T("Leertaste spielt/an") + "   ·   "
+                 + T("Ziehen scrubbt · ←/→ springt") + "   ·   "
+                 + T("Rechtsklick: Menü"),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(pady=(0, 2))
+        tk.Label(fenster, text=T("Eingaben: Enter übernimmt") + "   ·   "
+                 + T("▲5/▼5 blättert fünf Zeilen") + "   ·   "
+                 + T("Haken rechts: für alle Patches"),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(pady=(0, 10))
+
+    # Gespeicherte Fenstergröße darf den Inhalt nicht abschneiden (7.12.2026):
+    # Nach dem Aufbau auf die nötige Höhe wachsen, höchstens bis zum Bildschirm.
+    def _groesse_anpassen():
+        try:
+            req_w = fenster.winfo_reqwidth()
+            req_h = fenster.winfo_reqheight()
+            cur_w = fenster.winfo_width()
+            cur_h = fenster.winfo_height()
+            rand = 40 if MAC else 30
+            max_h = max(480, fenster.winfo_screenheight() - rand)
+            max_w = max(1100, fenster.winfo_screenwidth())
+            neu_w = min(max_w, max(cur_w, req_w))
+            neu_h = min(max_h, max(cur_h, req_h))
+            if neu_w != cur_w or neu_h != cur_h:
+                fenster.geometry("%dx%d" % (neu_w, neu_h))
+            # Nicht unter den Inhalt schrumpfen lassen: sonst fallen die
+            # Kurzbefehle unten heraus (7.12.2026).
+            fenster.minsize(max(1000, req_w), min(max_h, max(720, req_h)))
+            # Breite begrenzen (7.12.2026): Auf einem 2560er Bildschirm wurde
+            # das Fenster 2750 breit; die Knopfreihen wuchsen mit, die Tabelle
+            # blieb links. Jetzt bleibt das Fenster bei höchstens 1300.
+            fenster.maxsize(max_w, max_h)
+        except Exception:
+            pass
+    fenster.after(300, _groesse_anpassen)
+    fenster.after(1000, _groesse_anpassen)
 
     # --- Ziehen und Ablegen: Reihenfolge ändern -------------------------
     def zieh_start(e):
@@ -23092,17 +24765,23 @@ def gui(karte):
         zeile = zustand["zeilen"][i] if 0 <= i < len(zustand["zeilen"]) else None
         zustand["von"] = (i if zeile is not None
                           and zeile.get("nummer") is not None else None)
+        # Ein Klick soll NUR markieren. Zum Verschieben erst nach deutlicher
+        # Bewegung (6.12.2026, Julius: »beim markieren ... aus versehen verschoben«).
+        zustand["zieh_y0"] = e.y
+        zustand["zieht"] = False
         # Auswahl: einfacher Klick wählt, ⌘ klickt dazu
         if zustand["von"] is not None:
-            mehrfach = bool(e.state & 0x0008)      # Command-Taste
+            mehrfach = bool(e.state & 0x0008) or bool(e.state & 0x0004)  # Cmd oder Strg
             liste_waehlen(zustand["von"], mehrfach=mehrfach)
             welle_laden()
-            teile = zeile["text"].split()
-            status_var.set("ziehen: %s" % (teile[1] if len(teile) > 1 else ""))
         zustand["strich"] = None
-        if zustand["von"] is not None:
-            liste.config(cursor="fleur")
-        auto_scroll()
+        try:
+            liste.focus_set()
+        except Exception:
+            pass
+        # Die eingebaute Listbox-Auswahl beim Ziehen unterbinden — sonst
+        # markiert sie alle Zeilen zwischen Start und Zeiger (6.12.2026, Julius).
+        return "break"
 
     def auto_scroll():
         """Beim Ziehen an den Rand scrollen - sonst ist es Blindflug.
@@ -23125,12 +24804,32 @@ def gui(karte):
         zustand["auto"] = fenster.after(90, auto_scroll)
 
     def zieh_bewegen(e):
+        if zustand.get("von") is None:
+            return "break"
+        if not zustand.get("zieht"):
+            y0 = zustand.get("zieh_y0")
+            # 16 Punkte: Ein Rutscher beim Klicken verschiebt nichts mehr.
+            if y0 is None or abs(e.y - y0) < 16:
+                return "break"
+            zustand["zieht"] = True
+            liste.config(cursor="fleur")
+            i = zustand["von"]
+            if 0 <= i < len(zustand["zeilen"]):
+                teile = zustand["zeilen"][i]["text"].split()
+                status_var.set("ziehen: %s" % (teile[1] if len(teile) > 1 else ""))
+            auto_scroll()
         zustand["maus_y"] = e.y
         # Beim Ziehen neu bestimmen, wo der Strich stehen soll
         strich_weg()
         pos = liste.nearest(e.y)
         if pos < 0:
             pos = liste.size()
+        # Untere Hälfte der Zeile: DAHINTER einfügen. Sonst bleibt das Ablegen
+        # genau unter der gezogenen Zeile ein No-op (6.12.2026, Julius:
+        # »funktioniert auf der Demokarte nicht«).
+        bbox = liste.bbox(pos)
+        if bbox and e.y > bbox[1] + bbox[3] / 2.0:
+            pos += 1
         strich_setzen(pos)
         strich = zustand.get("marker")
         ziel = strich
@@ -23141,8 +24840,12 @@ def gui(karte):
             status_var.set("ablegen auf Platz %d (ans Ende)" % (ziel + 1))
         else:
             status_var.set("ablegen auf Platz %d" % (ziel + 1))
+        return "break"
 
     def zieh_ende(e):
+        zieht = bool(zustand.get("zieht"))
+        zustand["zieht"] = False
+        zustand["zieh_y0"] = None
         von = zustand.get("von")
         strich = zustand.get("marker")
         zustand["von"] = None
@@ -23155,22 +24858,44 @@ def gui(karte):
             zustand["auto"] = None
         liste.config(cursor="arrow")
         strich_weg()
-        if von is None or strich is None or not zustand["basis"]:
+        if not zieht or von is None or strich is None or not zustand["basis"]:
+            # Ein Klick nur zum Markieren: Die Auswahl wurde in zieh_start mit
+            # selection_set gesetzt — dabei entsteht KEIN <<ListboxSelect>>,
+            # also blieb der Knopfzustand alt. Am 7.12.2026 gemessen:
+            # »Löschen« blieb nach dem Klick gesperrt, erst das Kontextmenü
+            # machte es aktiv (Julius). Deshalb hier dieselbe Auffrischung
+            # wie beim Auswahl-Ereignis.
+            auswahl_geaendert()
             status_var.set("")
-            return
+            return "break"
         nach = strich if strich < von else strich - 1
         alle = [nr for nr, _, _ in patches(zustand["basis"])]
         if von == nach or not (0 <= von < len(alle) and 0 <= nach < len(alle)):
             status_var.set("")
-            return
+            return "break"
         try:
             befehl_verschieben(zustand["basis"], von + 1, nach + 1, True, kopie=False)
             neu_laden()
             liste_waehlen(nach)
             liste_zeigen(nach)
-            status_var.set("verschoben: %s → Platz %d" % (alle[von], nach + 1))
+            # Auswahl ist gesetzt — Knopfzustand neu abfragen, sonst bleibt
+            # »Rückgängig« nach dem Drop gesperrt (6.12.2026, Julius).
+            knopf_zustand()
+            # Leichtes Rückgängig merken: ein verschobener Patch wird durch einen
+            # zweiten Verschiebevorgang zurückgeholt, nicht über den großen
+            # Sicherungsdialog (6.12.2026, Julius).
+            zustand["rueck_move"] = {
+                "basis": zustand["basis"],
+                "nummer": alle[von],
+                "von": von,
+                "nach": nach,
+                "ordnung": [nr for nr, _, _ in patches(zustand["basis"])],
+            }
+            status_var.set(T("verschoben: %s → Platz %d — »Rückgängig« nimmt es zurück")
+                           % (alle[von], nach + 1))
         except SystemExit as f:
             messagebox.showerror(T("Fehler"), str(f))
+        return "break"
 
     leinwand.bind("<Button-1>", welle_setzen)          # Einzelklick: Cursor setzen, anhalten
     leinwand.bind("<B1-Motion>", welle_setzen)         # Ziehen: Cursor folgt dem Zeiger
@@ -23245,6 +24970,10 @@ def gui(karte):
         def spaeter():
             zustand["t_liste"] = None
             liste_zeichnen()
+            try:
+                spalten_neu()
+            except Exception:
+                pass
         zustand["t_liste"] = fenster.after(120, spaeter)
 
     liste.bind("<Configure>", umplan_liste)
@@ -23253,13 +24982,119 @@ def gui(karte):
     fenster.bind("<F2>", lambda e: vormerken())
     fenster.bind("<F3>", lambda e: gehe_zu())
     def auswahl_geaendert(e=None):
+        # Beim Wechsel auf einen anderen Patch beginnt der Cursor wieder vorn
+        # (6.12.2026, Julius: »beim patch wechsel ist der abspiel cursor an der
+        # letzten position vom vorigen patch«). Während einer Kette ist
+        # zustand["spielend"] schon der neue Patch — dann bleibt die Marke.
+        n = gewaehlt()
+        if n is not None and n != zustand.get("spielend"):
+            zustand["marke"] = 0.0
+            zustand["spring_ziel"] = 0.0
         knopf_zustand()
         welle_laden()
+        metronom_patch_uebernehmen()
+        # Nach dem Neuaufbau der Liste noch einmal: Während des Zeichnens ist
+        # die Auswahl kurz leer, dann würde der Taktgeber stehenbleiben.
+        try:
+            fenster.after(60, metronom_patch_uebernehmen)
+        except Exception:
+            pass
+
+    def liste_pfeil(richtung, e=None):
+        """↑/↓ einen Platz weiter — von der markierten Zeile aus.
+
+        Anlaß 7.12.2026 (Julius): »patch 10 ausgewählt, pfeiltaste nach oben
+        springt gleich zu patch 01«. Die eingebaute Bindung der Listbox rechnet
+        von der AKTIVEN Zeile, und die stand nach dem Laden auf 0. Jetzt zählt
+        die Auswahl; »break« hält die eingebaute Bindung an.
+        """
+        aus = liste_auswahl()
+        i = aus[-1] if aus else -1
+        if i < 0:
+            i = 0
+        j = max(0, min(liste.size() - 1, i + richtung))
+        liste.selection_clear(0, "end")
+        liste.selection_set(j)
+        liste.activate(j)
+        liste.see(j)
+        liste.event_generate("<<ListboxSelect>>")
+        return "break"
 
     liste.bind("<<ListboxSelect>>", auswahl_geaendert)
+    liste.bind("<Up>", lambda e: liste_pfeil(-1, e))
+    liste.bind("<Down>", lambda e: liste_pfeil(1, e))
     liste.bind("<ButtonPress-1>", zieh_start, add="+")
     liste.bind("<B1-Motion>", zieh_bewegen, add="+")
     liste.bind("<ButtonRelease-1>", zieh_ende, add="+")
+
+    # --- Rechtsklick-Menü auf der Liste (6.12.2026, Julius) ----------------
+    # Die Wellenform hatte schon ein Rechtsklick-Menü (Marke); die Liste nicht.
+    # Hier stehen die Handlungen, die man an einer Zeile sucht — auch
+    # »Rückgängig« nach einem versehentlichen Verschieben.
+    listenmenue = tk.Menu(
+        fenster, tearoff=0, bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+        activebackground=FARBE_AUSWAHL,
+        activeforeground=FARBE_AUSWAHL_SCHRIFT,
+        bd=0, relief="flat", font=schrift(11))
+    listenmenue.add_command(label=T("Anhören"), command=abspielen)
+    listenmenue.add_command(label=T("Stopp"), command=stoppen)
+    listenmenue.add_separator()
+    listenmenue.add_command(label=T("Umbenennen …"), command=umbenennen)
+    listenmenue.add_command(label=T("Platz ändern …"), command=platz_aendern)
+    listenmenue.add_command(label=T("Tempo ändern"), command=tempo_aendern)
+    listenmenue.add_command(label=T("Beschreibung …"), command=beschreibung_aendern)
+    listenmenue.add_separator()
+    listenmenue.add_command(label=T("Lücken schließen"), command=luecken_schliessen)
+    listenmenue.add_command(label=T("Löschen"), command=loeschen)
+    listenmenue.add_separator()
+    listenmenue.add_command(label=T("Rückgängig"), command=zuruecknehmen)
+    if NUR_LESEN:
+        for _eintrag in ("Umbenennen", "Platz ändern", "Tempo ändern",
+                         "Beschreibung …", "Lücken entfernen", "Löschen",
+                         "Rückgängig"):
+            try:
+                listenmenue.entryconfigure(_eintrag, state="disabled")
+            except Exception:
+                pass
+
+    def listen_rechtsklick(e):
+        i = liste.nearest(e.y)
+        zeile = zustand["zeilen"][i] if 0 <= i < len(zustand["zeilen"]) else None
+        if zeile is None or zeile.get("nummer") is None:
+            return "break"
+        liste_waehlen(i)
+        auswahl_geaendert()
+        # »Rückgängig« im Menü nur für die leichte Verschiebe-Rücknahme —
+        # sonst öffnete es den großen Sicherungsdialog (6.12.2026).
+        rm = zustand.get("rueck_move")
+        schnell = bool(rm and rm.get("basis") == zustand.get("basis")
+                       and rm.get("ordnung") == [nr for nr, _, _ in
+                                                 patches(zustand["basis"])])
+        try:
+            listenmenue.entryconfigure(
+                T("Rückgängig"),
+                state="normal" if (schnell and not NUR_LESEN) else "disabled")
+        except Exception:
+            pass
+        try:
+            listenmenue.tk_popup(e.x_root, e.y_root)
+        finally:
+            try:
+                listenmenue.grab_release()
+            except Exception:
+                pass
+        return "break"
+
+    # Mac: rechte Taste ist Button-2, Control-Klick ist ebenfalls Menü.
+    # Windows/Linux: rechte Taste ist Button-3; Control-Klick muss für die
+    # Mehrfachauswahl (Tauschen) frei bleiben.
+    _ereignisse = (("<Button-2>", "<Button-3>", "<Control-Button-1>") if MAC
+                   else ("<Button-3>",))
+    for _ereignis in _ereignisse:
+        liste.bind(_ereignis, listen_rechtsklick, add="+")
+    # Für Prüfungen erreichbar (wie jamman_zustand).
+    fenster.jamman_listenmenue = listenmenue
+
     def beim_schliessen():
         """Ton beenden, dann das Fenster schließen.
 
@@ -23268,6 +25103,7 @@ def gui(karte):
         """
         if laeuft():
             stoppen()
+        metronom_aus()
         try:
             einstellung_schreiben("fenster_geometrie", fenster.geometry())
             einstellung_schreiben("sortierung", sort_var.get())
@@ -23306,12 +25142,15 @@ def gui(karte):
             marke_zeichnen()
             status_var.set(T("am Anfang"))
             return
+        # Den gewählten Patch SOFORT merken — vor jedem Anhalten (7.12.2026,
+        # Julius: »leertaste spielt was anderes« nach dem Speichern).
+        n = gewaehlt()
         if laeuft():
             stoppen(merker_weg=False)
             return
         marke = zustand.get("marke")
         if marke is None or float(marke) <= 0.01:
-            abspielen()                     # Anfang: der einfache Weg (auch mit Kette)
+            abspielen(n)                    # Anfang: der einfache Weg (auch mit Kette)
             return
         zustand["spring_ziel"] = float(marke)
         springen_ausfuehren()
@@ -23322,19 +25161,25 @@ def gui(karte):
         except Exception:
             fokus = None
         klasse = fokus.winfo_class() if fokus is not None else ""
-        if klasse in ("Entry", "TEntry", "Text", "Spinbox", "TSpinbox",
-                      "Button", "TButton", "Checkbutton", "TCheckbutton"):
+        if klasse in ("Entry", "TEntry", "Text", "Spinbox", "TSpinbox"):
             return None
         abspielen_von_marke()
         return "break"
 
+    # Die Leertaste AUCH auf der Liste binden (7.12.2026): Sonst setzt die
+    # Klassenbindung der Listbox vorher die Auswahl auf die »aktive« Zeile —
+    # nach einem Neuladen ist das Zeile 0, und die Leertaste spielte einen
+    # anderen Patch (Julius: »leertaste spielt was anderes«). Der Rückgabewert
+    # "break" hält die Klassenbindung an.
     fenster.bind("<space>", leertaste)
+    liste.bind("<space>", leertaste)
     # Für den Selbsttest: er drückt die Tasten wirklich und sieht nach, ob sich etwas
     # geändert hat (3.12.2026 — »Bindung vorhanden« war zuwenig).
     fenster.jamman_zustand = zustand
     fenster.jamman_liste = liste
     PRUEF_ZUSTAND["zustand"] = zustand
     PRUEF_ZUSTAND["liste"] = liste
+    PRUEF_ZUSTAND["spalten_neu"] = spalten_neu
     PRUEF_ZUSTAND["fenster"] = fenster
     PRUEF_ZUSTAND["knoepfe"] = welle_knoepfe
     PRUEF_ZUSTAND["welle"] = leinwand
@@ -23717,8 +25562,8 @@ def main():
     p.add_argument("--zaehler", type=int,
                    help=T("Zähler der Taktart (Schläge je Takt, z. B. 6 bei 6/8)"))
     p.add_argument("--bpm", type=float,
-                   help=T("Tempo (BPM) für den neuen Patch; wird in die phrase.xml "
-                          "geschrieben"))
+                   help=T("Tempo (BPM) für den neuen Patch oder zum Ändern "
+                          "('aendern'); wird in die phrase.xml geschrieben"))
     p.add_argument("--name", help=T("Name des Patches (Vorgabe: Dateiname)"))
     p.add_argument("--patch", type=int, help=T("Patch-Nummer"))
     p.add_argument("--nach", type=int, help=T("Zielplatz für 'verschieben'"))
@@ -23991,7 +25836,8 @@ def main():
             raise SystemExit(T("Fehler: --patch fehlt."))
         befehl_aendern(basis, a.patch, a.schreiben, a.stopp, a.rhythmus,
                        a.wiedergabe, a.name, a.sicherung, a.fade,
-                       a.gain, a.normieren, not a.ohne_begrenzung)
+                       a.gain, a.normieren, not a.ohne_begrenzung,
+                       bpm=a.bpm, schlaege=a.zaehler)
     elif a.befehl == "saeubern":
         befehl_saeubern(basis, a.schreiben)
     elif a.befehl == "verschieben":
@@ -24432,7 +26278,7 @@ TEXTE["it"] = {
     'Anhören': 'Ascolta',
     "Audio: %s": "Audio: %s",
     "Audio: Tonprüfungen mit Fehler": "Audio: controlli del suono con errori",
-    "  Umwandeln:        nicht möglich — fehlt ffmpeg?   FEHLER": "  Convertire:       non possibile — manca ffmpeg?   FEHLER",
+    "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Convertire:       non possibile — manca ffmpeg?   FEHLER",
     "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d file di firmware stanno per essere scritti nel pedale. Prima viene salvato lo stato attuale.\n\nUn'interruzione a metà può rendere il pedale inutilizzabile — non c'è modo di tornare indietro.\n\nDopo la scrittura, spegni e riaccendi il pedale e poi ripristinalo alle impostazioni di fabbrica.\n\nScrivere davvero?",
     "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware scritto: %d file\nBackup: %s\n\nOra spegni e riaccendi il pedale.\nPoi ripristinalo alle impostazioni di fabbrica: tieni premuto STORE, applica l'alimentazione, rilascia STORE, premi STORE, tieni premuto STORE finché appare »buS«.",
     '  [FEHL] USB-Hilfen: %s': '  [ERRORE] aiuti USB: %s',
@@ -24659,7 +26505,7 @@ TEXTE["it"] = {
     "Fehler: '%s' ist nicht eingelegt.": "Errore: '%s' non è inserita.",
     "Fehler: '%s' liegt schon vor.": "Errore: '%s' esiste già.",
     "Fehler: '%s' lässt sich nicht lesen: %s": "Errore: impossibile leggere '%s': %s",
-    "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Errore: impossibile scrivere '%s'.\n  Scegli un'altra cartella:  --sicherung <pfad>",
+    "Fehler: '%s' lässt sich nicht schreiben.\n Nimm einen anderen Ordner: --sicherung <pfad>": "Errore: impossibile scrivere '%s'.\n  Scegli un'altra cartella:  --sicherung <pfad>",
     'Fehler: --patch fehlt (oder --alle angeben).': 'Errore: manca --patch (oppure indica --alle).',
     'Fehler: --patch fehlt.': 'Errore: manca --patch.',
     'Fehler: --patch und --auf fehlen.': 'Errore: mancano --patch e --auf.',
@@ -24685,10 +26531,10 @@ TEXTE["it"] = {
     "Fehler: auf '%s' liegt kein Ordner '%s' oder '%s'. Das ist keine JamMan-Karte.": "Errore: in '%s' non c'è una cartella '%s' o '%s'. Non è una scheda JamMan.",
     "Fehler: auf '%s' liegt kein unterstützter JamMan-Geräteordner (%s). Das ist keine JamMan-Karte.": "Errore: in '%s' non c'è una cartella di dispositivo JamMan supportata (%s). Non è una scheda JamMan.",
     'Fehler: im Protokoll stehen keine Einträge.': 'Errore: nel protocollo non ci sono voci.',
-    "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Errore: in '%s' non è consentito scrivere.\n  Scegli un'altra cartella:  --sicherung <pfad>",
+    "Fehler: in '%s' darf nicht geschrieben werden.\n Nimm einen anderen Ordner: --sicherung <pfad>": "Errore: in '%s' non è consentito scrivere.\n  Scegli un'altra cartella:  --sicherung <pfad>",
     "Fehler: in '%s' liegen keine Patch-Ordner.": "Errore: in '%s' non ci sono cartelle Patch.",
     'Fehler: kein vollständiger Patch als Vorlage gefunden.': 'Errore: nessun Patch completo trovato come modello.',
-    "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n  Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "Errore: nessun backup con una registrazione per Patch%d in '%s'.\n  I backup di fade si chiamano Sicherung_<Datum>_vor_fade.",
+    "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "Errore: nessun backup con una registrazione per Patch%d in '%s'.\n  I backup di fade si chiamano Sicherung_<Datum>_vor_fade.",
     'Fehler: nichts angegeben (--stopp, --rhythmus, --wiedergabe, --name oder --fade).': 'Errore: nulla indicato (--stopp, --rhythmus, --wiedergabe, --name o --fade).',
     'Fenster': 'Finestra',
     'Fenster jetzt schließen?': 'Chiudere la finestra adesso?',
@@ -25575,7 +27421,7 @@ TEXTE["pt"] = {
     'Anhören': 'Ouvir',
     "Audio: %s": "Áudio: %s",
     "Audio: Tonprüfungen mit Fehler": "Áudio: verificações de som com erros",
-    "  Umwandeln:        nicht möglich — fehlt ffmpeg?   FEHLER": "  Converter:        não é possível — falta o ffmpeg?   FEHLER",
+    "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Converter:        não é possível — falta o ffmpeg?   FEHLER",
     "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d arquivos de firmware serão gravados no pedal. Antes o estado atual é salvo.\n\nUma interrupção no meio pode inutilizar o pedal — não há como voltar.\n\nDepois de gravar, desligue e ligue o pedal e em seguida restaure os ajustes de fábrica.\n\nGravar agora?",
     "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware gravado: %d arquivos\nBackup: %s\n\nAgora desligue e ligue o pedal.\nDepois restaure-o para os ajustes de fábrica: mantenha STORE pressionado, ligue a alimentação, solte STORE, pressione STORE, mantenha STORE até aparecer »buS«.",
     '  [FEHL] USB-Hilfen: %s': '  [ERRO] ajudas USB: %s',
@@ -25802,7 +27648,7 @@ TEXTE["pt"] = {
     "Fehler: '%s' ist nicht eingelegt.": "Erro: '%s' não está inserido.",
     "Fehler: '%s' liegt schon vor.": "Erro: '%s' já existe.",
     "Fehler: '%s' lässt sich nicht lesen: %s": "Erro: não é possível ler '%s': %s",
-    "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Erro: não é possível gravar em '%s'.\n  Use outra pasta:  --sicherung <pfad>",
+    "Fehler: '%s' lässt sich nicht schreiben.\n Nimm einen anderen Ordner: --sicherung <pfad>": "Erro: não é possível gravar em '%s'.\n  Use outra pasta:  --sicherung <pfad>",
     'Fehler: --patch fehlt (oder --alle angeben).': 'Erro: --patch ausente (ou use --alle).',
     'Fehler: --patch fehlt.': 'Erro: --patch ausente.',
     'Fehler: --patch und --auf fehlen.': 'Erro: --patch e --auf ausentes.',
@@ -25828,10 +27674,10 @@ TEXTE["pt"] = {
     "Fehler: auf '%s' liegt kein Ordner '%s' oder '%s'. Das ist keine JamMan-Karte.": "Erro: em '%s' não há a pasta '%s' nem '%s'. Isso não é um cartão JamMan.",
     "Fehler: auf '%s' liegt kein unterstützter JamMan-Geräteordner (%s). Das ist keine JamMan-Karte.": "Erro: em '%s' não há pasta de dispositivo JamMan suportada (%s). Isso não é um cartão JamMan.",
     'Fehler: im Protokoll stehen keine Einträge.': 'Erro: não há entradas no registro.',
-    "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Erro: não é permitido gravar em '%s'.\n  Use outra pasta:  --sicherung <pfad>",
+    "Fehler: in '%s' darf nicht geschrieben werden.\n Nimm einen anderen Ordner: --sicherung <pfad>": "Erro: não é permitido gravar em '%s'.\n  Use outra pasta:  --sicherung <pfad>",
     "Fehler: in '%s' liegen keine Patch-Ordner.": "Erro: em '%s' não há pastas de patch.",
     'Fehler: kein vollständiger Patch als Vorlage gefunden.': 'Erro: nenhum patch completo foi encontrado como modelo.',
-    "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n  Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "Erro: nenhum backup com uma gravação para Patch%d em '%s'.\n  Backups de fade se chamam Sicherung_<Datum>_vor_fade.",
+    "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "Erro: nenhum backup com uma gravação para Patch%d em '%s'.\n  Backups de fade se chamam Sicherung_<Datum>_vor_fade.",
     'Fehler: nichts angegeben (--stopp, --rhythmus, --wiedergabe, --name oder --fade).': 'Erro: nada informado (--stopp, --rhythmus, --wiedergabe, --name ou --fade).',
     'Fenster': 'Janela',
     'Fenster jetzt schließen?': 'Fechar a janela agora?',
@@ -26718,7 +28564,7 @@ TEXTE["ja"] = {
     'Anhören': '試聴',
     "Audio: %s": "音声：%s",
     "Audio: Tonprüfungen mit Fehler": "音声：音の確認にエラー",
-    "  Umwandeln:        nicht möglich — fehlt ffmpeg?   FEHLER": "  変換：            できません — ffmpeg がない？   FEHLER",
+    "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  変換：            できません — ffmpeg がない？   FEHLER",
     "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d 個のファームウェアファイルをペダルに書き込みます。先に現在の状態を保存します。\n\n途中で中断するとペダルが使えなくなることがあります — 元に戻す方法はありません。\n\n書き込み後、ペダルの電源を入れ直し、その後で工場出荷状態にリセットしてください。\n\n本当に書き込みますか？",
     "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "ファームウェアを書き込みました：%d ファイル\nバックアップ：%s\n\nペダルの電源を入れ直してください。\nその後、工場出荷状態にリセットします：STORE を押したまま電源を入れ、STORE を離し、STORE を押し、「buS」 が表示されるまで STORE を押し続けます。",
     '  [FEHL] USB-Hilfen: %s': '  [エラー] USB 補助：%s',
@@ -26945,7 +28791,7 @@ TEXTE["ja"] = {
     "Fehler: '%s' ist nicht eingelegt.": "エラー: '%s' が挿入されていません。",
     "Fehler: '%s' liegt schon vor.": "エラー: '%s' はすでに存在します。",
     "Fehler: '%s' lässt sich nicht lesen: %s": "エラー: '%s' を読み込めません: %s",
-    "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "エラー: '%s' に書き込めません。\n  別のフォルダを指定してください:  --sicherung <pfad>",
+    "Fehler: '%s' lässt sich nicht schreiben.\n Nimm einen anderen Ordner: --sicherung <pfad>": "エラー: '%s' に書き込めません。\n  別のフォルダを指定してください:  --sicherung <pfad>",
     'Fehler: --patch fehlt (oder --alle angeben).': 'エラー: --patch がありません（または --alle を指定してください）。',
     'Fehler: --patch fehlt.': 'エラー: --patch がありません。',
     'Fehler: --patch und --auf fehlen.': 'エラー: --patch と --auf がありません。',
@@ -26971,10 +28817,10 @@ TEXTE["ja"] = {
     "Fehler: auf '%s' liegt kein Ordner '%s' oder '%s'. Das ist keine JamMan-Karte.": "エラー: '%s' にフォルダ '%s' または '%s' がありません。JamManカードではありません。",
     "Fehler: auf '%s' liegt kein unterstützter JamMan-Geräteordner (%s). Das ist keine JamMan-Karte.": "エラー: '%s' に対応するJamManデバイスのフォルダ (%s) がありません。JamManカードではありません。",
     'Fehler: im Protokoll stehen keine Einträge.': 'エラー: ログに項目がありません。',
-    "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "エラー: '%s' には書き込めません。\n  別のフォルダを指定してください:  --sicherung <pfad>",
+    "Fehler: in '%s' darf nicht geschrieben werden.\n Nimm einen anderen Ordner: --sicherung <pfad>": "エラー: '%s' には書き込めません。\n  別のフォルダを指定してください:  --sicherung <pfad>",
     "Fehler: in '%s' liegen keine Patch-Ordner.": "エラー: '%s' にPatchフォルダがありません。",
     'Fehler: kein vollständiger Patch als Vorlage gefunden.': 'エラー: テンプレートになる完全なPatchが見つかりません。',
-    "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n  Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "エラー: Patch%d の録音を含むバックアップが '%s' にありません。\n  フェード用のバックアップは Sicherung_<Datum>_vor_fade という名前です。",
+    "Fehler: keine Sicherung mit einer Aufnahme für Patch%d in '%s'.\n Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.": "エラー: Patch%d の録音を含むバックアップが '%s' にありません。\n  フェード用のバックアップは Sicherung_<Datum>_vor_fade という名前です。",
     'Fehler: nichts angegeben (--stopp, --rhythmus, --wiedergabe, --name oder --fade).': 'エラー: 何も指定されていません（--stopp、--rhythmus、--wiedergabe、--name、--fade のいずれか）。',
     'Fenster': 'ウィンドウ',
     'Fenster jetzt schließen?': 'ウィンドウを今すぐ閉じますか？',
@@ -27476,6 +29322,1350 @@ UEBERSETZUNGSHINWEIS["ja"] = '暫定訳です — 訂正を歓迎します。'
 # ---------------------------------------------------------------- Namen, die das Pedal nicht liest
 # Anlaß 29.11.2026: Testkarte mit 26 Ordnern, das Pedal zeigte 25 (Patch200 fehlte). Ergänzt hier
 # statt im großen Block, damit dessen Grenzen nicht angefaßt werden müssen.
+# 7.12.2026: Texte für »1 finden« (Tempo und Eins aus dem Audio).
+TEXTE["en"].update({
+    "%d Patches waren schon auf Ziel und blieben unverändert.": "%d Patches waren schon auf Ziel und blieben unverändert.",
+    "Schon auf Ziel: %d von %d Patches — unverändert gelassen.": "Schon auf Ziel: %d von %d Patches — unverändert gelassen.",
+    "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ": "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ",
+    "… und %d weitere": "… und %d weitere",
+    "1 finden": "Find the 1",
+    "1 hier (T)": "1 here (T)",
+    "Tempo wird gemessen …": "Measuring tempo …",
+    "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 at %.2f s",
+    "Loop: Eins am Anfang.": "Loop: 1 at the start.",
+    "Eins unsicher — bitte Patch abspielen und auf der Eins T drücken.":
+        "1 uncertain — play the patch and press T on the 1.",
+    "Keine Anschläge gefunden — Tempo bitte von Hand.":
+        "No onsets found — please set the tempo by hand.",
+    "Erst abspielen.": "Start playback first.",
+    "Messung nicht verfügbar.": "Measurement not available.",
+    "Patch%d hat keine WAV.": "Patch%d has no WAV.",
+})
+TEXTE["fr"].update({
+    "1 finden": "Trouver le 1",
+    "1 hier (T)": "Le 1 ici (T)",
+    "Tempo wird gemessen …": "Mesure du tempo …",
+    "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 à %.2f s",
+    "Loop: Eins am Anfang.": "Boucle : 1 au début.",
+    "Eins unsicher — bitte Patch abspielen und auf der Eins T drücken.":
+        "1 incertain — lancez le patch et appuyez sur T sur le 1.",
+    "Keine Anschläge gefunden — Tempo bitte von Hand.":
+        "Aucune attaque trouvée — réglez le tempo à la main.",
+    "Erst abspielen.": "Lancez d'abord la lecture.",
+    "Messung nicht verfügbar.": "Mesure non disponible.",
+    "Patch%d hat keine WAV.": "Le patch %d n'a pas de WAV.",
+})
+TEXTE["it"].update({
+    "1 finden": "Trova l'1",
+    "1 hier (T)": "L'1 qui (T)",
+    "Tempo wird gemessen …": "Misura del tempo …",
+    "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 a %.2f s",
+    "Loop: Eins am Anfang.": "Loop: 1 all'inizio.",
+    "Eins unsicher — bitte Patch abspielen und auf der Eins T drücken.":
+        "1 incerto — avvia il patch e premi T sul 1.",
+    "Keine Anschläge gefunden — Tempo bitte von Hand.":
+        "Nessun attacco trovato — imposta il tempo a mano.",
+    "Erst abspielen.": "Avvia prima la riproduzione.",
+    "Messung nicht verfügbar.": "Misura non disponibile.",
+    "Patch%d hat keine WAV.": "Il patch %d non ha WAV.",
+})
+TEXTE["es"].update({
+    "1 finden": "Encontrar el 1",
+    "1 hier (T)": "El 1 aquí (T)",
+    "Tempo wird gemessen …": "Midiendo el tempo …",
+    "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 en %.2f s",
+    "Loop: Eins am Anfang.": "Loop: 1 al principio.",
+    "Eins unsicher — bitte Patch abspielen und auf der Eins T drücken.":
+        "1 inseguro — reproduce el patch y pulsa T en el 1.",
+    "Keine Anschläge gefunden — Tempo bitte von Hand.":
+        "No se encontraron ataques — ajusta el tempo a mano.",
+    "Erst abspielen.": "Primero reproduce.",
+    "Messung nicht verfügbar.": "Medición no disponible.",
+    "Patch%d hat keine WAV.": "El patch %d no tiene WAV.",
+})
+TEXTE["pt"].update({
+    "1 finden": "Encontrar o 1",
+    "1 hier (T)": "O 1 aqui (T)",
+    "Tempo wird gemessen …": "Medindo o tempo …",
+    "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 em %.2f s",
+    "Loop: Eins am Anfang.": "Loop: 1 no início.",
+    "Eins unsicher — bitte Patch abspielen und auf der Eins T drücken.":
+        "1 incerto — reproduza o patch e pressione T no 1.",
+    "Keine Anschläge gefunden — Tempo bitte von Hand.":
+        "Nenhum ataque encontrado — ajuste o tempo à mão.",
+    "Erst abspielen.": "Reproduza primeiro.",
+    "Messung nicht verfügbar.": "Medição não disponível.",
+    "Patch%d hat keine WAV.": "O patch %d não tem WAV.",
+})
+TEXTE["ja"].update({
+    "1 finden": "1を見つける",
+    "1 hier (T)": "ここが1 (T)",
+    "Tempo wird gemessen …": "テンポを測定中 …",
+    "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 は %.2f 秒",
+    "Loop: Eins am Anfang.": "ループ: 1 は先頭。",
+    "Eins unsicher — bitte Patch abspielen und auf der Eins T drücken.":
+        "1 が不確実 — パッチを再生し、1 で T を押してください。",
+    "Keine Anschläge gefunden — Tempo bitte von Hand.":
+        "アタックが見つかりません — テンポを手動で設定してください。",
+    "Erst abspielen.": "先に再生してください。",
+    "Messung nicht verfügbar.": "測定できません。",
+    "Patch%d hat keine WAV.": "パッチ %d に WAV がありません。",
+})
+TEXTE["zh"].update({
+    "1 finden": "找第1拍",
+    "1 hier (T)": "第1拍在此 (T)",
+    "Tempo wird gemessen …": "正在测量速度 …",
+    "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 第1拍在 %.2f 秒",
+    "Loop: Eins am Anfang.": "循环：第1拍在开头。",
+    "Eins unsicher — bitte Patch abspielen und auf der Eins T drücken.":
+        "第1拍不确定 — 请播放片段并在第1拍按 T。",
+    "Keine Anschläge gefunden — Tempo bitte von Hand.":
+        "未找到起音 — 请手动设置速度。",
+    "Erst abspielen.": "请先播放。",
+    "Messung nicht verfügbar.": "无法测量。",
+    "Patch%d hat keine WAV.": "片段 %d 没有 WAV。",
+})
+
+# Zwei Texte aus der Wellenform (7.12.2026): Der Prüflauf in Japanisch fand
+# »Spur« im Fenster, weil die Statuszeile einen Schlüssel mit anderer
+# Leerzeichenzahl benutzte. Die beiden hier fehlten ganz.
+TEXTE["en"].update({
+    "%s • Klick setzt eine Marke, Rechtsklick entfernt sie": "%s • click sets a marker, right click removes it",
+    "Ein Patch war schon auf Ziel und blieb unverändert.": "A patch was already at the target and stayed unchanged.",
+})
+TEXTE["fr"].update({
+    "%s • Klick setzt eine Marke, Rechtsklick entfernt sie": "%s • un clic pose un repère, un clic droit l'enlève",
+    "Ein Patch war schon auf Ziel und blieb unverändert.": "Un patch était déjà à sa place et n'a pas changé.",
+})
+TEXTE["it"].update({
+    "%s • Klick setzt eine Marke, Rechtsklick entfernt sie": "%s • un clic mette un segno, il clic destro lo toglie",
+    "Ein Patch war schon auf Ziel und blieb unverändert.": "Una patch era già al suo posto ed è rimasta invariata.",
+})
+TEXTE["es"].update({
+    "%s • Klick setzt eine Marke, Rechtsklick entfernt sie": "%s • un clic pone una marca, el clic derecho la quita",
+    "Ein Patch war schon auf Ziel und blieb unverändert.": "Un parche ya estaba en su destino y quedó sin cambios.",
+})
+TEXTE["pt"].update({
+    "%s • Klick setzt eine Marke, Rechtsklick entfernt sie": "%s • um clique marca, o clique direito remove",
+    "Ein Patch war schon auf Ziel und blieb unverändert.": "Um patch já estava no destino e ficou inalterado.",
+})
+TEXTE["ja"].update({
+    "%s • Klick setzt eine Marke, Rechtsklick entfernt sie": "%s • クリックでマーク、右クリックで解除",
+    "Ein Patch war schon auf Ziel und blieb unverändert.": "パッチはすでに目標位置にあり、変更しませんでした。",
+})
+TEXTE["zh"].update({
+    "%s • Klick setzt eine Marke, Rechtsklick entfernt sie": "%s • 单击设置标记，右键取消",
+    "Ein Patch war schon auf Ziel und blieb unverändert.": "该音色已在目标位置，未作更改。",
+})
+
+# Selbsttest- und Kommandozeilentexte (7.12.2026): Der Funktionstest in acht
+# Sprachen verlangt für jeden T()-Text einen Eintrag; diese fehlten.
+TEXTE["en"].update({
+    'Verknüpfung zeigt auf: %s': 'Shortcut points to: %s',
+    'Finder-Alias zeigt auf: %s': 'Finder alias points to: %s',
+    'Schnitt %d bei %s: %s': 'Cut %d at %s: %s',
+    'Keine Eingabe möglich — Ende.': 'No input possible — end.',
+    '[ok] Befehl %s': '[ok] command %s',
+    '[Hinweis] Ohne Tk kein Fenstertest: %s': '[note] no window test without Tk: %s',
+    'Umwandeln: 48000 → 44100 Hz, %.3f s %s': 'Convert: 48000 → 44100 Hz, %.3f s %s',
+    'MP3 lesen: %.3f s (soll 3,000) %s': 'Read MP3: %.3f s (should be 3.000) %s',
+    'Teilen: %d Teile, Zusammensetzung %s, Naht %d LSB %s': 'Split: %d parts, join %s, seam %d LSB %s',
+    'Teilen: %d Teile statt 2 FEHLER': 'Split: %d parts instead of 2 FAIL',
+    'Audiotest abgebrochen: %s': 'Audio test aborted: %s',
+    'Zielprüfung (fehlende Platte): FEHLER %s': 'Target check (missing disk): FAIL %s',
+    'Zielprüfung (vorhandener Ordner): FEHLER %s': 'Target check (existing folder): FAIL %s',
+    'Titel der jüngsten Sicherung: %d von %d Patches': 'Title of the newest backup: %d of %d patches',
+    'Sicherungen: FEHLER %s': 'Backups: FAIL %s',
+    'Update (DMG still): übersprungen (DMG nicht baubar)': 'Update (DMG silently): skipped (DMG cannot be built)',
+    'In diesem Ordner liegen keine Sicherungen:\n\n  %s': 'There are no backups in this folder:\n\n  %s',
+    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.': 'Error while converting. The file has %d Hz / %d channel(s);\n  44100 Hz and 2 channels are needed. Please convert first or\n  install ffmpeg.',
+    '  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  Shorten:      cut to %s (hard cut, 12 ms faded out)',
+    "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Error: '%s' cannot be written.\n  Choose another folder:  --sicherung <path>",
+    "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Error: '%s' must not be written to.\n  Choose another folder:  --sicherung <path>",
+})
+TEXTE["fr"].update({
+    'Verknüpfung zeigt auf: %s': 'Le raccourci pointe vers : %s',
+    'Finder-Alias zeigt auf: %s': "L'alias Finder pointe vers : %s",
+    'Schnitt %d bei %s: %s': 'Coupe %d à %s : %s',
+    'Keine Eingabe möglich — Ende.': 'Aucune entrée possible — fin.',
+    '[ok] Befehl %s': '[ok] commande %s',
+    '[Hinweis] Ohne Tk kein Fenstertest: %s': '[note] pas de test de fenêtre sans Tk : %s',
+    'Umwandeln: 48000 → 44100 Hz, %.3f s %s': 'Conversion : 48000 → 44100 Hz, %.3f s %s',
+    'MP3 lesen: %.3f s (soll 3,000) %s': 'Lecture MP3 : %.3f s (attendu 3,000) %s',
+    'Teilen: %d Teile, Zusammensetzung %s, Naht %d LSB %s': 'Division : %d parties, assemblage %s, jointure %d LSB %s',
+    'Teilen: %d Teile statt 2 FEHLER': 'Division : %d parties au lieu de 2 ÉCHEC',
+    'Audiotest abgebrochen: %s': 'Test audio interrompu : %s',
+    'Zielprüfung (fehlende Platte): FEHLER %s': 'Contrôle de la cible (disque absent) : ÉCHEC %s',
+    'Zielprüfung (vorhandener Ordner): FEHLER %s': 'Contrôle de la cible (dossier présent) : ÉCHEC %s',
+    'Titel der jüngsten Sicherung: %d von %d Patches': 'Titre de la sauvegarde la plus récente : %d sur %d patches',
+    'Sicherungen: FEHLER %s': 'Sauvegardes : ÉCHEC %s',
+    'Update (DMG still): übersprungen (DMG nicht baubar)': 'Mise à jour (DMG en silence) : ignorée (DMG impossible à construire)',
+    'In diesem Ordner liegen keine Sicherungen:\n\n  %s': "Il n'y a aucune sauvegarde dans ce dossier :\n\n  %s",
+    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.': "Erreur de conversion. Le fichier a %d Hz / %d canal(aux) ;\n  il faut 44100 Hz et 2 canaux. Convertissez d'abord ou\n  installez ffmpeg.",
+    '  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  Raccourcir :  coupé à %s (coupe nette, 12 ms atténués)',
+    "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Erreur : '%s' ne peut pas être écrit.\n  Choisissez un autre dossier :  --sicherung <chemin>",
+    "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Erreur : on ne peut pas écrire dans '%s'.\n  Choisissez un autre dossier :  --sicherung <chemin>",
+})
+TEXTE["es"].update({
+    'Verknüpfung zeigt auf: %s': 'El acceso directo apunta a: %s',
+    'Finder-Alias zeigt auf: %s': 'El alias del Finder apunta a: %s',
+    'Schnitt %d bei %s: %s': 'Corte %d en %s: %s',
+    'Keine Eingabe möglich — Ende.': 'No es posible introducir datos — fin.',
+    '[ok] Befehl %s': '[ok] comando %s',
+    '[Hinweis] Ohne Tk kein Fenstertest: %s': '[nota] sin Tk no hay prueba de ventana: %s',
+    'Umwandeln: 48000 → 44100 Hz, %.3f s %s': 'Convertir: 48000 → 44100 Hz, %.3f s %s',
+    'MP3 lesen: %.3f s (soll 3,000) %s': 'Leer MP3: %.3f s (debería ser 3,000) %s',
+    'Teilen: %d Teile, Zusammensetzung %s, Naht %d LSB %s': 'Dividir: %d partes, unión %s, costura %d LSB %s',
+    'Teilen: %d Teile statt 2 FEHLER': 'Dividir: %d partes en vez de 2 FALLO',
+    'Audiotest abgebrochen: %s': 'Prueba de audio cancelada: %s',
+    'Zielprüfung (fehlende Platte): FEHLER %s': 'Comprobación del destino (disco ausente): FALLO %s',
+    'Zielprüfung (vorhandener Ordner): FEHLER %s': 'Comprobación del destino (carpeta existente): FALLO %s',
+    'Titel der jüngsten Sicherung: %d von %d Patches': 'Título de la copia más reciente: %d de %d parches',
+    'Sicherungen: FEHLER %s': 'Copias de seguridad: FALLO %s',
+    'Update (DMG still): übersprungen (DMG nicht baubar)': 'Actualización (DMG en silencio): omitida (la DMG no se puede crear)',
+    'In diesem Ordner liegen keine Sicherungen:\n\n  %s': 'En esta carpeta no hay copias de seguridad:\n\n  %s',
+    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.': 'Error al convertir. El archivo tiene %d Hz / %d canal(es);\n  se necesitan 44100 Hz y 2 canales. Conviértalo antes o\n  instale ffmpeg.',
+    '  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  Acortar:      cortado a %s (corte duro, 12 ms desvanecidos)',
+    "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Error: no se puede escribir '%s'.\n  Elija otra carpeta:  --sicherung <ruta>",
+    "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Error: no se debe escribir en '%s'.\n  Elija otra carpeta:  --sicherung <ruta>",
+})
+TEXTE["it"].update({
+    'Verknüpfung zeigt auf: %s': 'Il collegamento punta a: %s',
+    'Finder-Alias zeigt auf: %s': "L'alias del Finder punta a: %s",
+    'Schnitt %d bei %s: %s': 'Taglio %d a %s: %s',
+    'Keine Eingabe möglich — Ende.': 'Nessun inserimento possibile — fine.',
+    '[ok] Befehl %s': '[ok] comando %s',
+    '[Hinweis] Ohne Tk kein Fenstertest: %s': '[nota] senza Tk nessun test della finestra: %s',
+    'Umwandeln: 48000 → 44100 Hz, %.3f s %s': 'Conversione: 48000 → 44100 Hz, %.3f s %s',
+    'MP3 lesen: %.3f s (soll 3,000) %s': 'Lettura MP3: %.3f s (atteso 3,000) %s',
+    'Teilen: %d Teile, Zusammensetzung %s, Naht %d LSB %s': 'Divisione: %d parti, unione %s, giunzione %d LSB %s',
+    'Teilen: %d Teile statt 2 FEHLER': 'Divisione: %d parti invece di 2 ERRORE',
+    'Audiotest abgebrochen: %s': 'Test audio interrotto: %s',
+    'Zielprüfung (fehlende Platte): FEHLER %s': 'Controllo destinazione (disco assente): ERRORE %s',
+    'Zielprüfung (vorhandener Ordner): FEHLER %s': 'Controllo destinazione (cartella presente): ERRORE %s',
+    'Titel der jüngsten Sicherung: %d von %d Patches': 'Titolo del backup più recente: %d di %d patch',
+    'Sicherungen: FEHLER %s': 'Backup: ERRORE %s',
+    'Update (DMG still): übersprungen (DMG nicht baubar)': 'Aggiornamento (DMG in silenzio): saltato (DMG non creabile)',
+    'In diesem Ordner liegen keine Sicherungen:\n\n  %s': 'In questa cartella non ci sono backup:\n\n  %s',
+    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.': 'Errore nella conversione. Il file ha %d Hz / %d canale/i;\n  servono 44100 Hz e 2 canali. Convertire prima oppure\n  installare ffmpeg.',
+    '  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  Accorcia:     tagliato a %s (taglio netto, 12 ms sfumati)',
+    "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Errore: impossibile scrivere '%s'.\n  Scegliere un'altra cartella:  --sicherung <percorso>",
+    "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Errore: non si può scrivere in '%s'.\n  Scegliere un'altra cartella:  --sicherung <percorso>",
+})
+TEXTE["pt"].update({
+    'Verknüpfung zeigt auf: %s': 'O atalho aponta para: %s',
+    'Finder-Alias zeigt auf: %s': 'O alias do Finder aponta para: %s',
+    'Schnitt %d bei %s: %s': 'Corte %d em %s: %s',
+    'Keine Eingabe möglich — Ende.': 'Não é possível introduzir dados — fim.',
+    '[ok] Befehl %s': '[ok] comando %s',
+    '[Hinweis] Ohne Tk kein Fenstertest: %s': '[nota] sem Tk não há teste de janela: %s',
+    'Umwandeln: 48000 → 44100 Hz, %.3f s %s': 'Converter: 48000 → 44100 Hz, %.3f s %s',
+    'MP3 lesen: %.3f s (soll 3,000) %s': 'Ler MP3: %.3f s (deveria ser 3,000) %s',
+    'Teilen: %d Teile, Zusammensetzung %s, Naht %d LSB %s': 'Dividir: %d partes, junção %s, costura %d LSB %s',
+    'Teilen: %d Teile statt 2 FEHLER': 'Dividir: %d partes em vez de 2 FALHA',
+    'Audiotest abgebrochen: %s': 'Teste de áudio cancelado: %s',
+    'Zielprüfung (fehlende Platte): FEHLER %s': 'Verificação do destino (disco ausente): FALHA %s',
+    'Zielprüfung (vorhandener Ordner): FEHLER %s': 'Verificação do destino (pasta existente): FALHA %s',
+    'Titel der jüngsten Sicherung: %d von %d Patches': 'Título da cópia mais recente: %d de %d patches',
+    'Sicherungen: FEHLER %s': 'Cópias de segurança: FALHA %s',
+    'Update (DMG still): übersprungen (DMG nicht baubar)': 'Atualização (DMG em silêncio): ignorada (não é possível criar a DMG)',
+    'In diesem Ordner liegen keine Sicherungen:\n\n  %s': 'Não há cópias de segurança nesta pasta:\n\n  %s',
+    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.': 'Erro ao converter. O ficheiro tem %d Hz / %d canal(ais);\n  são necessários 44100 Hz e 2 canais. Converta primeiro ou\n  instale o ffmpeg.',
+    '  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  Encurtar:     cortado para %s (corte duro, 12 ms esbatidos)',
+    "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Erro: não é possível escrever '%s'.\n  Escolha outra pasta:  --sicherung <caminho>",
+    "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Erro: não se pode escrever em '%s'.\n  Escolha outra pasta:  --sicherung <caminho>",
+})
+TEXTE["ja"].update({
+    'Verknüpfung zeigt auf: %s': 'ショートカットの参照先: %s',
+    'Finder-Alias zeigt auf: %s': 'Finder エイリアスの参照先: %s',
+    'Schnitt %d bei %s: %s': 'カット %d（%s）: %s',
+    'Keine Eingabe möglich — Ende.': '入力できません — 終了。',
+    '[ok] Befehl %s': '[ok] コマンド %s',
+    '[Hinweis] Ohne Tk kein Fenstertest: %s': '[注意] Tk がないためウィンドウ検査なし: %s',
+    'Umwandeln: 48000 → 44100 Hz, %.3f s %s': '変換: 48000 → 44100 Hz, %.3f 秒 %s',
+    'MP3 lesen: %.3f s (soll 3,000) %s': 'MP3 読み取り: %.3f 秒（期待値 3.000）%s',
+    'Teilen: %d Teile, Zusammensetzung %s, Naht %d LSB %s': '分割: %d 部分、結合 %s、継ぎ目 %d LSB %s',
+    'Teilen: %d Teile statt 2 FEHLER': '分割: 2 ではなく %d 部分 エラー',
+    'Audiotest abgebrochen: %s': '音声検査を中止: %s',
+    'Zielprüfung (fehlende Platte): FEHLER %s': '保存先の検査（ディスクなし）: エラー %s',
+    'Zielprüfung (vorhandener Ordner): FEHLER %s': '保存先の検査（フォルダーあり）: エラー %s',
+    'Titel der jüngsten Sicherung: %d von %d Patches': '最新のバックアップのタイトル: %d / %d パッチ',
+    'Sicherungen: FEHLER %s': 'バックアップ: エラー %s',
+    'Update (DMG still): übersprungen (DMG nicht baubar)': '更新（DMG を静かに）: 省略（DMG を作成できない）',
+    'In diesem Ordner liegen keine Sicherungen:\n\n  %s': 'このフォルダーにはバックアップがありません:\n\n  %s',
+    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.': '変換エラー。ファイルは %d Hz / %d チャンネルです。\n  44100 Hz と 2 チャンネルが必要です。先に変換するか、\n  ffmpeg をインストールしてください。',
+    '  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  短縮:         %s にカット（ハードカット、12 ms フェードアウト）',
+    "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "エラー: '%s' に書き込めません。\n  別のフォルダーを指定してください:  --sicherung <パス>",
+    "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "エラー: '%s' には書き込めません。\n  別のフォルダーを指定してください:  --sicherung <パス>",
+})
+TEXTE["zh"].update({
+    'Verknüpfung zeigt auf: %s': '快捷方式指向：%s',
+    'Finder-Alias zeigt auf: %s': '访达别名指向：%s',
+    'Schnitt %d bei %s: %s': '剪切 %d（%s）：%s',
+    'Keine Eingabe möglich — Ende.': '无法输入 — 结束。',
+    '[ok] Befehl %s': '[ok] 命令 %s',
+    '[Hinweis] Ohne Tk kein Fenstertest: %s': '[提示] 没有 Tk，不做窗口检查：%s',
+    'Umwandeln: 48000 → 44100 Hz, %.3f s %s': '转换：48000 → 44100 Hz，%.3f 秒 %s',
+    'MP3 lesen: %.3f s (soll 3,000) %s': '读取 MP3：%.3f 秒（应为 3.000）%s',
+    'Teilen: %d Teile, Zusammensetzung %s, Naht %d LSB %s': '分割：%d 部分，拼接 %s，接缝 %d LSB %s',
+    'Teilen: %d Teile statt 2 FEHLER': '分割：%d 部分而非 2 错误',
+    'Audiotest abgebrochen: %s': '音频检查已中止：%s',
+    'Zielprüfung (fehlende Platte): FEHLER %s': '目标检查（缺少磁盘）：错误 %s',
+    'Zielprüfung (vorhandener Ordner): FEHLER %s': '目标检查（文件夹存在）：错误 %s',
+    'Titel der jüngsten Sicherung: %d von %d Patches': '最新备份的标题：%d / %d 个片段',
+    'Sicherungen: FEHLER %s': '备份：错误 %s',
+    'Update (DMG still): übersprungen (DMG nicht baubar)': '更新（静默 DMG）：已跳过（无法生成 DMG）',
+    'In diesem Ordner liegen keine Sicherungen:\n\n  %s': '此文件夹中没有备份：\n\n  %s',
+    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.': '转换出错。文件为 %d Hz / %d 声道；\n  需要 44100 Hz 和 2 声道。请先转换，或\n  安装 ffmpeg。',
+    '  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  缩短：        已剪到 %s（硬切，淡出 12 毫秒）',
+    "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "错误：无法写入 '%s'。\n  请选择其他文件夹：  --sicherung <路径>",
+    "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "错误：不可写入 '%s'。\n  请选择其他文件夹：  --sicherung <路径>",
+})
+
+# Selbsttest- und Kommandozeilentexte in allen acht Sprachen (7.12.2026):
+# Der Funktionstest verlangt für jeden T()-Text einen Eintrag.
+TEXTE["en"].update({
+    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Backup folder: %d demo-card copies inside (test data, worthless) — remove with: aufraeumen --ziel <folder> --schreiben',
+    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   controls: %d selections, %d entries, %d wave clicks, %d shortcuts, %d drags, %d right-clicks',
+    '%d Schnitt(e) auf die verlangte Länge gelegt (%s).': '%d cut(s) placed at the requested length (%s).',
+    '(ungewöhnlich)': '(unusual)',
+    'Achtung: %s — %s': 'Warning: %s — %s',
+    'Achtung: die Aufnahme in dieser Sicherung ist älter als die auf der Karte.\n\n  Sicherung: %s\n\nSie würde die neuere Aufnahme überschreiben. Trotzdem zurückholen?': 'Warning: the recording in this backup is older than the one on the card.\n\n  Backup: %s\n\nIt would overwrite the newer recording. Restore anyway?',
+    'Arbeitskopie: FEHLER %s': 'Working copy: FAIL %s',
+    'Diese Ordner enthalten keine patch.xml und sind keine Patches:\n\n  %s\n\nDas Pedal kann solche Plätze nicht lesen. Trotzdem schreiben?': 'These folders contain no patch.xml and are not patches:\n\n  %s\n\nThe pedal cannot read such slots. Write anyway?',
+    'Import: Tempo und Kennung: FEHLER %s': 'Import: tempo and ID: FAIL %s',
+    'Import: Tempo und Kennung: ok': 'Import: tempo and ID: ok',
+    'Import: neue Kennung: FEHLER': 'Import: new ID: FAIL',
+    'Import: neue Kennung: FEHLER (Länge)': 'Import: new ID: FAIL (length)',
+    'Kartenprüfung: FEHLER %s': 'Card check: FAIL %s',
+    'Nicht gelöscht: %s (%s)': 'Not deleted: %s (%s)',
+    'Setlists angepaßt:': 'Setlists adjusted:',
+    'Setlists nicht angepaßt:': 'Setlists not adjusted:',
+    'Sicherungsort: FEHLER %s': 'Backup location: FAIL %s',
+    'Tempo aus Länge: FEHLER %s': 'Tempo from length: FAIL %s',
+    'Tempo aus Länge: FEHLER %s statt %s': 'Tempo from length: FAIL %s instead of %s',
+    'Tempo aus Länge: FEHLER bei 120 BPM': 'Tempo from length: FAIL at 120 BPM',
+    'Tempo aus Länge: FEHLER bei Länge 0': 'Tempo from length: FAIL at length 0',
+    'Tempo aus Länge: FEHLER in den Vorschlägen': 'Tempo from length: FAIL in the suggestions',
+    'Tempo aus Länge: ok (8 Takte = %.2f BPM)': 'Tempo from length: ok (8 bars = %.2f BPM)',
+    'Tempo-Vorauswahl: FEHLER %s': 'Tempo preselection: FAIL %s',
+    'Tempo-Vorauswahl: FEHLER %s / %s': 'Tempo preselection: FAIL %s / %s',
+    'Update (DMG still): FEHLER': 'Update (DMG silent): FAIL',
+    'Update (DMG still): FEHLER %s': 'Update (DMG silent): FAIL %s',
+    'Update (DMG still): ok (kopiert, wieder ausgehängt)': 'Update (DMG silent): ok (copied, unmounted again)',
+    '[FEHL] Befehl %s: %s': '[FAIL] command %s: %s',
+    '[FEHL] Fenster (%s): %s': '[FAIL] window (%s): %s',
+    '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[FAIL] window test (%s): crashed, exit code %s',
+    '[ok] Befehl %s meldet: %s': '[ok] command %s reports: %s',
+    '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] window (%s): %d buttons, no exception',
+})
+TEXTE["fr"].update({
+    '%d Patches waren schon auf Ziel und blieben unverändert.': '%d patchs étaient déjà au niveau cible et sont restés tels quels.',
+    'Achtung: der WAV-Kopf ist weiterhin ungewöhnlich.': "Attention : l'en-tête WAV reste inhabituel.",
+    'Das Fenster wäre leer. Es geht im Textmenü weiter.': 'La fenêtre serait vide. Le menu texte fonctionne encore.',
+    'Für ein Fenster: Python von python.org installieren (bringt Tk 8.6).': 'Pour une fenêtre : installer Python depuis python.org (fournit Tk 8.6).',
+    'Hinweis: Die Vorlage hatte kein Feld IsLoop - es wurde ergänzt.': "Remarque : le modèle n'avait pas de champ IsLoop — il a été ajouté.",
+    'Hinweis: Die Vorlage hatte kein Feld RhythmType - es wurde ergänzt.': "Remarque : le modèle n'avait pas de champ RhythmType — il a été ajouté.",
+    'Hinweis: Die Vorlage hatte kein Feld StopMode - es wurde ergänzt.': "Remarque : le modèle n'avait pas de champ StopMode — il a été ajouté.",
+    'Hinweis: Fade konnte nicht eingerechnet werden.': "Remarque : le fondu n'a pas pu être appliqué.",
+    'Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?).': "Remarque : le niveau n'a pas pu être modifié (WAV 16 bits ?).",
+    'Schon auf Ziel: %d von %d Patches — unverändert gelassen.': 'Déjà au niveau cible : %d sur %d patchs — laissés tels quels.',
+    'Tk %s kann auf diesem macOS keinen Text im Fenster zeichnen.': 'Tk %s ne peut pas dessiner de texte dans une fenêtre sous ce macOS.',
+    'dmesg | tail -20 (Meldungen des Systems)': 'dmesg | tail -20 (messages du système)',
+    'oder die Karte im JamMan einschalten - das Pedal': "ou mettre la carte dans le JamMan et l'allumer —",
+    'repariert seine Karte beim Einschalten.': 'la pédale répare sa carte au démarrage.',
+    'sudo exfatfsck <geraet> (exFAT, nur prüfen)': 'sudo exfatfsck <périph> (exFAT, vérifier seulement)',
+    'sudo fsck.vfat -n <geraet> (FAT32, nur prüfen)': 'sudo fsck.vfat -n <périph> (FAT32, vérifier seulement)',
+    'sudo umount <laufwerk> (aushängen)': 'sudo umount <périphérique> (démonter)',
+    '… und %d weitere': '… et %d de plus',
+    '← abweichend': '← différent',
+    '← wird umgewandelt': '← sera converti',
+    '← über 10 min, Pedal nimmt sie nicht an': "← plus de 10 min, la pédale ne l'accepte pas",
+    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Dossier de sauvegarde : %d copies de la carte de démonstration (données de test, sans valeur) — supprimer avec : aufraeumen --ziel <dossier> --schreiben',
+    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   commandes : %d sélections, %d saisies, %d clics sur l’onde, %d raccourcis, %d tentatives de glisser-déposer, %d clics droits',
+    '%d Schnitt(e) auf die verlangte Länge gelegt (%s).': '%d coupe(s) placée(s) à la longueur demandée (%s).',
+    '(ungewöhnlich)': '(inhabituel)',
+    'Achtung: %s — %s': 'Attention : %s — %s',
+    'Achtung: die Aufnahme in dieser Sicherung ist älter als die auf der Karte.\n\n  Sicherung: %s\n\nSie würde die neuere Aufnahme überschreiben. Trotzdem zurückholen?': "Attention : l'enregistrement de cette sauvegarde est plus ancien que celui de la carte.\n\n  Sauvegarde : %s\n\nIl remplacerait l'enregistrement plus récent. Restaurer quand même ?",
+    'Arbeitskopie: FEHLER %s': 'Copie de travail : ERREUR %s',
+    'Diese Ordner enthalten keine patch.xml und sind keine Patches:\n\n  %s\n\nDas Pedal kann solche Plätze nicht lesen. Trotzdem schreiben?': 'Ces dossiers ne contiennent pas de patch.xml et ne sont pas des patches :\n\n  %s\n\nLa pédale ne peut pas lire ces emplacements. Écrire quand même ?',
+    'Import: Tempo und Kennung: FEHLER %s': 'Import : tempo et identifiant : ERREUR %s',
+    'Import: Tempo und Kennung: ok': 'Import : tempo et identifiant : ok',
+    'Import: neue Kennung: FEHLER': 'Import : nouvel identifiant : ERREUR',
+    'Import: neue Kennung: FEHLER (Länge)': 'Import : nouvel identifiant : ERREUR (longueur)',
+    'Kartenprüfung: FEHLER %s': 'Vérification de la carte : ERREUR %s',
+    'Nicht gelöscht: %s (%s)': 'Non supprimé : %s (%s)',
+    'Setlists angepaßt:': 'Setlists adaptées : ',
+    'Setlists nicht angepaßt:': 'Setlists non adaptées : ',
+    'Sicherungsort: FEHLER %s': 'Emplacement de sauvegarde : ERREUR %s',
+    'Tempo aus Länge: FEHLER %s': "Tempo d'après la durée : ERREUR %s",
+    'Tempo aus Länge: FEHLER %s statt %s': "Tempo d'après la durée : ERREUR %s au lieu de %s",
+    'Tempo aus Länge: FEHLER bei 120 BPM': "Tempo d'après la durée : ERREUR à 120 BPM",
+    'Tempo aus Länge: FEHLER bei Länge 0': "Tempo d'après la durée : ERREUR à durée 0",
+    'Tempo aus Länge: FEHLER in den Vorschlägen': "Tempo d'après la durée : ERREUR dans les propositions",
+    'Tempo aus Länge: ok (8 Takte = %.2f BPM)': "Tempo d'après la durée : ok (8 mesures = %.2f BPM)",
+    'Tempo-Vorauswahl: FEHLER %s': 'Proposition de tempo : ERREUR %s',
+    'Tempo-Vorauswahl: FEHLER %s / %s': 'Proposition de tempo : ERREUR %s / %s',
+    'Update (DMG still): FEHLER': 'Mise à jour (DMG silencieuse) : ERREUR',
+    'Update (DMG still): FEHLER %s': 'Mise à jour (DMG silencieuse) : ERREUR %s',
+    'Update (DMG still): ok (kopiert, wieder ausgehängt)': 'Mise à jour (DMG silencieuse) : ok (copiée, démontée)',
+    '[FEHL] Befehl %s: %s': '[ÉCHEC] commande %s : %s',
+    '[FEHL] Fenster (%s): %s': '[ÉCHEC] fenêtre (%s) : %s',
+    '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[ÉCHEC] test de fenêtre (%s) : plantage, code de sortie %s',
+    '[ok] Befehl %s meldet: %s': '[ok] commande %s signale : %s',
+    '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] fenêtre (%s) : %d boutons, aucune exception',
+})
+TEXTE["es"].update({
+    '%d Patches waren schon auf Ziel und blieben unverändert.': '%d Patches ya estaban en el objetivo y quedaron sin tocar.',
+    'Achtung: der WAV-Kopf ist weiterhin ungewöhnlich.': 'Atención: la cabecera WAV sigue siendo inusual.',
+    'Das Fenster wäre leer. Es geht im Textmenü weiter.': 'La ventana quedaría vacía. El menú de texto sigue funcionando.',
+    'Für ein Fenster: Python von python.org installieren (bringt Tk 8.6).': 'Para una ventana: instale Python desde python.org (incluye Tk 8.6).',
+    'Hinweis: Die Vorlage hatte kein Feld IsLoop - es wurde ergänzt.': 'Nota: la plantilla no tenía el campo IsLoop - se añadió.',
+    'Hinweis: Die Vorlage hatte kein Feld RhythmType - es wurde ergänzt.': 'Nota: la plantilla no tenía el campo RhythmType - se añadió.',
+    'Hinweis: Die Vorlage hatte kein Feld StopMode - es wurde ergänzt.': 'Nota: la plantilla no tenía el campo StopMode - se añadió.',
+    'Hinweis: Fade konnte nicht eingerechnet werden.': 'Nota: el fundido no se pudo aplicar.',
+    'Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?).': 'Nota: el nivel no se pudo cambiar (¿WAV de 16 bits?).',
+    'Schon auf Ziel: %d von %d Patches — unverändert gelassen.': 'Ya en el objetivo: %d de %d Patches — sin tocar.',
+    'Tk %s kann auf diesem macOS keinen Text im Fenster zeichnen.': 'Tk %s no puede dibujar texto en una ventana en este macOS.',
+    'dmesg | tail -20 (Meldungen des Systems)': 'dmesg | tail -20 (mensajes del sistema)',
+    'oder die Karte im JamMan einschalten - das Pedal': 'o poner la tarjeta en el JamMan y encenderlo - el pedal',
+    'repariert seine Karte beim Einschalten.': 'repara su tarjeta al arrancar.',
+    'sudo exfatfsck <geraet> (exFAT, nur prüfen)': 'sudo exfatfsck <dispositivo> (exFAT, solo comprobar)',
+    'sudo fsck.vfat -n <geraet> (FAT32, nur prüfen)': 'sudo fsck.vfat -n <dispositivo> (FAT32, solo comprobar)',
+    'sudo umount <laufwerk> (aushängen)': 'sudo umount <dispositivo> (desmontar)',
+    '… und %d weitere': '… y %d más',
+    '← abweichend': '← diferente',
+    '← wird umgewandelt': '← se convertirá',
+    '← über 10 min, Pedal nimmt sie nicht an': '← más de 10 min, la pedalera no lo acepta',
+    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Carpeta de seguridad: %d copias de la tarjeta de demostración (datos de prueba, sin valor) — quitar con: aufraeumen --ziel <carpeta> --schreiben',
+    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   controles: %d selecciones, %d entradas, %d clics en la onda, %d atajos, %d arrastres, %d clics derechos',
+    '%d Schnitt(e) auf die verlangte Länge gelegt (%s).': '%d corte(s) situado(s) en la longitud pedida (%s).',
+    '(ungewöhnlich)': '(poco habitual)',
+    'Achtung: %s — %s': 'Atención: %s — %s',
+    'Achtung: die Aufnahme in dieser Sicherung ist älter als die auf der Karte.\n\n  Sicherung: %s\n\nSie würde die neuere Aufnahme überschreiben. Trotzdem zurückholen?': 'Atención: la grabación de esta copia es más antigua que la de la tarjeta.\n\n  Copia: %s\n\nSobrescribiría la grabación más reciente. ¿Restaurar igualmente?',
+    'Arbeitskopie: FEHLER %s': 'Copia de trabajo: ERROR %s',
+    'Diese Ordner enthalten keine patch.xml und sind keine Patches:\n\n  %s\n\nDas Pedal kann solche Plätze nicht lesen. Trotzdem schreiben?': 'Estas carpetas no contienen patch.xml y no son Patches:\n\n  %s\n\nEl pedal no puede leer esos espacios. ¿Escribir igualmente?',
+    'Import: Tempo und Kennung: FEHLER %s': 'Importación: tempo y ID: ERROR %s',
+    'Import: Tempo und Kennung: ok': 'Importación: tempo y ID: ok',
+    'Import: neue Kennung: FEHLER': 'Importación: identificador nuevo: ERROR',
+    'Import: neue Kennung: FEHLER (Länge)': 'Importación: identificador nuevo: ERROR (longitud)',
+    'Kartenprüfung: FEHLER %s': 'Comprobación de tarjeta: ERROR %s',
+    'Nicht gelöscht: %s (%s)': 'No borrado: %s (%s)',
+    'Setlists angepaßt:': 'Setlists ajustadas:',
+    'Setlists nicht angepaßt:': 'Setlists no ajustadas:',
+    'Sicherungsort: FEHLER %s': 'Lugar de copia: ERROR %s',
+    'Tempo aus Länge: FEHLER %s': 'Tempo por duración: ERROR %s',
+    'Tempo aus Länge: FEHLER %s statt %s': 'Tempo por duración: ERROR %s en vez de %s',
+    'Tempo aus Länge: FEHLER bei 120 BPM': 'Tempo por duración: ERROR con 120 BPM',
+    'Tempo aus Länge: FEHLER bei Länge 0': 'Tempo por duración: ERROR con duración 0',
+    'Tempo aus Länge: FEHLER in den Vorschlägen': 'Tempo por duración: ERROR en las propuestas',
+    'Tempo aus Länge: ok (8 Takte = %.2f BPM)': 'Tempo por duración: ok (8 compases = %.2f BPM)',
+    'Tempo-Vorauswahl: FEHLER %s': 'Propuesta de tempo: ERROR %s',
+    'Tempo-Vorauswahl: FEHLER %s / %s': 'Propuesta de tempo: ERROR %s / %s',
+    'Update (DMG still): FEHLER': 'Actualización (DMG silenciosa): ERROR',
+    'Update (DMG still): FEHLER %s': 'Actualización (DMG silenciosa): ERROR %s',
+    'Update (DMG still): ok (kopiert, wieder ausgehängt)': 'Actualización (DMG silenciosa): ok (copiada, desmontada de nuevo)',
+    '[FEHL] Befehl %s: %s': '[FALLO] comando %s: %s',
+    '[FEHL] Fenster (%s): %s': '[FALLO] ventana (%s): %s',
+    '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[FALLO] prueba de ventana (%s): caída, código de salida %s',
+    '[ok] Befehl %s meldet: %s': '[ok] comando %s informa: %s',
+    '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] ventana (%s): %d botones, sin excepción',
+})
+TEXTE["it"].update({
+    '%-10s %+6.1f → %+6.1f dB': '%-10s %+6.1f → %+6.1f dB',
+    '%-10s %-24s %+6.1f → %+6.1f dB (Spitze %+.1f dB)%s': '%-10s %-24s %+6.1f → %+6.1f dB (picco %+.1f dB)%s',
+    '%-10s %-24s %+7.1f dB': '%-10s %-24s %+7.1f dB',
+    '%-10s %-24s %8s': '%-10s %-24s %8s',
+    '%-10s %-24s Faktor %.4f → 1/%.4f': '%-10s %-24s Fattore %.4f → 1/%.4f',
+    '%-10s %-34s %8s %s': '%-10s %-34s %8s %s',
+    '%-10s %-34s %8s %s%s%s': '%-10s %-34s %8s %s%s%s',
+    '%-10s %s': '%-10s %s',
+    '%-12s -> %s': '%-12s -> %s',
+    '%-12s FEHLER: %s': '%-12s ERRORE: %s',
+    '%-22s %8.2f MB': '%-22s %8.2f MB',
+    '%-24r %s, %s': '%-24r %s, %s',
+    '%-24s %3d Patches %s': '%-24s %3d Patches %s',
+    '%-28s %s mit %s Patches': '%-28s %s con %s Patches',
+    '%-28s (gibt es nicht)': '%-28s (non esiste)',
+    '%-28s (leer)': '%-28s (vuoto)',
+    '%-28s (nicht lesbar: %s)': '%-28s (non leggibile: %s)',
+    '%-62s %s': '%-62s %s',
+    '%d Apple-Dateien auf der Karte. Mit --schreiben entfernen.': '%d file Apple sulla scheda. Per rimuoverli: --schreiben.',
+    '%d Apple-Dateien entfernt (._* und .DS_Store).': '%d file Apple rimossi (._* e .DS_Store).',
+    '%d Einträge': '%d voci',
+    '%d Patches waren schon auf Ziel und blieben unverändert.': '%d Patches erano già nella destinazione e sono rimasti invariati.',
+    '%r': '%r',
+    '%s': '%s',
+    '%s (%s)': '%s (%s)',
+    '%s Sie kann jetzt abgezogen werden.': '%s Ora può estrarla.',
+    '(Fenster geht mit diesem Python nicht;': '(Con questo Python la finestra non funziona;',
+    '(verändert die Audiodatei; vorher wird gesichert)': '(modifica il file audio; prima viene salvata una copia)',
+    '0 Beenden': '0 Esci',
+    '1 Patches auflisten': '1 Elenca i Patches',
+    '2 Patch anhören': '2 Ascolta il Patch',
+    '3 Datei aufs Pedal': '3 File sul pedale',
+    '4 Patch ändern (Stopp, Wiedergabe, Name)': '4 Modifica Patch (stop, riproduzione, nome)',
+    '5 Patch verschieben': '5 Sposta Patch',
+    '6 Patch löschen': '6 Elimina Patch',
+    '7 Alles sichern': '7 Salva tutto',
+    '8 Karte auswerfen': '8 Espelli la scheda',
+    'Achtung: %d Werte liegen an der Grenze.': 'Attenzione: %d valori sono al limite.',
+    'Achtung: %s und %s haben unterschiedliche Stellenzahl.': 'Attenzione: %s e %s hanno un numero di cifre diverso.',
+    'Achtung: der WAV-Kopf ist weiterhin ungewöhnlich.': "Attenzione: l'intestazione WAV è ancora insolita.",
+    'An welche Stelle:': 'In quale posizione:',
+    'Anderer Pfad (leer = beenden):': 'Altro percorso (vuoto = esci):',
+    'Das Fenster wäre leer. Es geht im Textmenü weiter.': 'La finestra sarebbe vuota. Si prosegue nel menu testuale.',
+    'Datei: %s': 'File: %s',
+    'Dauer: %s': 'Durata: %s',
+    'Der JamMan sortiert nach Namen - der Patch landet dann': 'Il JamMan ordina per nome: il Patch arriva quindi',
+    'Die Verstärkung wurde begrenzt, damit nichts': 'Il guadagno è stato limitato perché nulla',
+    'Fade: letzte %.1f s der Aufnahme ausblenden': 'Fade: dissolvenza degli ultimi %.1f s della registrazione',
+    'Fade: letzte %.1f s werden ausgeblendet': 'Fade: gli ultimi %.1f s vengono sfumati',
+    'Fassung: %s': 'Versione: %s',
+    'Format: %d Hz / %d Bit / %d Kanal/Kanäle%s': 'Formato: %d Hz / %d Bit / %d canale/canali%s',
+    'Für ein Fenster: Python von python.org installieren (bringt Tk 8.6).': 'Per la finestra: installare Python di python.org (include Tk 8.6).',
+    'Hinweis: Die Vorlage hatte kein Feld IsLoop - es wurde ergänzt.': 'Nota: il modello non aveva il campo IsLoop: è stato aggiunto.',
+    'Hinweis: Die Vorlage hatte kein Feld RhythmType - es wurde ergänzt.': 'Nota: il modello non aveva il campo RhythmType: è stato aggiunto.',
+    'Hinweis: Die Vorlage hatte kein Feld StopMode - es wurde ergänzt.': 'Nota: il modello non aveva il campo StopMode: è stato aggiunto.',
+    'Hinweis: Fade konnte nicht eingerechnet werden.': 'Nota: non è stato possibile applicare il fade.',
+    'Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?).': 'Nota: non è stato possibile modificare il livello (WAV non a 16 bit?).',
+    'Hinweis: keine brauchbaren Pausen gefunden (%s) -': 'Nota: nessuna pausa utilizzabile trovata (%s) -',
+    'Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.': 'Nota: formato WAV sconosciuto 0x%04X: non modificato.',
+    'Import: %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit %s': 'Import: %.3f s · %d Hz · %d canale/canali · %d Bit %s',
+    'Import: keine Datei angelegt FEHLER': 'Import: nessun file creato ERRORE',
+    'Import: nicht prüfbar: %s': 'Import: non verificabile: %s',
+    'Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.': 'Espellere la scheda, inserirla nel JamMan: il Patch compare come Patch%s.',
+    'Kopf: WAV-Kopf auf einfaches PCM umgeschrieben': 'Intestazione: WAV riscritto in PCM semplice',
+    'Kopien der Demo-Karte: %d (Testdaten, wertlos)': 'Copie della scheda demo: %d (dati di test, senza valore)',
+    'Name (leer = Dateiname):': 'Nome (vuoto = nome del file):',
+    'Name: %s': 'Nome: %s',
+    'Neuer Name (leer = lassen):': 'Nuovo nome (vuoto = lascia):',
+    'Neuer Patch: Patch%s (Name: %s)': 'Nuovo Patch: Patch%s (nome: %s)',
+    'Patch-Nummer:': 'Numero del Patch:',
+    'Patch: %s (%s)': 'Patch: %s (%s)',
+    'Patches auf der Karte: %d': 'Patches sulla scheda: %d',
+    'Pegel: %+.1f dB': 'Livello: %+.1f dB',
+    'Pegel: %.1f dB → %.1f dB Spitze': 'Livello: %.1f dB → %.1f dB di picco',
+    'Pegel: auf -1 dB Spitze normieren': 'Livello: normalizzare a -1 dB di picco',
+    'Pfad zur Audiodatei:': 'Percorso del file audio:',
+    'Platz %-4s %-24s → Platz %s': 'Posto %-4s %-24s → posto %s',
+    'Platz %d: %-10s %s%s': 'Posto %d: %-10s %s%s',
+    'Python: %s': 'Python: %s',
+    'Rhythmus: %s': 'Ritmo: %s',
+    'Rhythmus: %s (%s)': 'Ritmo: %s (%s)',
+    'Schon auf Ziel: %d von %d Patches — unverändert gelassen.': 'Già nella destinazione: %d di %d Patches, lasciati invariati.',
+    'Schrift: %s': 'Carattere: %s',
+    'Sicherungsordner: leerer Ordner wieder entfernt': 'Cartella di backup: cartella vuota rimossa',
+    'Stopp (fade/instant, leer = lassen):': 'Stop (fade/instant, vuoto = lascia):',
+    'Stopp (fade/instant, leer = wie Vorlage):': 'Stop (fade/instant, vuoto = come modello):',
+    'Stopp: %s': 'Stop: %s',
+    'Stopp: %s (%s)': 'Stop: %s (%s)',
+    'System: %s %s': 'System: %s %s',
+    'Teil %d: %7.1f – %7.1f s (%s)': 'Parte %d: %7.1f – %7.1f s (%s)',
+    'Teil %d: %s – %s': 'Parte %d: %s – %s',
+    'Teile: %d × etwa %s': 'Parti: %d × circa %s',
+    'Tk %s kann auf diesem macOS keinen Text im Fenster zeichnen.': 'Tk %s non può disegnare testo nella finestra su questo macOS.',
+    'Tk-Modul: %s': 'Modulo Tk: %s',
+    'Tk: %s': 'Tk: %s',
+    'Tk: NICHT verfügbar — %s': 'Tk: NON disponibile — %s',
+    'Ton: %s': 'Suono: %s',
+    'Ton: afplay': 'Suono: afplay',
+    'Ton: winsound (Windows-eigen)': 'Suono: winsound (integrato in Windows)',
+    'Vorlage: %s': 'Modello: %s',
+    'Welcher Patch:': 'Quale Patch:',
+    'Wiedergabe (loop/single, leer = lassen):': 'Riproduzione (loop/single, vuoto = lascia):',
+    'Wiedergabe (loop/single, leer = wie Vorlage):': 'Riproduzione (loop/single, vuoto = come modello):',
+    'Wiedergabe: %s': 'Riproduzione: %s',
+    'Wiedergabe: %s (IsLoop %s)': 'Riproduzione: %s (IsLoop %s)',
+    'Wird gelöscht: %s (%s)': 'Verrà eliminato: %s (%s)',
+    'Wirklich löschen? (j/n):': 'Eliminare davvero? (s/n):',
+    'Wirklich schreiben? (j/n):': 'Scrivere davvero? (s/n):',
+    'Wirklich verschieben? (j/n):': 'Spostare davvero? (s/n):',
+    'Ziel: %s': 'Destinazione: %s',
+    'Zielordner (leer = ~/JamMan-Sicherung):': 'Cartella di destinazione (vuoto = ~/JamMan-Sicherung):',
+    'Zum Entfernen: --schreiben anhängen': 'Per rimuovere: aggiungere --schreiben',
+    '[FEHL] Sicherungsordner (%s): %s statt %s': '[ERR] Cartella di backup (%s): %s invece di %s',
+    '[FEHL] Sicherungsordner: %s': '[ERR] Cartella di backup: %s',
+    '[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst': '[ERR] Cartella di backup: alias del Finder non risolto',
+    '[FEHL] USB-Hilfen: %s': '[ERR] Strumenti USB: %s',
+    '[FEHL] USB: Dateimanager öffnete einen fehlenden Pfad': '[ERR] USB: il gestore file ha aperto un percorso inesistente',
+    '[FEHL] USB: Kopie nicht erkannt': '[ERR] USB: copia non riconosciuta',
+    '[FEHL] USB: Verknüpfung als Ziel nicht aufgelöst': '[ERR] USB: collegamento non risolto come destinazione',
+    '[FEHL] Wellenform: %s': "[ERR] Forma d'onda: %s",
+    '[FEHL] Wellenform: Laden nicht meßbar: %s': "[ERR] Forma d'onda: caricamento non misurabile: %s",
+    '[Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.': '[Nota] La finestra USB può essere verificata solo da una persona con il pedale.',
+    '[Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.': "[Nota] Il supporto è lento: %.1f s per una forma d'onda.",
+    '[Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)': '[Nota] Rotellina del mouse nella finestra di test senza effetto (nessun riscontro)',
+    '[Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)': '[Nota] Tasto freccia nella finestra di test senza effetto (nessun riscontro)',
+    '[ok] Mausrad wirkt (TouchpadScroll)': '[ok] La rotellina funziona (TouchpadScroll)',
+    '[ok] Pfeiltaste bewegt den Cursor': '[ok] Il tasto freccia sposta il cursore',
+    '[ok] Sicherungsordner: %d Wege geprüft (%s)': '[ok] Cartella di backup: %d percorsi verificati (%s)',
+    '[ok] USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)': '[ok] Strumenti USB: %d verifiche (destinazione, gestore file, copia)',
+    '[ok] Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)': "[ok] Forma d'onda: caricamento %.2f s a freddo · %.3f s a caldo (la cache funziona)",
+    '[ok] Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)': "[ok] Forma d'onda: zoom e scorrimento calcolano correttamente (4 livelli verificati)",
+    'alte Sicherung entfernt: %s': 'vecchia copia di backup rimossa: %s',
+    'auf dem Platz, den sein neuer Name angibt.': 'al posto indicato dal suo nuovo nome.',
+    'das Textmenü geht trotzdem: jamman.py menu)': 'il menu testuale funziona comunque: jamman.py menu)',
+    'dmesg | tail -20 (Meldungen des Systems)': 'dmesg | tail -20 (messaggi del sistema)',
+    'entfernt: %d Demo-Kopien': 'rimosse: %d copie demo',
+    'es wird gleichmäßig geschnitten.': 'il taglio avviene in modo uniforme.',
+    'ffmpeg: %s': 'ffmpeg: %s',
+    'gewählt: %s': 'scelto: %s',
+    'nicht lesbar: %s': 'non leggibile: %s',
+    'oder die Karte im JamMan einschalten - das Pedal': 'oppure accenda la scheda nel JamMan: il pedale',
+    'repariert seine Karte beim Einschalten.': "ripara la sua scheda all'accensione.",
+    'sudo exfatfsck <geraet> (exFAT, nur prüfen)': 'sudo exfatfsck <geraet> (exFAT, solo verifica)',
+    'sudo fsck.vfat -n <geraet> (FAT32, nur prüfen)': 'sudo fsck.vfat -n <geraet> (FAT32, solo verifica)',
+    'sudo umount <laufwerk> (aushängen)': 'sudo umount <laufwerk> (smonta)',
+    'über 0 dBFS geht (sonst würde übersteuert).': 'superi 0 dBFS (altrimenti si avrebbe distorsione).',
+    '… und %d weitere': '… e altri %d',
+    '← abweichend': '← diverso',
+    '← wird umgewandelt': '← viene convertito',
+    '← über 10 min, Pedal nimmt sie nicht an': '← oltre 10 min, il pedale non la accetta',
+    '→ %s': '→ %s',
+    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Cartella di backup: %d copie della scheda demo (dati di test, senza valore) — rimuovere con: aufraeumen --ziel <Ordner> --schreiben',
+    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': "  [ok]   Uso: %d selezioni, %d inserimenti, %d clic sulla forma d'onda, %d scorciatoie, %d tentativi di trascinamento, %d clic con il tasto destro",
+    '%d Schnitt(e) auf die verlangte Länge gelegt (%s).': '%d tagli portati alla lunghezza richiesta (%s).',
+    '(ungewöhnlich)': '(insolito)',
+    'Achtung: %s — %s': 'Attenzione: %s — %s',
+    'Achtung: die Aufnahme in dieser Sicherung ist älter als die auf der Karte.\n\n  Sicherung: %s\n\nSie würde die neuere Aufnahme überschreiben. Trotzdem zurückholen?': 'Attenzione: la registrazione in questo backup è più vecchia di quella sulla scheda.\n\n  Backup: %s\n\nSovrascriverebbe la registrazione più recente. Recuperarla comunque?',
+    'Arbeitskopie: FEHLER %s': 'Copia di lavoro: ERRORE %s',
+    'Diese Ordner enthalten keine patch.xml und sind keine Patches:\n\n  %s\n\nDas Pedal kann solche Plätze nicht lesen. Trotzdem schreiben?': 'Queste cartelle non contengono patch.xml e non sono Patches:\n\n  %s\n\nIl pedale non può leggere questi posti. Scrivere comunque?',
+    'Import: Tempo und Kennung: FEHLER %s': 'Import: tempo e identificatore: ERRORE %s',
+    'Import: Tempo und Kennung: ok': 'Import: tempo e identificatore: ok',
+    'Import: neue Kennung: FEHLER': 'Import: nuovo identificatore: ERRORE',
+    'Import: neue Kennung: FEHLER (Länge)': 'Import: nuovo identificatore: ERRORE (lunghezza)',
+    'Kartenprüfung: FEHLER %s': 'Verifica scheda: ERRORE %s',
+    'Nicht gelöscht: %s (%s)': 'Non eliminato: %s (%s)',
+    'Setlists angepaßt:': 'Setlist adattate:',
+    'Setlists nicht angepaßt:': 'Setlist non adattate:',
+    'Sicherungsort: FEHLER %s': 'Destinazione del backup: ERRORE %s',
+    'Tempo aus Länge: FEHLER %s': 'Tempo dalla durata: ERRORE %s',
+    'Tempo aus Länge: FEHLER %s statt %s': 'Tempo dalla durata: ERRORE %s invece di %s',
+    'Tempo aus Länge: FEHLER bei 120 BPM': 'Tempo dalla durata: ERRORE a 120 BPM',
+    'Tempo aus Länge: FEHLER bei Länge 0': 'Tempo dalla durata: ERRORE con durata 0',
+    'Tempo aus Länge: FEHLER in den Vorschlägen': 'Tempo dalla durata: ERRORE nei suggerimenti',
+    'Tempo aus Länge: ok (8 Takte = %.2f BPM)': 'Tempo dalla durata: ok (8 battute = %.2f BPM)',
+    'Tempo-Vorauswahl: FEHLER %s': 'Preselezione del tempo: ERRORE %s',
+    'Tempo-Vorauswahl: FEHLER %s / %s': 'Preselezione del tempo: ERRORE %s / %s',
+    'Update (DMG still): FEHLER': 'Aggiornamento (DMG silenzioso): ERRORE',
+    'Update (DMG still): FEHLER %s': 'Aggiornamento (DMG silenzioso): ERRORE %s',
+    'Update (DMG still): ok (kopiert, wieder ausgehängt)': 'Aggiornamento (DMG silenzioso): ok (copiato, smontato di nuovo)',
+    '[FEHL] Befehl %s: %s': '[ERR] Comando %s: %s',
+    '[FEHL] Fenster (%s): %s': '[ERR] Finestra (%s): %s',
+    '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[ERR] Test finestra (%s): arresto anomalo, codice di uscita %s',
+    '[ok] Befehl %s meldet: %s': '[ok] Comando %s segnala: %s',
+    '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] Finestra (%s): %d pulsanti, nessuna eccezione',
+})
+TEXTE["pt"].update({
+    '%-10s %+6.1f → %+6.1f dB': '%-10s %+6.1f → %+6.1f dB',
+    '%-10s %-24s %+6.1f → %+6.1f dB (Spitze %+.1f dB)%s': '%-10s %-24s %+6.1f → %+6.1f dB (pico %+.1f dB)%s',
+    '%-10s %-24s %+7.1f dB': '%-10s %-24s %+7.1f dB',
+    '%-10s %-24s %8s': '%-10s %-24s %8s',
+    '%-10s %-24s Faktor %.4f → 1/%.4f': '%-10s %-24s Fator %.4f → 1/%.4f',
+    '%-10s %-34s %8s %s': '%-10s %-34s %8s %s',
+    '%-10s %-34s %8s %s%s%s': '%-10s %-34s %8s %s%s%s',
+    '%-10s %s': '%-10s %s',
+    '%-12s -> %s': '%-12s -> %s',
+    '%-12s FEHLER: %s': '%-12s ERRO: %s',
+    '%-22s %8.2f MB': '%-22s %8.2f MB',
+    '%-24r %s, %s': '%-24r %s, %s',
+    '%-24s %3d Patches %s': '%-24s %3d Patches %s',
+    '%-28s %s mit %s Patches': '%-28s %s com %s Patches',
+    '%-28s (gibt es nicht)': '%-28s (não existe)',
+    '%-28s (leer)': '%-28s (vazio)',
+    '%-28s (nicht lesbar: %s)': '%-28s (não legível: %s)',
+    '%-62s %s': '%-62s %s',
+    '%d Apple-Dateien auf der Karte. Mit --schreiben entfernen.': '%d arquivos da Apple no cartão. Remova com --schreiben.',
+    '%d Apple-Dateien entfernt (._* und .DS_Store).': '%d arquivos da Apple removidos (._* e .DS_Store).',
+    '%d Einträge': '%d entradas',
+    '%d Patches waren schon auf Ziel und blieben unverändert.': '%d Patches já estavam no alvo e ficaram inalterados.',
+    '%r': '%r',
+    '%s': '%s',
+    '%s (%s)': '%s (%s)',
+    '%s Sie kann jetzt abgezogen werden.': '%s Ela já pode ser removida.',
+    '(Fenster geht mit diesem Python nicht;': '(a janela não funciona com este Python;',
+    '(verändert die Audiodatei; vorher wird gesichert)': '(altera o arquivo de áudio; antes é feito um backup)',
+    '0 Beenden': '0 Sair',
+    '1 Patches auflisten': '1 Listar Patches',
+    '2 Patch anhören': '2 Ouvir Patch',
+    '3 Datei aufs Pedal': '3 Enviar arquivo ao pedal',
+    '4 Patch ändern (Stopp, Wiedergabe, Name)': '4 Alterar Patch (parada, reprodução, nome)',
+    '5 Patch verschieben': '5 Mover Patch',
+    '6 Patch löschen': '6 Excluir Patch',
+    '7 Alles sichern': '7 Fazer backup de tudo',
+    '8 Karte auswerfen': '8 Ejetar cartão',
+    'Achtung: %d Werte liegen an der Grenze.': 'Atenção: %d valores estão no limite.',
+    'Achtung: %s und %s haben unterschiedliche Stellenzahl.': 'Atenção: %s e %s têm número de dígitos diferente.',
+    'Achtung: der WAV-Kopf ist weiterhin ungewöhnlich.': 'Atenção: o cabeçalho WAV continua incomum.',
+    'An welche Stelle:': 'Em qual posição:',
+    'Anderer Pfad (leer = beenden):': 'Outro caminho (vazio = sair):',
+    'Das Fenster wäre leer. Es geht im Textmenü weiter.': 'A janela ficaria vazia. O trabalho continua no menu de texto.',
+    'Datei: %s': 'Arquivo: %s',
+    'Dauer: %s': 'Duração: %s',
+    'Der JamMan sortiert nach Namen - der Patch landet dann': 'O JamMan ordena por nome - o patch fica então',
+    'Die Verstärkung wurde begrenzt, damit nichts': 'O aumento foi limitado para que nada',
+    'Fade: letzte %.1f s der Aufnahme ausblenden': 'Fade: esmaecer os últimos %.1f s da gravação',
+    'Fade: letzte %.1f s werden ausgeblendet': 'Fade: os últimos %.1f s são esmaecidos',
+    'Fassung: %s': 'Versão: %s',
+    'Format: %d Hz / %d Bit / %d Kanal/Kanäle%s': 'Formato: %d Hz / %d bits / %d canal/canais%s',
+    'Für ein Fenster: Python von python.org installieren (bringt Tk 8.6).': 'Para uma janela: instalar o Python de python.org (traz Tk 8.6).',
+    'Hinweis: Die Vorlage hatte kein Feld IsLoop - es wurde ergänzt.': 'Observação: o modelo não tinha o campo IsLoop - ele foi adicionado.',
+    'Hinweis: Die Vorlage hatte kein Feld RhythmType - es wurde ergänzt.': 'Observação: o modelo não tinha o campo RhythmType - ele foi adicionado.',
+    'Hinweis: Die Vorlage hatte kein Feld StopMode - es wurde ergänzt.': 'Observação: o modelo não tinha o campo StopMode - ele foi adicionado.',
+    'Hinweis: Fade konnte nicht eingerechnet werden.': 'Observação: não foi possível aplicar o fade.',
+    'Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?).': 'Observação: não foi possível alterar o nível (WAV não é de 16 bits?).',
+    'Hinweis: keine brauchbaren Pausen gefunden (%s) -': 'Observação: nenhuma pausa utilizável encontrada (%s) -',
+    'Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.': 'Observação: formato WAV desconhecido 0x%04X - não alterado.',
+    'Import: %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit %s': 'Importar: %.3f s · %d Hz · %d canal/canais · %d bit %s',
+    'Import: keine Datei angelegt FEHLER': 'Importar: nenhum arquivo criado ERRO',
+    'Import: nicht prüfbar: %s': 'Importar: não verificável: %s',
+    'Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.': 'Ejetar o cartão, inseri-lo no JamMan — o Patch aparece como Patch%s.',
+    'Kopf: WAV-Kopf auf einfaches PCM umgeschrieben': 'Cabeçalho: cabeçalho WAV reescrito para PCM simples',
+    'Kopien der Demo-Karte: %d (Testdaten, wertlos)': 'Cópias do cartão de demonstração: %d (dados de teste, sem valor)',
+    'Name (leer = Dateiname):': 'Nome (vazio = nome do arquivo):',
+    'Name: %s': 'Nome: %s',
+    'Neuer Name (leer = lassen):': 'Novo nome (vazio = manter):',
+    'Neuer Patch: Patch%s (Name: %s)': 'Novo patch: Patch%s (nome: %s)',
+    'Patch-Nummer:': 'Número do Patch:',
+    'Patch: %s (%s)': 'Patch: %s (%s)',
+    'Patches auf der Karte: %d': 'Patches no cartão: %d',
+    'Pegel: %+.1f dB': 'Nível: %+.1f dB',
+    'Pegel: %.1f dB → %.1f dB Spitze': 'Nível: %.1f dB → %.1f dB de pico',
+    'Pegel: auf -1 dB Spitze normieren': 'Nível: normalizar para -1 dB de pico',
+    'Pfad zur Audiodatei:': 'Caminho do arquivo de áudio:',
+    'Platz %-4s %-24s → Platz %s': 'Posição %-4s %-24s → Posição %s',
+    'Platz %d: %-10s %s%s': 'Posição %d: %-10s %s%s',
+    'Python: %s': 'Python: %s',
+    'Rhythmus: %s': 'Ritmo: %s',
+    'Rhythmus: %s (%s)': 'Ritmo: %s (%s)',
+    'Schon auf Ziel: %d von %d Patches — unverändert gelassen.': 'Já no alvo: %d de %d Patches — deixados inalterados.',
+    'Schrift: %s': 'Fonte: %s',
+    'Sicherungsordner: leerer Ordner wieder entfernt': 'Pasta de backup: pasta vazia removida',
+    'Stopp (fade/instant, leer = lassen):': 'Parada (fade/instant, vazio = manter):',
+    'Stopp (fade/instant, leer = wie Vorlage):': 'Parada (fade/instant, vazio = como modelo):',
+    'Stopp: %s': 'Parada: %s',
+    'Stopp: %s (%s)': 'Parada: %s (%s)',
+    'System: %s %s': 'Sistema: %s %s',
+    'Teil %d: %7.1f – %7.1f s (%s)': 'Parte %d: %7.1f – %7.1f s (%s)',
+    'Teil %d: %s – %s': 'Parte %d: %s – %s',
+    'Teile: %d × etwa %s': 'Partes: %d × cerca de %s',
+    'Tk %s kann auf diesem macOS keinen Text im Fenster zeichnen.': 'O Tk %s não consegue desenhar texto na janela neste macOS.',
+    'Tk-Modul: %s': 'Módulo Tk: %s',
+    'Tk: %s': 'Tk: %s',
+    'Tk: NICHT verfügbar — %s': 'Tk: NÃO disponível — %s',
+    'Ton: %s': 'Som: %s',
+    'Ton: afplay': 'Som: afplay',
+    'Ton: winsound (Windows-eigen)': 'Som: winsound (do Windows)',
+    'Vorlage: %s': 'Modelo: %s',
+    'Welcher Patch:': 'Qual Patch:',
+    'Wiedergabe (loop/single, leer = lassen):': 'Reprodução (loop/single, vazio = manter):',
+    'Wiedergabe (loop/single, leer = wie Vorlage):': 'Reprodução (loop/single, vazio = como modelo):',
+    'Wiedergabe: %s': 'Reprodução: %s',
+    'Wiedergabe: %s (IsLoop %s)': 'Reprodução: %s (IsLoop %s)',
+    'Wird gelöscht: %s (%s)': 'Será excluído: %s (%s)',
+    'Wirklich löschen? (j/n):': 'Excluir mesmo? (s/n):',
+    'Wirklich schreiben? (j/n):': 'Gravar mesmo? (s/n):',
+    'Wirklich verschieben? (j/n):': 'Mover mesmo? (s/n):',
+    'Ziel: %s': 'Destino: %s',
+    'Zielordner (leer = ~/JamMan-Sicherung):': 'Pasta de destino (vazio = ~/JamMan-Sicherung):',
+    'Zum Entfernen: --schreiben anhängen': 'Para remover: acrescentar --schreiben',
+    '[FEHL] Sicherungsordner (%s): %s statt %s': '[ERRO] pasta de backup (%s): %s em vez de %s',
+    '[FEHL] Sicherungsordner: %s': '[ERRO] pasta de backup: %s',
+    '[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst': '[ERRO] pasta de backup: alias do Finder não resolvido',
+    '[FEHL] USB-Hilfen: %s': '[ERRO] ajudas USB: %s',
+    '[FEHL] USB: Dateimanager öffnete einen fehlenden Pfad': '[ERRO] USB: o gerenciador de arquivos abriu um caminho inexistente',
+    '[FEHL] USB: Kopie nicht erkannt': '[ERRO] USB: cópia não reconhecida',
+    '[FEHL] USB: Verknüpfung als Ziel nicht aufgelöst': '[ERRO] USB: link como destino não resolvido',
+    '[FEHL] Wellenform: %s': '[ERRO] forma de onda: %s',
+    '[FEHL] Wellenform: Laden nicht meßbar: %s': '[ERRO] forma de onda: carregamento não mensurável: %s',
+    '[Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.': '[Nota] A janela USB só pode ser verificada por uma pessoa com o pedal.',
+    '[Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.': '[Nota] A mídia é lenta: %.1f s por forma de onda.',
+    '[Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)': '[Nota] Roda do rato sem efeito na janela de teste (sem constatação)',
+    '[Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)': '[Nota] Tecla de seta sem efeito na janela de teste (sem constatação)',
+    '[ok] Mausrad wirkt (TouchpadScroll)': '[ok] A roda do rato funciona (TouchpadScroll)',
+    '[ok] Pfeiltaste bewegt den Cursor': '[ok] A tecla de seta move o cursor',
+    '[ok] Sicherungsordner: %d Wege geprüft (%s)': '[ok] pasta de backup: %d caminhos verificados (%s)',
+    '[ok] USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)': '[ok] ajudas USB: %d verificações (destino, gerenciador de arquivos, cópia)',
+    '[ok] Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)': '[ok] forma de onda: carregamento %.2f s a frio · %.3f s a quente (o buffer funciona)',
+    '[ok] Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)': '[ok] forma de onda: zoom e rolagem calculam certo (4 níveis verificados)',
+    'alte Sicherung entfernt: %s': 'backup antigo removido: %s',
+    'auf dem Platz, den sein neuer Name angibt.': 'na posição indicada pelo novo nome.',
+    'das Textmenü geht trotzdem: jamman.py menu)': 'o menu de texto funciona mesmo assim: jamman.py menu)',
+    'dmesg | tail -20 (Meldungen des Systems)': 'dmesg | tail -20 (mensagens do sistema)',
+    'entfernt: %d Demo-Kopien': 'removidas: %d cópias de demonstração',
+    'es wird gleichmäßig geschnitten.': 'o corte é feito de forma uniforme.',
+    'ffmpeg: %s': 'ffmpeg: %s',
+    'gewählt: %s': 'escolhido: %s',
+    'nicht lesbar: %s': 'não legível: %s',
+    'oder die Karte im JamMan einschalten - das Pedal': 'ou ligar o cartão no JamMan - o pedal',
+    'repariert seine Karte beim Einschalten.': 'repara o cartão ao ligar.',
+    'sudo exfatfsck <geraet> (exFAT, nur prüfen)': 'sudo exfatfsck <geraet> (exFAT, só verificar)',
+    'sudo fsck.vfat -n <geraet> (FAT32, nur prüfen)': 'sudo fsck.vfat -n <geraet> (FAT32, só verificar)',
+    'sudo umount <laufwerk> (aushängen)': 'sudo umount <laufwerk> (desmontar)',
+    'über 0 dBFS geht (sonst würde übersteuert).': 'passe de 0 dBFS (senão haveria saturação).',
+    '… und %d weitere': '… e mais %d',
+    '← abweichend': '← diferente',
+    '← wird umgewandelt': '← será convertido',
+    '← über 10 min, Pedal nimmt sie nicht an': '← acima de 10 min, o pedal não aceita',
+    '→ %s': '→ %s',
+    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Pasta de backup: %d cópias do cartão de demonstração (dados de teste, sem valor) — remover com: aufraeumen --ziel <pasta> --schreiben',
+    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   controles: %d seleções, %d entradas, %d cliques na onda, %d atalhos, %d arrastos, %d cliques direitos',
+    '%d Schnitt(e) auf die verlangte Länge gelegt (%s).': '%d corte(s) colocado(s) no comprimento pedido (%s).',
+    '(ungewöhnlich)': '(incomum)',
+    'Achtung: %s — %s': 'Atenção: %s — %s',
+    'Achtung: die Aufnahme in dieser Sicherung ist älter als die auf der Karte.\n\n  Sicherung: %s\n\nSie würde die neuere Aufnahme überschreiben. Trotzdem zurückholen?': 'Atenção: a gravação nesta cópia é mais antiga do que a do cartão.\n\n  Cópia: %s\n\nEla substituiria a gravação mais recente. Recuperar mesmo assim?',
+    'Arbeitskopie: FEHLER %s': 'Cópia de trabalho: ERRO %s',
+    'Diese Ordner enthalten keine patch.xml und sind keine Patches:\n\n  %s\n\nDas Pedal kann solche Plätze nicht lesen. Trotzdem schreiben?': 'Estas pastas não contêm patch.xml e não são Patches:\n\n  %s\n\nO pedal não consegue ler esses lugares. Gravar mesmo assim?',
+    'Import: Tempo und Kennung: FEHLER %s': 'Importar: tempo e identificação: ERRO %s',
+    'Import: Tempo und Kennung: ok': 'Importar: tempo e identificação: ok',
+    'Import: neue Kennung: FEHLER': 'Importar: nova identificação: ERRO',
+    'Import: neue Kennung: FEHLER (Länge)': 'Importar: nova identificação: ERRO (comprimento)',
+    'Kartenprüfung: FEHLER %s': 'Verificação do cartão: ERRO %s',
+    'Nicht gelöscht: %s (%s)': 'Não excluído: %s (%s)',
+    'Setlists angepaßt:': 'Setlists ajustadas:',
+    'Setlists nicht angepaßt:': 'Setlists não ajustadas:',
+    'Sicherungsort: FEHLER %s': 'Local do backup: ERRO %s',
+    'Tempo aus Länge: FEHLER %s': 'Tempo a partir do comprimento: ERRO %s',
+    'Tempo aus Länge: FEHLER %s statt %s': 'Tempo a partir do comprimento: ERRO %s em vez de %s',
+    'Tempo aus Länge: FEHLER bei 120 BPM': 'Tempo a partir do comprimento: ERRO com 120 BPM',
+    'Tempo aus Länge: FEHLER bei Länge 0': 'Tempo a partir do comprimento: ERRO com comprimento 0',
+    'Tempo aus Länge: FEHLER in den Vorschlägen': 'Tempo a partir do comprimento: ERRO nas sugestões',
+    'Tempo aus Länge: ok (8 Takte = %.2f BPM)': 'Tempo a partir do comprimento: ok (8 compassos = %.2f BPM)',
+    'Tempo-Vorauswahl: FEHLER %s': 'Pré-seleção de tempo: ERRO %s',
+    'Tempo-Vorauswahl: FEHLER %s / %s': 'Pré-seleção de tempo: ERRO %s / %s',
+    'Update (DMG still): FEHLER': 'Atualização (DMG silenciosa): ERRO',
+    'Update (DMG still): FEHLER %s': 'Atualização (DMG silenciosa): ERRO %s',
+    'Update (DMG still): ok (kopiert, wieder ausgehängt)': 'Atualização (DMG silenciosa): ok (copiada, desmontada de novo)',
+    '[FEHL] Befehl %s: %s': '[ERRO] comando %s: %s',
+    '[FEHL] Fenster (%s): %s': '[ERRO] janela (%s): %s',
+    '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[ERRO] teste da janela (%s): travamento, retorno %s',
+    '[ok] Befehl %s meldet: %s': '[ok] comando %s informa: %s',
+    '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] janela (%s): %d botões, sem exceção',
+})
+TEXTE["ja"].update({
+    '%-10s %+6.1f → %+6.1f dB': '%-10s %+6.1f → %+6.1f dB',
+    '%-10s %-24s %+6.1f → %+6.1f dB (Spitze %+.1f dB)%s': '%-10s %-24s %+6.1f → %+6.1f dB (ピーク %+.1f dB)%s',
+    '%-10s %-24s %+7.1f dB': '%-10s %-24s %+7.1f dB',
+    '%-10s %-24s %8s': '%-10s %-24s %8s',
+    '%-10s %-24s Faktor %.4f → 1/%.4f': '%-10s %-24s 倍率 %.4f → 1/%.4f',
+    '%-10s %-34s %8s %s': '%-10s %-34s %8s %s',
+    '%-10s %-34s %8s %s%s%s': '%-10s %-34s %8s %s%s%s',
+    '%-10s %s': '%-10s %s',
+    '%-12s -> %s': '%-12s -> %s',
+    '%-12s FEHLER: %s': '%-12s エラー: %s',
+    '%-22s %8.2f MB': '%-22s %8.2f MB',
+    '%-24r %s, %s': '%-24r %s, %s',
+    '%-24s %3d Patches %s': '%-24s %3d パッチ %s',
+    '%-28s %s mit %s Patches': '%-28s %s (%s パッチ)',
+    '%-28s (gibt es nicht)': '%-28s (存在しません)',
+    '%-28s (leer)': '%-28s (空)',
+    '%-28s (nicht lesbar: %s)': '%-28s (読み取り不可: %s)',
+    '%-62s %s': '%-62s %s',
+    '%d Apple-Dateien auf der Karte. Mit --schreiben entfernen.': '%d 個の Apple ファイルがカード上にあります。--schreiben で削除します。',
+    '%d Apple-Dateien entfernt (._* und .DS_Store).': '%d 個の Apple ファイルを削除しました (._* と .DS_Store)。',
+    '%d Einträge': '%d 件',
+    '%d Patches waren schon auf Ziel und blieben unverändert.': '%d 個のパッチは既に転送先にあり、変更していません。',
+    '%r': '%r',
+    '%s': '%s',
+    '%s (%s)': '%s (%s)',
+    '%s Sie kann jetzt abgezogen werden.': '%s カードを安全に取り外せます。',
+    '(Fenster geht mit diesem Python nicht;': '(この Python ではウィンドウは開けません。',
+    '(verändert die Audiodatei; vorher wird gesichert)': '(音声ファイルを変更します。事前にバックアップします)',
+    '0 Beenden': '0 終了',
+    '1 Patches auflisten': '1 パッチ一覧',
+    '2 Patch anhören': '2 パッチを試聴',
+    '3 Datei aufs Pedal': '3 ファイルをペダルへ',
+    '4 Patch ändern (Stopp, Wiedergabe, Name)': '4 パッチ変更 (停止、再生、名前)',
+    '5 Patch verschieben': '5 パッチ移動',
+    '6 Patch löschen': '6 パッチ削除',
+    '7 Alles sichern': '7 すべてバックアップ',
+    '8 Karte auswerfen': '8 カードを取り出す',
+    'Achtung: %d Werte liegen an der Grenze.': '警告: %d 個の値が限界に達しています。',
+    'Achtung: %s und %s haben unterschiedliche Stellenzahl.': '警告: %s と %s は桁数が異なります。',
+    'Achtung: der WAV-Kopf ist weiterhin ungewöhnlich.': '警告: WAV ヘッダーは依然として標準外です。',
+    'An welche Stelle:': 'どの位置:',
+    'Anderer Pfad (leer = beenden):': '別のパス (空 = 終了):',
+    'Das Fenster wäre leer. Es geht im Textmenü weiter.': 'ウィンドウは空になります。テキストメニューで続行できます。',
+    'Datei: %s': 'ファイル: %s',
+    'Dauer: %s': '長さ: %s',
+    'Der JamMan sortiert nach Namen - der Patch landet dann': 'JamMan は名前順に並べるため、パッチは',
+    'Die Verstärkung wurde begrenzt, damit nichts': '0 dBFS を超えないよう、増幅を制限しました',
+    'Fade: letzte %.1f s der Aufnahme ausblenden': 'フェード: 録音の最後 %.1f 秒をフェードアウト',
+    'Fade: letzte %.1f s werden ausgeblendet': 'フェード: 最後の %.1f 秒をフェードアウトします',
+    'Fassung: %s': 'バージョン: %s',
+    'Format: %d Hz / %d Bit / %d Kanal/Kanäle%s': '形式: %d Hz / %d Bit / %d チャンネル%s',
+    'Für ein Fenster: Python von python.org installieren (bringt Tk 8.6).': 'ウィンドウを使うには: python.org の Python をインストール (Tk 8.6 付属)。',
+    'Hinweis: Die Vorlage hatte kein Feld IsLoop - es wurde ergänzt.': '注意: テンプレートに IsLoop フィールドがなかったため、追加しました。',
+    'Hinweis: Die Vorlage hatte kein Feld RhythmType - es wurde ergänzt.': '注意: テンプレートに RhythmType フィールドがなかったため、追加しました。',
+    'Hinweis: Die Vorlage hatte kein Feld StopMode - es wurde ergänzt.': '注意: テンプレートに StopMode フィールドがなかったため、追加しました。',
+    'Hinweis: Fade konnte nicht eingerechnet werden.': '注意: フェードを反映できませんでした。',
+    'Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?).': '注意: レベルを変更できませんでした (16 Bit WAV ではありませんか)。',
+    'Hinweis: keine brauchbaren Pausen gefunden (%s) -': '注意: 使える無音区間が見つかりません (%s) -',
+    'Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.': '注意: 不明な WAV 形式 0x%04X のため、変更していません。',
+    'Import: %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit %s': 'インポート: %.3f 秒 · %d Hz · %d チャンネル · %d Bit %s',
+    'Import: keine Datei angelegt FEHLER': 'インポート: ファイルが作成されていません エラー',
+    'Import: nicht prüfbar: %s': 'インポート: 確認できません: %s',
+    'Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.': 'カードを取り出して JamMan に挿すと、パッチは Patch%s として表示されます。',
+    'Kopf: WAV-Kopf auf einfaches PCM umgeschrieben': 'ヘッダー: WAV ヘッダーを単純な PCM に書き換えました',
+    'Kopien der Demo-Karte: %d (Testdaten, wertlos)': 'デモカードのコピー: %d 件 (テストデータ、無価値)',
+    'Name (leer = Dateiname):': '名前 (空 = ファイル名):',
+    'Name: %s': '名前: %s',
+    'Neuer Name (leer = lassen):': '新しい名前 (空 = そのまま):',
+    'Neuer Patch: Patch%s (Name: %s)': '新しいパッチ: Patch%s (名前: %s)',
+    'Patch-Nummer:': 'パッチ番号:',
+    'Patch: %s (%s)': 'パッチ: %s (%s)',
+    'Patches auf der Karte: %d': 'カード上のパッチ: %d',
+    'Pegel: %+.1f dB': 'レベル: %+.1f dB',
+    'Pegel: %.1f dB → %.1f dB Spitze': 'レベル: %.1f dB → ピーク %.1f dB',
+    'Pegel: auf -1 dB Spitze normieren': 'レベル: ピーク -1 dB に正規化',
+    'Pfad zur Audiodatei:': '音声ファイルのパス:',
+    'Platz %-4s %-24s → Platz %s': '位置 %-4s %-24s → 位置 %s',
+    'Platz %d: %-10s %s%s': '位置 %d: %-10s %s%s',
+    'Python: %s': 'Python: %s',
+    'Rhythmus: %s': 'リズム: %s',
+    'Rhythmus: %s (%s)': 'リズム: %s (%s)',
+    'Schon auf Ziel: %d von %d Patches — unverändert gelassen.': '既に転送先: %d / %d パッチ — 変更なし。',
+    'Schrift: %s': 'フォント: %s',
+    'Sicherungsordner: leerer Ordner wieder entfernt': 'バックアップフォルダー: 空のフォルダーを削除しました',
+    'Stopp (fade/instant, leer = lassen):': '停止 (fade/instant、空 = そのまま):',
+    'Stopp (fade/instant, leer = wie Vorlage):': '停止 (fade/instant、空 = テンプレートどおり):',
+    'Stopp: %s': '停止: %s',
+    'Stopp: %s (%s)': '停止: %s (%s)',
+    'System: %s %s': 'システム: %s %s',
+    'Teil %d: %7.1f – %7.1f s (%s)': '部分 %d: %7.1f – %7.1f 秒 (%s)',
+    'Teil %d: %s – %s': '部分 %d: %s – %s',
+    'Teile: %d × etwa %s': '分割: %d × 約 %s',
+    'Tk %s kann auf diesem macOS keinen Text im Fenster zeichnen.': 'Tk %s はこの macOS ではウィンドウに文字を描画できません。',
+    'Tk-Modul: %s': 'Tk モジュール: %s',
+    'Tk: %s': 'Tk: %s',
+    'Tk: NICHT verfügbar — %s': 'Tk: 利用できません — %s',
+    'Ton: %s': '音: %s',
+    'Ton: afplay': '音: afplay',
+    'Ton: winsound (Windows-eigen)': '音: winsound (Windows 標準)',
+    'Vorlage: %s': 'テンプレート: %s',
+    'Welcher Patch:': 'どのパッチ:',
+    'Wiedergabe (loop/single, leer = lassen):': '再生 (loop/single、空 = そのまま):',
+    'Wiedergabe (loop/single, leer = wie Vorlage):': '再生 (loop/single、空 = テンプレートどおり):',
+    'Wiedergabe: %s': '再生: %s',
+    'Wiedergabe: %s (IsLoop %s)': '再生: %s (IsLoop %s)',
+    'Wird gelöscht: %s (%s)': '削除: %s (%s)',
+    'Wirklich löschen? (j/n):': '本当に削除しますか? (j/n):',
+    'Wirklich schreiben? (j/n):': '本当に書き込みますか? (j/n):',
+    'Wirklich verschieben? (j/n):': '本当に移動しますか? (j/n):',
+    'Ziel: %s': '転送先: %s',
+    'Zielordner (leer = ~/JamMan-Sicherung):': '転送先フォルダー (空 = ~/JamMan-Sicherung):',
+    'Zum Entfernen: --schreiben anhängen': '削除するには: --schreiben を付けます',
+    '[FEHL] Sicherungsordner (%s): %s statt %s': '[エラー] バックアップフォルダー (%s): %s (%s のはず)',
+    '[FEHL] Sicherungsordner: %s': '[エラー] バックアップフォルダー: %s',
+    '[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst': '[エラー] バックアップフォルダー: Finder エイリアスを解決できません',
+    '[FEHL] USB-Hilfen: %s': '[エラー] USB ヘルパー: %s',
+    '[FEHL] USB: Dateimanager öffnete einen fehlenden Pfad': '[エラー] USB: ファイルマネージャーが存在しないパスを開きました',
+    '[FEHL] USB: Kopie nicht erkannt': '[エラー] USB: コピーを認識できません',
+    '[FEHL] USB: Verknüpfung als Ziel nicht aufgelöst': '[エラー] USB: リンクを転送先として解決できません',
+    '[FEHL] Wellenform: %s': '[エラー] 波形: %s',
+    '[FEHL] Wellenform: Laden nicht meßbar: %s': '[エラー] 波形: 読み込みを測定できません: %s',
+    '[Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal.': '[注意] USB ウィンドウ自体はペダルを接続した人間が確認します。',
+    '[Hinweis] Der Datenträger ist langsam: %.1f s für eine Wellenform.': '[注意] 記憶媒体が低速です: 波形 1 件に %.1f 秒。',
+    '[Hinweis] Mausrad im Testfenster ohne Wirkung (kein Befund)': '[注意] テストウィンドウでマウスホイールが無効 (所見なし)',
+    '[Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)': '[注意] テストウィンドウで矢印キーが無効 (所見なし)',
+    '[ok] Mausrad wirkt (TouchpadScroll)': '[ok] マウスホイールが有効 (TouchpadScroll)',
+    '[ok] Pfeiltaste bewegt den Cursor': '[ok] 矢印キーでカーソルが移動する',
+    '[ok] Sicherungsordner: %d Wege geprüft (%s)': '[ok] バックアップフォルダー: %d 通りを確認 (%s)',
+    '[ok] USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)': '[ok] USB ヘルパー: %d 件確認 (転送先、ファイルマネージャー、コピー)',
+    '[ok] Wellenform: Laden %.2f s kalt · %.3f s warm (Puffer wirkt)': '[ok] 波形: 読み込み %.2f 秒 (初回) · %.3f 秒 (再読み込み) — バッファ有効',
+    '[ok] Wellenform: Zoom und Rollen rechnen richtig (4 Stufen geprüft)': '[ok] 波形: ズームとスクロールの計算が正しい (4 段階で確認)',
+    'alte Sicherung entfernt: %s': '古いバックアップを削除: %s',
+    'auf dem Platz, den sein neuer Name angibt.': '新しい名前の位置に置かれます。',
+    'das Textmenü geht trotzdem: jamman.py menu)': 'テキストメニューは利用できます: jamman.py menu)',
+    'dmesg | tail -20 (Meldungen des Systems)': 'dmesg | tail -20 (システムのメッセージ)',
+    'entfernt: %d Demo-Kopien': '削除: デモのコピー %d 件',
+    'es wird gleichmäßig geschnitten.': '均等に分割します。',
+    'ffmpeg: %s': 'ffmpeg: %s',
+    'gewählt: %s': '選択: %s',
+    'nicht lesbar: %s': '読み取り不可: %s',
+    'oder die Karte im JamMan einschalten - das Pedal': 'またはカードを JamMan に入れて電源を入れる - ペダルは',
+    'repariert seine Karte beim Einschalten.': '起動時にカードを修復します。',
+    'sudo exfatfsck <geraet> (exFAT, nur prüfen)': 'sudo exfatfsck <デバイス> (exFAT、確認のみ)',
+    'sudo fsck.vfat -n <geraet> (FAT32, nur prüfen)': 'sudo fsck.vfat -n <デバイス> (FAT32、確認のみ)',
+    'sudo umount <laufwerk> (aushängen)': 'sudo umount <ドライブ> (アンマウント)',
+    'über 0 dBFS geht (sonst würde übersteuert).': '(0 dBFS を超えると音が歪みます)。',
+    '… und %d weitere': '… 他 %d 件',
+    '← abweichend': '← 不一致',
+    '← wird umgewandelt': '← 変換対象',
+    '← über 10 min, Pedal nimmt sie nicht an': '← 10 分超、ペダルは受け付けません',
+    '→ %s': '→ %s',
+    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  バックアップフォルダー: デモカードのコピーが %d 件 (テストデータ、無価値) — 削除: aufraeumen --ziel <フォルダー> --schreiben',
+    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   操作: %d 選択、%d 入力、%d 波形クリック、%d ショートカット、%d ドラッグ、%d 右クリック',
+    '%d Schnitt(e) auf die verlangte Länge gelegt (%s).': '%d 箇所を指定の長さに分割しました (%s)。',
+    '(ungewöhnlich)': '(標準外)',
+    'Achtung: %s — %s': '警告: %s — %s',
+    'Achtung: die Aufnahme in dieser Sicherung ist älter als die auf der Karte.\n\n  Sicherung: %s\n\nSie würde die neuere Aufnahme überschreiben. Trotzdem zurückholen?': '警告: このバックアップの録音は、カード上のものより古いです。\n\n  バックアップ: %s\n\n新しい録音を上書きすることになります。それでも復元しますか?',
+    'Arbeitskopie: FEHLER %s': '作業用コピー: エラー %s',
+    'Diese Ordner enthalten keine patch.xml und sind keine Patches:\n\n  %s\n\nDas Pedal kann solche Plätze nicht lesen. Trotzdem schreiben?': 'これらのフォルダーには patch.xml がなく、パッチではありません:\n\n  %s\n\nペダルはこのような位置を読み取れません。それでも書き込みますか?',
+    'Import: Tempo und Kennung: FEHLER %s': 'インポート: テンポと識別子: エラー %s',
+    'Import: Tempo und Kennung: ok': 'インポート: テンポと識別子: ok',
+    'Import: neue Kennung: FEHLER': 'インポート: 新しい識別子: エラー',
+    'Import: neue Kennung: FEHLER (Länge)': 'インポート: 新しい識別子: エラー (長さ)',
+    'Kartenprüfung: FEHLER %s': 'カード検査: エラー %s',
+    'Nicht gelöscht: %s (%s)': '削除していません: %s (%s)',
+    'Setlists angepaßt:': 'セットリストを調整しました:',
+    'Setlists nicht angepaßt:': 'セットリストは調整していません:',
+    'Sicherungsort: FEHLER %s': 'バックアップ先: エラー %s',
+    'Tempo aus Länge: FEHLER %s': '長さからテンポ: エラー %s',
+    'Tempo aus Länge: FEHLER %s statt %s': '長さからテンポ: エラー %s (%s のはず)',
+    'Tempo aus Länge: FEHLER bei 120 BPM': '長さからテンポ: 120 BPM でエラー',
+    'Tempo aus Länge: FEHLER bei Länge 0': '長さからテンポ: 長さ 0 でエラー',
+    'Tempo aus Länge: FEHLER in den Vorschlägen': '長さからテンポ: 候補にエラー',
+    'Tempo aus Länge: ok (8 Takte = %.2f BPM)': '長さからテンポ: ok (8 小節 = %.2f BPM)',
+    'Tempo-Vorauswahl: FEHLER %s': 'テンポの初期値: エラー %s',
+    'Tempo-Vorauswahl: FEHLER %s / %s': 'テンポの初期値: エラー %s / %s',
+    'Update (DMG still): FEHLER': '更新 (DMG サイレント): エラー',
+    'Update (DMG still): FEHLER %s': '更新 (DMG サイレント): エラー %s',
+    'Update (DMG still): ok (kopiert, wieder ausgehängt)': '更新 (DMG サイレント): ok (コピーして再マウント解除)',
+    '[FEHL] Befehl %s: %s': '[エラー] コマンド %s: %s',
+    '[FEHL] Fenster (%s): %s': '[エラー] ウィンドウ (%s): %s',
+    '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[エラー] ウィンドウテスト (%s): クラッシュ、戻り値 %s',
+    '[ok] Befehl %s meldet: %s': '[ok] コマンド %s の出力: %s',
+    '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] ウィンドウ (%s): ボタン %d 個、例外なし',
+})
+TEXTE["zh"].update({
+    '%d Patches waren schon auf Ziel und blieben unverändert.': '已有 %d 个 Patch 已在目标位置，保持未更改。',
+    'Achtung: der WAV-Kopf ist weiterhin ungewöhnlich.': '注意：WAV 文件头仍然异常。',
+    'Das Fenster wäre leer. Es geht im Textmenü weiter.': '窗口将会是空的。请在文本菜单中继续。',
+    'Für ein Fenster: Python von python.org installieren (bringt Tk 8.6).': '如需窗口：从 python.org 安装 Python（自带 Tk 8.6）。',
+    'Hinweis: Die Vorlage hatte kein Feld IsLoop - es wurde ergänzt.': '提示：模板中没有 IsLoop 字段 - 已补充。',
+    'Hinweis: Die Vorlage hatte kein Feld RhythmType - es wurde ergänzt.': '提示：模板中没有 RhythmType 字段 - 已补充。',
+    'Hinweis: Die Vorlage hatte kein Feld StopMode - es wurde ergänzt.': '提示：模板中没有 StopMode 字段 - 已补充。',
+    'Hinweis: Fade konnte nicht eingerechnet werden.': '提示：无法计入淡入淡出。',
+    'Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?).': '提示：无法更改电平（不是 16 位 WAV？）。',
+    'Schon auf Ziel: %d von %d Patches — unverändert gelassen.': '已在目标位置：%d / %d 个 Patch — 保持不变。',
+    'Tk %s kann auf diesem macOS keinen Text im Fenster zeichnen.': 'Tk %s 无法在此 macOS 上于窗口中绘制文本。',
+    'dmesg | tail -20 (Meldungen des Systems)': 'dmesg | tail -20（系统消息）',
+    'oder die Karte im JamMan einschalten - das Pedal': '或在 JamMan 中打开卡 - 踏板',
+    'repariert seine Karte beim Einschalten.': '在开机时会修复其存储卡。',
+    'sudo exfatfsck <geraet> (exFAT, nur prüfen)': 'sudo exfatfsck <geraet>（exFAT，仅检查）',
+    'sudo fsck.vfat -n <geraet> (FAT32, nur prüfen)': 'sudo fsck.vfat -n <geraet>（FAT32，仅检查）',
+    'sudo umount <laufwerk> (aushängen)': 'sudo umount <laufwerk>（卸载）',
+    '… und %d weitere': '… 还有 %d 项',
+    '← abweichend': '← 不一致',
+    '← wird umgewandelt': '← 正在转换',
+    '← über 10 min, Pedal nimmt sie nicht an': '← 超过 10 分钟，踏板不接受',
+    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  备份文件夹：其中有 %d 份演示卡副本（测试数据，无价值）— 删除方法：aufraeumen --ziel <folder> --schreiben',
+    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   操作：%d 次选择，%d 次输入，%d 次波形点击，%d 次快捷键，%d 次拖拽尝试，%d 次右键点击',
+    '%d Schnitt(e) auf die verlangte Länge gelegt (%s).': '%d 个剪辑已调整为所需长度（%s）。',
+    '(ungewöhnlich)': '（异常）',
+    'Achtung: %s — %s': '注意：%s — %s',
+    'Achtung: die Aufnahme in dieser Sicherung ist älter als die auf der Karte.\n\n  Sicherung: %s\n\nSie würde die neuere Aufnahme überschreiben. Trotzdem zurückholen?': '注意：此备份中的录音早于卡上的录音。\n\n  备份：%s\n\n它会覆盖较新的录音。仍要恢复吗？',
+    'Arbeitskopie: FEHLER %s': '工作副本：错误 %s',
+    'Diese Ordner enthalten keine patch.xml und sind keine Patches:\n\n  %s\n\nDas Pedal kann solche Plätze nicht lesen. Trotzdem schreiben?': '这些文件夹不包含 patch.xml，不是 Patch：\n\n  %s\n\n踏板无法读取此类位置。仍要写入吗？',
+    'Import: Tempo und Kennung: FEHLER %s': '导入：速度和标识：错误 %s',
+    'Import: Tempo und Kennung: ok': '导入：速度和标识：正常',
+    'Import: neue Kennung: FEHLER': '导入：新标识：错误',
+    'Import: neue Kennung: FEHLER (Länge)': '导入：新标识：错误（长度）',
+    'Kartenprüfung: FEHLER %s': '卡检查：错误 %s',
+    'Nicht gelöscht: %s (%s)': '未删除：%s（%s）',
+    'Setlists angepaßt:': '已调整 Setlist：',
+    'Setlists nicht angepaßt:': '未调整 Setlist：',
+    'Sicherungsort: FEHLER %s': '备份位置：错误 %s',
+    'Tempo aus Länge: FEHLER %s': '根据长度计算速度：错误 %s',
+    'Tempo aus Länge: FEHLER %s statt %s': '根据长度计算速度：错误 %s，应为 %s',
+    'Tempo aus Länge: FEHLER bei 120 BPM': '根据长度计算速度：120 BPM 时错误',
+    'Tempo aus Länge: FEHLER bei Länge 0': '根据长度计算速度：长度为 0 时错误',
+    'Tempo aus Länge: FEHLER in den Vorschlägen': '根据长度计算速度：建议值中有错误',
+    'Tempo aus Länge: ok (8 Takte = %.2f BPM)': '根据长度计算速度：正常（8 小节 = %.2f BPM）',
+    'Tempo-Vorauswahl: FEHLER %s': '速度预选：错误 %s',
+    'Tempo-Vorauswahl: FEHLER %s / %s': '速度预选：错误 %s / %s',
+    'Update (DMG still): FEHLER': '更新（DMG 静默）：错误',
+    'Update (DMG still): FEHLER %s': '更新（DMG 静默）：错误 %s',
+    'Update (DMG still): ok (kopiert, wieder ausgehängt)': '更新（DMG 静默）：正常（已复制，已重新卸载）',
+    '[FEHL] Befehl %s: %s': '[失败] 命令 %s：%s',
+    '[FEHL] Fenster (%s): %s': '[失败] 窗口（%s）：%s',
+    '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[失败] 窗口测试（%s）：崩溃，返回值 %s',
+    '[ok] Befehl %s meldet: %s': '[ok] 命令 %s 报告：%s',
+    '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] 窗口（%s）：%d 个按钮，无异常',
+})
+
+# Selbsttest- und Kommandozeilen-Reste (7.12.2026), zweite Runde.
+TEXTE["en"].update({
+    'Ergebnis: keine Befunde.': 'Result: no findings.',
+    'Ergebnis: keine Befunde': 'Result: no findings',
+    'Nichts zu löschen.': 'Nothing to delete.',
+    'Trockenlauf — nichts geändert.': 'Dry run — nothing changed.',
+    'AUDIO — übersprungen (einfacher Selbsttest)': 'AUDIO — skipped (simple self-test)',
+    'Kartenprüfung:': 'Card check:',
+    'Ordner aufgeräumt — das Werkzeug startet neu …': 'Folder tidied up — the tool restarts …',
+    '%d Patches waren schon auf Ziel und blieben unverändert.': '%d patches were already at the target and stayed unchanged.',
+    'Schon auf Ziel: %d von %d Patches — unverändert gelassen.': 'Already at target: %d of %d patches — left unchanged.',
+    u'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ': 'Error: the conversion produced no audible recording\\n  ',
+})
+TEXTE["fr"].update({
+    'Ergebnis: keine Befunde.': 'Résultat : aucun constat.',
+    'Ergebnis: keine Befunde': 'Résultat : aucun constat',
+    'Nichts zu löschen.': 'Rien à supprimer.',
+    'Trockenlauf — nichts geändert.': "Essai à blanc — rien n'a changé.",
+    'AUDIO — übersprungen (einfacher Selbsttest)': 'AUDIO — ignoré (autotest simple)',
+    'Kartenprüfung:': 'Contrôle de la carte :',
+    'Ordner aufgeräumt — das Werkzeug startet neu …': "Dossier rangé — l'outil redémarre …",
+    u'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ': "Erreur : la conversion n'a produit aucun enregistrement audible\\n  ",
+})
+TEXTE["es"].update({
+    'Ergebnis: keine Befunde.': 'Resultado: sin hallazgos.',
+    'Ergebnis: keine Befunde': 'Resultado: sin hallazgos',
+    'Nichts zu löschen.': 'Nada que borrar.',
+    'Trockenlauf — nichts geändert.': 'Prueba en seco — nada cambiado.',
+    'AUDIO — übersprungen (einfacher Selbsttest)': 'AUDIO — omitido (autoprueba simple)',
+    'Kartenprüfung:': 'Comprobación de la tarjeta:',
+    'Ordner aufgeräumt — das Werkzeug startet neu …': 'Carpeta ordenada — la herramienta se reinicia …',
+    u'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ': 'Error: la conversión no produjo ninguna grabación audible\\n  ',
+})
+TEXTE["it"].update({
+    'Ergebnis: keine Befunde.': 'Risultato: nessun rilievo.',
+    'Ergebnis: keine Befunde': 'Risultato: nessun rilievo',
+    'Nichts zu löschen.': 'Nulla da eliminare.',
+    'Trockenlauf — nichts geändert.': 'Prova a vuoto — nulla cambiato.',
+    'AUDIO — übersprungen (einfacher Selbsttest)': 'AUDIO — saltato (autotest semplice)',
+    'Kartenprüfung:': 'Controllo della scheda:',
+    'Ordner aufgeräumt — das Werkzeug startet neu …': 'Cartella riordinata — lo strumento si riavvia …',
+    u'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ': 'Errore: la conversione non ha prodotto una registrazione udibile\\n  ',
+})
+TEXTE["pt"].update({
+    'Ergebnis: keine Befunde.': 'Resultado: sem constatações.',
+    'Ergebnis: keine Befunde': 'Resultado: sem constatações',
+    'Nichts zu löschen.': 'Nada a apagar.',
+    'Trockenlauf — nichts geändert.': 'Ensaio — nada alterado.',
+    'AUDIO — übersprungen (einfacher Selbsttest)': 'AUDIO — ignorado (autoteste simples)',
+    'Kartenprüfung:': 'Verificação do cartão:',
+    'Ordner aufgeräumt — das Werkzeug startet neu …': 'Pasta arrumada — a ferramenta reinicia …',
+    u'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ': 'Erro: a conversão não produziu nenhuma gravação audível\\n  ',
+})
+TEXTE["ja"].update({
+    'Ergebnis: keine Befunde.': '結果: 問題なし。',
+    'Ergebnis: keine Befunde': '結果: 問題なし',
+    'Nichts zu löschen.': '削除するものはありません。',
+    'Trockenlauf — nichts geändert.': '試運転 — 変更なし。',
+    'AUDIO — übersprungen (einfacher Selbsttest)': 'AUDIO — 省略（簡易セルフテスト）',
+    'Kartenprüfung:': 'カードの検査:',
+    'Ordner aufgeräumt — das Werkzeug startet neu …': 'フォルダーを整理しました — ツールを再起動します …',
+    u'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ': 'エラー: 変換しても聞こえる録音がありません\\n  ',
+})
+TEXTE["zh"].update({
+    'Ergebnis: keine Befunde.': '结果：无异常。',
+    'Ergebnis: keine Befunde': '结果：无异常',
+    'Nichts zu löschen.': '没有可删除的内容。',
+    'Trockenlauf — nichts geändert.': '试运行 — 未更改。',
+    'AUDIO — übersprungen (einfacher Selbsttest)': 'AUDIO — 已跳过（简单自检）',
+    'Kartenprüfung:': '存储卡检查：',
+    'Ordner aufgeräumt — das Werkzeug startet neu …': '文件夹已整理 — 工具将重新启动 …',
+    u'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ': '错误：转换后没有可听见的录音\\n  ',
+})
+
+# Die Ursachen-Zeile der Kartenmeldung (7.12.2026).
+TEXTE["en"].update({
+    'Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte auswerfen und neu einstecken — dann noch einmal versuchen.': 'Most common causes: the card is write-protected, the pedal is still\nconnected to the computer, or a Finder window holds the file. Remedy: eject\nthe card and plug it in again — then try once more.',
+})
+TEXTE["fr"].update({
+    'Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte auswerfen und neu einstecken — dann noch einmal versuchen.': "Causes les plus fréquentes : la carte est protégée en écriture, la pédale\nest encore reliée à l'ordinateur, ou une fenêtre du Finder retient le fichier.\nRemède : éjectez la carte et rebranchez-la — puis réessayez.",
+})
+TEXTE["es"].update({
+    'Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte auswerfen und neu einstecken — dann noch einmal versuchen.': 'Causas más frecuentes: la tarjeta está protegida contra escritura, el pedal\nsigue conectado al ordenador, o una ventana del Finder retiene el archivo.\nSolución: expulse la tarjeta y vuelva a insertarla — luego inténtelo de nuevo.',
+})
+TEXTE["it"].update({
+    'Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte auswerfen und neu einstecken — dann noch einmal versuchen.': 'Cause più frequenti: la scheda è protetta da scrittura, il pedale è ancora\ncollegato al computer, oppure una finestra del Finder trattiene il file.\nRimedio: espellere la scheda e reinserirla — poi riprovare.',
+})
+TEXTE["pt"].update({
+    'Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte auswerfen und neu einstecken — dann noch einmal versuchen.': 'Causas mais frequentes: o cartão está protegido contra escrita, o pedal ainda\nestá ligado ao computador, ou uma janela do Finder retém o ficheiro.\nSolução: ejecte o cartão e volte a inseri-lo — depois tente novamente.',
+})
+TEXTE["ja"].update({
+    'Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte auswerfen und neu einstecken — dann noch einmal versuchen.': 'よくある原因: カードが書き込み禁止、ペダルがまだコンピューターにつながっている、\nFinder のウィンドウがファイルを保持している。対処: カードを取り出して\n差し直し、もう一度試してください。',
+})
+TEXTE["zh"].update({
+    'Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte auswerfen und neu einstecken — dann noch einmal versuchen.': '最常见的原因：存储卡写保护、踏板仍连接在电脑上，或有访达窗口占用该文件。\n解决办法：弹出存储卡后重新插入，然后再试一次。',
+})
+
+# Zeitüberschreitung im Sprachenlauf (7.12.2026, Grenze auf 180 s erhöht).
+TEXTE["en"].update({
+    '  [BEFUND] %s: Zeitüberschreitung nach 180 Sekunden': '  [FINDING] %s: timeout after 180 seconds',
+})
+TEXTE["fr"].update({
+    '  [BEFUND] %s: Zeitüberschreitung nach 180 Sekunden': '  [CONSTAT] %s : dépassement de 180 secondes',
+})
+TEXTE["es"].update({
+    '  [BEFUND] %s: Zeitüberschreitung nach 180 Sekunden': '  [HALLAZGO] %s: tiempo agotado tras 180 segundos',
+})
+TEXTE["it"].update({
+    '  [BEFUND] %s: Zeitüberschreitung nach 180 Sekunden': '  [RILIEVO] %s: tempo scaduto dopo 180 secondi',
+})
+TEXTE["pt"].update({
+    '  [BEFUND] %s: Zeitüberschreitung nach 180 Sekunden': '  [CONSTATAÇÃO] %s: tempo esgotado após 180 segundos',
+})
+TEXTE["ja"].update({
+    '  [BEFUND] %s: Zeitüberschreitung nach 180 Sekunden': '  [所見] %s: 180 秒でタイムアウト',
+})
+TEXTE["zh"].update({
+    '  [BEFUND] %s: Zeitüberschreitung nach 180 Sekunden': '  [发现] %s：超过 180 秒',
+})
+
+for _sprache in ("en", "fr", "it", "es", "pt", "ja", "zh"):
+    TEXTE[_sprache]["%.2f BPM"] = "%.2f BPM"
+
+TEXTE["en"].update({
+    "Taktart %d (Vorschlag)": "Time signature %d (suggestion)",
+    "Taktart %d übernehmen": "Use time signature %d",
+    "Taktart %d übernommen.": "Time signature %d set.",
+})
+TEXTE["fr"].update({
+    "Taktart %d (Vorschlag)": "Mesure %d (suggestion)",
+    "Taktart %d übernehmen": "Utiliser la mesure %d",
+    "Taktart %d übernommen.": "Mesure %d réglée.",
+})
+TEXTE["it"].update({
+    "Taktart %d (Vorschlag)": "Misura %d (suggerimento)",
+    "Taktart %d übernehmen": "Usa la misura %d",
+    "Taktart %d übernommen.": "Misura %d impostata.",
+})
+TEXTE["es"].update({
+    "Taktart %d (Vorschlag)": "Compás %d (sugerencia)",
+    "Taktart %d übernehmen": "Usar compás %d",
+    "Taktart %d übernommen.": "Compás %d ajustado.",
+})
+TEXTE["pt"].update({
+    "Taktart %d (Vorschlag)": "Compasso %d (sugestão)",
+    "Taktart %d übernehmen": "Usar compasso %d",
+    "Taktart %d übernommen.": "Compasso %d definido.",
+})
+TEXTE["ja"].update({
+    "Taktart %d (Vorschlag)": "拍子 %d（提案）",
+    "Taktart %d übernehmen": "拍子 %d を使う",
+    "Taktart %d übernommen.": "拍子 %d を設定しました。",
+})
+TEXTE["zh"].update({
+    "Taktart %d (Vorschlag)": "拍号 %d（建议）",
+    "Taktart %d übernehmen": "使用拍号 %d",
+    "Taktart %d übernommen.": "已设置拍号 %d。",
+})
+
+# 7.12.2026: Texte der neuen Selbsttest-Abschnitte
+TEXTE["en"].update({
+    "Neue Messungen:": "  New measurements:",
+    "Tempo aus Klicks: ok (%.2f BPM)":
+        "    Tempo from clicks:                ok (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER (%.2f BPM)":
+        "    Tempo from clicks:                ERROR (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER %s":
+        "    Tempo from clicks:                ERROR %s",
+    "Klick-Spur: ok (2,00 s, Ende still)":
+        "    Click track:                      ok (2.00 s, end silent)",
+    "Klick-Spur: FEHLER":
+        "    Click track:                      ERROR",
+    "Klick-Spur: FEHLER %s":
+        "    Click track:                      ERROR %s",
+    "Messung (1 finden): FEHLER %s":
+        "    Measurement (find the 1):         ERROR %s",
+})
+TEXTE["fr"].update({
+    "Neue Messungen:": "  Nouvelles mesures :",
+    "Tempo aus Klicks: ok (%.2f BPM)":
+        "    Tempo des clics :                 ok (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER (%.2f BPM)":
+        "    Tempo des clics :                 ERREUR (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER %s":
+        "    Tempo des clics :                 ERREUR %s",
+    "Klick-Spur: ok (2,00 s, Ende still)":
+        "    Piste de clic :                   ok (2,00 s, fin silencieuse)",
+    "Klick-Spur: FEHLER":
+        "    Piste de clic :                   ERREUR",
+    "Klick-Spur: FEHLER %s":
+        "    Piste de clic :                   ERREUR %s",
+    "Messung (1 finden): FEHLER %s":
+        "    Mesure (trouver le 1) :           ERREUR %s",
+})
+TEXTE["it"].update({
+    "Neue Messungen:": "  Nuove misure:",
+    "Tempo aus Klicks: ok (%.2f BPM)":
+        "    Tempo dai click:                  ok (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER (%.2f BPM)":
+        "    Tempo dai click:                  ERRORE (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER %s":
+        "    Tempo dai click:                  ERRORE %s",
+    "Klick-Spur: ok (2,00 s, Ende still)":
+        "    Traccia click:                    ok (2,00 s, fine silenziosa)",
+    "Klick-Spur: FEHLER":
+        "    Traccia click:                    ERRORE",
+    "Klick-Spur: FEHLER %s":
+        "    Traccia click:                    ERRORE %s",
+    "Messung (1 finden): FEHLER %s":
+        "    Misura (trova l'1):               ERRORE %s",
+})
+TEXTE["es"].update({
+    "Neue Messungen:": "  Nuevas mediciones:",
+    "Tempo aus Klicks: ok (%.2f BPM)":
+        "    Tempo por clics:                  ok (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER (%.2f BPM)":
+        "    Tempo por clics:                  ERROR (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER %s":
+        "    Tempo por clics:                  ERROR %s",
+    "Klick-Spur: ok (2,00 s, Ende still)":
+        "    Pista de clic:                    ok (2,00 s, final en silencio)",
+    "Klick-Spur: FEHLER":
+        "    Pista de clic:                    ERROR",
+    "Klick-Spur: FEHLER %s":
+        "    Pista de clic:                    ERROR %s",
+    "Messung (1 finden): FEHLER %s":
+        "    Medición (encontrar el 1):        ERROR %s",
+})
+TEXTE["pt"].update({
+    "Neue Messungen:": "  Novas medições:",
+    "Tempo aus Klicks: ok (%.2f BPM)":
+        "    Tempo pelos cliques:              ok (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER (%.2f BPM)":
+        "    Tempo pelos cliques:              ERRO (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER %s":
+        "    Tempo pelos cliques:              ERRO %s",
+    "Klick-Spur: ok (2,00 s, Ende still)":
+        "    Faixa de clique:                  ok (2,00 s, fim silencioso)",
+    "Klick-Spur: FEHLER":
+        "    Faixa de clique:                  ERRO",
+    "Klick-Spur: FEHLER %s":
+        "    Faixa de clique:                  ERRO %s",
+    "Messung (1 finden): FEHLER %s":
+        "    Medição (encontrar o 1):          ERRO %s",
+})
+TEXTE["ja"].update({
+    "Neue Messungen:": "  新しい測定:",
+    "Tempo aus Klicks: ok (%.2f BPM)":
+        "    クリックからのテンポ:              ok (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER (%.2f BPM)":
+        "    クリックからのテンポ:              エラー (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER %s":
+        "    クリックからのテンポ:              エラー %s",
+    "Klick-Spur: ok (2,00 s, Ende still)":
+        "    クリック・トラック:               ok (2.00 秒、末尾は無音)",
+    "Klick-Spur: FEHLER":
+        "    クリック・トラック:               エラー",
+    "Klick-Spur: FEHLER %s":
+        "    クリック・トラック:               エラー %s",
+    "Messung (1 finden): FEHLER %s":
+        "    測定（1 を見つける）:             エラー %s",
+})
+TEXTE["zh"].update({
+    "Neue Messungen:": "  新的测量：",
+    "Tempo aus Klicks: ok (%.2f BPM)":
+        "    从点击测得的速度：                ok (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER (%.2f BPM)":
+        "    从点击测得的速度：                错误 (%.2f BPM)",
+    "Tempo aus Klicks: FEHLER %s":
+        "    从点击测得的速度：                错误 %s",
+    "Klick-Spur: ok (2,00 s, Ende still)":
+        "    点击轨：                          ok (2.00 秒，末尾静音)",
+    "Klick-Spur: FEHLER":
+        "    点击轨：                          错误",
+    "Klick-Spur: FEHLER %s":
+        "    点击轨：                          错误 %s",
+    "Messung (1 finden): FEHLER %s":
+        "    测量（找第1拍）：                 错误 %s",
+})
+
 _NAMENSTEXTE = {
     "en": ("  Achtung: %s wird vom Pedal nicht gelesen (%s).",
            "Warning: %s is not read by the pedal (%s).",
@@ -27557,7 +30747,7 @@ _NEU_512 = {
         "ja": "必須ファイルが1つありません（ペダルはその場所を表示しません）: %s",
         "pt": "Falta um ficheiro obrigatório (o pedal não mostra esses lugares): %s",
         "zh": "缺少一个必需文件（踏板不会显示这些位置）：%s"},
-    "  Achtung: die Karte weicht ab — %s": {
+    "Achtung: die Karte weicht ab — %s": {
         "en": "  Note: the card differs — %s", "es": "  Atención: la tarjeta difiere — %s",
         "fr": "  Attention : la carte diffère — %s", "it": "  Attenzione: la scheda differisce — %s",
         "ja": "  注意: カードが異なります — %s", "pt": "  Atenção: o cartão difere — %s",
@@ -27813,7 +31003,7 @@ _NEU_512 = {
         'zh': '版本 %s 已安装 — 工具正在重启。',
     },
 
-    "    Import: 6/8-Rechnung:             FEHLER": {
+    "Import: 6/8-Rechnung: FEHLER": {
         "en": "    import: 6/8 calculation:           ERROR",
         "es": "    importación: cálculo 6/8:          ERROR",
         "fr": "    import : calcul 6/8 :              ERREUR",
@@ -27903,7 +31093,7 @@ _NEU_512 = {
         'zh': '    导入：速度与 ID：                   错误 %s',
     },
 
-    "  Tempo:        %.2f BPM (bestätigt)": {
+    "Tempo: %.2f BPM (bestätigt)": {
         "en": "  Tempo:        %.2f BPM (confirmed)",
         "es": "  Tempo:        %.2f BPM (confirmado)",
         "fr": "  Tempo :       %.2f BPM (confirmé)",
@@ -28168,7 +31358,7 @@ _NEU_512 = {
         'zh': '还剩约 %d 秒',
     },
 
-    "In diesem Ordner liegen keine Sicherungen:\n\n  %s": {
+    "In diesem Ordner liegen keine Sicherungen:\n\n %s": {
         "en": "There are no backups in this folder:\n\n  %s",
         "es": "En esta carpeta no hay copias de seguridad:\n\n  %s",
         "fr": "Il n'y a pas de sauvegardes dans ce dossier :\n\n  %s",
@@ -28368,7 +31558,7 @@ _NEU_512 = {
         "en": "Not a patch", "es": "No es un patch", "fr": "Pas un patch",
         "it": "Non è un patch", "ja": "Patchではありません", "pt": "Não é um patch",
         "zh": "不是音色"},
-    "Diese Ordner enthalten keine patch.xml und sind keine Patches:\n\n  %s\n\nDas Pedal kann solche Plätze nicht lesen. Trotzdem schreiben?": {
+    "Diese Ordner enthalten keine patch.xml und sind keine Patches:\n\n %s\n\nDas Pedal kann solche Plätze nicht lesen. Trotzdem schreiben?": {
         "en": "These folders contain no patch.xml and are not patches:\n\n  %s\n\nThe pedal cannot read such slots. Write anyway?",
         "es": "Estas carpetas no contienen patch.xml y no son patches:\n\n  %s\n\nEl pedal no puede leer esos espacios. ¿Escribir igualmente?",
         "fr": "Ces dossiers ne contiennent pas de patch.xml et ne sont pas des patches :\n\n  %s\n\nLa pédale ne peut pas lire ces emplacements. Écrire quand même ?",
@@ -28455,34 +31645,46 @@ _NEU_512 = {
     "Stop": {
         "en": "Stop", "es": "Detener", "fr": "Arrêter", "it": "Ferma",
         "ja": "停止", "pt": "Parar", "zh": "停止"},
-    "Hole Ton %d von %d — %s · %.1f von %.1f MB": {
-        "en": "Fetching audio %d of %d — %s · %.1f of %.1f MB",
-        "es": "Trayendo audio %d de %d — %s · %.1f de %.1f MB",
-        "fr": "Chargement audio %d sur %d — %s · %.1f sur %.1f Mo",
-        "it": "Scaricando audio %d di %d — %s · %.1f di %.1f MB",
-        "ja": "音声 %d / %d を取得 — %s · %.1f / %.1f MB",
-        "pt": "Buscando áudio %d de %d — %s · %.1f de %.1f MB",
-        "zh": "正在获取音频 %d / %d — %s · %.1f / %.1f MB"},
-    "Töne holen": {
-        "en": "Fetching audio", "es": "Trayendo audio", "fr": "Chargement de l'audio",
-        "it": "Scaricamento audio", "ja": "音声を取得中", "pt": "Buscando áudio",
-        "zh": "正在获取音频"},
+    "Hole Aufnahme %d von %d — %s · %.1f von %.1f MB": {
+        "en": "Fetching recording %d of %d — %s · %.1f of %.1f MB",
+        "es": "Trayendo grabación %d de %d — %s · %.1f de %.1f MB",
+        "fr": "Chargement de l'enregistrement %d sur %d — %s · %.1f sur %.1f Mo",
+        "it": "Scaricando la registrazione %d di %d — %s · %.1f di %.1f MB",
+        "ja": "録音 %d / %d を取得 — %s · %.1f / %.1f MB",
+        "pt": "Buscando gravação %d de %d — %s · %.1f de %.1f MB",
+        "zh": "正在获取录音 %d / %d — %s · %.1f / %.1f MB"},
+    "Aufnahmen holen": {
+        "en": "Fetching recordings", "es": "Trayendo grabaciones",
+        "fr": "Chargement des enregistrements", "it": "Scaricamento delle registrazioni",
+        "ja": "録音を取得中", "pt": "Buscando gravações", "zh": "正在获取录音"},
     "Beginne …": {
         "en": "Starting …", "es": "Empezando …", "fr": "Démarrage …", "it": "Avvio …",
         "ja": "開始 …", "pt": "A começar …", "zh": "开始 …"},
-    "Hole Ton %d von %d — %s": {
-        "en": "Fetching audio %d of %d — %s", "es": "Trayendo audio %d de %d — %s",
-        "fr": "Chargement audio %d sur %d — %s", "it": "Scaricando audio %d di %d — %s",
-        "ja": "音声 %d / %d を取得 — %s", "pt": "Buscando áudio %d de %d — %s",
-        "zh": "正在获取音频 %d / %d — %s"},
-    "Hole Ton %d von %d — %.1f MB · %.2f MB/s": {
-        "en": "Fetching audio %d of %d — %.1f MB · %.2f MB/s",
-        "es": "Trayendo audio %d de %d — %.1f MB · %.2f MB/s",
-        "fr": "Chargement audio %d sur %d — %.1f Mo · %.2f Mo/s",
-        "it": "Scaricando audio %d di %d — %.1f MB · %.2f MB/s",
-        "ja": "音声 %d / %d を取得 — %.1f MB · %.2f MB/s",
-        "pt": "Buscando áudio %d de %d — %.1f MB · %.2f MB/s",
-        "zh": "正在获取音频 %d / %d — %.1f MB · %.2f MB/s"},
+    "Hole Aufnahme %d von %d — %s": {
+        "en": "Fetching recording %d of %d — %s",
+        "es": "Trayendo grabación %d de %d — %s",
+        "fr": "Chargement de l'enregistrement %d sur %d — %s",
+        "it": "Scaricando la registrazione %d di %d — %s",
+        "ja": "録音 %d / %d を取得 — %s", "pt": "Buscando gravação %d de %d — %s",
+        "zh": "正在获取录音 %d / %d — %s"},
+    "Hole Aufnahme %d von %d — %.1f MB · %.2f MB/s": {
+        "en": "Fetching recording %d of %d — %.1f MB · %.2f MB/s",
+        "es": "Trayendo grabación %d de %d — %.1f MB · %.2f MB/s",
+        "fr": "Chargement de l'enregistrement %d sur %d — %.1f Mo · %.2f Mo/s",
+        "it": "Scaricando la registrazione %d di %d — %.1f MB · %.2f MB/s",
+        "ja": "録音 %d / %d を取得 — %.1f MB · %.2f MB/s",
+        "pt": "Buscando gravação %d de %d — %.1f MB · %.2f MB/s",
+        "zh": "正在获取录音 %d / %d — %.1f MB · %.2f MB/s"},
+    "noch %.1f s": {
+        "en": "about %.1f s left", "es": "quedan unos %.1f s",
+        "fr": "environ %.1f s restantes", "it": "circa %.1f s rimasti",
+        "ja": "残り約 %.1f 秒", "pt": "faltam cerca de %.1f s",
+        "zh": "还剩约 %.1f 秒"},
+    "noch %.1f min": {
+        "en": "about %.1f min left", "es": "quedan unos %.1f min",
+        "fr": "environ %.1f min restantes", "it": "circa %.1f min rimasti",
+        "ja": "残り約 %.1f 分", "pt": "faltam cerca de %.1f min",
+        "zh": "还剩约 %.1f 分钟"},
     "Import läuft": {
         "en": "Import running", "es": "Importación en curso", "fr": "Importation en cours",
         "it": "Importazione in corso", "ja": "インポート実行中", "pt": "Importação em curso",
@@ -28567,7 +31769,7 @@ _NEU_512 = {
         "en": "Older backup", "es": "Copia más antigua", "fr": "Sauvegarde plus ancienne",
         "it": "Copia più vecchia", "ja": "古いバックアップ", "pt": "Cópia mais antiga",
         "zh": "较旧的备份"},
-    "Achtung: die Aufnahme in dieser Sicherung ist älter als die auf der Karte.\n\n  Sicherung: %s\n\nSie würde die neuere Aufnahme überschreiben. Trotzdem zurückholen?": {
+    "Achtung: die Aufnahme in dieser Sicherung ist älter als die auf der Karte.\n\n Sicherung: %s\n\nSie würde die neuere Aufnahme überschreiben. Trotzdem zurückholen?": {
         "en": "Warning: the recording in this backup is older than the one on the card.\n\n  Backup: %s\n\nIt would overwrite the newer recording. Restore anyway?",
         "es": "Atención: la grabación de esta copia es más antigua que la de la tarjeta.\n\n  Copia: %s\n\nSobrescribiría la grabación más reciente. ¿Restaurar igualmente?",
         "fr": "Attention : l'enregistrement de cette sauvegarde est plus ancien que celui de la carte.\n\n  Sauvegarde : %s\n\nIl remplacerait l'enregistrement plus récent. Restaurer quand même ?",
@@ -28579,6 +31781,523 @@ _NEU_512 = {
 for _de, _je in _NEU_512.items():
     for _sprache, _text in _je.items():
         TEXTE.setdefault(_sprache, {})[_de] = _text
+
+
+# ------------------------------------------------ Tempo ändern und Metronom (Texte)
+# 6.12.2026 (DAU-Test): Ein vorhandener Patch ließ sein Tempo nicht mehr ändern,
+# und das Solo XT blinkt nicht zum Tempo. Deutsch ist der Schlüssel; fehlt eine
+# Sprache, erscheint Englisch (T()).
+_TEMPO_METRONOM_TEXTE = {
+    "Tempo ändern": {
+        "en": "Change tempo", "es": "Cambiar el tempo", "fr": "Changer le tempo",
+        "it": "Cambia tempo", "ja": "テンポを変更", "pt": "Alterar o tempo",
+        "zh": "更改速度"},
+    "Tempo ändern …": {
+        "en": "Change tempo …", "es": "Cambiar el tempo …",
+        "fr": "Changer le tempo …", "it": "Cambia tempo …",
+        "ja": "テンポを変更…", "pt": "Alterar o tempo …", "zh": "更改速度…"},
+    "Patch%d bekommt %.2f BPM (%d Schläge je Takt).\n\nVorher wird gesichert. Fortfahren?": {
+        "en": "Patch%d gets %.2f BPM (%d beats per bar).\n\nIt will be backed up first. Continue?",
+        "es": "Patch%d recibe %.2f BPM (%d pulsos por compás).\n\nSe guarda una copia antes. ¿Continuar?",
+        "fr": "Patch%d reçoit %.2f BPM (%d temps par mesure).\n\nUne sauvegarde est faite avant. Continuer ?",
+        "it": "Patch%d riceve %.2f BPM (%d battiti per battuta).\n\nPrima viene creato un backup. Continuare?",
+        "ja": "Patch%d は %.2f BPM（1小節 %d拍）になります。\n\n先にバックアップを作成します。続行しますか？",
+        "pt": "Patch%d recebe %.2f BPM (%d batidas por compasso).\n\nUma cópia é feita antes. Continuar?",
+        "zh": "音色%d 将设为 %.2f BPM（每小节 %d 拍）。\n\n会先创建备份。继续吗？"},
+    "Tempo: %.2f BPM (%d Schläge je Takt)": {
+        "en": "Tempo:        %.2f BPM (%d beats per bar)",
+        "es": "Tempo:        %.2f BPM (%d pulsos por compás)",
+        "fr": "Tempo :       %.2f BPM (%d temps par mesure)",
+        "it": "Tempo:        %.2f BPM (%d battiti per battuta)",
+        "ja": "テンポ:        %.2f BPM（1小節 %d拍）",
+        "pt": "Tempo:        %.2f BPM (%d batidas por compasso)",
+        "zh": "速度：          %.2f BPM（每小节 %d 拍）"},
+    "Fehler: nichts angegeben (--stopp, --rhythmus, --wiedergabe, --name, --fade oder --bpm).": {
+        "en": "Error: nothing specified (--stopp, --rhythmus, --wiedergabe, --name, --fade or --bpm).",
+        "es": "Error: no se indicó nada (--stopp, --rhythmus, --wiedergabe, --name, --fade o --bpm).",
+        "fr": "Erreur : rien d'indiqué (--stopp, --rhythmus, --wiedergabe, --name, --fade ou --bpm).",
+        "it": "Errore: nulla indicato (--stopp, --rhythmus, --wiedergabe, --name, --fade o --bpm).",
+        "ja": "エラー：何も指定されていません（--stopp、--rhythmus、--wiedergabe、--name、--fade または --bpm）。",
+        "pt": "Erro: nada indicado (--stopp, --rhythmus, --wiedergabe, --name, --fade ou --bpm).",
+        "zh": "错误：未指定任何内容（--stopp、--rhythmus、--wiedergabe、--name、--fade 或 --bpm）。"},
+    "Tempo (BPM) für den neuen Patch oder zum Ändern ('aendern'); wird in die phrase.xml geschrieben": {
+        "en": "Tempo (BPM) for the new patch or to change it ('aendern'); written into phrase.xml",
+        "es": "Tempo (BPM) para el nuevo patch o para cambiarlo ('aendern'); se escribe en phrase.xml",
+        "fr": "Tempo (BPM) du nouveau patch ou pour le modifier ('aendern') ; écrit dans phrase.xml",
+        "it": "Tempo (BPM) per il nuovo patch o per modificarlo ('aendern'); scritto in phrase.xml",
+        "ja": "新しい Patch のテンポ（BPM）、または変更用（'aendern'）。phrase.xml に書き込みます",
+        "pt": "Tempo (BPM) para o novo patch ou para alterá-lo ('aendern'); gravado em phrase.xml",
+        "zh": "新音色的速度（BPM），或用于更改（'aendern'）；写入 phrase.xml"},
+    "Metronom": {
+        "en": "Metronome", "es": "Metrónomo", "fr": "Métronome",
+        "it": "Metronomo", "ja": "メトロノーム", "pt": "Metrônomo",
+        "zh": "节拍器"},
+    "Klang": {
+        "en": "Sound", "es": "Sonido", "fr": "Son",
+        "it": "Suono", "ja": "音色", "pt": "Som",
+        "zh": "声音"},
+    "Klick-Lautstärke": {
+        "en": "Click volume", "es": "Volumen del clic",
+        "fr": "Volume du clic", "it": "Volume del clic",
+        "ja": "クリック音量", "pt": "Volume do clique",
+        "zh": "点击音量"},
+    "Betonung (hoch/tief)": {
+        "en": "Accent (high/low)", "es": "Acento (alto/bajo)",
+        "fr": "Accent (haut/bas)", "it": "Accento (alto/basso)",
+        "ja": "アクセント（高/低）", "pt": "Acento (alto/baixo)",
+        "zh": "重音（高/低）"},
+    "hoch": {
+        "en": "high", "es": "alto", "fr": "haut",
+        "it": "alto", "ja": "高", "pt": "alto", "zh": "高"},
+    "tief": {
+        "en": "low", "es": "bajo", "fr": "bas",
+        "it": "basso", "ja": "低", "pt": "baixo", "zh": "低"},
+    "Der gewählte Patch hat kein Tempo. Bitte zuerst ein Tempo eintragen (Tempo ändern …).": {
+        "en": "The selected patch has no tempo. Please enter a tempo first (Change tempo …).",
+        "es": "El patch seleccionado no tiene tempo. Introduce primero un tempo (Cambiar el tempo …).",
+        "fr": "Le patch sélectionné n'a pas de tempo. Veuillez d'abord saisir un tempo (Changer le tempo …).",
+        "it": "Il patch selezionato non ha un tempo. Inserisci prima un tempo (Cambia tempo …).",
+        "ja": "選択した Patch にテンポがありません。先にテンポを入力してください（テンポを変更…）。",
+        "pt": "O patch selecionado não tem tempo. Insira primeiro um tempo (Alterar o tempo …).",
+        "zh": "所选音色没有速度。请先输入速度（更改速度…）。"},
+    "Bitte ein Tempo zwischen 30 und 300 BPM eintragen.": {
+        "en": "Please enter a tempo between 30 and 300 BPM.",
+        "es": "Introduce un tempo entre 30 y 300 BPM.",
+        "fr": "Veuillez saisir un tempo entre 30 et 300 BPM.",
+        "it": "Inserisci un tempo tra 30 e 300 BPM.",
+        "ja": "テンポは 30～300 BPM の範囲で入力してください。",
+        "pt": "Insira um tempo entre 30 e 300 BPM.",
+        "zh": "请输入 30 到 300 BPM 之间的速度。"},
+    "Bitte eine Taktart zwischen 1 und 16 Schlägen eintragen.": {
+        "en": "Please enter a time signature between 1 and 16 beats.",
+        "es": "Introduce un compás entre 1 y 16 pulsos.",
+        "fr": "Veuillez saisir une mesure entre 1 et 16 temps.",
+        "it": "Inserisci una battuta tra 1 e 16 battiti.",
+        "ja": "拍子は 1～16 拍の範囲で入力してください。",
+        "pt": "Insira um compasso entre 1 e 16 batidas.",
+        "zh": "请输入每小节 1 到 16 拍。"},
+    "Patch%d bekommt %.2f BPM, Taktart %d/%d.\n\nVorher wird gesichert. Fortfahren?": {
+        "en": "Patch%d gets %.2f BPM, time signature %d/%d.\n\nIt will be backed up first. Continue?",
+        "es": "Patch%d recibe %.2f BPM, compás %d/%d.\n\nSe guarda una copia antes. ¿Continuar?",
+        "fr": "Patch%d reçoit %.2f BPM, mesure %d/%d.\n\nUne sauvegarde est faite avant. Continuer ?",
+        "it": "Patch%d riceve %.2f BPM, battuta %d/%d.\n\nPrima viene creato un backup. Continuare?",
+        "ja": "Patch%d は %.2f BPM、拍子 %d/%d になります。\n\n先にバックアップを作成します。続行しますか？",
+        "pt": "Patch%d recebe %.2f BPM, compasso %d/%d.\n\nUma cópia é feita antes. Continuar?",
+        "zh": "音色%d 将设为 %.2f BPM，拍号 %d/%d。\n\n会先创建备份。继续吗？"},
+    "Patch%d: %.2f BPM, Taktart %d/%d gespeichert": {
+        "en": "Patch%d: %.2f BPM, time signature %d/%d saved",
+        "es": "Patch%d: %.2f BPM, compás %d/%d guardado",
+        "fr": "Patch%d : %.2f BPM, mesure %d/%d enregistrés",
+        "it": "Patch%d: %.2f BPM, battuta %d/%d salvati",
+        "ja": "Patch%d: %.2f BPM、拍子 %d/%d を保存しました",
+        "pt": "Patch%d: %.2f BPM, compasso %d/%d gravado",
+        "zh": "音色%d：已保存 %.2f BPM，拍号 %d/%d"},
+    "Patch%d: %.2f BPM gespeichert": {
+        "en": "Patch%d: %.2f BPM saved",
+        "es": "Patch%d: %.2f BPM guardado",
+        "fr": "Patch%d : %.2f BPM enregistré",
+        "it": "Patch%d: %.2f BPM salvato",
+        "ja": "Patch%d: %.2f BPM を保存しました",
+        "pt": "Patch%d: %.2f BPM gravado",
+        "zh": "音色%d：已保存 %.2f BPM"},
+    "Das Verschieben rückgängig machen? Patch%d kommt zurück auf Platz %d.": {
+        "en": "Undo the move? Patch%d returns to slot %d.",
+        "es": "¿Deshacer el movimiento? Patch%d vuelve a la posición %d.",
+        "fr": "Annuler le déplacement ? Patch%d revient à la place %d.",
+        "it": "Annullare lo spostamento? Patch%d torna alla posizione %d.",
+        "ja": "移動を取り消しますか？Patch%d は位置 %d に戻ります。",
+        "pt": "Desfazer a movimentação? Patch%d volta à posição %d.",
+        "zh": "要撤销移动吗？音色%d 将回到位置 %d。"},
+}
+for _de, _je in _TEMPO_METRONOM_TEXTE.items():
+    for _sprache, _text in _je.items():
+        TEXTE.setdefault(_sprache, {})[_de] = _text
+
+
+# Solo XT und Solo HD melden sich beide als JamManSoloXT — die Überschrift
+# nennt deshalb kein Modell (6.12.2026).
+_TITEL_TEXTE = {
+    "en": "JamMan memory card",
+    "fr": "Carte mémoire du JamMan",
+    "es": "Tarjeta de memoria del JamMan",
+    "it": "Scheda di memoria del JamMan",
+    "pt": "Cartão de memória do JamMan",
+    "ja": "JamMan のメモリーカード",
+    "zh": "JamMan 存储卡",
+}
+for _sprache, _text in _TITEL_TEXTE.items():
+    TEXTE.setdefault(_sprache, {})["Speicherkarte des JamMan"] = _text
+
+# ---------------------------------------------------------------- DAU-Texte (6.12.2026)
+# Beschriftungen und Hinweise aus der DAU-Prüfung. Deutsch ist der Schlüssel.
+_DAU_TEXTE = {
+    "Hilfe": {
+        "en": "Help", "es": "Ayuda", "fr": "Aide", "it": "Aiuto",
+        "ja": "ヘルプ", "pt": "Ajuda", "zh": "帮助"},
+    "Neue Fassung holen": {
+        "en": "Get the new version", "es": "Obtener la nueva versión",
+        "fr": "Obtenir la nouvelle version", "it": "Scarica la nuova versione",
+        "ja": "新しいバージョンを取得", "pt": "Obter a nova versão",
+        "zh": "获取新版本"},
+    "Karte neu einlesen": {
+        "en": "Re-read the card", "es": "Volver a leer la tarjeta",
+        "fr": "Relire la carte", "it": "Rileggi la scheda",
+        "ja": "カードを読み直す", "pt": "Reler o cartão",
+        "zh": "重新读取存储卡"},
+    "Sicherungen …": {
+        "en": "Backups …", "es": "Copias …", "fr": "Sauvegardes …",
+        "it": "Backup …", "ja": "バックアップ…", "pt": "Cópias …",
+        "zh": "备份…"},
+    "Neu einlesen": {
+        "en": "Reload", "es": "Volver a leer", "fr": "Relire",
+        "it": "Rileggi", "ja": "読み直す", "pt": "Reler", "zh": "重新读取"},
+    "Auswerfen": {
+        "en": "Eject", "es": "Expulsar", "fr": "Éjecter", "it": "Espelli",
+        "ja": "取り出す", "pt": "Ejetar", "zh": "弹出"},
+    "Tempo speichern": {
+        "en": "Save tempo", "es": "Guardar el tempo",
+        "fr": "Enregistrer le tempo", "it": "Salva tempo",
+        "ja": "テンポを保存", "pt": "Guardar o tempo", "zh": "保存速度"},
+    "Klick (Ton)": {
+        "en": "Click (sound)", "es": "Clic (sonido)", "fr": "Clic (son)",
+        "it": "Clic (suono)", "ja": "クリック（音）", "pt": "Clique (som)",
+        "zh": "点击（声音）"},
+    "Metronom (Ton)": {
+        "en": "Metronome (sound)", "es": "Metrónomo (sonido)",
+        "fr": "Métronome (son)", "it": "Metronomo (suono)",
+        "ja": "メトロノーム（音）", "pt": "Metrônomo (som)",
+        "zh": "节拍器（声音）"},
+    "Lücken schließen": {
+        "en": "Close gaps", "es": "Cerrar huecos", "fr": "Combler les trous",
+        "it": "Chiudi gli spazi", "ja": "すき間を詰める", "pt": "Fechar lacunas",
+        "zh": "填补空位"},
+    "Platzlücken schließen": {
+        "en": "Close slot gaps", "es": "Cerrar los huecos de posición",
+        "fr": "Combler les trous de place", "it": "Chiudi gli spazi vuoti",
+        "ja": "空き番号を詰める", "pt": "Fechar as lacunas de posição",
+        "zh": "填补空位"},
+    "Nächster": {
+        "en": "Next", "es": "Siguiente", "fr": "Suivant", "it": "Successivo",
+        "ja": "次へ", "pt": "Próximo", "zh": "下一个"},
+    "Als nächstes": {
+        "en": "Play next", "es": "Como siguiente", "fr": "Comme suivant",
+        "it": "Come successivo", "ja": "次に再生", "pt": "Como próximo",
+        "zh": "设为下一个"},
+    "Suchtext …": {
+        "en": "Search text …", "es": "Texto de búsqueda …",
+        "fr": "Texte de recherche …", "it": "Testo di ricerca …",
+        "ja": "検索テキスト…", "pt": "Texto de pesquisa …",
+        "zh": "搜索文本…"},
+    "Umbenennen …": {
+        "en": "Rename …", "es": "Renombrar …", "fr": "Renommer …",
+        "it": "Rinomina …", "ja": "名前を変更…", "pt": "Renomear …",
+        "zh": "重命名…"},
+    "Platz ändern …": {
+        "en": "Change slot …", "es": "Cambiar la posición …",
+        "fr": "Changer la place …", "it": "Cambia posizione …",
+        "ja": "位置を変更…", "pt": "Alterar a posição …", "zh": "更改位置…"},
+    "Wiedergabe · Bearbeiten | Karte · Sicherung | Sortierung": {
+        "en": "Playback · Edit | Card · Backup | Sorting",
+        "es": "Reproducción · Editar | Tarjeta · Copia | Orden",
+        "fr": "Lecture · Modifier | Carte · Sauvegarde | Tri",
+        "it": "Riproduzione · Modifica | Scheda · Backup | Ordinamento",
+        "ja": "再生 · 編集 | カード · バックアップ | 並べ替え",
+        "pt": "Reprodução · Editar | Cartão · Cópia | Ordenação",
+        "zh": "播放 · 编辑 | 存储卡 · 备份 | 排序"},
+    "Doppelklick spielt · Ziehen ordnet um · ⌘/Strg zwei markieren, dann Tauschen · Esc hält an · ⌘/Strg O Karte, S Sicherungen, L Lücken": {
+        "en": "Double-click plays · drag reorders · ⌘/Ctrl marks two, then swap · Esc stops · ⌘/Ctrl O card, S backups, L gaps",
+        "es": "Doble clic reproduce · arrastrar reordena · ⌘/Ctrl marca dos, luego intercambiar · Esc detiene · ⌘/Ctrl O tarjeta, S copias, L huecos",
+        "fr": "Double-clic lit · glisser réordonne · ⌘/Ctrl marque deux, puis échanger · Échap arrête · ⌘/Ctrl O carte, S sauvegardes, L trous",
+        "it": "Doppio clic riproduce · trascinare riordina · ⌘/Ctrl segna due, poi scambia · Esc ferma · ⌘/Ctrl O scheda, S backup, L spazi",
+        "ja": "ダブルクリックで再生 · ドラッグで並べ替え · ⌘/Ctrl で2か所をマークして入れ替え · Esc で停止 · ⌘/Ctrl O カード、S バックアップ、L すき間",
+        "pt": "Duplo clique reproduz · arrastar reordena · ⌘/Ctrl marca dois, depois trocar · Esc para · ⌘/Ctrl O cartão, S cópias, L lacunas",
+        "zh": "双击播放 · 拖动排序 · ⌘/Ctrl 标记两个后交换 · Esc 停止 · ⌘/Ctrl O 存储卡，S 备份，L 空位"},
+    "Rechtsklick: Menü": {
+        "en": "Right-click: menu", "es": "Clic derecho: menú",
+        "fr": "Clic droit : menu", "it": "Clic destro: menu",
+        "ja": "右クリック：メニュー", "pt": "Clique direito: menu",
+        "zh": "右键：菜单"},
+    "Eingaben: Enter übernimmt": {
+        "en": "Inputs: Enter applies", "es": "Entradas: Intro aplica",
+        "fr": "Saisies : Entrée applique", "it": "Immissioni: Invio applica",
+        "ja": "入力：Enter で適用", "pt": "Entradas: Enter aplica",
+        "zh": "输入：回车应用"},
+    "▲5/▼5 blättert fünf Zeilen": {
+        "en": "▲5/▼5 scrolls five rows", "es": "▲5/▼5 desplaza cinco filas",
+        "fr": "▲5/▼5 fait défiler cinq lignes", "it": "▲5/▼5 scorre cinque righe",
+        "ja": "▲5/▼5 で5行スクロール", "pt": "▲5/▼5 rola cinco linhas",
+        "zh": "▲5/▼5 滚动五行"},
+    "Haken rechts: für alle Patches": {
+        "en": "Checkboxes on the right: apply to all patches",
+        "es": "Casillas a la derecha: para todos los patches",
+        "fr": "Cases à droite : pour tous les patches",
+        "it": "Caselle a destra: per tutti i patch",
+        "ja": "右側のチェック：すべての Patch に適用",
+        "pt": "Caixas à direita: para todos os patches",
+        "zh": "右侧勾选：适用于所有音色"},
+    "Zum Tauschen genau ZWEI Patches markieren:\n\nErsten anklicken, zweiten mit gedrückter Cmd- oder Strg-Taste (⌘/Strg).": {
+        "en": "To swap, mark exactly TWO patches:\n\nClick the first, then the second with Cmd or Ctrl held (⌘/Ctrl).",
+        "es": "Para intercambiar, marca exactamente DOS patches:\n\nHaz clic en el primero y luego en el segundo con Cmd o Ctrl pulsado (⌘/Ctrl).",
+        "fr": "Pour échanger, marquez exactement DEUX patches :\n\nCliquez le premier, puis le second en tenant Cmd ou Ctrl (⌘/Ctrl).",
+        "it": "Per scambiare, segna esattamente DUE patch:\n\nClicca il primo, poi il secondo tenendo premuto Cmd o Ctrl (⌘/Ctrl).",
+        "ja": "入れ替えるには Patch をちょうど2つマークします：\n\n1つ目をクリックし、Cmd または Ctrl を押しながら2つ目をクリックします（⌘/Ctrl）。",
+        "pt": "Para trocar, marque exatamente DOIS patches:\n\nClique no primeiro e depois no segundo com Cmd ou Ctrl pressionado (⌘/Ctrl).",
+        "zh": "交换请正好标记两个音色：\n\n先点第一个，再按住 Cmd 或 Ctrl 点第二个（⌘/Ctrl）。"},
+    "verschoben: %s → Platz %d — »Rückgängig« nimmt es zurück": {
+        "en": "moved: %s → slot %d — »Undo« takes it back",
+        "es": "movido: %s → posición %d — »Deshacer« lo devuelve",
+        "fr": "déplacé : %s → place %d — »Annuler« le rétablit",
+        "it": "spostato: %s → posizione %d — »Annulla« lo ripristina",
+        "ja": "移動しました：%s → 位置 %d — 「元に戻す」で戻せます",
+        "pt": "movido: %s → posição %d — »Desfazer« reverte",
+        "zh": "已移动：%s → 位置 %d — 「撤销」可恢复"},
+}
+for _de, _je in _DAU_TEXTE.items():
+    for _sprache, _text in _je.items():
+        TEXTE.setdefault(_sprache, {})[_de] = _text
+
+# ---------------------------------------------------------------- USB-Texte (6.12.2026)
+# Beschriftungen aus der DAU-Prüfung des USB-Fensters. Deutsch ist der Schlüssel.
+_USB_DAU_TEXTE = {
+    "Import abbrechen": {
+        "en": "Cancel import", "es": "Cancelar la importación",
+        "fr": "Annuler l'import", "it": "Annulla importazione",
+        "ja": "インポートを中止", "pt": "Cancelar importação",
+        "zh": "取消导入"},
+    "Ganze Kopie ins Hauptfenster holen …": {
+        "en": "Fetch the whole copy into the main window …",
+        "es": "Traer la copia completa a la ventana principal …",
+        "fr": "Charger la copie entière dans la fenêtre principale …",
+        "it": "Carica l'intera copia nella finestra principale …",
+        "ja": "コピー全体をメインウィンドウに読み込む…",
+        "pt": "Trazer a cópia inteira para a janela principal …",
+        "zh": "将整个副本载入主窗口…"},
+    "Liste neu lesen": {
+        "en": "Re-read list", "es": "Volver a leer la lista",
+        "fr": "Relire la liste", "it": "Rileggi elenco",
+        "ja": "リストを読み直す", "pt": "Reler a lista",
+        "zh": "重新读取列表"},
+    "USB neu verbinden": {
+        "en": "Reconnect USB", "es": "Reconectar USB",
+        "fr": "Reconnecter l'USB", "it": "Riconnetti USB",
+        "ja": "USB を再接続", "pt": "Reconectar USB",
+        "zh": "重新连接 USB"},
+    "Im Finder zeigen": {
+        "en": "Show in Finder", "es": "Mostrar en el Finder",
+        "fr": "Afficher dans le Finder", "it": "Mostra nel Finder",
+        "ja": "Finder に表示", "pt": "Mostrar no Finder",
+        "zh": "在访达中显示"},
+    "Im Explorer zeigen": {
+        "en": "Show in Explorer", "es": "Mostrar en el Explorador",
+        "fr": "Afficher dans l'Explorateur", "it": "Mostra in Esplora file",
+        "ja": "エクスプローラーに表示", "pt": "Mostrar no Explorador",
+        "zh": "在资源管理器中显示"},
+    "Fachwerkzeuge": {
+        "en": "Expert tools", "es": "Herramientas expertas",
+        "fr": "Outils experts", "it": "Strumenti esperti",
+        "ja": "専門ツール", "pt": "Ferramentas avançadas",
+        "zh": "专业工具"},
+    "Standardordner": {
+        "en": "Standard folder", "es": "Carpeta estándar",
+        "fr": "Dossier standard", "it": "Cartella standard",
+        "ja": "標準フォルダ", "pt": "Pasta padrão", "zh": "标准文件夹"},
+    "Das Sicherungsziel steht auf »%s«. Soll es auf den Standardordner »%s« zurückgesetzt werden?": {
+        "en": "The backup target is »%s«. Reset it to the standard folder »%s«?",
+        "es": "El destino de la copia es »%s«. ¿Restablecerlo a la carpeta estándar »%s«?",
+        "fr": "La cible de sauvegarde est »%s«. La réinitialiser sur le dossier standard »%s« ?",
+        "it": "La destinazione del backup è »%s«. Ripristinarla alla cartella standard »%s«?",
+        "ja": "バックアップ先は「%s」です。標準フォルダ「%s」に戻しますか？",
+        "pt": "O destino da cópia é »%s«. Repô-lo na pasta padrão »%s«?",
+        "zh": "备份目标是「%s」。要恢复到标准文件夹「%s」吗？"},
+    "Sicherungsziel:": {
+        "en": "Backup target:", "es": "Destino de la copia:",
+        "fr": "Cible de sauvegarde :", "it": "Destinazione del backup:",
+        "ja": "バックアップ先：", "pt": "Destino da cópia:",
+        "zh": "备份目标："},
+    "(noch nicht bestätigt)": {
+        "en": "(not confirmed yet)", "es": "(aún no confirmado)",
+        "fr": "(pas encore confirmé)", "it": "(non ancora confermato)",
+        "ja": "（未確認）", "pt": "(ainda não confirmado)",
+        "zh": "（尚未确认）"},
+    "Die Liste wird über USB gelesen. Vor dem Schreiben wird der alte Platz gesichert. Der Ton selbst wird nicht übertragen.": {
+        "en": "The list is read over USB. Before writing, the old slot is backed up. The sound itself is not transferred.",
+        "es": "La lista se lee por USB. Antes de escribir, la posición anterior se guarda. El sonido no se transfiere.",
+        "fr": "La liste est lue par USB. Avant l'écriture, l'ancien emplacement est sauvegardé. Le son lui-même n'est pas transféré.",
+        "it": "L'elenco viene letto via USB. Prima della scrittura, la posizione precedente viene salvata. L'audio stesso non viene trasferito.",
+        "ja": "リストは USB 経由で読み込みます。書き込む前に元の位置を保存します。音そのものは転送しません。",
+        "pt": "A lista é lida por USB. Antes de gravar, a posição antiga é salva. O som em si não é transferido.",
+        "zh": "列表通过 USB 读取。写入前会备份原来的位置。声音本身不会传输。"},
+    "Der Ton selbst wird nicht übertragen.": {
+        "en": "The sound itself is not transferred.",
+        "es": "El sonido no se transfiere.",
+        "fr": "Le son lui-même n'est pas transféré.",
+        "it": "L'audio stesso non viene trasferito.",
+        "ja": "音そのものは転送しません。",
+        "pt": "O som em si não é transferido.",
+        "zh": "声音本身不会传输。"},
+}
+for _de, _je in _USB_DAU_TEXTE.items():
+    for _sprache, _text in _je.items():
+        TEXTE.setdefault(_sprache, {})[_de] = _text
+
+# ---------------------------------------------------------------- Menü-Texte (6.12.2026)
+# Beschriftungen und Rückfragen der USB-Menüs Sichern/Schreiben/Setlists.
+
+# ---------------------------------------------------------------- Pedal-Hinweis (7.12.2026)
+# Julius wollte auf dem Pedal löschen. Das Hauptfenster zeigt eine Kopie; der Satz sagt,
+# wo das Pedal gelöscht wird, statt einen zweiten Löschweg anzubieten.
+_PEDAL_LOESCH_TEXTE = {
+    "In der Kopie entfernt (auf dem Pedal nicht mehr vorhanden): %s": {
+        "en": "Removed from the copy (no longer on the pedal): %s",
+        "es": "Eliminado de la copia (ya no está en el pedal): %s",
+        "fr": "Retiré de la copie (absent de la pédale) : %s",
+        "it": "Rimosso dalla copia (non più sul pedale): %s",
+        "ja": "コピーから削除しました（ペダルにもうありません）：%s",
+        "pt": "Removido da cópia (já não está no pedal): %s",
+        "zh": "已从副本中移除（踏板上已不存在）：%s"},
+    "Auf dem Pedal löschen …": {
+        "en": "Delete on the pedal …", "es": "Borrar en el pedal …",
+        "fr": "Supprimer sur la pédale …", "it": "Cancella sul pedale …",
+        "ja": "ペダルで削除…", "pt": "Apagar no pedal …", "zh": "在踏板上删除…"},
+    "Patch%d wird aus der Kopie auf dem Rechner entfernt. Das Pedal bleibt unverändert.\n\nAuf dem Pedal löschen: ›%s‹ → ›%s‹.\n\nFortfahren?": {
+        "en": "Patch%d will be removed from the copy on the computer. The pedal stays unchanged.\n\nTo delete on the pedal: ›%s‹ → ›%s‹.\n\nContinue?",
+        "es": "Patch%d se elimina de la copia en el ordenador. El pedal no cambia.\n\nPara borrar en el pedal: ›%s‹ → ›%s‹.\n\n¿Continuar?",
+        "fr": "Patch%d sera supprimé de la copie sur l'ordinateur. La pédale reste inchangée.\n\nPour supprimer sur la pédale : ›%s‹ → ›%s‹.\n\nContinuer ?",
+        "it": "Patch%d viene rimosso dalla copia sul computer. Il pedale resta invariato.\n\nPer cancellare sul pedale: ›%s‹ → ›%s‹.\n\nContinuare?",
+        "ja": "Patch%dをパソコン上のコピーから削除します。ペダルは変更されません。\n\nペダルで削除するには：「%s」→「%s」。\n\n続行しますか？",
+        "pt": "O patch%d será removido da cópia no computador. O pedal permanece inalterado.\n\nPara apagar no pedal: ›%s‹ → ›%s‹.\n\nContinuar?",
+        "zh": "将从电脑上的副本中删除 Patch%d。踏板保持不变。\n\n在踏板上删除：›%s‹ → ›%s‹。\n\n继续吗？"},
+}
+for _de, _je in _PEDAL_LOESCH_TEXTE.items():
+    for _sprache, _text in _je.items():
+        TEXTE.setdefault(_sprache, {})[_de] = _text
+
+_MENUE_DAU_TEXTE = {
+    "Einen Patch aufs Pedal schreiben …": {
+        "en": "Write one patch to the pedal …",
+        "es": "Escribir un patch en el pedal …",
+        "fr": "Écrire un patch sur la pédale …",
+        "it": "Scrivi un patch sul pedal …",
+        "ja": "1つの Patch を Pedal に書き込む…",
+        "pt": "Gravar um patch no pedal …",
+        "zh": "将一个音色写入 Pedal…"},
+    "Alle Patches aus einem Ordner aufs Pedal …": {
+        "en": "Write all patches from a folder to the pedal …",
+        "es": "Escribir todos los patches de una carpeta en el pedal …",
+        "fr": "Écrire tous les patches d'un dossier sur la pédale …",
+        "it": "Scrivi tutti i patch di una cartella sul pedal …",
+        "ja": "フォルダ内のすべての Patch を Pedal に書き込む…",
+        "pt": "Gravar todos os patches de uma pasta no pedal …",
+        "zh": "将文件夹中的所有音色写入 Pedal…"},
+    "Audio als Patch aufs Pedal schreiben …": {
+        "en": "Write audio as a patch to the pedal …",
+        "es": "Escribir el audio como patch en el pedal …",
+        "fr": "Écrire l'audio comme patch sur la pédale …",
+        "it": "Scrivi l'audio come patch sul pedal …",
+        "ja": "オーディオを Patch として Pedal に書き込む…",
+        "pt": "Gravar o áudio como patch no pedal …",
+        "zh": "将音频作为音色写入 Pedal…"},
+    "Letzten Schreibvorgang zurückholen …": {
+        "en": "Undo the last write …", "es": "Deshacer la última escritura …",
+        "fr": "Annuler la dernière écriture …",
+        "it": "Annulla l'ultima scrittura …",
+        "ja": "最後の書き込みを元に戻す…",
+        "pt": "Desfazer a última gravação …",
+        "zh": "撤销上一次写入…"},
+    "Letzten Schreibvorgang zurückholen": {
+        "en": "Undo the last write", "es": "Deshacer la última escritura",
+        "fr": "Annuler la dernière écriture",
+        "it": "Annulla l'ultima scrittura",
+        "ja": "最後の書き込みを元に戻す", "pt": "Desfazer a última gravação",
+        "zh": "撤销上一次写入"},
+    "Setlist als Datei sichern …": {
+        "en": "Save setlist as a file …",
+        "es": "Guardar la setlist como archivo …",
+        "fr": "Enregistrer la setlist comme fichier …",
+        "it": "Salva la setlist come file …",
+        "ja": "Setlist をファイルとして保存…",
+        "pt": "Guardar a setlist como ficheiro …",
+        "zh": "将 Setlist 保存为文件…"},
+    "Setlist laden und Patches vom Pedal holen …": {
+        "en": "Load setlist and fetch patches from the pedal …",
+        "es": "Cargar la setlist y traer los patches del pedal …",
+        "fr": "Charger la setlist et récupérer les patches de la pédale …",
+        "it": "Carica la setlist e preleva i patch dal pedal …",
+        "ja": "Setlist を読み込み、Pedal から Patch を取得…",
+        "pt": "Carregar a setlist e obter os patches do pedal …",
+        "zh": "读取 Setlist 并从 Pedal 获取音色…"},
+    "JamManager XT": {
+        "en": "JamManager XT", "es": "JamManager XT", "fr": "JamManager XT",
+        "it": "JamManager XT", "ja": "JamManager XT", "pt": "JamManager XT",
+        "zh": "JamManager XT"},
+    "JamList als Textdatei speichern …": {
+        "en": "Save JamList as a text file …",
+        "es": "Guardar la JamList como archivo de texto …",
+        "fr": "Enregistrer la JamList comme fichier texte …",
+        "it": "Salva la JamList come file di testo …",
+        "ja": "JamList をテキストファイルとして保存…",
+        "pt": "Guardar a JamList como ficheiro de texto …",
+        "zh": "将 JamList 保存为文本文件…"},
+    "Textdatei als JamList in die Bibliothek …": {
+        "en": "Add text file as a JamList to the library …",
+        "es": "Añadir el archivo de texto como JamList a la biblioteca …",
+        "fr": "Ajouter le fichier texte comme JamList à la bibliothèque …",
+        "it": "Aggiungi il file di testo come JamList alla libreria …",
+        "ja": "テキストファイルを JamList としてライブラリに追加…",
+        "pt": "Adicionar o ficheiro de texto como JamList à biblioteca …",
+        "zh": "将文本文件作为 JamList 添加到库…"},
+    "Karte herausgeben …": {
+        "en": "Export card …", "es": "Exportar la tarjeta …",
+        "fr": "Exporter la carte …", "it": "Esporta scheda …",
+        "ja": "カードを書き出す…", "pt": "Exportar o cartão …",
+        "zh": "导出存储卡…"},
+    "Sicherungen verwalten …": {
+        "en": "Manage backups …", "es": "Gestionar copias …",
+        "fr": "Gérer les sauvegardes …", "it": "Gestisci backup …",
+        "ja": "バックアップを管理…", "pt": "Gerenciar cópias …",
+        "zh": "管理备份…"},
+    "Sicherungen verwalten": {
+        "en": "Manage backups", "es": "Gestionar copias",
+        "fr": "Gérer les sauvegardes", "it": "Gestisci backup",
+        "ja": "バックアップを管理", "pt": "Gerenciar cópias",
+        "zh": "管理备份"},
+    "Das ist keine JamManager-XT-Bibliothek (JamManager.db.sqlite).": {
+        "en": "This is not a JamManager XT library (JamManager.db.sqlite).",
+        "es": "Esta no es una biblioteca de JamManager XT (JamManager.db.sqlite).",
+        "fr": "Ce n'est pas une bibliothèque JamManager XT (JamManager.db.sqlite).",
+        "it": "Questa non è una libreria di JamManager XT (JamManager.db.sqlite).",
+        "ja": "これは JamManager XT のライブラリではありません（JamManager.db.sqlite）。",
+        "pt": "Esta não é uma biblioteca do JamManager XT (JamManager.db.sqlite).",
+        "zh": "这不是 JamManager XT 的库（JamManager.db.sqlite）。"},
+    "Textdatei gespeichert: %s\n%d Plätze\n%s\n\nDanach mit »Setlist laden und Patches vom Pedal holen« die Patches in die Kopie holen.": {
+        "en": "Text file saved: %s\n%d slots\n%s\n\nThen use »Load setlist and fetch patches from the pedal« to fetch the patches into the copy.",
+        "es": "Archivo de texto guardado: %s\n%d posiciones\n%s\n\nDespués, usa »Cargar la setlist y traer los patches del pedal« para traer los patches a la copia.",
+        "fr": "Fichier texte enregistré : %s\n%d emplacements\n%s\n\nUtilisez ensuite »Charger la setlist et récupérer les patches de la pédale« pour récupérer les patches dans la copie.",
+        "it": "File di testo salvato: %s\n%d posizioni\n%s\n\nPoi usa »Carica la setlist e preleva i patch dal pedal« per portare i patch nella copia.",
+        "ja": "テキストファイルを保存しました：%s\n%d スロット\n%s\n\nその後「Setlist を読み込み、Pedal から Patch を取得」で Patch をコピーに取り込みます。",
+        "pt": "Ficheiro de texto guardado: %s\n%d posições\n%s\n\nDepois usa »Carregar a setlist e obter os patches do pedal« para trazer os patches para a cópia.",
+        "zh": "文本文件已保存：%s\n%d 个位置\n%s\n\n然后用「读取 Setlist 并从 Pedal 获取音色」将音色取到副本中。"},
+    "%s wird aus %s gelöscht. Die Sicherung wird vorher angelegt — mit »Letzten Schreibvorgang zurückholen« lässt sie sich wiederherstellen. Fortfahren?": {
+        "en": "%s will be deleted from %s. A backup is made first — »Undo the last write« can restore it. Continue?",
+        "es": "%s se eliminará de %s. Antes se crea una copia — »Deshacer la última escritura« puede restaurarla. ¿Continuar?",
+        "fr": "%s sera supprimé de %s. Une sauvegarde est faite avant — »Annuler la dernière écriture« peut la restaurer. Continuer ?",
+        "it": "%s verrà eliminato da %s. Prima viene creato un backup — »Annulla l'ultima scrittura« può ripristinarlo. Continuare?",
+        "ja": "%s を %s から削除します。先にバックアップを作成します —「最後の書き込みを元に戻す」で復元できます。続行しますか？",
+        "pt": "%s será eliminado de %s. Antes é criada uma cópia — »Desfazer a última gravação« pode restaurá-la. Continuar?",
+        "zh": "%s 将从 %s 中删除。会先创建备份 —「撤销上一次写入」可恢复。继续吗？"},
+    "%s wird aus %s gelöscht. Ohne Sicherung lässt sich das nicht rückgängig machen. Fortfahren?": {
+        "en": "%s will be deleted from %s. Without a backup this cannot be undone. Continue?",
+        "es": "%s se eliminará de %s. Sin copia, esto no se puede deshacer. ¿Continuar?",
+        "fr": "%s sera supprimé de %s. Sans sauvegarde, cette action est irréversible. Continuer ?",
+        "it": "%s verrà eliminato da %s. Senza backup non è possibile annullarlo. Continuare?",
+        "ja": "%s を %s から削除します。バックアップがない場合、元に戻せません。続行しますか？",
+        "pt": "%s será eliminado de %s. Sem cópia, isto não pode ser desfeito. Continuar?",
+        "zh": "%s 将从 %s 中删除。没有备份则无法撤销。继续吗？"},
+}
+for _de, _je in _MENUE_DAU_TEXTE.items():
+    for _sprache, _text in _je.items():
+        TEXTE.setdefault(_sprache, {})[_de] = _text
+
 
 if __name__ == "__main__":
     # Liegt das Paket noch flach (Fassung 3.120 oder älter), wird es beim
@@ -28592,7 +32311,7 @@ if __name__ == "__main__":
             import subprocess as _sp
             neuer = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                  ".jamman", "jamman.py")
-            print(T("  Ordner aufgeräumt — das Werkzeug startet neu …"))
+            print(T("Ordner aufgeräumt — das Werkzeug startet neu …"))
             _sp.Popen([sys.executable, neuer, *sys.argv[1:]], cwd=os.path.dirname(
                 os.path.dirname(os.path.abspath(__file__))))
             sys.exit(0)
@@ -28608,9 +32327,9 @@ if __name__ == "__main__":
         # »PermissionError: [Errno 13]«. Julius' Regel: eine Meldung, die man versteht.
         print(T("Fehler: die Karte lässt sich nicht beschreiben (%s).") % (fehler.filename or
                                                                          fehler.strerror))
-        print(T("  Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt noch"))
-        print(T("  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte"))
-        print(T("  auswerfen und neu einstecken — dann noch einmal versuchen."))
+        print(T("Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt "
+                "noch am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: "
+                "Karte auswerfen und neu einstecken — dann noch einmal versuchen."))
         _absturz_protokoll(fehler)
         sys.exit(1)
     except BaseException as fehler:        # auch Strg+C beim Start

@@ -70,7 +70,7 @@ ersten Schreiben trotzdem die Karte kopieren.</p>
 sondern im <strong>Nur-Lesen-Modus</strong> geöffnet, mit einem
 <strong>Strukturbericht</strong> auf Wunsch (Ordnernamen und XML, ohne Musik und
 ohne Ihre Texte).</p>
-<p class="lead">Aktuell: <strong>3.145.70</strong> — neu darin: die <strong>Dateisystem-Prüfung</strong> erkennt auch unter Linux eine FAT32-Karte. Linux nennt FAT32 in <code>stat -f -c %T</code> »msdos«; die Prüfung suchte nur nach »fat« und erklärte eine im Pedal formatierte Karte fälschlich für falsch. Jetzt gelten »msdos«, »vfat« und »msdosfs« als FAT, exFAT bleibt ausdrücklich ausgenommen. Dazu: Prüf- und Demo-Karten lösen keine Startsicherung mehr aus. Aus 3.145.69: Größe und freier Platz der Karte werden richtig gemessen.</p>
+<p class="lead">Aktuell: <strong>3.145.71</strong> — neu darin: das <strong>Tempo eines Patches läßt sich nachträglich ändern</strong>, und ein <strong>Metronom</strong> klickt und blinkt zum gewählten Patch. Dazu: die BPM lassen sich bei langen Aufnahmen direkt eintragen; »Zoom« und »Einstellungen« sind in allen Übersetzungen ergänzt.</p>
 
 <p class="hinweis"><strong>Zwei Wege:</strong> die microSD aus dem Pedal nehmen
 und in einen Kartenleser stecken — oder das Pedal per USB-Kabel anschließen. Über USB
@@ -100,8 +100,10 @@ WAV-Datei mit XML daneben; das ist lesbar, aber von Hand mühsam.</p>
   <tr><th>Was</th><th>Wie</th></tr>
   <tr><td>Patches ansehen und anhören</td><td>Liste mit Dauer, Stoppart, Wiedergabe, Rhythmus; Klick in die Wellenform springt an die Stelle</td></tr>
   <tr><td>Nahtlos weiterhören</td><td>mehrere Patches als eine Datei — keine Lücke beim Übergang</td></tr>
-  <tr><td>Sortieren</td><td>Zeilen ziehen, ▲▼, Tauschen, auf einen freien Platz legen</td></tr>
+  <tr><td>Sortieren</td><td>Zeilen ziehen (ein Klick markiert nur), ▲▼, Tauschen, auf einen freien Platz legen</td></tr>
   <tr><td>Aufspielen</td><td>WAV direkt; MP3, M4A, FLAC, OGG über ffmpeg — auf 44,1 kHz / 16 Bit / Stereo gebracht</td></tr>
+  <tr><td>Tempo ändern</td><td>BPM und Taktart direkt im Hauptfenster ändern; »aus Länge …« rechnet aus der Aufnahme — mit Sicherung vorher</td></tr>
+  <tr><td>Metronom</td><td>klickt und blinkt zum gewählten Patch; BPM, Taktart, Klick-Lautstärke und Klang einstellbar</td></tr>
   <tr><td>10-Minuten-Grenze umgehen</td><td>lange Aufnahme an Pausen oder an <strong>eigenen Marken</strong> teilen, sample-genau, ohne Verlust</td></tr>
   <tr><td>Pegel</td><td>normieren, anheben, mit 0-dBFS-Begrenzung</td></tr>
   <tr><td>Sicherheit</td><td>vor jedem Eingriff wird gesichert; auf Wunsch beim Start, wenn sich die Karte geändert hat</td></tr>

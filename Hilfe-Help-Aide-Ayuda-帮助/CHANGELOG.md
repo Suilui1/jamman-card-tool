@@ -1,3 +1,253 @@
+## 3.145.90 — 2026-12-07
+
+- **Die Statuszeile unter der Wellenform ist wieder übersetzt.** Ihr Schlüssel
+  wich in den Leerzeichen von den Sprachdateien ab (»%s • %s« statt
+  »%s   •   %s«); deshalb blieb sie in allen Fremdsprachen deutsch. Gefunden
+  vom Funktionstest in Japanisch (»ドイツ語テキスト: Spur«).
+
+## 3.145.89 — 2026-12-07
+
+- **»1 finden« mißt das Tempo für lange Aufnahmen genauer.** Bei Stücken über
+  vier Minuten wich der Klick nach ein paar Minuten hörbar ab: Das gemessene
+  Tempo war um 0,05 BPM zu niedrig, und das sind nach sechs Minuten schon
+  0,09 s. Jetzt wird bei langen Aufnahmen zusätzlich die Lage der Anschläge an
+  mehreren Stellen ausgewertet (Wildflower: 159,95 → 160,01 BPM).
+
+## 3.145.88 — 2026-12-07
+
+- **Der Klick bleibt beim Springen in der Wellenform.** Wer die Wiedergabe mit
+  einem Klick in die Spur neu ansetzte, verlor den Metronom-Klick: dieser Weg
+  startete den Ton ohne Klick-Spur. Jetzt wird sie ab der Sprungstelle
+  aufgesetzt (Julius: »beim stoppen und wieder starten in der Wellenform ist
+  der Klick weg«).
+
+## 3.145.87 — 2026-12-07
+
+- **»1 finden« startet keinen Klick mehr.** War »Klick (Ton)« angekreuzt, lief
+  nach dem Tempofinden eine Klick-Spur los, obwohl nichts abgespielt wurde: Der
+  Taktgeber setzte sie bei jeder Änderung der BPM neu auf. Jetzt beginnt sie nur
+  noch mit der Wiedergabe (Julius: »bei tempo finden geht einfach der klick los«).
+
+## 3.145.86 — 2026-12-07
+
+- **Unter zwei Sekunden im Bild steht der Strich, die Welle zieht durch.** Bei
+  höchster Zoomstufe wäre der Durchlauf kürzer als ein Wimpernschlag; dann hält
+  die Marke ein Viertel der Breite, und die Wellenform läuft darunter durch —
+  wie in einer DAW. Darüber läuft der Strich wie bisher durchs Bild.
+
+## 3.145.85 — 2026-12-07
+
+- **Der rote Strich läuft beim Abspielen sichtbar durch das Bild.** Er wurde beim
+  Nachschieben auf die Mitte gesetzt und blieb dort stehen; jetzt steht er am
+  linken Zehntel und wandert bis zum rechten Rand, dann rückt der Ausschnitt
+  weiter (Julius: »Marke bleibt mittig stehen«).
+
+## 3.145.84 — 2026-12-07
+
+- **Die Wellenform läuft beim Abspielen mit.** War die Marke aus dem Bild
+  gelaufen, wurde nur der rote Strich weiterbewegt und der Ausschnitt still
+  nachgeschoben — das Bild blieb stehen, und die Marke schien stillzustehen.
+  Jetzt wird nachgezeichnet (Julius: »bei höchster Zoomstufe friert die
+  Wellenform ein, Cursor steht«).
+
+## 3.145.83 — 2026-12-07
+
+- **Zeitachse in der Wellenform.** Unter der Spur stehen Minuten und Sekunden
+  (»1:30«); beim Zoomen wird der Abstand feiner, die Beschriftung folgt dem
+  Ausschnitt.
+
+## 3.145.82 — 2026-12-07
+
+- **»aus Länge …« und »Tempo speichern« stehen beim Metronom.** Sie hingen am
+  rechten Fensterrand, weit weg von Tempo und Taktart (Julius: »falsche Stelle,
+  zu weit weg vom Metronom«). Jetzt folgen sie unmittelbar nach dem
+  Taktart-Feld.
+
+## 3.145.81 — 2026-12-07
+
+- **Klick-Lautstärke und Klang stehen wieder beieinander.** Beim Verteilen der
+  unteren Zeilen war »Klang« an den rechten Rand gerutscht; für Einsteiger war
+  der Bezug zum Metronom nicht mehr erkennbar (Julius). Beide stehen jetzt
+  direkt hintereinander.
+
+## 3.145.80 — 2026-12-07
+
+- **USB-Fenster und Fortschritt bleiben im Vollbild über dem Hauptfenster.**
+  Ohne `transient` öffnete macOS für beide einen eigenen Vollbild-Platz. Jetzt
+  sind sie Kinder des Hauptfensters; das `-topmost` des USB-Fensters ist
+  entfernt, damit das Hauptfenster bedienbar bleibt.
+- **Der Namensdialog** ist ebenfalls `transient`; er bleibt beim Umbenennen
+  im Vollbild über dem Hauptfenster.
+
+## 3.145.79 — 2026-12-07
+
+- **Die unteren Zeilen nutzen die Fensterbreite.** Die Knopf-Gruppen werden
+  mit dehnbaren Zwischenräumen über die Breite verteilt (die Knöpfe behalten
+  ihre Größe); »aus Länge/Tempo speichern« stehen rechts, »Klang« rechts, die
+  Lautstärke-Rücknahme am rechten Rand. Vorher blieb rechts neben den Knöpfen
+  und Feldern alles leer.
+
+## 3.145.78 — 2026-12-07
+
+- **Die Tabelle wandert jetzt wirklich beim Ziehen mit.** Auf macOS laufen
+  after-Zeitgeber während des Live-Ziehens nicht; der Neuaufbau der Spalten
+  wurde deshalb erst nach dem Loslassen (oder im Vollbild) ausgelöst. Jetzt
+  wird direkt im Größenereignis neu verteilt (höchstens alle 30 ms).
+
+## 3.145.77 — 2026-12-07
+
+- **Die Tabelle wandert beim Ziehen mit.** Das Neuverteilen der Spalten wurde
+  bei jedem Fensterereignis neu angestoßen und kam während des Ziehens nie
+  dran — die Spalten sprangen erst nach dem Loslassen (oder im Vollbild).
+  Jetzt wird höchstens alle 30 ms neu verteilt, sobald sich die Breite ändert;
+  die Tabelle folgt dem Griff.
+
+## 3.145.76 — 2026-12-07
+
+- **Tabelle verteilt die Spalten über die Fensterbreite.** Bisher stand die
+  Tabelle mit fester Breite (976 px) links; auf einem breiten Fenster blieb
+  rechts alles leer, während die Knopfreihen früher mitwuchsen. Jetzt rechnet
+  sie nach jedem Ziehen (und im Vollbild) mit der tatsächlichen Listenbreite:
+  Name, Dauer, Ende, Wiedergabe, Tempo und Rhythmus verteilen sich; Auswahl
+  und Ausschnitt bleiben erhalten.
+- **Keine 1300-px-Grenze mehr.** Die Begrenzung war nur gegen die früher
+  mitwachsenden Knöpfe nötig; die Knöpfe behalten jetzt ihre natürliche
+  Breite, die Tabelle nutzt die volle Fensterbreite.
+
+## 3.145.75 — 2026-12-07
+
+- **Knöpfe behalten ihre natürliche Breite.** Auf einem breiten Fenster wuchsen
+  die Knopfreihen unten meterweit mit, während die Tabelle links stehen blieb.
+  Jetzt stehen die Knöpfe links und behalten ihre Größe; die Tabelle bleibt
+  bündig darüber.
+- **Fensterbreite höchstens 1300 px.** Eine gespeicherte Übergröße (etwa
+  2750 px auf einem 2560er Bildschirm) wird beim Start zurückgeschnitten. So
+  bleiben Fenster, Tabelle und Knöpfe in einer ruhigen Breite.
+
+## 3.145.73 — 2026-12-07
+
+- **Kopfleiste in zwei Zeilen.** Bei 1280 px wurde in Französisch und Spanisch
+  »Neue Fassung holen« links abgeschnitten. Die Aktionen (Pedal, Neue Fassung,
+  Hilfe, Selbsttest, Spenden) stehen jetzt in Zeile 1, Sprache/Darstellung/
+  Beenden in Zeile 2.
+- **Lautstärke und Klang in eigener Zeile.** In Französisch/Spanisch fiel das
+  Klang-Auswahlfeld bei 1280 px rechts aus dem Fenster. Es steht jetzt mit der
+  Klick-Lautstärke unter dem Metronom; der Ton ist damit in allen Sprachen
+  erreichbar.
+- **Kurzbefehle bleiben sichtbar.** Die Liste zeigt mindestens acht Zeilen und
+  wächst mit dem Fenster; die Fenstergröße kann nicht mehr unter den Inhalt
+  gezogen werden. Vorher fiel die dritte Hinweiszeile unten heraus.
+- **Fenster schneidet den Inhalt nicht mehr ab.** Eine gespeicherte Fenstergröße
+  wurde unverändert übernommen; neue Zeilen lagen dadurch außerhalb des Fensters.
+  Nach dem Aufbau wächst das Fenster jetzt auf die nötige Höhe (höchstens bis
+  zum Bildschirm). Auf 1024 px hohen Bildschirmen entfallen die drei
+  Hinweiszeilen am unteren Rand.
+
+## 3.145.72 — 2026-12-07
+
+- **»1 finden« — Tempo und Eins aus dem Audio.** Neben dem Metronom stehen jetzt
+  »1 finden« und »1 hier (T)«. »1 finden« mißt das Tempo des gewählten Patches
+  (Spektralfluß, Autokorrelation, dynamische Programmierung; bei kurzen Loops
+  zusätzlich Abgleich mit der Länge auf ganze Takte) und trägt es ins BPM-Feld
+  ein. Bei langen Aufnahmen zählt der eingetragene BPM-Wert nicht als Hinweis
+  (Wildflower stand auf 90, richtig sind 160); bei kurzen Loops schon.
+  Die Eins wird nur übernommen, wenn zwei Fenster (60 und 90 s) dieselbe
+  Phase zeigen und die Zuversicht reicht; sonst sagt die Statuszeile »Eins
+  unsicher« und bittet, beim Abspielen auf der Eins die Taste **T** (oder
+  »1 hier (T)«) zu drücken. Der Klick beginnt dann beim nächsten Taktanfang.
+- **Taktart-Vorschlag.** Bei langen Aufnahmen schätzt das Werkzeug die Taktart
+  aus der Harmonik (bei Wildflower 7/8: sie wiederholt sich alle 7 Schläge).
+  Sie wird nur vorgeschlagen (»Taktart 7 übernehmen«); erst dieser Knopf setzt
+  das Feld, »Tempo speichern« schreibt es in den Patch. Kurze Loops und
+  unsichere Fälle bekommen keinen Vorschlag.
+- **Pfeiltasten in der Liste.** ↑/↓ gehen jetzt von der markierten Zeile aus,
+  nicht von der »aktiven« (die stand nach dem Laden auf 0 — Patch10 + ↑ sprang
+  zu Patch01).
+- **USB-Fenster nach dem Holen versteckt.** Nach »Ganze Kopie ins Hauptfenster
+  holen …« bleibt es nicht mehr im Hintergrund offen; es wird versteckt (nicht
+  zerstört), der nächste Klick holt es zurück. Der Ton-Import läuft derweil am
+  Hauptfenster weiter.
+- **Klick läuft als eine Spur mit dem Ton.** Der Metronom-Klick wurde bisher
+  Schlag für Schlag über je ein eigenes `afplay` gestartet; dessen Startzeit
+  verschob ihn um einige Zehntel — bei 85 BPM hörte Julius ihn »immer im
+  Offbeat«. Jetzt wird eine WAV-Spur mit allen Klicks gebaut und zusammen mit
+  dem Ton gestartet. Bei Tipp und Tempowechsel während der Wiedergabe wird die
+  Spur ab der aktuellen Position neu aufgesetzt. Die Spur endet mit dem Ton
+  (kein Nachklick in die Stille); eine noch laufende alte Spur wird bei jedem
+  neuen Abspielen angehalten.
+- **Metronom: erster Klick kam einen Takt zu spät.** Beim Start lag die Eins
+  (0 s) um Millisekunden hinter der aktuellen Position, und die Regel »liegt sie
+  davor, nimm den nächsten Takt« schob den Klick um einen ganzen Takt nach hinten
+  (bei Patch10 2,82 s). Jetzt gilt eine Toleranz von 50 ms: liegt die Eins höchstens
+  50 ms zurück, klickt es sofort.
+- **»Aufnahmen holen« statt »Töne holen«.** Der Fortschrittsdialog zeigt Prozent
+  und Restzeit mit einer Nachkommastelle (98,4 % · noch 1,0 s) und ist breiter,
+  damit die Zeile »45,0 von 78,8 MB« nicht mehr abgeschnitten wird.
+  Anlaß: Julius' Wildflower-Aufnahme; der alte Prototyp suchte nur ±4 % um den
+  eingetragenen Wert und traf 154,4 statt 160 BPM.
+
+## 3.145.71 — 2026-12-06
+
+- **Tempo nachträglich ändern.** Ein aufgespielter Patch ließ sein Tempo nicht mehr
+  korrigieren — danach wurde nur beim Aufspielen gefragt. Jetzt stehen BPM und Taktart
+  direkt neben dem Metronom; »Übernehmen« schreibt sie in den Patch. »aus Länge …«
+  rechnet das Tempo aus der Aufnahme (derselbe Dialog wie beim Aufspielen). Geschrieben
+  werden BeatsPerMinute, die Taktart (BeatsPerMeasure) und BpmValidated; vorher wird
+  gesichert, danach lädt die Liste neu.
+- **Metronom für den gewählten Patch.** Das Solo XT blinkt nicht zum Tempo. Der Punkt
+  blinkt jetzt immer zum gewählten Patch; das Ankreuzfeld schaltet nur den hörbaren
+  Klick. BPM und Taktart stehen daneben und lassen sich mit »Übernehmen« in den Patch
+  schreiben. Klick-Lautstärke (Schieberegler, auch mit dem Mausrad) und Klang (Betonung
+  auf Schlag 1, hoher Tick oder tiefer Klick) sind einstellbar. Stopp hält den Klick an;
+  der nächste Start setzt ihn fort. Am Ende einer Wiedergabe hört der Klick auf — auch
+  der Schlag auf die Schlußzeit wird ausgelassen. Der Klick beginnt mit dem Track auf der
+  Eins. Der Taktgeber rechnet gegen `time.monotonic()`, damit er nicht wandert.
+- **Versehentliches Verschieben gebremst.** Ein Klick auf eine Zeile markiert nur;
+  gezogen wird erst nach deutlicher Bewegung (16 Punkte). Beim Ziehen bleibt nur die
+  gezogene Zeile markiert; die eingebaute Listbox-Auswahl ist abgeschaltet. Der
+  Einfüge-Marker ist dunkel; ein Ablegen in der unteren Hälfte der Zielzeile fügt
+  dahinter ein (vorher war genau das ein No-op). Ein doch verschobener Patch läßt sich
+  mit »Rückgängig« über eine kurze Frage zurückholen, ohne den großen Sicherungsdialog.
+  »Rückgängig« steht jetzt bei der Sortierung und ist nach dem Ablegen sofort aktiv.
+- **Rechtsklick-Menü auf der Liste.** Ein Rechtsklick auf einen Patch öffnet Anhören,
+  Stopp, Umbenennen, Platz ändern, Tempo ändern, Beschreibung, Lücken entfernen,
+  Löschen und Rückgängig. »Rückgängig« ist nur aktiv, wenn gerade ein Verschieben
+  zurückzunehmen ist — sonst bleibt der große Sicherungsweg beim Knopf.
+- **Lautstärke rückgängig …** steht jetzt neben dem Lautstärke-Feld statt bei den
+  Sicherungen.
+- **Hauptknöpfe auf DAU-Tauglichkeit geprüft.** Die Gruppen tragen eine Legende;
+  »Datei teilen« sitzt bei der Karte, »Alle angleichen« bei Bearbeiten, »Lücken
+  schließen« bei der Sortierung. »Löschen« ist rot, »Hilfe« öffnet die Anleitung.
+  »Tauschen« funktioniert mit Cmd **oder** Strg; Eingaben übernehmen mit Enter.
+  »Aktualisieren« heißt »Neue Fassung holen«, »Neu laden« heißt »Neu einlesen«;
+  »Umbenennen …«/»Platz ändern …«, »Klick (Ton)«/»Tempo speichern«.
+- **USB-Fenster auf DAU-Tauglichkeit geprüft.** Spaltenkopf und Scrollbalken in der
+  Liste; neutrale Kopfzeile (»Interner Speicher — Kopie vom Pedal«); »Ganze Kopie ins
+  Hauptfenster holen …« als Hauptknopf; »Liste neu lesen«/»USB neu verbinden«;
+  »Im Finder zeigen«; dunkle Menüs mit »Fachwerkzeuge«; »Import abbrechen« nur während
+  des Laufs; »Standardordner« mit Rückfrage; kürzerer Erklärtext und Rechtsklick-Menü.
+- **Sichern/Schreiben/Setlists auf DAU-Tauglichkeit geprüft.** Einzel-Patch prüft
+  wieder die `patch.xml`, die Sicherung läuft im Hintergrund; jede Schreibart merkt
+  ihre letzte Sicherung für »Letzten Schreibvorgang zurückholen«; »Platz löschen«
+  sagt, ob die Sicherung zurückgeholt werden kann. »Karte herausgeben« ist ein
+  eigener Eintrag, »Sicherungen verwalten« heißt jetzt so. Die Setlists-Menüs
+  trennen »Setlist als Datei sichern«, »Setlist laden und Patches vom Pedal holen«
+  und das Untermenü »JamManager XT«; JamList-Fehler und Hinweise sind klar.
+- **Cursor beim Patchwechsel.** Nach dem Wechsel steht der Abspiel-Cursor wieder auf 0,
+  nicht auf der Position des vorigen Patches.
+- **Überschrift ohne falsches Modell.** Solo XT und Solo HD legen beide den Ordner
+  `JamManSoloXT` an; am Kartenaufbau sind sie nicht zu unterscheiden. Das Hauptfenster
+  sagt deshalb »Speicherkarte des JamMan« statt »Solo XT«.
+- **BPM bei langen Aufnahmen.** Die Liste kannte nur ganze Takte. Die BPM läßt sich jetzt
+  direkt eintragen; der Vorschlag richtet sich nach der Nähe, nicht nach einer »üblichen
+  Taktzahl«.
+- **Übersetzungen.** »Zoom« und »Einstellungen« fehlten in allen sieben Übersetzungen;
+  Begriffe wie Ende, Wiedergabe, Angleichen, Lücken entfernen und Lautstärke sind
+  vereinheitlicht. Japanisch und Chinesisch benutzen durchgehend eigene Anführungszeichen.
+- **Windows — auf einem Windows-Rechner noch nicht geprüft.** Drei Korrekturen an
+  Selbstupdate und Setup: Batchdatei mit Umlaut-Pfad, kein sichtbares Konsolenfenster,
+  Setup ohne Adminrechte (Code 5).
+
 ## 3.145.70 — 2026-12-06
 
 - **Dateisystem-Prüfung: FAT32 wird auch unter Linux erkannt.** Linux nennt FAT32 in

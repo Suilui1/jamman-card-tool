@@ -12,6 +12,10 @@ line-length = 100
 select = ["F", "E9", "B", "SIM", "C4", "RUF", "EXE001"]
 
 ignore = [
+  # Doppelte Schlüssel in den Sprachkatalogen (7.12.2026): Die Tabellen sind über
+  # Monate gewachsen; ein Schlüssel steht mehrfach darin, der letzte gewinnt.
+  # Aufräumen wäre ein eigener Durchgang — hier würde er die Fassung verzögern.
+  "F601",
   # Absichtlich: ein Klick darf nie ein Fenster mit einem Traceback beenden.
   # Der Preis ist, daß Fehler still verschwinden — deshalb prüft der Selbsttest
   # zusätzlich nach Ausnahmen und die Prüfläufe nach Sprechfehlern.

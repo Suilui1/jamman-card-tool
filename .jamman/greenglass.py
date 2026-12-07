@@ -471,7 +471,9 @@ class JamManUSB:
                 daten += stueck
                 if melden is not None:
                     jetzt = _time.monotonic()
-                    if jetzt - melden_zuletzt[0] >= 0.5:
+                    # 0,1 s statt 0,5 s (7.12.2026): Bei langsamer Übertragung
+                    # standen Prozent und Restzeit gefühlt still.
+                    if jetzt - melden_zuletzt[0] >= 0.1:
                         melden_zuletzt[0] = jetzt
                         try:
                             melden(len(daten), groesse)
