@@ -360,7 +360,11 @@ def finde(pfad, bpm_hinweis=None, takt=4, max_sekunden=90.0,
         if not (35.0 <= bpm <= 260.0):
             continue
         bonus, bpm_neu = laengen_bonus(dauer, bpm, takt) if ist_loop else (1.0, None)
-        z = schlage(ot, fps, bpm); m, hit = treffer(ot, fps, z)
+        # TREFFER AUF DER VOLLEN HÜLLKURVE (7.12.2026, Julius: »mach dort weiter«):
+        # treffer() las die TIEFE Hüllkurve; Snare/Hi-Hat liegen aber höher —
+        # Patch01 kam damit auf 0,03 statt 0,25. Die vollen Onsets sind das
+        # richtige Maß für »liegt der Schlag auf einem Anschlag«.
+        z = schlage(ot, fps, bpm); m, hit = treffer(ov, fps, z)
         sc = (ac * gewicht + 0.01) * _prior(bpm, hinweis) * (0.5 + 0.5 * hit) * bonus
         if best is None or sc > best[0]:
             best = (sc, bpm, bpm_neu, ac, m, hit)
