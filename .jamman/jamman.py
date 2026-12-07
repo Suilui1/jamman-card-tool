@@ -24942,6 +24942,18 @@ def gui(karte):
                      "Lautstärke rückgängig …", "Rückgängig",
                      "Anhören", "Stopp")
 
+    # FÜR PRÜFUNGEN (7.12.2026): die drei Regel-Listen sichtbar machen, damit
+    # tests/test_knopf_zustand.py JEDEN Knopf gegen seine Regel prüfen kann.
+    try:
+        fenster.jamman_regeln = {
+            "braucht_karte": braucht_karte,
+            "braucht_auswahl": braucht_auswahl,
+            "schreibend": schreibend,
+            "knopf_refs": knopf_refs,
+        }
+    except Exception:
+        pass
+
     def knopf_zustand():
         if not zustand.get("basis"):
             for name in braucht_karte:

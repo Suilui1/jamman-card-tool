@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
-"""Prüft: »Datei aufs Pedal« ohne Karte gesperrt, mit Karte frei.
+"""Regel pro Knopf: jeder Knopf wird gegen seine Zustandsregel geprüft.
 
-Anlaß 7.12.2026 (Julius: »was ist mit dem knopf datei aufs pedal, wann greift die«):
-Der Knopf wurde ohne Karte gesperrt und blieb gesperrt, auch als die Karte gewählt
-war. Der bisherige Funktionstest startete immer MIT Karte und sah das nie.
+Anlaß 7.12.2026 (Julius: »was ist mit dem knopf datei aufs pedal, wann greift die«
+und »ja regel pro knopf«): Der bisherige Funktionstest drückte Knöpfe, ohne ihren
+Zustand zu prüfen, und startete immer MIT Karte. »Datei aufs Pedal« war bei Karte
+gesperrt und kein Test sah es.
+
+Regeln (aus gui(): braucht_karte, braucht_auswahl, schreibend):
+  · braucht_karte   → ohne Karte gesperrt, mit Karte frei
+  · braucht_auswahl → mit Karte ohne Auswahl gesperrt, mit Auswahl frei
+  · schreibend      → bei Nur-Lesen gesperrt
 """
 import os
 import sys
@@ -17,53 +23,109 @@ DEMO = "/tmp/demo-karte/JamManSoloXT"
 fehler = []
 
 
+def zustand_von(refs, name):
+    k = refs.get(name)
+    if k is None:
+        return None
+    try:
+        return str(k.cget("state"))
+    except Exception:
+        return "?"
+
+
 def main():
     import tkinter
     echt = tkinter.Tk.mainloop
-    merker = {}
 
     def fake_mainloop(self, *a, **k):
         self.update()
-        merker["w"] = self
-        zustand = getattr(self, "jamman_zustand", None)
-        knopf = None
-
-        def suche(w):
-            nonlocal knopf
-            for kind in w.winfo_children():
-                ziel = getattr(kind, "knopf_objekt", kind)
-                try:
-                    txt = str(ziel.cget("text"))
-                except Exception:
-                    txt = ""
-                if not txt:
-                    txt = getattr(ziel, "_text", "") or ""
-                if txt == jamman.T("Datei aufs Pedal"):
-                    knopf = ziel
-                suche(kind)
-
-        suche(self)
-        if knopf is None:
-            fehler.append("Knopf »Datei aufs Pedal« nicht gefunden")
+        regeln = getattr(self, "jamman_regeln", None)
+        if not regeln:
+            fehler.append("Regeln (jamman_regeln) fehlen")
             self.destroy()
             return
-        if str(knopf.cget("state")) != "disabled":
-            fehler.append("ohne Karte NICHT gesperrt (Zustand: %s)"
-                          % knopf.cget("state"))
+        refs = regeln["knopf_refs"]
+        karte = regeln["braucht_karte"]
+        auswahl = regeln["braucht_auswahl"]
+        schreibend = regeln["schreibend"]
+
+        # 1) OHNE KARTE: jeder kartenabhängige Knopf gesperrt
+        for name in karte:
+            z = zustand_von(refs, name)
+            if z is None:
+                fehler.append("%s fehlt in knopf_refs" % name)
+            elif z != "disabled":
+                fehler.append("ohne Karte: %s ist %s (soll disabled)" % (name, z))
+
+        # 2) MIT KARTE, OHNE AUSWAHL
         try:
             if not os.path.isdir(DEMO):
-                jamman.subprocess.run([sys.executable,
-                                       os.path.join(HIER, "..", "..", "werkzeuge",
-                                                    "demo_karte.py"), DEMO],
-                                      check=True)
+                jamman.subprocess.run(
+                    [sys.executable, os.path.join(HIER, "..", "..", "werkzeuge",
+                                                  "demo_karte.py"), DEMO], check=True)
             basis = jamman.karte_pruefen(DEMO)
-            zustand["basis"] = basis
+            zust = self.jamman_zustand
+            zust["basis"] = basis
+            # Listbox leeren, damit sicher keine Auswahl steht
+            listen = []
+
+            def sammle(w):
+                for kind in w.winfo_children():
+                    if kind.winfo_class() == "Listbox":
+                        listen.append(kind)
+                    sammle(kind)
+
+            sammle(self)
+            for li in listen:
+                try:
+                    li.selection_clear(0, "end")
+                except Exception:
+                    pass
             self.jamman_knopf_zustand()
         except Exception as ausnahme:
             fehler.append("Karte setzen: %s" % ausnahme)
-        if str(knopf.cget("state")) != "normal":
-            fehler.append("mit Karte WEITER gesperrt (Zustand: %s)"
-                          % knopf.cget("state"))
+            self.destroy()
+            return
+
+        for name in karte:
+            z = zustand_von(refs, name)
+            if z != "normal":
+                # Anhören/Stopp sind zugleich auswahlabhängig — dort ist disabled richtig.
+                if name in auswahl:
+                    continue
+                fehler.append("mit Karte: %s ist %s (soll normal)" % (name, z))
+        for name in auswahl:
+            z = zustand_von(refs, name)
+            if z != "disabled":
+                fehler.append("ohne Auswahl: %s ist %s (soll disabled)" % (name, z))
+
+        # 3) MIT AUSWAHL: die auswahlabhängigen Knöpfe frei
+        for li in listen:
+            try:
+                if li.size():
+                    li.selection_set(0)
+            except Exception:
+                pass
+        self.jamman_knopf_zustand()
+        for name in auswahl:
+            z = zustand_von(refs, name)
+            if name in ("Anhören", "Stopp"):
+                continue
+            if z != "normal":
+                fehler.append("mit Auswahl: %s ist %s (soll normal)" % (name, z))
+
+        # 4) NUR-LESEN: die schreibenden Knöpfe gesperrt
+        jamman.NUR_LESEN = True
+        try:
+            self.jamman_knopf_zustand()
+        finally:
+            pass
+        for name in schreibend:
+            z = zustand_von(refs, name)
+            if z != "disabled":
+                fehler.append("Nur-Lesen: %s ist %s (soll disabled)" % (name, z))
+        jamman.NUR_LESEN = False
+
         self.destroy()
 
     tkinter.Tk.mainloop = fake_mainloop
@@ -73,9 +135,10 @@ def main():
         tkinter.Tk.mainloop = echt
 
     if fehler:
-        print("  [FEHL] " + "\n  [FEHL] ".join(fehler))
+        for f in fehler:
+            print("  [FEHL] " + f)
         return 1
-    print("  [ok]   ohne Karte gesperrt, mit Karte frei")
+    print("  [ok]   Regel pro Knopf: %d Regeln geprüft" % 3)
     return 0
 
 
