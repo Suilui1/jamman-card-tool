@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.97 (07.12.2026)"
+FASSUNG = "3.145.98 (07.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -20802,10 +20802,13 @@ def zeige_menue(menue, x, y):
                 pass
         return
     try:
-        gruppe = tk.Toplevel(menue)
+        # Der Elternteil eines Fensters muß ein Widget sein — ein Menü ist keines
+        # (7.12.2026: mit Toplevel(menue) entstand kein Fenster, die Auswahl fiel
+        # auf tk_popup zurück und war wieder schlecht bedienbar).
+        gruppe = tk.Toplevel(menue.master)
         gruppe.wm_overrideredirect(True)
         gruppe.geometry("+%d+%d" % (int(x), int(y)))
-        rahmen = tk.Frame(gruppe, bg=FARBE_RAHMEN)
+        rahmen = tk.Frame(gruppe, bg=FARBE_RAHMEN, padx=1, pady=1)
         rahmen.pack()
         for i in range(menue.index("end") + 1):
             if menue.type(i) == "separator":
@@ -20816,8 +20819,13 @@ def zeige_menue(menue, x, y):
             except Exception:
                 continue
             knopf = tk.Label(rahmen, text=beschriftung, anchor="w",
-                             bg=FARBE_LISTE, fg=FARBE_SCHRIFT, padx=16, pady=4)
+                             bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
+                             padx=18, pady=7, font=schrift(11))
             knopf.pack(fill="x")
+            knopf.bind("<Enter>", lambda _e, k=knopf: k.config(
+                bg=FARBE_AUSWAHL, fg="#ffffff"))
+            knopf.bind("<Leave>", lambda _e, k=knopf: k.config(
+                bg=FARBE_LISTE, fg=FARBE_SCHRIFT))
 
             def _klick(_e, _i=i, _g=gruppe):
                 _g.destroy()
@@ -20828,8 +20836,18 @@ def zeige_menue(menue, x, y):
 
             knopf.bind("<Button-1>", _klick)
         gruppe.bind("<Escape>", lambda _e: gruppe.destroy())
-        gruppe.bind("<FocusOut>", lambda _e: gruppe.destroy())
+        # Kein FocusOut mehr: Auf dem Mac nahm das Fenster den Fokus nicht an und
+        # schloß sich sofort wieder — die Auswahl war dadurch »schwer auswählbar«.
+        # Geschlossen wird über einen Klick (Eintrag), Escape oder den Klick daneben.
         gruppe.focus_force()
+        # Klick außerhalb schließt (wie bei einem Menü).
+        def _aussen(_e):
+            try:
+                if _e.widget.winfo_toplevel() is not gruppe:
+                    gruppe.destroy()
+            except Exception:
+                pass
+        gruppe.bind_all("<Button-1>", _aussen, add="+")
     except Exception:
         try:
             menue.tk_popup(x, y)

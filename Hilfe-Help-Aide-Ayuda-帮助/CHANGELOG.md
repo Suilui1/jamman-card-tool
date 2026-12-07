@@ -1,3 +1,10 @@
+## 3.145.98 — 2026-12-07
+
+- **Auswahlmenüs (macOS) sind wieder gut bedienbar.** Der Menü-Fix aus 3.145.97
+  hatte einen Fehler: Das eigene Fenster entstand gar nicht (ein Menü ist kein
+  Widget als Elternteil), die Auswahl fiel auf das native Menü zurück. Jetzt hat
+  es große Zeilen, Hover und schließt erst bei Klick.
+
 ## 3.145.97 — 2026-12-07
 
 - **Kein Absturz mehr beim Rechtsklick (macOS).** Das native Kontextmenü
