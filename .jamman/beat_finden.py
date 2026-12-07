@@ -382,7 +382,13 @@ def feines_tempo(pfad, bpm, dauer=None, fenster=60.0, schritte=7):
     if dauer is None:
         _, _, dauer = lies(pfad, 1.0)
     dauer = float(dauer or 0)
-    if dauer < 4 * fenster:
+    # FENSTER AN DIE LÄNGE ANPASSEN (7.12.2026, Julius: »feines tempo optimieren«):
+    # Feste 60-s-Fenster verlangten 4 Minuten; Patch03 (2:31) blieb deshalb mit
+    # 0 Messungen ungemessen. Jetzt höchstens ein Drittel der Dauer, mindestens 15 s.
+    if dauer < 30.0:
+        return bpm, 0.0, 0
+    fenster = max(15.0, min(float(fenster), dauer / 3.0))
+    if dauer < 2 * fenster:
         return bpm, 0.0, 0
     period = 60.0 / bpm
 
@@ -400,12 +406,26 @@ def feines_tempo(pfad, bpm, dauer=None, fenster=60.0, schritte=7):
             return None
         abw = [((start + t) - round((start + t) / periode) * periode)
                for t in stark]
-        # Nur Abschnitte mit gleichmäßigem Puls: Fills und Ausklang liegen
-        # weiter streuend daneben und verbiegen die Gerade (gemessen: 0,10 s
-        # Streuung im Ausklang gegenüber 0,02 s in der Mitte).
-        if statistics.pstdev(abw) > periode * 0.08:
-            return None
-        return start + statistics.median(ot), statistics.median(abw)
+        # DRIFT HERAUSRECHNEN (7.12.2026, Julius: »feines tempo optimieren«):
+        # Ist das Tempo leicht falsch, wächst die Abweichung im Fenster LINEAR.
+        # pstdev hielt das für Streuung und verwarf ALLE Fenster (Patch03: 0,05 s
+        # bei 180 BPM, Grenze 0,027 s). Geprüft wird jetzt die Streuung um die
+        # Gerade — Fills und Ausklang bleiben draußen, echte Drift zählt als Signal.
+        _zeiten = [start + t for t in stark]
+        _n = len(abw)
+        _mz = sum(_zeiten) / _n
+        _ma = sum(abw) / _n
+        _nen = sum((z - _mz) ** 2 for z in _zeiten)
+        _steig = (sum((z - _mz) * (a - _ma) for z, a in zip(_zeiten, abw))
+                  / _nen) if _nen else 0.0
+        _rest = [a - (_ma + _steig * (z - _mz))
+                 for z, a in zip(_zeiten, abw)]
+        # Die Streuung wird MITGEGEBEN statt als harte Grenze verworfen
+        # (7.12.2026): Bei Drums streuen Snare/Hi-Hat um 0,04 s — mit der alten
+        # 8-%-Grenze fiel JEDES Fenster weg (Patch03: 0 Messungen). Die Auswahl
+        # der saubersten Fenster macht der Aufrufer.
+        return (start + statistics.median(ot), statistics.median(abw),
+                statistics.pstdev(_rest))
 
     periode = period
     punkte = []
@@ -419,6 +439,11 @@ def feines_tempo(pfad, bpm, dauer=None, fenster=60.0, schritte=7):
             punkte.append(treffer_punkt)
     if len(punkte) < 3:
         return bpm, 0.0, 0
+    # Die saubersten Fenster nehmen (7.12.2026): Die Streuung der Anschläge um
+    # die Gerade unterscheidet ein ruhiges Fenster von einem Fill.
+    punkte.sort(key=lambda q: q[2])
+    punkte = punkte[:max(3, (len(punkte) + 1) // 2)]
+    punkte.sort(key=lambda q: q[0])
     xs = [q[0] for q in punkte]
     ys = [q[1] for q in punkte]
     mx = sum(xs) / len(xs)
