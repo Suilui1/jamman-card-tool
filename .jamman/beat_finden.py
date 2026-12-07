@@ -137,6 +137,48 @@ def acf_kandidaten(onset, fps, lo=40.0, hi=240.0, anzahl=8):
     sp.sort(key=lambda t: -t[1])
     return sp[:anzahl]
 
+def intervall_kandidaten(onset, fps, lo=40.0, hi=240.0, anzahl=6):
+    """Tempokandidaten aus den ABSTÄNDEN der Anschläge (7.12.2026).
+
+    Die Autokorrelation ist bei schwankendem Material empfindlich; die Abstände
+    zwischen den stärksten Anschlägen sind robuster. Die Intervalle werden auf
+    40–240 BPM gefaltet (Oktaven) und nach Häufigkeit sortiert.
+    """
+    if not onset or len(onset) < 32 or fps <= 0:
+        return []
+    schwelle = sorted(onset)[int(len(onset) * 0.85)]
+    stark = [i / fps for i, v in enumerate(onset) if v >= schwelle]
+    if len(stark) < 8:
+        return []
+    ab = [b - a for a, b in zip(stark, stark[1:]) if 0.05 < b - a < 2.0]
+    if not ab:
+        return []
+    zaehler = {}
+    for d in ab:
+        bpm = 60.0 / d
+        while bpm < lo:
+            bpm *= 2.0
+        while bpm > hi:
+            bpm /= 2.0
+        k = round(bpm)
+        zaehler[k] = zaehler.get(k, 0) + 1
+    gruppen = []
+    for k in sorted(zaehler):
+        if gruppen and k - gruppen[-1][0][-1] <= 2:
+            gruppen[-1][0].append(k)
+            gruppen[-1][1] += zaehler[k]
+        else:
+            gruppen.append(([k], zaehler[k]))
+    gesamt = sum(zaehler.values()) or 1
+    ergebnis = []
+    for ks, h in gruppen:
+        summe = sum(zaehler[k] for k in ks)
+        gewichtet = sum(k * zaehler[k] for k in ks) / max(1, summe)
+        ergebnis.append((gewichtet, h / gesamt))
+    ergebnis.sort(key=lambda t: -t[1])
+    return ergebnis[:anzahl]
+
+
 def acf_wert(onset, fps, bpm):
     ac, _, _ = _acf(onset, fps)
     lag = fps * 60.0 / bpm; a = math.floor(lag); f = lag - a
@@ -305,16 +347,21 @@ def finde(pfad, bpm_hinweis=None, takt=4, max_sekunden=90.0,
     # (Wildflower stand auf 90, richtig sind 160). Dann ohne Hinweis rechnen;
     # bei kurzen Loops ist der eingetragene Wert die Aufnahmevorlage.
     hinweis = bpm_hinweis if ist_loop else None
-    kand = acf_kandidaten(ov, fps)
+    # JEDER KANDIDAT MIT GEWICHT (7.12.2026, Julius: »mögliche variablen in finden
+    # integrieren«): Die ACF bleibt die Hauptquelle (1,0); die Anschlagsabstände
+    # ergänzen sie (0,5) und sollen sie nicht überstimmen — sonst gewann 144
+    # gegen 180 (gemessen an Patch03).
+    kand = [(bpm, ac, 1.0) for bpm, ac in acf_kandidaten(ov, fps)]
+    kand += [(bpm, ac, 0.5) for bpm, ac in intervall_kandidaten(ov, fps)]
     if hinweis:
-        kand.append((float(hinweis), acf_wert(ov, fps, float(hinweis))))
+        kand.append((float(hinweis), acf_wert(ov, fps, float(hinweis)), 1.0))
     best = None
-    for bpm, ac in kand:
+    for bpm, ac, gewicht in kand:
         if not (35.0 <= bpm <= 260.0):
             continue
         bonus, bpm_neu = laengen_bonus(dauer, bpm, takt) if ist_loop else (1.0, None)
         z = schlage(ot, fps, bpm); m, hit = treffer(ot, fps, z)
-        sc = (ac + 0.01) * _prior(bpm, hinweis) * (0.5 + 0.5 * hit) * bonus
+        sc = (ac * gewicht + 0.01) * _prior(bpm, hinweis) * (0.5 + 0.5 * hit) * bonus
         if best is None or sc > best[0]:
             best = (sc, bpm, bpm_neu, ac, m, hit)
     if best is None:
