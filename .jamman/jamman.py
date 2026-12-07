@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.92 (07.12.2026)"
+FASSUNG = "3.145.93 (07.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -14976,8 +14976,13 @@ def starte_neu(fenster=None, verzoegerung=400):
                 return True
 
     # 2) macOS/Linux und Rückfall: den Starter starten (nicht das Python direkt).
+    # Auch eine Ebene HÖHER suchen (7.12.2026, Julius' Update-Fehler »[Errno 2] No such
+    # file or directory«): In der .app liegt »JamMan-macOS.command« unter
+    # Contents/Resources/programm/, das Programm aber unter .../programm/.jamman/.
     for starter in ("JamMan-macOS.command", "JamMan-Linux.sh"):
-        pfad = os.path.join(ordner, starter)
+        kandidaten = [os.path.join(ordner, starter),
+                      os.path.join(os.path.dirname(ordner), starter)]
+        pfad = next((k for k in kandidaten if os.path.exists(k)), kandidaten[0])
         if os.path.exists(pfad):
             try:
                 _sp.Popen(["/bin/sh", pfad], cwd=ordner, close_fds=True,

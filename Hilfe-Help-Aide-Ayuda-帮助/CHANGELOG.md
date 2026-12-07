@@ -1,3 +1,10 @@
+## 3.145.93 — 2026-12-07
+
+- **Selbstaktualisierung in der installierten App.** Der Neustart nach dem Update
+  suchte den Starter nur im Programmordner; in der .app liegt er eine Ebene höher
+  (`Contents/Resources/programm/`). Deshalb endete »Neue Fassung holen« mit
+  »[Errno 2] No such file or directory«. Jetzt wird auch dort gesucht.
+
 ## 3.145.92 — 2026-12-07
 
 - **Schreiben auf die Karte nach dem Start.** Wurde die Karte erst nach dem Öffnen
