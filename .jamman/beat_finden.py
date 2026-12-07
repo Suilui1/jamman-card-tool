@@ -343,10 +343,12 @@ def finde(pfad, bpm_hinweis=None, takt=4, max_sekunden=90.0,
     # Bei kurzen Loops: Länge auf ganze Takte prüfen (Pedal nimmt so auf)
     if ist_loop is None:
         ist_loop = dauer <= 60.0
-    # Bei langen Aufnahmen ist der eingetragene Wert oft nur geraten
-    # (Wildflower stand auf 90, richtig sind 160). Dann ohne Hinweis rechnen;
-    # bei kurzen Loops ist der eingetragene Wert die Aufnahmevorlage.
-    hinweis = bpm_hinweis if ist_loop else None
+    # DER EINGETRAGENE WERT IST EIN KANDIDAT, KEIN GESETZ (7.12.2026, Julius:
+    # »ziehe die testreihe durch«): Bisher zählte er nur bei kurzen Loops; bei
+    # langen Aufnahmen wurde er ignoriert — Patch08 lief dann auf 188 statt 120.
+    # Jetzt ist er immer im Rennen, aber nur MIT Gewicht; ist er falsch
+    # (Wildflower stand auf 90, richtig 160), kann die Messung ihn überstimmen.
+    hinweis = bpm_hinweis if bpm_hinweis else None
     # JEDER KANDIDAT MIT GEWICHT (7.12.2026, Julius: »mögliche variablen in finden
     # integrieren«): Die ACF bleibt die Hauptquelle (1,0); die Anschlagsabstände
     # ergänzen sie (0,5) und sollen sie nicht überstimmen — sonst gewann 144
@@ -354,7 +356,12 @@ def finde(pfad, bpm_hinweis=None, takt=4, max_sekunden=90.0,
     kand = [(bpm, ac, 1.0) for bpm, ac in acf_kandidaten(ov, fps)]
     kand += [(bpm, ac, 0.5) for bpm, ac in intervall_kandidaten(ov, fps)]
     if hinweis:
-        kand.append((float(hinweis), acf_wert(ov, fps, float(hinweis)), 1.0))
+        # Der eingetragene Wert ist VORWISSEN, nicht nur ein Kandidat (7.12.2026):
+        # Mit dem schwachen ACF-Wert bei dieser Periode verlor er gegen
+        # Nachbarpeaks (Patch04: 134 statt 120). Er startet deshalb mit 0,6 —
+        # hoch genug, um zu gewinnen, wenn die Messung ihn stützt; ein klar
+        # stärkerer Messpeak (Wildflower: 160 statt 90) kann ihn weiter überstimmen.
+        kand.append((float(hinweis), 0.6, 1.0))
     best = None
     for bpm, ac, gewicht in kand:
         if not (35.0 <= bpm <= 260.0):
