@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.96 (07.12.2026)"
+FASSUNG = "3.145.97 (07.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -12053,7 +12053,7 @@ class RundeAuswahl:
         try:
             x = self.leinwand.winfo_rootx()
             y = self.leinwand.winfo_rooty() + self.leinwand.winfo_height()
-            self.menue.tk_popup(x, y)
+            zeige_menue(self.menue, x, y)
         finally:
             try:
                 self.menue.grab_release()
@@ -20588,7 +20588,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         except Exception:
             pass
         try:
-            listenmenue.tk_popup(e.x_root, e.y_root)
+            zeige_menue(listenmenue, e.x_root, e.y_root)
         finally:
             try:
                 listenmenue.grab_release()
@@ -20781,6 +20781,63 @@ def schrift_grundlage(fenster):
         fenster.option_add("*Listbox.font", (schrift(10)[0], 10))
     except Exception:
         pass
+
+
+def zeige_menue(menue, x, y):
+    """Ein Kontextmenü zeigen — auf macOS OHNE tk_popup (7.12.2026).
+
+    Anlaß (Absturzbericht 7.12.2026: SIGABRT in TkpPostMenu → NSMenu): Auf
+    macOS 27/Tk 9 blockiert das native Menü den Event-Loop und reißt das
+    Programm ab. Hier wird es als eigenes kleines Fenster gezeigt; Windows und
+    Linux behalten tk_popup.
+    """
+    import tkinter as tk
+    if not MAC:
+        try:
+            menue.tk_popup(x, y)
+        finally:
+            try:
+                menue.grab_release()
+            except Exception:
+                pass
+        return
+    try:
+        gruppe = tk.Toplevel(menue)
+        gruppe.wm_overrideredirect(True)
+        gruppe.geometry("+%d+%d" % (int(x), int(y)))
+        rahmen = tk.Frame(gruppe, bg=FARBE_RAHMEN)
+        rahmen.pack()
+        for i in range(menue.index("end") + 1):
+            if menue.type(i) == "separator":
+                tk.Frame(rahmen, height=1, bg=FARBE_RAHMEN).pack(fill="x")
+                continue
+            try:
+                beschriftung = menue.entrycget(i, "label")
+            except Exception:
+                continue
+            knopf = tk.Label(rahmen, text=beschriftung, anchor="w",
+                             bg=FARBE_LISTE, fg=FARBE_SCHRIFT, padx=16, pady=4)
+            knopf.pack(fill="x")
+
+            def _klick(_e, _i=i, _g=gruppe):
+                _g.destroy()
+                try:
+                    menue.invoke(_i)
+                except Exception:
+                    pass
+
+            knopf.bind("<Button-1>", _klick)
+        gruppe.bind("<Escape>", lambda _e: gruppe.destroy())
+        gruppe.bind("<FocusOut>", lambda _e: gruppe.destroy())
+        gruppe.focus_force()
+    except Exception:
+        try:
+            menue.tk_popup(x, y)
+        finally:
+            try:
+                menue.grab_release()
+            except Exception:
+                pass
 
 
 def gui(karte):
@@ -25530,7 +25587,7 @@ def gui(karte):
         except Exception:
             pass
         try:
-            listenmenue.tk_popup(e.x_root, e.y_root)
+            zeige_menue(listenmenue, e.x_root, e.y_root)
         finally:
             try:
                 listenmenue.grab_release()

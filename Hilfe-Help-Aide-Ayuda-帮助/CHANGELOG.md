@@ -1,3 +1,10 @@
+## 3.145.97 — 2026-12-07
+
+- **Kein Absturz mehr beim Rechtsklick (macOS).** Das native Kontextmenü
+  (`tk_popup`) blockiert unter macOS 27/Tk 9 den Eventloop und reißt das Programm
+  mit SIGABRT ab. Auf dem Mac erscheint das Menü jetzt als eigenes kleines Fenster;
+  Windows und Linux behalten das gewohnte Menü.
+
 ## 3.145.96 — 2026-12-07
 
 - **Nur noch ein Fenster.** Unter Windows ließ sich das Werkzeug durch Doppelklick
