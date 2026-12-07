@@ -168,7 +168,7 @@ def intervall_kandidaten(onset, fps, lo=40.0, hi=240.0, anzahl=6):
             gruppen[-1][0].append(k)
             gruppen[-1][1] += zaehler[k]
         else:
-            gruppen.append(([k], zaehler[k]))
+            gruppen.append([[k], zaehler[k]])   # Liste, nicht Tupel (wird fortgeschrieben)
     gesamt = sum(zaehler.values()) or 1
     ergebnis = []
     for ks, h in gruppen:
