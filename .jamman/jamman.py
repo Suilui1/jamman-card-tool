@@ -86,7 +86,11 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.90 (07.12.2026)"
+FASSUNG = "3.145.91 (07.12.2026)"
+# Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
+# einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
+# Änderungszeit bilden den Schlüssel.
+_TEMPO_PUFFER = os.path.join(os.path.expanduser("~"), ".jamman-tempo.json")
 WINDOWS = os.name == "nt"
 MAC = sys.platform == "darwin"
 
@@ -327,14 +331,62 @@ def volumen_pfad(pfad):
     return pfad
 
 
+_LAUFENDE_TOENE = []      # alles, was gerade klingt (7.12.2026)
+import atexit as _atexit
+
+
+@_atexit.register
+def _toene_beim_ende_stoppen():
+    """Beim Programmende alle Töne beenden (7.12.2026)."""
+    try:
+        alle_toene_stoppen()
+    except Exception:
+        pass
+
+
+_WIEDER_PATCH = None      # Platznummer, die nach einem Neuaufbau wieder
+                          # markiert werden soll (Sprachwechsel)
+
+
+def alle_toene_stoppen():
+    """Alle laufenden Töne beenden — auch nach einem Neuaufbau des Fensters.
+
+    Anlaß 7.12.2026 (Julius: »nach dem sprachwechsel ist die wellenform weg der
+    sound läuft aber und ist nicht zu stoppen«): Der Sprachwechsel baut das Fenster
+    neu; dabei war der Griff auf den laufenden Prozeß weg, und der Ton lief weiter.
+    """
+    while _LAUFENDE_TOENE:
+        griff = _LAUFENDE_TOENE.pop()
+        try:
+            stoppen_ton(griff)
+        except Exception:
+            pass
+
+
 def abspielen_datei(pfad):
     """Ton starten. Gibt ein Objekt zurück, mit dem gestoppt werden kann."""
     if WINDOWS:
+        # ffplay zuerst (7.12.2026, Julius: »tempo/takt import geht, wenn klick an ton
+        # aus«): winsound spielt nur EINEN Ton gleichzeitig — der Metronom-Klick
+        # verdrängte die Wiedergabe. ffplay läuft als eigener Prozeß, damit gehen
+        # Ton und Klick gleichzeitig wie auf dem Mac. winsound bleibt als Rückfall.
+        if shutil.which("ffplay"):
+            # Ohne Konsolenfenster: ffplay ist ein Konsolenprogramm, sonst blitzt
+            # bei jedem Start ein schwarzes Fenster auf (CREATE_NO_WINDOW).
+            griff = subprocess.Popen(
+                ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", pfad],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))
+            _LAUFENDE_TOENE.append(griff)
+            return griff
         import winsound
         winsound.PlaySound(pfad, winsound.SND_FILENAME | winsound.SND_ASYNC)
+        _LAUFENDE_TOENE.append("winsound")
         return "winsound"
     if MAC:
-        return subprocess.Popen(["afplay", pfad])
+        griff = subprocess.Popen(["afplay", pfad])
+        _LAUFENDE_TOENE.append(griff)
+        return griff
 
     # Linux: das erste Programm, das da ist
     for befehl in (["aplay", "-q", pfad],
@@ -343,8 +395,10 @@ def abspielen_datei(pfad):
                    ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", pfad],
                    ["cvlc", "--play-and-exit", "--intf", "dummy", pfad]):
         if shutil.which(befehl[0]):
-            return subprocess.Popen(befehl, stdout=subprocess.DEVNULL,
-                                    stderr=subprocess.DEVNULL)
+            griff = subprocess.Popen(befehl, stdout=subprocess.DEVNULL,
+                                     stderr=subprocess.DEVNULL)
+            _LAUFENDE_TOENE.append(griff)
+            return griff
     raise SystemExit(T("Kein Abspielprogramm gefunden (aplay, paplay, mpv oder ffplay)."))
 
 
@@ -1171,12 +1225,18 @@ SKALA_STEIGUNG = 441
 SKALA_GRUND = 362
 
 
+# Auf Windows ist dasselbe Fenster bei gleicher Skala rund 40 Punkte höher als auf
+# dem Mac (gemessen 7.12.2026: Skala 0,72 → 723 statt der gerechneten 679). Die
+# Gerade stammt aus macOS-Messungen; der Zuschlag macht sie für Windows ehrlich.
+SKALA_ZUSATZ = 40 if WINDOWS else 0
+
+
 def hoehe_bei_skala(skala, steigung=SKALA_STEIGUNG, grund=SKALA_GRUND):
     """Erwartete Fensterhöhe in Punkten bei einer Skala (aus Messungen, nicht geschätzt)."""
-    return steigung * skala + grund
+    return steigung * skala + grund + SKALA_ZUSATZ
 
 
-def waehle_skala(dpi, bildschirm_hoehe, rand=90):
+def waehle_skala(dpi, bildschirm_hoehe, rand=150):
     """Wie stark muss die Oberfläche schrumpfen, damit sie auf den Bildschirm paßt?
 
     Anlaß 29.11.2026: „win10 vollbild immer noch kaputt". Das Fenster braucht bei Skala 1,0
@@ -1198,11 +1258,15 @@ def waehle_skala(dpi, bildschirm_hoehe, rand=90):
     return 0.4
 
 
-def schrift(groesse, fest=False, titel=False):
+def schrift(groesse, fest=False, titel=False, wichtig=False):
     """Passende Schrift je System.
 
     Menlo gibt es nur auf dem Mac; Windows und Linux brauchen eigene
     Namen, sonst wählt Tk irgendetwas und die Spalten passen nicht.
+
+    wichtig=True hebt die Untergrenze auf 11 (7.12.2026, Julius: »die schrift in
+    der patchliste ist winzig und ebenso im usb fenster«) — nur für Listen, damit
+    die Knopfreihen weiter in die Höhe passen.
     """
     if MAC:
         name = "Helvetica" if titel else "Menlo"
@@ -1210,7 +1274,9 @@ def schrift(groesse, fest=False, titel=False):
         name = "Segoe UI" if titel else "Consolas"
     else:
         name = "DejaVu Sans" if titel else "DejaVu Sans Mono"
-    groesse = max(7, round(groesse * SKALA))
+    # Mindestens 10 Punkte für Knöpfe, 11 für die Listen (7.12.2026). Mit
+    # Untergrenze 7 wurde die Liste auf 1280x800 auf 9 Punkte gedrückt.
+    groesse = max(11 if wichtig else 10, round(groesse * SKALA))
     return (name, groesse, "bold") if fest else (name, groesse)
 
 
@@ -1611,17 +1677,23 @@ def karten_pruefung(basis):
     ergebnis = []
     if not os.path.isdir(basis):
         return [("warnung", T("Der Geräteordner fehlt auf dieser Karte: %s") % basis)]
+    # KOPIE STATT KARTE (7.12.2026, Julius: »ich habe den inhalt vom pedal ins
+    # hauptfenster geholt, dann die meldung«): Ein geholter Ordner liegt auf der
+    # Festplatte — NTFS und Platznamen wie »Patch200« sind dort normal und für das
+    # Pedal ohne Bedeutung. Sie werden deshalb nur als Hinweis geführt, nicht als
+    # Warnung; unvollständige Plätze bleiben eine Warnung.
+    kopie = ist_kopie(basis)
     info = datentraeger_info(basis)
     fs = (info.get("dateisystem") or "").lower().replace(" ", "")
     if fs:
         if ist_fat(fs):
             ergebnis.append(("ok", T("Dateisystem: %s") % info["dateisystem"]))
         elif "exfat" in fs:
-            ergebnis.append(("warnung",
+            ergebnis.append(("hinweis" if kopie else "warnung",
                              T("Dateisystem: %s — exFAT liest das Pedal nicht. Die Karte "
                                "im Pedal formatieren (oder als FAT32).") % info["dateisystem"]))
         else:
-            ergebnis.append(("warnung",
+            ergebnis.append(("hinweis" if kopie else "warnung",
                              T("Dateisystem: %s — das Pedal liest nur FAT. Eine Karte "
                                "am besten im Pedal formatieren.") % info["dateisystem"]))
     cluster = info.get("cluster")
@@ -1661,8 +1733,9 @@ def karten_pruefung(basis):
     else:
         ergebnis.append(("ok", T("Alle Patches haben patch.xml, phrase.xml und phrase.wav")))
     if falsche_namen:
-        ergebnis.append(("warnung", T("Platznamen mit falscher Stellenzahl (das Pedal "
-                                      "ignoriert sie): %s") % ", ".join(falsche_namen[:5])))
+        ergebnis.append(("hinweis" if kopie else "warnung",
+                         T("Platznamen mit falscher Stellenzahl (das Pedal "
+                           "ignoriert sie): %s") % ", ".join(falsche_namen[:5])))
     lesefehler = karte_lesefehler(basis)
     if lesefehler:
         ergebnis.append(("warnung", T("%d Einträge lassen sich nicht lesen — Karte "
@@ -12377,6 +12450,25 @@ def fenster_dunkler_rahmen(fenster, dunkel: bool) -> None:
         pass
 
 
+def fenster_maximieren(fenster) -> None:
+    """Fenster über Windows maximieren (7.12.2026, Julius: »fenster abgeschnitten«).
+
+    Tk's state("zoomed") wirkte hier nicht — der Aufbau setzte die Geometrie danach
+    wieder zurück. ShowWindow(SW_MAXIMIZE) nimmt die Arbeitsfläche voll ein.
+    """
+    if not WINDOWS:
+        return
+    try:
+        import ctypes
+        fenster.update_idletasks()
+        # Wurzelfenster, nicht nur das Elternfenster (7.12.2026): Mit GetParent
+        # maximierte Windows nur ein Kind — rechts blieb der Desktop stehen.
+        hwnd = ctypes.windll.user32.GetAncestor(fenster.winfo_id(), 2)  # GA_ROOT
+        ctypes.windll.user32.ShowWindow(hwnd, 3)   # SW_MAXIMIZE
+    except Exception:                      # bewusst: reine Bequemlichkeit
+        pass
+
+
 def fenster_an_bildschirm(fenster) -> None:
     """Fenster darf nicht größer als der Bildschirm werden — und ist in jeder Sprache
     gleich groß.
@@ -12388,14 +12480,35 @@ def fenster_an_bildschirm(fenster) -> None:
     """
     try:
         fenster.update_idletasks()
-        breite = max(1021, fenster.winfo_reqwidth())
+        breite = max(1180 if SKALA < 0.95 else 1021, fenster.winfo_reqwidth())
         hoehe = max(857, fenster.winfo_reqheight())
         sbreite = fenster.winfo_screenwidth()
         shoehe = fenster.winfo_screenheight()
-        rand = 80                      # Platz für Titelleiste und Taskleiste
+        rand = 32 if SKALA < 0.95 else 80   # knapper Bildschirm: nur die Titelzeile (7.12.2026)
+        oben = 0 if SKALA < 0.95 else 30    # ganz oben beginnen, sonst fehlt unten die Reihe
+        # HART begrenzen (7.12.2026): Der Inhalt kann breiter werden als der Bildschirm
+        # (gemessen 1296 bei 1280) — dann ist die rechte Seite weg.
+        fenster.maxsize(sbreite, shoehe)   # Maximierung soll die volle Arbeitsfläche nehmen
+        # MINDESTHÖHE aus dem Inhalt (7.12.2026, Julius: »fenster modus unten schrott«):
+        # Ohne sie ließ sich das Fenster kleiner ziehen als der Inhalt hoch ist —
+        # dann fehlten unten die Kurzbefehle.
+        try:
+            fenster.update_idletasks()
+            _bedarf_h = fenster.winfo_reqheight() + 12
+            fenster.minsize(900, min(max(_bedarf_h, 745), shoehe - 30))
+        except Exception:
+            pass
         if breite > sbreite - rand or hoehe > shoehe - rand:
             fenster.geometry("%dx%d+%d+%d" % (
-                min(breite, sbreite - rand), min(hoehe, shoehe - rand), 20, 30))
+                min(breite, sbreite - rand), min(hoehe, shoehe - rand), 20, oben))
+            # Auf knappem Bildschirm maximieren (7.12.2026, Julius: »fenster
+            # abgeschnitten unten«): Die Höhenrechnung blieb 30 Punkte zu klein,
+            # maximiert nutzt das Fenster die Arbeitsfläche ganz.
+            if SKALA < 0.95:
+                try:
+                    fenster.state("zoomed")
+                except Exception:
+                    pass
         else:
             fenster.geometry("%dx%d" % (breite, hoehe))
     except Exception:                      # bewusst: Tk kennt die Maße immer, reine Sicherung
@@ -12983,6 +13096,10 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
     #    geschlossen (der Wächter tut das ohnehin) und die Einträge werden angeklickt,
     #    sofern sie nichts Löschen.
     def rechtsklick():
+        # Auf macOS blockiert ein echtes tk_popup-Menü (NSMenu) den Testlauf —
+        # mit JAMMAN_OHNE_MENUE überspringt die Gesamtprüfung diesen Schritt.
+        if os.environ.get("JAMMAN_OHNE_MENUE"):
+            return
         geprueft = 0
         for w in _alle(fenster):
             if geprueft >= 4:
@@ -18690,13 +18807,13 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
     tk.Label(liste_kopf,
              text="%-8s · %-28s · %8s · %-6s · %s" % (
                  T("Platz"), T("Name"), T("Dauer"), T("Ende"), T("Wiedergabe")),
-             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(10),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(10, wichtig=True),
              anchor="w").pack(fill="x")
 
     liste_rahmen = tk.Frame(f, bg=FARBE_HINTERGRUND)
     liste_rahmen.pack(fill="both", expand=True, padx=14, pady=(2, 6))
     liste = tk.Listbox(liste_rahmen, bg=FARBE_LISTE, fg=FARBE_SCHRIFT, selectbackground=FARBE_AUSWAHL, selectforeground=FARBE_AUSWAHL_SCHRIFT,
-                       height=14, font=schrift(10), selectmode="extended",
+                       height=14, font=schrift(10, wichtig=True), selectmode="extended",
                        exportselection=False)
     liste.pack(side="left", fill="both", expand=True)
     rollbalken = tk.Scrollbar(liste_rahmen, command=liste.yview)
@@ -20638,7 +20755,10 @@ def gui(karte):
     GUI_FENSTER = fenster
     schrift_grundlage(fenster)
     stil_setzen(fenster)
-    fenster.minsize(1000, 720)
+    # Mindestgröße nie größer als der Bildschirm (7.12.2026, Windows 768 px:
+    # mit Titelleiste ragte ein 720er Fenster unten heraus — im Vollbild war
+    # alles zu sehen).
+    fenster.minsize(1000, min(720, max(480, fenster.winfo_screenheight() - 110)))
     fenster.configure(bg=FARBE_HINTERGRUND)
     # Größe und Lage merken (19.11.2026): Wer das Fenster auf seinen Bildschirm
     # zieht, soll das nicht bei jedem Start wieder tun.
@@ -20648,6 +20768,14 @@ def gui(karte):
             fenster.geometry(_geo)
         except Exception:
             pass
+    # Startgröße nie höher als der verfügbare Platz (7.12.2026): Eine gespeicherte
+    # Geometrie von 720 Punkten ragte unter Windows mit Titelleiste und Taskleiste
+    # unten heraus — im Vollbild war dagegen alles zu sehen.
+    try:
+        _platz = max(480, fenster.winfo_screenheight() - 110)
+        fenster.geometry("1000x%d" % min(720, _platz))
+    except Exception:
+        pass
 
     # Ohne Karte: kein Dialog mehr. Früher fragte eine Meldung „Ordner selbst
     # wählen?" — auf Linux war das der erste Bildschirm, obwohl das Pedal per
@@ -20900,11 +21028,23 @@ def gui(karte):
     aktionen.pack(side="left")
     sprach_var = tk.StringVar(value=SPRACHEN.get(SPRACHE, "Deutsch"))
 
-    def sprache_waehlen(gewaehlt):
-        code = next((c for c, n in SPRACHEN.items() if n == gewaehlt), SPRACHE)
+    def sprache_waehlen(gewaehlt_text):
+        # Der Parameter hieß wie die Funktion »gewaehlt()« weiter unten. Dadurch rief
+        # »gewaehlt()« den String auf (TypeError), der Merker blieb leer, und nach dem
+        # Umschalten waren Zeile und Wellenform weg (7.12.2026 auf Windows gesehen).
+        code = next((c for c, n in SPRACHEN.items() if n == gewaehlt_text), SPRACHE)
         # Gleiche Sprache ⇒ nichts tun. Sonst baut sich das Fenster ohne Ende neu.
         if code == SPRACHE:
             return
+        # Nummer JETZT greifen, nicht erst im Neuaufbau (7.12.2026): Im
+        # after-Rückruf war die Auswahl der Liste nicht mehr abfragbar, deshalb
+        # blieb der Merker leer und die Wellenform verschwand.
+        try:
+            global _WIEDER_PATCH
+            _WIEDER_PATCH = (gewaehlt() or zustand.get("welle_fuer")
+                             or zustand.get("spielend"))
+        except Exception:
+            _WIEDER_PATCH = None
         sprache_umschalten(code)
         # Neuaufbau NICHT im Menü-Rückruf: Das Zerstören des Fensters mitten in der
         # Behandlung und das sofortige Bauen eines neuen Tk-Hauptfensters hat das Programm
@@ -20916,6 +21056,22 @@ def gui(karte):
             # 2TB info«. Hier stand die beim Start gemerkte Basis; nach einem Import aus dem
             # Pedal ist das eine andere. Genommen wird jetzt, was das Fenster gerade zeigt.
             aktuelle = zustand.get("basis") or basis_aktuell
+            # TON ANHALTEN (7.12.2026): Sonst lief die Wiedergabe im alten Fenster
+            # weiter, und niemand konnte sie stoppen.
+            try:
+                alle_toene_stoppen()
+            except Exception:
+                pass
+            # AUSWAHL MERKEN: Nach dem Neuaufbau soll dieselbe Zeile markiert sein,
+            # damit die Wellenform gleich wieder da ist.
+            # Merker steht schon (siehe sprache_waehlen) — hier nur sichern,
+            # falls er leer geblieben ist.
+            global _WIEDER_PATCH
+            if not _WIEDER_PATCH:
+                try:
+                    _WIEDER_PATCH = gewaehlt()
+                except Exception:
+                    pass
             try:
                 fenster.destroy()
             except Exception:
@@ -20929,6 +21085,13 @@ def gui(karte):
     # danach auch das Terminal. Zuerst gepackt heißt bei side="right":
     # am weitesten rechts.
     def beenden():
+        # Beim Schließen darf nichts weiterklingen (7.12.2026, Julius: »nach dem
+        # schliessen der app läuft der klick weiter«). Die Töne laufen als eigene
+        # Prozesse und überleben das Fenster sonst.
+        try:
+            alle_toene_stoppen()
+        except Exception:
+            pass
         try:
             fenster.destroy()
         except Exception:
@@ -21140,7 +21303,9 @@ def gui(karte):
     # Hinweiszeile in JEDER Sprache (leer, wo es keinen Hinweis gibt) mit fester Höhe —
     # damit der Aufbau beim Umschalten gleich bleibt (Stand vor dem Test).
     _hinweis_rahmen = tk.Frame(fenster, height=28, bg=FARBE_HINTERGRUND)
-    _hinweis_rahmen.pack(pady=(2, 0), fill="x")
+    # Nur zeigen, wenn es einen Hinweis gibt (7.12.2026, Julius: »verschwendeter raum«)
+    if UEBERSETZUNGSHINWEIS.get(SPRACHE, ""):
+        _hinweis_rahmen.pack(pady=(2, 0), fill="x")
     _hinweis_rahmen.pack_propagate(False)
     tk.Label(_hinweis_rahmen, text=UEBERSETZUNGSHINWEIS.get(SPRACHE, ""),
              bg=FARBE_HINTERGRUND, fg=FARBE_HINWEIS,
@@ -21156,8 +21321,9 @@ def gui(karte):
     if ist_kopie(basis):
         kopie_hinweis.set(T("Kopie auf dem Rechner — Änderungen hier wirken "
                             "nicht auf das Pedal."))
-    tk.Label(fenster, textvariable=kopie_hinweis, bg=FARBE_HINTERGRUND,
-             fg=FARBE_HINWEIS, font=schrift(10), wraplength=1000).pack()
+    if kopie_hinweis.get():
+        tk.Label(fenster, textvariable=kopie_hinweis, bg=FARBE_HINTERGRUND,
+                 fg=FARBE_HINWEIS, font=schrift(10, wichtig=True), wraplength=1000).pack()
 
     # Nur-Lesen-Modus (20.11.2026): Ein unbekanntes Gerät wird gelesen, aber
     # nicht beschrieben. Der Hinweis sagt das, und ein Knopf holt den Bericht.
@@ -21268,12 +21434,15 @@ def gui(karte):
     # zeichnen Text unterschiedlich (Einzug, Schriftauflösung), wie oft ich es auch
     # berechne. Dieselbe Widget-Art MIT DERSELBEN Punkte-Zeile kann dagegen nicht
     # auseinanderlaufen: Beide zeichnen dieselbe Zeichenkette mit demselben Rand.
-    kopf_box = tk.Listbox(fenster, height=1, font=schrift(13),
+    kopf_box = tk.Listbox(fenster, height=1, font=schrift(13, wichtig=True),
                           bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
                           highlightthickness=0, borderwidth=0,
                           activestyle="none", selectmode="browse",
                           exportselection=False, takefocus=0)
-    kopf_box.pack(fill="x", padx=14)
+    # Kopfzeile nur mit Karte (7.12.2026, Julius: »unter keine karte gefunden ist
+    # ca 1cm leerraum«). Ohne Karte sind die Spaltenüberschriften leer und nutzlos.
+    if basis:
+        kopf_box.pack(fill="x", padx=14)
 
     # Suchen und sortieren (17.11.2026: die Liste ließ sich nur in
     # Ordnerreihenfolge ansehen — bei 200 Plätzen zu wenig).
@@ -21346,7 +21515,7 @@ def gui(karte):
     # letzte übersehene Stelle der Umstellung von 27.11.2026 („weiße Textfelder … auf den
     # Satz gelegt"). Im dunklen Fenster stand dadurch ein weißes Blatt — am 29.11.2026 auf
     # dem Bildschirmfoto für die Seite gesehen.
-    liste = tk.Listbox(rahmen, font=schrift(13), height=8,
+    liste = tk.Listbox(rahmen, font=schrift(13, wichtig=True), height=3 if KNAPP else 8,
                        background=FARBE_LISTE, foreground=FARBE_SCHRIFT,
                        selectbackground=FARBE_AUSWAHL, selectforeground=FARBE_AUSWAHL_SCHRIFT,
                        highlightthickness=0, borderwidth=0,
@@ -21360,7 +21529,9 @@ def gui(karte):
     # Wellenform zum Scrubben, unter der Liste
     spuren = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     spuren.pack(fill="x", padx=14, pady=(6, 0))
-    leinwand = tk.Canvas(spuren, height=48 if KNAPP else 84, bg=FARBE_LISTE,
+    # Höher als 26 (7.12.2026, Julius: »keine wellenform sichtbar«): Bei 26 Punkten
+    # fraß die 15-Punkte-Zeitachse fast alles, die Welle blieb 1–2 Pixel hoch.
+    leinwand = tk.Canvas(spuren, height=54 if KNAPP else 84, bg=FARBE_LISTE,
                          highlightthickness=0, borderwidth=0)
     leinwand.pack(fill="x")
 
@@ -21772,6 +21943,9 @@ def gui(karte):
         liste.yview_scroll(richtung * 5, "units")
     import atexit
     atexit.register(lambda: stoppen_ton(zustand.get("spieler")))
+    # Auch beim Programmende alle übrigen Töne (7.12.2026, Julius: »der ton läuft
+    # ohne app mach das aus«) — der Klick läuft als eigene Spur neben dem Hauptton.
+    atexit.register(alle_toene_stoppen)
     status_var = tk.StringVar(value="")
     _status_setzen = status_var.set
 
@@ -22036,6 +22210,10 @@ def gui(karte):
         i = liste_auswahl()
         if i and zustand["nummern"] and 0 <= i[0] < len(zustand["nummern"]):
             vorher = zustand["nummern"][i[0]]
+        # Nach einem Sprachwechsel (Fenster neu gebaut) die vorher gewählte
+        # Zeile wieder nehmen — sonst ist die Wellenform leer (7.12.2026).
+        if vorher is None and _WIEDER_PATCH:
+            vorher = _WIEDER_PATCH
         zeilen = []
         zustand["nummern"] = []
         # „Neu laden“ muss auch dann helfen, wenn der gemerkte Ordner
@@ -22059,6 +22237,10 @@ def gui(karte):
             zeilen_anwenden()
             return
         pfad_var.set(zustand["basis"])
+        try:
+            kopf_box.pack(fill="x", padx=14, before=such_zeile)
+        except Exception:
+            pass
         # Nur-Lesen-Modus anzeigen und den Bericht-Knopf freigeben
         # (20.11.2026). Achtung: Einrückung auf Funktionsebene — beim ersten
         # Einbau stand sie vier Spalten zu weit links, und die Zeilenliste
@@ -22318,7 +22500,10 @@ def gui(karte):
         warum das Fenster träge wurde (am 10.11.2026 mit Beachball).
         """
         breite = max(200, leinwand.winfo_width() or 900)
-        hoehe = max(40, leinwand.winfo_height() or 84)
+        # Die echte Höhe nehmen (7.12.2026): Mit einer Mindesthöhe von 40 wurde
+        # die Zeitachse in einem 30-Punkte-Fenster außerhalb gezeichnet — sie war
+        # dann unsichtbar (»zeitmarken in der wellenform sind weg«).
+        hoehe = max(24, leinwand.winfo_height() or 84)
         if nur_marke:
             marke_zeichnen(breite, hoehe)
             return
@@ -22339,7 +22524,7 @@ def gui(karte):
             return
         # ZEITACHSE (7.12.2026, Julius: »es fehlt timeline min:sec in der wellenform«):
         # Die untersten 13 Punkte gehören der Achse, die Welle zeichnet darüber.
-        achse = 15
+        achse = 20
         werte = zustand["welle"]
         wellen_hoehe = max(10, hoehe - achse)
         mitte = wellen_hoehe // 2
@@ -22381,7 +22566,7 @@ def gui(karte):
         spanne = t1 - t0
         if spanne <= 0:
             return
-        y = hoehe - 15
+        y = hoehe - 18
         leinwand.create_line(0, y, breite, y, fill="#3a3a3a")
         # Rund 80 Punkte je Beschriftung; die Schrittweite kommt aus runden Werten.
         ziel = spanne / max(2.0, breite / 80.0)
@@ -22397,7 +22582,7 @@ def gui(karte):
             if 2 <= x <= breite - 2:
                 gan = round(t)
                 leinwand.create_line(x, y, x, y + 3, fill="#555555")
-                leinwand.create_text(x, y + 4, anchor="n", fill=FARBE_LEISE,
+                leinwand.create_text(x, y + 2, anchor="n", fill=FARBE_LEISE,
                                      font=schrift(8),
                                      text="%d:%02d" % (gan // 60, gan % 60))
             t += schritt
@@ -22989,7 +23174,7 @@ def gui(karte):
             # Windows: winsound spielt nur einen Ton gleichzeitig; eine zweite
             # Spur würde die Aufnahme stoppen. Dort bleibt es beim Einzelklick,
             # bis die Klicks in die Aufnahme gemischt werden (offen).
-            if metronom["an"] and not rueck and not WINDOWS:
+            if metronom["an"] and not rueck:
                 try:
                     _k = metronom_klang.get()
                     _klang = ("hoch" if _k == T("hoch") else
@@ -23858,13 +24043,17 @@ def gui(karte):
         ("Sicherung", [("Sicherungen …", sicherungen_aufraeumen),
                        ("Sicherung zurückholen …", sicherung_zurueckholen)], ""),
     ])
-    baue_zeile([
-        ("Sortierung", [("▲ nach oben", lambda: verschieben(-1)),
-                        ("▼ nach unten", lambda: verschieben(1)),
-                        ("Tauschen", tauschen),
-                        ("Lücken schließen", luecken_schliessen),
-                        ("Rückgängig", zuruecknehmen)], ""),
-    ])
+    # Auf knappen Bildschirmen entfällt diese Reihe — dieselben Befehle stehen im
+    # Rechtsklick-Menü der Liste (7.12.2026, Windows 768: die unterste Zeile fiel
+    # sonst unter die Taskleiste).
+    if not KNAPP:
+        baue_zeile([
+            ("Sortierung", [("▲ nach oben", lambda: verschieben(-1)),
+                            ("▼ nach unten", lambda: verschieben(1)),
+                            ("Tauschen", tauschen),
+                            ("Lücken schließen", luecken_schliessen),
+                            ("Rückgängig", zuruecknehmen)], ""),
+        ])
 
     # --- Tempo und Metronom (6.12.2026, DAU-Test) -------------------------
     # Zwei Dinge waren unklar: Das BPM-Feld neben dem Metronom sah aus wie das
@@ -24099,26 +24288,89 @@ def gui(karte):
         import queue
         ergebnis = queue.Queue()
 
+        def tempo_aus_puffer():
+            """Schon einmal gemessen? (Pfad + Größe + Änderungszeit als Schlüssel)."""
+            try:
+                import json
+                st = os.stat(w)
+                schluessel = "%s|%d|%d" % (os.path.abspath(w), st.st_size,
+                                           int(st.st_mtime))
+                with open(_TEMPO_PUFFER, encoding="utf-8") as f:
+                    daten = json.load(f)
+                treffer = daten.get(schluessel)
+                # Nur gültig, wenn AUCH der Taktart-Vorschlag drin ist (7.12.2026):
+                # Alte Einträge hatten nur das Tempo — dann blieb »1 finden« ohne
+                # Taktart, obwohl sie beim ersten Lauf gefunden wurde.
+                if treffer and treffer.get("bpm") and "takt_vorschlag" in treffer:
+                    return (float(treffer["bpm"]), treffer.get("takt_vorschlag"),
+                            treffer.get("takt_zuversicht"), True)
+            except Exception:
+                pass
+            return None, None, None, False
+
+        def tempo_in_puffer(bpm_wert, takt_vorschlag=None, takt_zuversicht=None):
+            try:
+                import json
+                st = os.stat(w)
+                schluessel = "%s|%d|%d" % (os.path.abspath(w), st.st_size,
+                                           int(st.st_mtime))
+                daten = {}
+                try:
+                    with open(_TEMPO_PUFFER, encoding="utf-8") as f:
+                        daten = json.load(f)
+                except Exception:
+                    daten = {}
+                daten[schluessel] = {"bpm": float(bpm_wert),
+                                     "takt_vorschlag": takt_vorschlag,
+                                     "takt_zuversicht": takt_zuversicht,
+                                     "zeit": datetime.now().isoformat(timespec="seconds")}
+                with open(_TEMPO_PUFFER, "w", encoding="utf-8") as f:
+                    json.dump(daten, f, ensure_ascii=False, indent=1)
+            except Exception:
+                pass
+
         def lauf():
             fehler = None
             e1 = e2 = None
             try:
-                e1 = beat_finden.finde(w, bpm, takt, 60.0)
-                e2 = beat_finden.finde(w, bpm, takt, 90.0)
+                gemerkt, gemerkt_tv, gemerkt_tz, aus_puffer = tempo_aus_puffer()
+                if aus_puffer:
+                    e1 = {"bpm": gemerkt, "takt": takt, "eins": 0.0,
+                          "phase_zuversicht": 0.0, "stille": False,
+                          "takt_vorschlag": gemerkt_tv,
+                          "takt_zuversicht": gemerkt_tz}
+                    e2 = None
+                else:
+                    e1 = beat_finden.finde(w, bpm, takt, 60.0)
+                    e2 = beat_finden.finde(w, bpm, takt, 90.0)
                 # FEINES TEMPO (7.12.2026, Julius: »der klick geht kontinuierlich
                 # out of time ab ca. 5 Minuten«): Die Autokorrelation trifft das
                 # Tempo nur auf wenige Zehntel; über sieben Minuten läuft der
                 # Klick dann um einen knappen Viertelschlag weg. Bei Aufnahmen
                 # über vier Minuten wird deshalb zusätzlich die Phase an
                 # mehreren Stellen gemessen.
-                if e1 and not e1.get("stille"):
+                # Aus dem Puffer: dann KEINE Feinmessung — sonst wäre der
+                # Zwischenspeicher sinnlos.
+                if e1 and not e1.get("stille") and not aus_puffer:
                     try:
                         grob = float(e1["bpm"])
+                        # Genauigkeit geht vor Tempo (7.12.2026 gemessen, Windows):
+                        # 7 Fenster à 60 s brauchen 32 s und ergeben 160,015 BPM
+                        # (0,03 s Weglaufen nach sechs Minuten); 5 à 50 s brauchen
+                        # 20 s, ergeben aber 159,87 (0,15 s). Deshalb bleibt es bei
+                        # sieben — dafür merkt sich der Zwischenspeicher das Ergebnis
+                        # je Datei, und der zweite Lauf ist sofort da.
                         fein, _st, _anz = beat_finden.feines_tempo(
                             w, grob, wav_info(w)[0])
                         if _anz and 0.005 < abs(fein - grob) <= 0.5:
                             e1["bpm_grob"] = grob
                             e1["bpm"] = fein
+                    except Exception:
+                        pass
+                if e1 and not e1.get("stille") and not aus_puffer:
+                    try:
+                        tempo_in_puffer(e1["bpm"], e1.get("takt_vorschlag"),
+                                        e1.get("takt_zuversicht"))
                     except Exception:
                         pass
             except Exception as ex:
@@ -24245,8 +24497,7 @@ def gui(karte):
         # Stillstand, sobald sich die BPM ändern — »1 finden« schreibt die BPM ins
         # Feld, und die Klick-Spur lief dann für den ganzen Patch weiter.
         if (not metronom["an"] or not metronom["bpm"]
-                or zustand.get("abschnitte") or WINDOWS
-                or not laeuft()):
+                or zustand.get("abschnitte") or not laeuft()):
             return
         try:
             dauer = float(zustand.get("dauer") or 0)
@@ -24709,10 +24960,28 @@ def gui(karte):
     if knopf_stopp is not None:
         knopf_stopp.config(state="disabled")
 
-    tk.Label(fenster, textvariable=status_var, bg=FARBE_HINTERGRUND,
-             fg=FARBE_TON).pack(pady=(6, 0))
+    if KNAPP:
+        # Kein Platz für eine eigene Statuszeile: den Text in den Fenstertitel
+        # (7.12.2026, Windows 768 — sonst fehlen unten 23 Punkte).
+        def _status_in_titel(*_a):
+            try:
+                fenster.title(T("JamMan Card Tool") + "  ·  " + eigene_fassung()
+                              + " — " + status_var.get())
+            except Exception:
+                pass
+        status_var.trace_add("write", _status_in_titel)
+    else:
+        tk.Label(fenster, textvariable=status_var, bg=FARBE_HINTERGRUND,
+                 fg=FARBE_TON).pack(pady=(6, 0))
     # Drei Hinweiszeilen nur auf hohen Bildschirmen (7.12.2026): Bei 1024 px
     # Höhe schoben sie Lautstärke/Klang und »1 finden« unten aus dem Fenster.
+    # Kurzbefehle gehören auch auf den knappen Bildschirm (7.12.2026, Julius:
+    # »unten sind die kurzbefehle weg«) — dafür zeigt die Liste eine Zeile weniger.
+    if KNAPP and fenster.winfo_screenheight() < 1050:
+        tk.Label(fenster, text=T("Leertaste spielt/an") + "   ·   "
+                 + T("Ziehen scrubbt · ←/→ springt"),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
+                 font=schrift(10)).pack(pady=(2, 0))
     if fenster.winfo_screenheight() >= 1050:
         tk.Label(fenster, text=T("Doppelklick spielt · Ziehen ordnet um · ⌘/Strg zwei markieren, dann Tauschen · Esc hält an · ⌘/Strg O Karte, S Sicherungen, L Lücken"),
                  bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(pady=(0, 2))
@@ -24735,16 +25004,24 @@ def gui(karte):
             req_h = fenster.winfo_reqheight()
             cur_w = fenster.winfo_width()
             cur_h = fenster.winfo_height()
-            rand = 40 if MAC else 30
+            # Windows braucht mehr Rand als der Mac: Titelleiste (~30) und
+            # Taskleiste (~40) kommen zur Inhaltshöhe hinzu (7.12.2026).
+            # Titelleiste (30) + Taskleiste (48) + Luft (7.12.2026 gemessen)
+            # Gemessen 7.12.2026: Titelleiste 30, Arbeitsfläche des Schirms 768
+            # (Taskleiste blendet sich aus). Tk meldet 800 — der Unterschied wird
+            # hier abgezogen.
+            rand = 40 if MAC else 110
             max_h = max(480, fenster.winfo_screenheight() - rand)
             max_w = max(1100, fenster.winfo_screenwidth())
             neu_w = min(max_w, max(cur_w, req_w))
-            neu_h = min(max_h, max(cur_h, req_h))
+            # Am Inhalt ausrichten: ein größeres altes Fenster (720) ragte sonst
+            # mit Rahmen und Titelleiste unter den Bildschirmrand (7.12.2026).
+            neu_h = min(max_h, max(480, req_h))
             if neu_w != cur_w or neu_h != cur_h:
                 fenster.geometry("%dx%d" % (neu_w, neu_h))
             # Nicht unter den Inhalt schrumpfen lassen: sonst fallen die
             # Kurzbefehle unten heraus (7.12.2026).
-            fenster.minsize(max(1000, req_w), min(max_h, max(720, req_h)))
+            fenster.minsize(max(1000, req_w), min(max_h, req_h))
             # Breite begrenzen (7.12.2026): Auf einem 2560er Bildschirm wurde
             # das Fenster 2750 breit; die Knopfreihen wuchsen mit, die Tabelle
             # blieb links. Jetzt bleibt das Fenster bei höchstens 1300.
@@ -24991,7 +25268,25 @@ def gui(karte):
             zustand["marke"] = 0.0
             zustand["spring_ziel"] = 0.0
         knopf_zustand()
-        welle_laden()
+        # Wellenform erst nach kurzer Ruhe laden (7.12.2026, Julius: »das scrollen
+        # in der liste klemmt mit den pfeiltasten«): Jeder Tastendruck las bisher
+        # die WAV-Datei von der Karte — bei schnellem Blättern hing die Liste.
+        # Jetzt wird nur die zuletzt gewählte Zeile geladen.
+        try:
+            _alt = zustand.get("welle_wecker")
+            if _alt:
+                fenster.after_cancel(_alt)
+        except Exception:
+            pass
+
+        def _welle_spaeter():
+            zustand["welle_wecker"] = None
+            welle_laden()
+
+        try:
+            zustand["welle_wecker"] = fenster.after(140, _welle_spaeter)
+        except Exception:
+            welle_laden()
         metronom_patch_uebernehmen()
         # Nach dem Neuaufbau der Liste noch einmal: Während des Zeichnens ist
         # die Auswahl kurz leer, dann würde der Taktgeber stehenbleiben.
@@ -25101,6 +25396,13 @@ def gui(karte):
         Am 10.11.2026 lief nach dem Schließen die Wiedergabe weiter -
         der Tonprozess war ein Kindprozess und blieb übrig.
         """
+        # ALLE Töne, nicht nur den Hauptton (7.12.2026, Julius: »der ton läuft ohne
+        # app mach das aus«): Beim Schließen über das X blieb ffplay übrig, weil
+        # hier nur stoppen() stand. Der Knopf »Beenden« rief schon alle_toene_stoppen().
+        try:
+            alle_toene_stoppen()
+        except Exception:
+            pass
         if laeuft():
             stoppen()
         metronom_aus()
@@ -25362,7 +25664,11 @@ def gui(karte):
     bildschirm_b = fenster.winfo_screenwidth()
     bildschirm_h = fenster.winfo_screenheight()
     breite = min(max(1000, fenster.winfo_reqwidth() + 24), bildschirm_b - 40)
-    hoehe = min(max(720, fenster.winfo_reqheight() + 24), bildschirm_h - 80)
+    # Der Höhenrand war hier ein zweites Mal fest auf 80 (7.12.2026): Damit blieb
+    # das Fenster bei 715, obwohl die Taskleiste erst bei 760 beginnt — die
+    # Tastaturkürzel wurden unten abgeschnitten.
+    _rand_h = 0 if SKALA < 0.95 else 80
+    hoehe = min(max(745, fenster.winfo_reqheight() + 24), bildschirm_h - _rand_h)
     # Gemerkte Größe und Lage behalten (19.11.2026): Sie wurde oben gesetzt und
     # hier bisher überschrieben — das Merken der Fenstergröße war damit
     # wirkungslos. Behalten wird sie nur, wenn sie groß genug ist; sonst wächst
@@ -25373,7 +25679,7 @@ def gui(karte):
         if treffer:
             b_alt, h_alt = int(treffer.group(1)), int(treffer.group(2))
             breite = min(max(b_alt, breite), bildschirm_b - 40)
-            hoehe = min(max(h_alt, hoehe), bildschirm_h - 80)
+            hoehe = min(max(h_alt, hoehe), bildschirm_h - _rand_h)
             fenster.geometry("%dx%d%s" % (breite, hoehe, treffer.group(3) or ""))
         else:
             fenster.geometry("%dx%d" % (breite, hoehe))
@@ -25386,7 +25692,7 @@ def gui(karte):
     for _ in range(3):
         fenster.update_idletasks()
         bedarf_b = min(fenster.winfo_reqwidth() + 24, bildschirm_b - 40)
-        bedarf_h = min(fenster.winfo_reqheight() + 24, bildschirm_h - 80)
+        bedarf_h = min(fenster.winfo_reqheight() + 24, bildschirm_h - _rand_h)
         if bedarf_b <= fenster.winfo_width() and bedarf_h <= fenster.winfo_height():
             break
         neu_b = max(fenster.winfo_width(), bedarf_b)
@@ -25477,6 +25783,13 @@ def gui(karte):
     # unter Windows eine dunkle Titelleiste setzen — sonst sitzt ein weißer Balken über dem
     # dunklen Fenster (29.11.2026 auf dem Bildschirmfoto gesehen).
     fenster_an_bildschirm(fenster)
+    # Maximieren NACH dem Aufbau (7.12.2026): In fenster_an_bildschirm wurde die
+    # Geometrie danach noch einmal vom Layout gesetzt — erst hier bleibt es.
+    if WINDOWS and fenster.winfo_screenheight() <= 900:
+        try:
+            fenster.after(250, lambda: fenster_maximieren(fenster))
+        except Exception:
+            pass
     try:
         _dunkel = sum(
             int(FARBE_HINTERGRUND.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) / 3 < 128
