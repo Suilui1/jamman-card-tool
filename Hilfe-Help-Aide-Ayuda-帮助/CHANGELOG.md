@@ -1,3 +1,10 @@
+## 3.145.96 — 2026-12-07
+
+- **Nur noch ein Fenster.** Unter Windows ließ sich das Werkzeug durch Doppelklick
+  mehrfach starten; die Instanzen arbeiteten dann auf derselben Karte gegeneinander.
+  Jetzt sperrt ein Griff auf `~/.jamman-werkzeug.lock` (msvcrt bzw. fcntl), und der
+  zweite Start meldet, daß das Werkzeug bereits läuft.
+
 ## 3.145.95 — 2026-12-07
 
 - **»1 finden« ist deutlich verlässlicher.** An 37 Patches einer Karte gemessen:

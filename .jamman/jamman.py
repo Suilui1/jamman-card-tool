@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.95 (07.12.2026)"
+FASSUNG = "3.145.96 (07.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -4093,6 +4093,8 @@ TEXTE = {
     "de": {},          # Deutsch ist die Quelle
 
     "en": {
+        "Das Werkzeug läuft bereits — bitte das offene Fenster benutzen.":
+         "The tool is already running — please use the open window.",
         "Zoom": "Zoom",
         "Einstellungen": "Settings",
         'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
@@ -5767,6 +5769,8 @@ TEXTE = {
         "Sicherung beim Start: %s": "Backup on start: %s",
     },
     "fr": {
+        "Das Werkzeug läuft bereits — bitte das offene Fenster benutzen.":
+         "L'outil est déjà en cours d'exécution — veuillez utiliser la fenêtre ouverte.",
         "Zoom": "Zoom",
         "Einstellungen": "Réglages",
         'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
@@ -7350,6 +7354,8 @@ TEXTE = {
         "Sicherung beim Start: %s": "Sauvegarde au démarrage : %s",
     },
     "es": {
+        "Das Werkzeug läuft bereits — bitte das offene Fenster benutzen.":
+         "La herramienta ya está en ejecución — por favor, use la ventana abierta.",
         "Zoom": "Zoom",
         "Einstellungen": "Ajustes",
         'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
@@ -8933,6 +8939,8 @@ TEXTE = {
         "Sicherung beim Start: %s": "Copia al iniciar: %s",
     },
     "zh": {
+        "Das Werkzeug läuft bereits — bitte das offene Fenster benutzen.":
+         "工具已在运行——请使用已打开的窗口。",
         "Zoom": "缩放",
         "Einstellungen": "设置",
         'Fehler: Platz %d ist belegt — mehr als %d Patches nimmt dieses Gerät je Speicher nicht an. Löschen Sie einen Patch oder wählen Sie den ersten freien Platz.':
@@ -25955,6 +25963,42 @@ def gui(karte):
 
 # -------------------------------------------------------------------- Start
 
+_SPERR_GRIFF = None
+
+
+def _instanz_sperre():
+    """Nur EINE Fenster-Instanz (7.12.2026, Julius: »auf win ist es möglich durch
+    doppelklick immer neue instanzen vom jam tool zu öffnen«).
+
+    Ein Sperrgriff auf ~/.jamman-werkzeug.lock — Windows über msvcrt, sonst
+    fcntl. Läuft schon eine Instanz, gibt die Funktion False zurück; der Aufrufer
+    meldet es und beendet sich. Kommandozeilen-Befehle sind NICHT gesperrt.
+    """
+    global _SPERR_GRIFF
+    pfad = os.path.join(os.path.expanduser("~"), ".jamman-werkzeug.lock")
+    try:
+        griff = open(pfad, "w")
+    except OSError:
+        return True            # ohne Sperrdatei lieber starten als blockieren
+    try:
+        if WINDOWS:
+            import msvcrt
+            msvcrt.locking(griff.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(griff.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        griff.close()
+        return False
+    _SPERR_GRIFF = griff          # offen halten: der Griff lebt, solange der Prozeß läuft
+    try:
+        griff.write(str(os.getpid()))
+        griff.flush()
+    except OSError:
+        pass
+    return True
+
+
 def main():
     # Sprache VOR dem Bau des Parsers bestimmen - die Hilfetexte werden beim
     # Anlegen übersetzt, nicht beim Ausgeben.
@@ -26091,6 +26135,19 @@ def main():
     a.befehl = BEFEHL_ALIAS.get(a.befehl, a.befehl)
 
     if a.befehl == "gui":
+        if not _instanz_sperre():
+            try:
+                import tkinter as _tk
+                from tkinter import messagebox as _mb
+                _w = _tk.Tk()
+                _w.withdraw()
+                _mb.showinfo(T("JamMan Card Tool"),
+                             T("Das Werkzeug läuft bereits — bitte das offene "
+                               "Fenster benutzen."))
+                _w.destroy()
+            except Exception:
+                pass
+            return 1
         gui(a.karte)
         return
     if a.befehl == "funktionstest":
