@@ -12900,6 +12900,40 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
                        "ziehversuche", "rechtsklicks"):
         zahlen.setdefault(schluessel, 0)
 
+    # KNO PF-ZUSTAND (7.12.2026): Nicht nur drücken — auch prüfen, ob der Knopf im
+    # richtigen Zustand ist. »Datei aufs Pedal« war bei vorhandener Karte gesperrt;
+    # kein Test sah es, weil ein gesperrter Knopf einfach übersprungen wurde.
+    def knopf_zustand_pruefen():
+        gesucht = []
+
+        def sammeln(w):
+            for kind in w.winfo_children():
+                # Die runden Knöpfe sind Leinwände mit einem Knopf-Objekt darin —
+                # der Text steht am Objekt, nicht am Widget (wie im Fenstertest).
+                ziel = getattr(kind, "knopf_objekt", kind)
+                try:
+                    txt = str(ziel.cget("text"))
+                except Exception:
+                    txt = ""
+                if not txt:
+                    txt = getattr(ziel, "_text", "") or ""
+                if txt == T("Datei aufs Pedal"):
+                    gesucht.append((txt, ziel))
+                sammeln(kind)
+
+        sammeln(fenster)
+        if not gesucht:
+            fehler.append("Datei aufs Pedal: Knopf nicht gefunden")
+            return
+        for txt, k in gesucht:
+            try:
+                zustand = str(k.cget("state"))
+            except Exception:
+                zustand = "?"
+            if zustand != "normal":
+                fehler.append("%s ist bei vorhandener Karte gesperrt (Zustand: %s)"
+                              % (txt, zustand))
+
     def schritt(name, tu):
         try:
             tu()
@@ -12918,6 +12952,8 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
             fenster.update()
         except Exception:
             pass
+
+    schritt("Knopf-Zustand", knopf_zustand_pruefen)
 
     # 1) AUSWAHLLISTEN: jede Option einmal anwenden. Die Menüs hängen an eigenen Flächen,
     #    nicht an Menubuttons — deshalb werden die Menü-Objekte selbst gesucht. Das
@@ -25494,6 +25530,9 @@ def gui(karte):
     # Für den Selbsttest: er drückt die Tasten wirklich und sieht nach, ob sich etwas
     # geändert hat (3.12.2026 — »Bindung vorhanden« war zuwenig).
     fenster.jamman_zustand = zustand
+    # Für Prüfungen: die Knopf-Aktualisierung selbst (7.12.2026) — der
+    # Zustandstest braucht sie, um »ohne Karte / mit Karte« zu prüfen.
+    fenster.jamman_knopf_zustand = knopf_zustand
     fenster.jamman_liste = liste
     PRUEF_ZUSTAND["zustand"] = zustand
     PRUEF_ZUSTAND["liste"] = liste
