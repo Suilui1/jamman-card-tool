@@ -401,7 +401,10 @@ def feines_tempo(pfad, bpm, dauer=None, fenster=60.0, schritte=7):
         if len(ot) < 20:
             return None
         schwelle = sorted(ov)[int(len(ov) * 0.85)]
-        stark = [t for t, v in zip(ot, ov) if v >= schwelle]
+        # ZEIT, NICHT STÄRKE (7.12.2026, beim Optimieren gefunden): Hier stand
+        # »zip(ot, ov)« — dadurch war t die Onset-STÄRKE, und die Feinmessung
+        # rechnete Stärken (0..1) als Sekunden. Die Zeiten sind Frame/fps.
+        stark = [i / _fps for i, v in enumerate(ov) if v >= schwelle]
         if len(stark) < 20:
             return None
         abw = [((start + t) - round((start + t) / periode) * periode)
