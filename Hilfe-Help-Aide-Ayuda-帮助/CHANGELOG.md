@@ -1,3 +1,11 @@
+## 3.145.94 — 2026-12-07
+
+- **»Datei aufs Pedal« war tot, sobald die Karte erst nach dem Start kam.** Der
+  Knopf wurde ohne Karte gesperrt und nie wieder entsperrt. Jetzt gibt
+  `knopf_zustand` die kartenabhängigen Knöpfe frei, sobald eine Karte da ist.
+- **Selbstaktualisierung in der installierten App** (aus 3.145.93): Der Starter
+  wird auch eine Ebene höher gesucht.
+
 ## 3.145.93 — 2026-12-07
 
 - **Selbstaktualisierung in der installierten App.** Der Neustart nach dem Update

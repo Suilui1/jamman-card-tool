@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.93 (07.12.2026)"
+FASSUNG = "3.145.94 (07.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -24913,6 +24913,14 @@ def gui(karte):
                 if k is not None:
                     k.config(state="disabled")
             return
+        # MIT Karte die kartenabhängigen Knöpfe wieder freigeben (7.12.2026, Julius:
+        # »was ist mit dem knopf datei aufs pedal, wann greift die«). Sie wurden ohne
+        # Karte gesperrt, aber nie wieder entsperrt — »Datei aufs Pedal« blieb tot,
+        # auch nachdem die Karte gewählt war.
+        for name in braucht_karte:
+            k = knopf_refs.get(name)
+            if k is not None:
+                k.config(state="normal")
         hat = bool(liste_auswahl())
         for name in braucht_auswahl:
             k = knopf_refs.get(name)
