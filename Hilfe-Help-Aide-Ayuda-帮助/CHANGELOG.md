@@ -1,3 +1,36 @@
+## 3.145.92 — 2026-12-07
+
+- **Schreiben auf die Karte nach dem Start.** Wurde die Karte erst nach dem Öffnen
+  gewählt, blieb das Werkzeug im Nur-Lesen-Modus (NUR_LESEN wurde nur auf True
+  gesetzt, nie zurück). Jetzt setzt jede Kartenprüfung den Zustand neu.
+- **»Datei aufs Pedal« im Hauptfenster.** Der Weg über das USB-Fenster entfällt:
+  Datei, Platz und Tempo in einem Fenster, ein Knopf.
+
+
+- **Windows: Klick und Ton gleichzeitig.** Die Wiedergabe lief über `winsound`,
+  das nur einen Ton gleichzeitig spielt — mit eingeschaltetem Metronom brach der
+  Ton ab. Jetzt läuft sie über `ffplay` (eigener Prozeß, ohne Konsolenfenster),
+  und der Klick geht als eigene Spur daneben — wie auf dem Mac.
+- **Kleine Bildschirme (Windows 1280×768): nichts mehr abgeschnitten.** Die
+  Mindesthöhe des Fensters ist an den Bildschirm gebunden, die Startgröße auf den
+  freien Platz begrenzt; bei knappem Platz hat die Liste 3 statt 8 Zeilen und die
+  Wellenform ist flacher.
+- **Zeitachse auch im kleinen Fenster.** Das Zeichnen nahm eine Mindesthöhe von
+  40 Punkten an und malte die Achse außerhalb der Fläche — sie war unsichtbar.
+- **Kartenprüfung unterscheidet Karte und Kopie.** Ein geholter Ordner liegt auf
+  der Festplatte; NTFS und Platznamen wie „Patch200" erscheinen dort nur noch als
+  Hinweis. Fehlende Aufnahmen bleiben eine Warnung.
+- **Sprachwechsel hält den Ton an.** Beim Umschalten der Sprache wird das Fenster
+  neu gebaut; dabei lief die Wiedergabe im alten Fenster weiter und ließ sich nicht
+  mehr stoppen. Jetzt werden alle Töne vorher angehalten, und die vorher markierte
+  Zeile ist danach wieder gewählt — die Wellenform ist also gleich wieder da.
+- **Beim Schließen klingt nichts weiter.** Die Töne laufen als eigene Prozesse und
+  überlebten das Fenster; jetzt werden sie beim Beenden und beim Programmende
+  angehalten (auch der Metronom-Klick).
+- **»1 finden« merkt sich das Ergebnis je Datei** (Pfad, Größe, Änderungszeit).
+  Der erste Lauf auf einem langen Stück dauert rund 45 s (sieben Fenster für die
+  genaue Messung), der zweite ist sofort da.
+
 ## 3.145.91 — 2026-12-07
 
 - **Windows: Klick und Ton gleichzeitig.** Die Wiedergabe lief über `winsound`,

@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.91 (07.12.2026)"
+FASSUNG = "3.145.92 (07.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -1528,7 +1528,11 @@ def karte_pruefen(pfad):
     darunter ist der Aufbau gleich. Welcher gefunden wurde, steht danach
     in UNTERORDNER - alle späteren Pfade bauen darauf auf.
     """
-    global UNTERORDNER
+    global UNTERORDNER, NUR_LESEN
+    # ZUERST ZURÜCKSETZEN (7.12.2026, Thomas: »wenn die Karte später ausgewählt
+    # wird, geht das Schreiben nicht«): NUR_LESEN wurde nur auf True gesetzt, nie
+    # auf False — einmal im Nur-Lesen-Modus, blieb es dort für immer.
+    NUR_LESEN = False
     p = os.path.abspath(os.path.expanduser(pfad))
     if not os.path.isdir(p):
         raise SystemExit(T("Fehler: '%s' ist kein Ordner. Ist die Karte eingelegt?") % pfad)
@@ -1544,7 +1548,6 @@ def karte_pruefen(pfad):
     # Unbekanntes Gerät? Dann lesen, aber nicht schreiben.
     fremd = unbekanntes_geraet(p)
     if fremd:
-        global NUR_LESEN
         NUR_LESEN = True
         UNTERORDNER = fremd
         return os.path.join(p, fremd) if os.path.basename(p).lower() != fremd.lower() else p
