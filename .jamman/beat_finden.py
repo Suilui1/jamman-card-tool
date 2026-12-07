@@ -385,6 +385,17 @@ def finde(pfad, bpm_hinweis=None, takt=4, max_sekunden=90.0,
         bpm_hinweis_laenge = tempo_aus_laenge(dauer, float(bpm_hinweis), takt)
         if bpm_hinweis_laenge:
             bpm = bpm_hinweis_laenge
+    # FEINSCHLIFF (7.12.2026, Julius: »mach 3 den feinschliff«): Weicht die
+    # Messung nur WENIG vom eingetragenen Wert ab (< 5 %), gilt der eingetragene
+    # Wert — er ist die Vorlage, und eine kleine Abweichung ist meist ein
+    # Meßfehler (Patch22/25: 122,9 statt 120). Bei großer Abweichung bleibt die
+    # Messung (Patch17: 137,6 gegen 120; Wildflower: 160 gegen 90).
+    if bpm_hinweis:
+        try:
+            if abs(bpm / float(bpm_hinweis) - 1.0) < 0.05:
+                bpm = float(bpm_hinweis)
+        except (TypeError, ValueError, ZeroDivisionError):
+            pass
     z = schlage(ot, fps, bpm)
     tv, tz = takt_vorschlag(chroma, fps, z)
     p, zu, sc = taktphase(ot, bon, fps, z, takt)
