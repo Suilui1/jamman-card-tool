@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.99 (08.12.2026)"
+FASSUNG = "3.145.165 (08.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -1796,8 +1796,13 @@ def karten_pruefung(basis):
             _text = T("Eine Pflichtdatei fehlt (das Pedal zeigt solche Plätze nicht): %s") \
                 % fehlend[0]
         else:
-            _text = T("%d Pflichtdateien fehlen (das Pedal zeigt solche Plätze nicht): %s") \
-                % (len(fehlend), ", ".join(fehlend[:5]))
+            _plaetze = []
+            for _p in fehlend:
+                _n = _p.split("/")[0]
+                if _n not in _plaetze:
+                    _plaetze.append(_n)
+            _text = T("%d Plätze ohne Tonspur: %s — das Pedal zeigt solche Plätze nicht an") \
+                % (len(_plaetze), ", ".join(_plaetze[:8]))
         ergebnis.append(("warnung", _text))
     else:
         ergebnis.append(("ok", T("Alle Patches haben patch.xml, phrase.xml und phrase.wav")))
@@ -2345,6 +2350,22 @@ def sekunden(s):
     return "%d:%04.1f" % (int(s) // 60, s % 60)
 
 
+def bpm_text(bpm):
+    """Tempo mit bis zu drei Nachkommastellen, ohne unnötige Nullen.
+
+    Anlaß 8.12.2026 (Julius): Thomas hat Patch50 mit drei Nachkommastellen
+    beschrieben und geliefert — »sowas soll sichtbar sein«. Deshalb wird
+    nirgends auf ganze Zahlen gerundet; 120 bleibt 120, 159.733 bleibt 159.733.
+    """
+    try:
+        text = "%.3f" % float(bpm)
+    except (TypeError, ValueError):
+        return ""
+    if "." in text:
+        text = text.rstrip("0").rstrip(".")
+    return text
+
+
 # ------------------------------------------------------------------ Befehle
 
 
@@ -2525,7 +2546,8 @@ class Fortschritt:
 
     offen = 0
 
-    def __init__(self, haupfenster, titel, stopp=None, nach_stopp=None):
+    def __init__(self, haupfenster, titel, stopp=None, nach_stopp=None,
+                 melden=None):
         import tkinter as tk
         # stopp (5.12.2026): Bei einem langen Import soll ein Knopf »Stop« da sein, und
         # das Schließen des Fensters soll nicht stillschweigend weiterlaufen lassen.
@@ -2536,6 +2558,7 @@ class Fortschritt:
         # (5.12.2026: »es erscheint nichts nach stop« — die Meldung ging in die
         # Statuszeile des USB-Fensters, das hinter dem Hauptfenster stand).
         self.nach_stopp = nach_stopp
+        self.melden = melden
         self.fenster = None
         self.anteil = None
         self.titel = titel
@@ -2545,7 +2568,7 @@ class Fortschritt:
 
     def _bauen(self):
         import tkinter as tk
-        if self.fenster is not None:
+        if self.fenster is not None or getattr(self, "zu", False):
             return
         f = tk.Toplevel(self.haupfenster)
         try:
@@ -2606,13 +2629,30 @@ class Fortschritt:
                 text = self.nach_stopp() or ""
         except Exception:
             text = ""
+        # Statt eines eigenen Dialogs: die Meldung im Fortschrittsfenster zeigen
+        # (8.12.2026, Julius: »kann die meldung integriert werden«) und nach
+        # kurzer Zeit schließen. Zusätzlich in die Statuszeile, falls verbunden.
+        zusammen = T("Der Import wurde abgebrochen.") + "\n\n" + text
+        # Im Balken eine KURZE Zeile (das Feld ist 60 Zeichen breit), der
+        # vollständige Text geht in die Statuszeile.
+        _erste = (text.splitlines()[0].strip() if text else "")
         try:
-            from tkinter import messagebox as _mb
-            _mb.showinfo(T("Abgebrochen"),
-                         T("Der Import wurde abgebrochen.") + "\n\n" + text)
+            self.text.set((T("Abgebrochen.") + " " + _erste).strip())
+            self.fenster.update_idletasks()
         except Exception:
             pass
-        self.schliessen()
+        # Ab jetzt keine Aktualisierungen mehr — sonst baut sich das Fenster
+        # wieder auf (8.12.2026: »fenster ploppt immer wieder auf«).
+        self.zu = True
+        if self.melden is not None:
+            try:
+                self.melden(zusammen)
+            except Exception:
+                pass
+        try:
+            self.fenster.after(4000, self.schliessen)
+        except Exception:
+            self.schliessen()
 
     def _beim_schliessen(self):
         """Fenster schließen: bei laufendem Import erst fragen (5.12.2026)."""
@@ -2679,6 +2719,8 @@ class Fortschritt:
             pass
 
     def setzen(self, anteil, text=""):
+        if getattr(self, "zu", False):
+            return
         try:
             self._bauen()
             self.anteil = max(0.0, min(1.0, float(anteil)))
@@ -2694,6 +2736,7 @@ class Fortschritt:
             pass
 
     def schliessen(self):
+        self.zu = True
         try:
             if self.fenster is not None:
                 self.fenster.destroy()
@@ -3540,7 +3583,8 @@ def phrase_mit_neuer_kennung(text):
 def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
                       wiedergabe=None, fade=None, gain=None, normieren=False,
                       begrenzen=True, trotzdem=False, kuerzen=False,
-                      laenge=None, am_ende=None, bpm=None, schlaege=None):
+                      laenge=None, am_ende=None, bpm=None, schlaege=None,
+                      platz=None):
     wav = os.path.abspath(os.path.expanduser(wav))
     if not os.path.exists(wav):
         raise SystemExit(T("Fehler: '%s' gibt es nicht.") % wav)
@@ -3572,8 +3616,25 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
     name = name or os.path.splitext(os.path.basename(wav))[0]
     if am_ende is None:
         am_ende = einstellung_lesen("patch_platz", "erste-freie") == "ende"
-    zielnummer = naechste_nummer(basis, am_ende)
+    if platz:
+        # Bestimmten Platz wählen — auch einen belegten (8.12.2026, Julius:
+        # »hier möchte ich auch einen belegten patch wählen können«).
+        try:
+            nummer = int(str(platz).replace("Patch", "").strip())
+        except ValueError:
+            raise SystemExit(T("Fehler: '%s' ist kein Platz.") % platz)
+        if not (1 <= nummer <= 200):
+            raise SystemExit(T("Fehler: Platz %d gibt es nicht (1 bis 200).") % nummer)
+        zielnummer = "%02d" % nummer
+    else:
+        nummer = None
+        zielnummer = naechste_nummer(basis, am_ende)
     zielpfad = os.path.join(basis, "Patch" + zielnummer)
+
+    def _halt():
+        if stopp is not None and stopp():
+            raise SystemExit(T("Abgebrochen."))
+
     vorlage = vorlage_finden(basis)
 
     print(T("Quelle: %s") % os.path.basename(wav))
@@ -3597,11 +3658,21 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
     if not vorlage:
         raise SystemExit(T("Fehler: kein vollständiger Patch als Vorlage gefunden."))
     if os.path.exists(zielpfad):
-        raise SystemExit(T("Fehler: '%s' liegt schon vor.") % zielpfad)
+        if nummer is None:
+            raise SystemExit(T("Fehler: '%s' liegt schon vor.") % zielpfad)
+        # Sicherung, dann ersetzen (wie im USB-Fenster)
+        sicherung = os.path.join(SICHERUNG_WURZEL, "vor-ueberschreiben",
+                                 "Patch%02d" % nummer,
+                                 datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
+        os.makedirs(sicherung, exist_ok=True)
+        shutil.copytree(zielpfad, sicherung, dirs_exist_ok=True)
+        shutil.rmtree(zielpfad)
+        print(T("Alter Platz gesichert: %s") % sicherung)
     if not schreiben:
         print(T("Trockenlauf — nichts geschrieben. Mit --schreiben ausführen."))
         return
 
+    _halt()
     os.makedirs(os.path.join(zielpfad, "PhraseA"))
 
     # 1) WAV ablegen — bei Bedarf vorher umwandeln
@@ -3615,6 +3686,7 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
                 "  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n"
                 "  ffmpeg installieren.") % (rate, kanaele))
 
+    _halt()
     if ziel_laenge:
         if kuerze_wav(ziel_wav, ziel_laenge):
             print(T("  Kürzen:       auf %s geschnitten (harter Schnitt, "
@@ -5139,7 +5211,7 @@ TEXTE = {
         'Kein JamMan gefunden — Pedal einschalten und Kabel prüfen.': 'No JamMan found — switch the pedal on and check the cable.',
         '(ohne Namen)': '(no name)',
         'Fehler beim Lesen:': 'Error while reading:',
-        'Erst „Neu laden“ drücken.': 'Press "Reload" first.',
+        'Erst »Liste neu lesen« drücken.': 'Press "Reload" first.',
         'Lädt …': 'Loading …',
         'Nur lesen: das Pedal wird nicht verändert.': 'Read-only: the pedal is not modified.',
         'Ordner zum Sichern wählen': 'Choose a folder to save to',
@@ -6815,7 +6887,7 @@ TEXTE = {
         'Kein JamMan gefunden — Pedal einschalten und Kabel prüfen.': 'Aucun JamMan trouvé — allumez la pédale et vérifiez le câble.',
         '(ohne Namen)': '(sans nom)',
         'Fehler beim Lesen:': 'Erreur de lecture :',
-        'Erst „Neu laden“ drücken.': 'Appuyez d\'abord sur « Recharger ».',
+        'Erst »Liste neu lesen« drücken.': 'Appuyez d\'abord sur « Recharger ».',
         'Lädt …': 'Chargement …',
         'Nur lesen: das Pedal wird nicht verändert.': 'Lecture seule : la pédale n\'est pas modifiée.',
         'Ordner zum Sichern wählen': 'Choisir un dossier de sauvegarde',
@@ -8400,7 +8472,7 @@ TEXTE = {
         'Kein JamMan gefunden — Pedal einschalten und Kabel prüfen.': 'No se ha encontrado ningún JamMan — encienda el pedal y compruebe el cable.',
         '(ohne Namen)': '(sin nombre)',
         'Fehler beim Lesen:': 'Error al leer:',
-        'Erst „Neu laden“ drücken.': 'Pulse primero «Recargar».',
+        'Erst »Liste neu lesen« drücken.': 'Pulse primero «Recargar».',
         'Lädt …': 'Cargando …',
         'Nur lesen: das Pedal wird nicht verändert.': 'Solo lectura: el pedal no se modifica.',
         'Ordner zum Sichern wählen': 'Elegir una carpeta para guardar',
@@ -9985,7 +10057,7 @@ TEXTE = {
         'Kein JamMan gefunden — Pedal einschalten und Kabel prüfen.': '未找到 JamMan——请打开踏板并检查数据线。',
         '(ohne Namen)': '（无名称）',
         'Fehler beim Lesen:': '读取错误：',
-        'Erst „Neu laden“ drücken.': '请先按「重新加载」。',
+        'Erst »Liste neu lesen« drücken.': '请先按「重新加载」。',
         'Lädt …': '正在加载……',
         'Nur lesen: das Pedal wird nicht verändert.': '只读：不会修改踏板。',
         'Ordner zum Sichern wählen': '选择保存文件夹',
@@ -15606,6 +15678,54 @@ def _greenglass():
     return modul
 
 
+def pedal_ueber_usb_da():
+    """Antwortet ein Pedal am USB-Anschluß? (8.12.2026)
+
+    Gebraucht, wenn keine Karte im Leser steckt: »Datei aufs Pedal« im
+    Hauptfenster nimmt dann denselben Weg über USB wie das USB-Fenster.
+    """
+    try:
+        return bool(_greenglass().finde_anschluesse())
+    except Exception:
+        return False
+
+
+def fehler_text(fehler):
+    """Technische Fehlermeldung in Klartext (8.12.2026, DAU).
+
+    Anlaß: Auf dem Bildschirm stand »Fehler beim Schreiben: [Errno 6] Device
+    not configured …« — das versteht niemand. Hier wird daraus ein Satz, der
+    sagt, was zu tun ist.
+    """
+    roh = str(fehler)
+    klein = roh.lower()
+    if ("device not configured" in klein or "input/output" in klein
+            or "timeout" in klein or "keine antwort" in klein
+            or "not responding" in klein or "connection" in klein):
+        return T("Das Kabel ist getrennt oder das Pedal antwortet nicht.")
+    if "no space" in klein or "kein speicherplatz" in klein:
+        return T("Der Speicher ist voll.")
+    if "no such file" in klein or "does not exist" in klein:
+        return T("Den Platz gibt es nicht mehr.")
+    if "permission" in klein or "denied" in klein:
+        return T("Kein Zugriff auf diesen Platz.")
+    return roh
+
+
+def ist_verbindungsfehler(fehler):
+    """Deutet der Fehler auf eine unterbrochene USB-Verbindung? (8.12.2026)
+
+    Nach einem Kabelziehen soll das USB-Fenster den Anschluß selbst neu
+    aufbauen — sonst bleibt es mit einem toten Anschluß sitzen und die Frage
+    nach dem unvollständigen Platz kann nicht kommen.
+    """
+    text = (str(fehler) + " " + type(fehler).__name__).lower()
+    return any(wort in text for wort in (
+        "input/output", "device not configured", "timeout", "keine antwort",
+        "no response", "kabel", "anschluß", "anschluss", "connection",
+        "broken pipe", "serial"))
+
+
 def _dauer_aus_wav(kopf, groesse):
     """Dauer aus WAV-Kopf und Dateigröße (21.11.2026).
 
@@ -15822,6 +15942,31 @@ def _patch_holen(g, pfad, ziel, stopp=None, nur=None, protokoll=None,
     return True
 
 
+def _schreibe_und_pruefe(g, pfad, daten, stopp=None, fortschritt=None):
+    """Eine Datei ins Pedal schreiben und danach die Größe vergleichen.
+
+    Anlaß (8.12.2026): ARCHITEKTUR.md, Abschnitt 5, verspricht für den USB-Weg
+    »nach jeder Datei wird die Größe verglichen«. Für die Firmware stimmte das,
+    für Patches und Audiodateien nicht — dort wurde geschrieben und gehofft.
+    Ein halb übertragenes WAV ist am Pedal ein toter Platz.
+
+    Meldet das Pedal keine Größe, gilt die Datei als geschrieben (kein Grund,
+    einen sonst funktionierenden Weg abzubrechen) — das ist der blinde Fleck.
+    """
+    g.schreibe_datei(pfad, daten, stopp=stopp, fortschritt=fortschritt)
+    try:
+        danach = g.info(pfad).get("groesse", -1)
+    except Exception:
+        danach = -1
+    if danach < 0:
+        return True
+    if danach != len(daten):
+        raise RuntimeError(
+            T("Nicht vollständig geschrieben: %s (%d statt %d Bytes)")
+            % (pfad, danach, len(daten)))
+    return True
+
+
 def _patch_schreiben(g, quell_ordner, ziel_pfad, meldung=None, stopp=None):
     """Einen Ordner vom Rechner ins Pedal schreiben (rekursiv).
 
@@ -15841,7 +15986,7 @@ def _patch_schreiben(g, quell_ordner, ziel_pfad, meldung=None, stopp=None):
                 daten = fp.read()
             if meldung:
                 meldung(eintrag, len(daten))
-            g.schreibe_datei(ziel, daten, stopp=stopp)
+            _schreibe_und_pruefe(g, ziel, daten, stopp=stopp)
     return True
 
 
@@ -16499,7 +16644,14 @@ def _geraet_holen(g_modul, anschuss=None):
     Ausrichtung. „Hole Beschreibungen …" blieb dann stehen.
     """
     if _USB_GERAET["obj"] is None:
-        _USB_GERAET["obj"] = g_modul.JamManUSB(anschuss)
+        try:
+            _USB_GERAET["obj"] = g_modul.JamManUSB(anschuss)
+        except Exception:
+            if not anschuss:
+                raise
+            # Der gemerkte Anschluß antwortet nicht mehr (nach dem Einstecken
+            # heißt er oft anders) — dann alle Anschlüsse durchsuchen.
+            _USB_GERAET["obj"] = g_modul.JamManUSB(None)
     return _USB_GERAET["obj"]
 
 
@@ -16817,7 +16969,8 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
         shutil.rmtree(zwischer, ignore_errors=True)
     return ergebnis["wert"]
 
-def usb_fenster(haupfenster, oeffne_karte=None):
+def usb_fenster(haupfenster, oeffne_karte=None, audio=None, speicher=None,
+                holen=False, melden=None, platz=None):
     """Fenster „Pedal über USB": Speicher wählen, Patches ansehen, sichern.
 
     Regeln, die aus dem ersten Versuch am 16.11.2026 stammen:
@@ -16844,6 +16997,17 @@ def usb_fenster(haupfenster, oeffne_karte=None):
             offen.deiconify()
             offen.lift()
             offen.focus_force()
+            # Ist das Fenster schon offen und kommt eine Audiodatei mit, wird sie
+            # im vorhandenen Fenster weiterverarbeitet (8.12.2026) — sonst wäre
+            # der Klick im Hauptfenster wirkungslos.
+            if audio:
+                starten = getattr(offen, "jamman_audio_starten", None)
+                if starten is not None:
+                    starten(audio, speicher, platz)
+            if holen:
+                starten = getattr(offen, "jamman_holen_starten", None)
+                if starten is not None:
+                    starten()
             return
         except Exception:
             _USB_FENSTER["fenster"] = None
@@ -16858,7 +17022,9 @@ def usb_fenster(haupfenster, oeffne_karte=None):
     # Wenn beim Aufbau etwas schiefgeht, soll es zu sehen sein und nicht
     # nur im Terminal stehen (das Fenster blieb am 16.11.2026 unsichtbar).
     try:
-        _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte)
+        _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte, audio=audio,
+                           speicher=speicher, holen=holen, melden=melden,
+                           platz=platz)
         return
     except Exception as e:
         import traceback
@@ -18166,7 +18332,7 @@ def beschreibung_fenster(haupfenster, pfad):
 
     tk.Label(unten, text=T("Tempo (BPM)") + ":", bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left")
-    tempo = tk.StringVar(value=("%.1f" % ist["bpm"]) if ist.get("bpm") else "")
+    tempo = tk.StringVar(value=bpm_text(ist["bpm"]) if ist.get("bpm") else "")
     ZAHL(unten, from_=30, to=300, width=6, textvariable=tempo,
                bg=FARBE_LISTE, fg=FARBE_SCHRIFT, relief="flat",
                insertbackground=FARBE_SCHRIFT).pack(side="left", padx=(6, 18))
@@ -18405,20 +18571,29 @@ def frage_ja_nein_mit_haken(haupfenster, titel, text, haken_text, haken_wert):
     try:
         fenster.grab_set()
         fenster.transient(haupfenster)
+        # NACH VORN HOLEN (8.12.2026): Dieselbe Ursache wie beim Aufspielen —
+        # unter Linux blieb der Dialog hinter dem Hauptfenster.
+        fenster.update_idletasks()
+        fenster.lift()
+        try:
+            fenster.focus_force()
+        except Exception:
+            pass
         fenster.wait_window()
     except Exception:
         pass
     return antwort["ja"], bool(var.get())
 
 
-def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende"):
+def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende", ziel=None):
     """EIN Fenster fürs Aufspielen (6.12.2026, Thomas' Kritik).
 
     Vorher: Datei wählen → »Fortfahren?« → »Wohin?« → »Tempo aus der Länge?«.
     Jetzt: Datei, Wohin, Tempo und EIN Hauptknopf auf einer Seite.
-    Rückgabe: (platz, merken, bpm, schlaege) oder None.
+    Rückgabe: (platz, merken, bpm, schlaege, nummer) oder None.
     """
     import tkinter as tk
+    from tkinter import messagebox
 
     fenster = tk.Toplevel(eltern)
     fenster.title(T("Aufspielen"))
@@ -18433,10 +18608,37 @@ def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende"):
     tk.Label(fenster, text=os.path.basename(datei), bg=FARBE_HINTERGRUND,
              fg=FARBE_SCHRIFT, font=schrift(12), anchor="w").pack(
         fill="x", padx=18, pady=(16, 2))
-    tk.Label(fenster, text=T("Aufnahme: %.2f s") % sekunden, bg=FARBE_HINTERGRUND,
-             fg=FARBE_LEISE, font=schrift(10), anchor="w").pack(fill="x", padx=18)
+    tk.Label(fenster, text=T("Länge: %s") % ("%d:%02d" % (int(sekunden) // 60,
+                                                          int(sekunden) % 60)),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(10),
+             anchor="w").pack(fill="x", padx=18)
+    if ziel:
+        # Wohin geht es WIRKLICH? (8.12.2026) Bei einer geladenen Kopie schreibt
+        # das Werkzeug auf den Rechner, nicht ins Pedal — das muß dastehen.
+        art = (T("Kopie auf dem Rechner — nicht aufs Pedal.") if ist_kopie(ziel)
+               else T("Auf die Karte im Laufwerk."))
+        tk.Label(fenster, text=T("Ziel: %s") % ziel + "\n" + art,
+                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(9),
+                 anchor="w", wraplength=520, justify="left").pack(
+                     fill="x", padx=18, pady=(2, 0))
 
-    tk.Label(fenster, text=T("Wohin soll der neue Patch?"),
+    kopie = bool(ziel) and ist_kopie(ziel)
+    zielwahl = tk.StringVar(value="kopie" if kopie else "karte")
+    tk.Label(fenster, text=T("Wohin?"), bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+             font=schrift(11), anchor="w").pack(fill="x", padx=18, pady=(12, 4))
+    for _wert, _text in (
+            ("kopie" if kopie else "karte",
+             T("Kopie auf dem Rechner") if kopie else T("Karte im Laufwerk")),
+            ("intern", T("Aufs Pedal — Interner Speicher")),
+            ("sd", T("Aufs Pedal — SD-Karte"))):
+        tk.Radiobutton(fenster, text=_text, variable=zielwahl, value=_wert,
+                       bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                       activebackground=FARBE_HINTERGRUND,
+                       activeforeground=FARBE_SCHRIFT,
+                       selectcolor=FARBE_HINTERGRUND, font=schrift(11),
+                       anchor="w").pack(fill="x", padx=18, pady=1)
+
+    tk.Label(fenster, text=T("An welche Stelle?"),
              bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT, font=schrift(11),
              anchor="w").pack(fill="x", padx=18, pady=(12, 4))
     for wert, beschriftung in (
@@ -18450,6 +18652,47 @@ def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende"):
                        font=schrift(11), anchor="w",
                        wraplength=520, justify="left").pack(
                            fill="x", padx=18, pady=2)
+
+    # Bestimmten Platz wählen (8.12.2026): auch einen belegten — der alte
+    # Patch wird vorher gesichert.
+    platz_nummer = tk.StringVar(value="")
+    if ziel:
+        _belegt = {nr for nr, _n, _p in patches(ziel)}
+        for _k in range(1, 201):
+            if _k not in _belegt:
+                platz_nummer.set(str(_k))
+                break
+    zeile_platz = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    zeile_platz.pack(fill="x", padx=18, pady=2)
+    tk.Radiobutton(zeile_platz, text=T("Auf einen bestimmten Platz"),
+                   variable=wahl, value="platz", bg=FARBE_HINTERGRUND,
+                   fg=FARBE_SCHRIFT, activebackground=FARBE_HINTERGRUND,
+                   activeforeground=FARBE_SCHRIFT, selectcolor=FARBE_HINTERGRUND,
+                   font=schrift(11), anchor="w").pack(side="left")
+    feld_platz = tk.Entry(zeile_platz, textvariable=platz_nummer, width=5,
+                          font=schrift(11), bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
+                          relief="flat")
+    feld_platz.pack(side="left", padx=(8, 8))
+    hinweis_platz = tk.Label(zeile_platz, text="", bg=FARBE_HINTERGRUND,
+                             fg=FARBE_LEISE, font=schrift(9))
+    hinweis_platz.pack(side="left")
+
+    def platz_pruefen_anzeigen(*_a):
+        roh = platz_nummer.get().strip().replace("Patch", "").strip()
+        try:
+            nummer = int(roh)
+        except ValueError:
+            hinweis_platz.config(text="")
+            return
+        try:
+            belegt = any(nr == nummer for nr, _n, _p in patches(ziel)) if ziel else False
+        except Exception:
+            belegt = False
+        hinweis_platz.config(text=(T("Belegt — der alte Patch wird vorher gesichert.")
+                                   if belegt else T("Frei.")))
+
+    feld_platz.bind("<KeyRelease>", platz_pruefen_anzeigen)
+    platz_pruefen_anzeigen()
 
     tempo_label = tk.Label(fenster, text="", bg=FARBE_HINTERGRUND,
                            fg=FARBE_LEISE, font=schrift(10), anchor="w")
@@ -18483,14 +18726,37 @@ def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende"):
     leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     leiste.pack(fill="x", padx=18, pady=(0, 16))
     KNOPF(leiste, text=T("Abbrechen"), command=lambda: schliessen(None)).pack(side="right")
+    def bestaetigen():
+        nummer = None
+        if wahl.get() == "platz":
+            roh = platz_nummer.get().strip().replace("Patch", "").strip()
+            try:
+                nummer = int(roh)
+            except ValueError:
+                messagebox.showinfo(T("Hinweis"),
+                                    T("Bitte eine Platznummer von 1 bis 200 eingeben."))
+                return
+            if not (1 <= nummer <= 200):
+                messagebox.showinfo(T("Hinweis"),
+                                    T("Bitte eine Platznummer von 1 bis 200 eingeben."))
+                return
+        schliessen((wahl.get(), bool(merken.get()), tempo["bpm"],
+                    tempo["schlaege"], nummer, zielwahl.get()))
+
     KNOPF(leiste, haupt=True, text=T("Aufspielen"), width=16,
-          command=lambda: schliessen((wahl.get(), bool(merken.get()),
-                                      tempo["bpm"], tempo["schlaege"]))).pack(
-        side="right", padx=(0, 8))
+          command=bestaetigen).pack(side="right", padx=(0, 8))
     fenster.bind("<Escape>", lambda e: schliessen(None))
     try:
         fenster.grab_set()
         fenster.transient(eltern)
+        # NACH VORN HOLEN (8.12.2026, Thomas' Issue #6): Unter Linux erschien der
+        # Dialog hinter dem Hauptfenster — »Aufspielen« wirkte, als passiere nichts.
+        fenster.update_idletasks()
+        fenster.lift()
+        try:
+            fenster.focus_force()
+        except Exception:
+            pass
         fenster.wait_window()
     except Exception:
         pass
@@ -18539,6 +18805,14 @@ def frage_selbsttest(haupfenster, text, haken_text, haken_wert):
     try:
         fenster.grab_set()
         fenster.transient(haupfenster)
+        # NACH VORN HOLEN (8.12.2026): Dieselbe Ursache wie beim Aufspielen —
+        # unter Linux blieb der Dialog hinter dem Hauptfenster.
+        fenster.update_idletasks()
+        fenster.lift()
+        try:
+            fenster.focus_force()
+        except Exception:
+            pass
         fenster.wait_window()
     except Exception:
         pass
@@ -18747,6 +19021,43 @@ def _anleitung_fenster(haupfenster, text, titel=None):
     return fenster
 
 
+def einblendung(text, sekunden=10):
+    """Kurze Meldung, die oben erscheint und sich selbst schließt (8.12.2026).
+
+    Anlaß: Julius sah beim Kabelziehen »keine meldung« — die Kopfzeile des
+    USB-Fensters war verborgen und die Statuszeile des Hauptfensters verdeckt.
+    Diese Einblendung liegt über allem, blockiert nichts und verschwindet.
+    """
+    try:
+        import tkinter as tk
+        wurzel = tk._default_root
+        if wurzel is None:
+            return None
+        f = tk.Toplevel(wurzel)
+        f.overrideredirect(True)
+        # Farben aus dem Farbsatz, nicht fest eingetragen (8.12.2026, die
+        # Farbprüfung fand #2b2b2b/#ffffff: im hellen Farbsatz wäre die
+        # Einblendung dunkel geblieben und hätte nicht zum Fenster gepaßt).
+        f.configure(bg=FARBE_HINWEIS_FLAECHE, highlightthickness=1,
+                    highlightbackground=FARBE_RAHMEN)
+        tk.Label(f, text=text, bg=FARBE_HINWEIS_FLAECHE, fg=FARBE_SCHRIFT,
+                 font=schrift(11), wraplength=460, justify="left").pack(
+                     padx=16, pady=12)
+        f.update_idletasks()
+        breite = f.winfo_reqwidth()
+        x = (wurzel.winfo_screenwidth() - breite) // 2
+        f.geometry("+%d+%d" % (x, 80))
+        try:
+            f.attributes("-topmost", True)
+        except Exception:
+            pass
+        if sekunden:
+            f.after(sekunden * 1000, f.destroy)
+        return f
+    except Exception:
+        return None
+
+
 def _hinweis(fenster, text, titel=None):
     """Hinweis-Dialog, der nicht hinter dem eigenen Fenster verschwindet.
 
@@ -18836,8 +19147,9 @@ def _frage_text(haupfenster, titel, frage, vorgabe=""):
         d.attributes("-topmost", True)
     except Exception:
         pass
-    d.geometry("470x180+%d+%d" % (haupfenster.winfo_rootx() + 80,
-                                  haupfenster.winfo_rooty() + 90))
+    x = haupfenster.winfo_rootx() + 80
+    y = haupfenster.winfo_rooty() + 90
+    d.geometry("470x180+%d+%d" % (x, y))
 
     tk.Label(d, text=frage, bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
              font=schrift(10), wraplength=430, justify="left").pack(padx=16, pady=(14, 8))
@@ -18873,6 +19185,16 @@ def _frage_text(haupfenster, titel, frage, vorgabe=""):
     feld.bind("<KP_Enter>", uebernehmen)
     feld.bind("<Escape>", abbrechen)
     d.protocol("WM_DELETE_WINDOW", abbrechen)
+    # Höhe/Breite aus dem Inhalt (8.12.2026): Mit Länge, Speicher, Vorschlag und
+    # Erklärung ist der Text länger — bei fester Höhe war das Eingabefeld
+    # abgeschnitten (an Julius' Bild gesehen).
+    try:
+        d.update_idletasks()
+        breite = max(470, d.winfo_reqwidth())
+        hoehe = d.winfo_reqheight()
+        d.geometry("%dx%d+%d+%d" % (breite, hoehe, x, y))
+    except Exception:
+        pass
     d.grab_set()
     d.lift()
     feld.focus_force()
@@ -18880,7 +19202,8 @@ def _frage_text(haupfenster, titel, frage, vorgabe=""):
     return ergebnis["wert"]
 
 
-def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
+def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
+                       speicher=None, holen=False, melden=None, platz=None):
     """Der eigentliche Aufbau des USB-Fensters."""
     import queue
     import threading
@@ -18920,17 +19243,24 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
 
     kopf = tk.Label(f, text=T("Verbinde mit dem Pedal …"), bg=FARBE_HINTERGRUND,
                     fg=FARBE_SCHRIFT, font=schrift(11, fest=True),
-                    wraplength=720, justify="center")
+                    wraplength=720, justify="center", height=3)
     kopf.pack(pady=(10, 4))
 
-    wahl = tk.StringVar(value="intern")
+    wahl = tk.StringVar(value=speicher if speicher in ("intern", "sd") else "intern")
     zeile = tk.Frame(f, bg=FARBE_HINTERGRUND)
     zeile.pack(pady=(0, 6))
     for text, wert in ((T("Interner Speicher"), "intern"), (T("SD-Karte"), "sd")):
         tk.Radiobutton(zeile, text=text, value=wert, variable=wahl,
-                       command=lambda: anstossen(), bg=FARBE_HINTERGRUND,
+                       command=lambda: neu_lesen(), bg=FARBE_HINTERGRUND,
                        fg=FARBE_SCHRIFT, selectcolor=FARBE_LISTE,
                        activebackground=FARBE_HINTERGRUND).pack(side="left", padx=6)
+    # Sichtbarer Knopf für den Weg, der bisher nur im Menü stand (8.12.2026):
+    # Audiodatei → konvertieren → PatchNN, patch.xml, PhraseA/phrase.wav,
+    # phrase.xml, danach Größenprüfung. Gemessen: die Zeile braucht mit Knopf
+    # 470 von 760 Pixeln; in der Knopfreihe darunter wären es 964 gewesen
+    # (der Knopf wäre abgeschnitten).
+    KNOPF(zeile, haupt=True, text=T("Audio aufs Pedal …"),
+          command=lambda: audio_aufs_pedal()).pack(side="left", padx=(18, 6))
 
     # Spaltenkopf wie im Hauptfenster: ohne ihn sind »sofort« und »loop«
     # nicht zuzuordnen (DAU-Prüfung 6.12.2026).
@@ -18976,13 +19306,31 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                        font=schrift(9), wraplength=560, justify="center")
     hinweis.pack(pady=(0, 4))
 
-    stand = {"balken": None, "geraet": None, "basis": None,
+    stand = {"balken": None, "geraet": None, "basis": None, "ergebnis": None,
              "patchliste": [], "laeuft": False,
              "abbruch": False, "t0": 0.0, "bytes": 0,
              "ziel": "", "ziel_eigen": False,
              "zu": False, "nach": None}
     meldungen = queue.Queue()
     stand["import_balken"] = None
+
+    def stop_alles():
+        """Laufenden Import von außen stoppen (8.12.2026)."""
+        stand["abbruch"] = True
+        stand["kein_weiter"] = True
+        einblendung_zu()
+
+    _USB_FENSTER["stop"] = stop_alles
+
+    def einblendung_zu():
+        """Die dunkle Einblendung schließen (8.12.2026)."""
+        f_ = stand.get("einblendung")
+        if f_ is not None:
+            try:
+                f_.destroy()
+            except Exception:
+                pass
+            stand["einblendung"] = None
 
     # Alles, was während eines Laufs stören würde, wird gesperrt
     # (17.11.2026: Umschalten oder ein zweiter Lauf brachte zwei Stränge
@@ -19002,6 +19350,11 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
 
 
     def melde(text):
+        # Sehr lange Meldungen kürzen, damit die Kopfzeile die Knöpfe nicht
+        # nach unten drückt (8.12.2026: »fenster unten zusammengeschoben«).
+        text = str(text)
+        if len(text) > 320:
+            text = text[:317] + "…"
         kopf.config(text=text)
 
     def letzte_sicherung_setzen(sicherung, platz, speicher):
@@ -19022,6 +19375,26 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             except Exception:
                 pass
 
+    def _fit_hoehe():
+        """Fenster so hoch machen, wie der Inhalt ist (8.12.2026).
+
+        Sonst werden die unteren Knopfreihen abgeschnitten (»zusammengeschoben«).
+        """
+        try:
+            f.update_idletasks()
+            _braucht = f.winfo_reqheight()
+            _jetzt = f.winfo_height()
+            if _jetzt < _braucht:
+                f.geometry("%dx%d" % (max(f.winfo_width(), f.winfo_reqwidth()),
+                                      _braucht))
+        except Exception:
+            pass
+
+    _fit_hoehe()
+    try:
+        f.after(600, _fit_hoehe)
+    except Exception:
+        pass
     try:
         _kopie = kopie_finden(stand.get("ziel") or einstellung_lesen("usb_ziel") or "")
         if _kopie:
@@ -19056,8 +19429,13 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                           dauer_txt, stop, loop))
         # Neutral wie das Hauptfenster (Solo XT und Solo HD nutzen denselben
         # Ordner; der Gerätename hilft hier nicht weiter).
-        melde((T("Interner Speicher") if wahl.get() == "intern" else T("SD-Karte"))
-              + " — " + T("Kopie vom Pedal"))
+        # Ein gerade geschriebenes Ergebnis stehen lassen (8.12.2026): Vorher
+        # überschrieb das Neuladen die Meldung »Fertig: …« nach einer Sekunde.
+        if stand.get("ergebnis"):
+            melde(stand["ergebnis"])
+        else:
+            melde((T("Interner Speicher") if wahl.get() == "intern"
+                   else T("SD-Karte")) + " — " + T("Kopie vom Pedal"))
         try:
             f.lift()
         except Exception:
@@ -19084,6 +19462,18 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 art, inhalt = meldungen.get_nowait()
                 if art == "text":
                     melde(inhalt)
+                    if any(wort in inhalt for wort in ("unterbrochen", "antwortet nicht",
+                                        "Fehler beim Schreiben", "Abgebrochen")):
+                        alt_fenster = stand.get("einblendung")
+                        if alt_fenster is not None:
+                            try:
+                                alt_fenster.destroy()
+                            except Exception:
+                                pass
+                        stand["einblendung"] = einblendung(inhalt, 0)
+                    stand["fehler_gemeldet"] = ("Fehler" in inhalt
+                                                or "unterbrochen" in inhalt
+                                                or "Abgebrochen" in inhalt)
                 elif art == "anteil":
                     anteil, text = inhalt
                     b = balken_holen()
@@ -19127,6 +19517,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         liste.see(inhalt)
                     except Exception:
                         pass
+                elif art == "neu_verbinden":
+                    # Kommt aus dem Arbeitsfaden — Tk darf nur hier laufen.
+                    f.after(1500, warte_auf_pedal)
                 elif art == "neu":
                     stand["laeuft"] = False
                     anstossen()
@@ -19134,10 +19527,16 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                     try:
                         titel_balken, kopie_pfad = (inhalt if isinstance(inhalt, tuple)
                                                     else (inhalt, ""))
+                        def _stop_holen():
+                            stand["abbruch"] = True
+                            stand["kein_weiter"] = True
+                            einblendung_zu()
+
                         if stand.get("import_balken") is None:
+                            stand["import_wert"] = 0.0
                             stand["import_balken"] = Fortschritt(
-                                haupfenster, titel_balken,
-                                stopp=lambda: stand.__setitem__("abbruch", True),
+                                haupfenster, titel_balken, melden=melden,
+                                stopp=_stop_holen,
                                 nach_stopp=lambda: (kopie_stand(kopie_pfad) + "\n\n"
                                                     + T("Die fehlenden Töne lassen sich "
                                                         "später nachholen.")).strip())
@@ -19147,8 +19546,15 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 elif art == "import_anteil":
                     b = stand.get("import_balken")
                     if b is not None:
+                        # Nie zurückspringen (8.12.2026, Julius: »der
+                        # fortschrittsbalken springt vor und zurück«): Die
+                        # Meldungen kommen je Datei, der Anteil beginnt dabei
+                        # wieder bei 0. Der Balken behält den höchsten Stand.
+                        wert = max(float(stand.get("import_wert") or 0.0),
+                                   float(inhalt[0]))
+                        stand["import_wert"] = wert
                         try:
-                            b.setzen(inhalt[0], inhalt[1])
+                            b.setzen(wert, inhalt[1])
                         except Exception:
                             pass
                 elif art == "balken_zu":
@@ -19228,11 +19634,31 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                     balken_zu()
                     # Stand der Arbeitskopie anzeigen (5.12.2026).
                     _w = stand.get("geoeffnet") or stand.get("geholt")
+                    if stand.get("geraet") is not None:
+                        # Verbindung steht wieder: Die alte Fehlermeldung ist
+                        # erledigt und wird durch den Kopie-Stand ersetzt
+                        # (8.12.2026: »bleibt trotz wieder gesteckt«).
+                        stand["fehler_gemeldet"] = False
+                        einblendung_zu()
                     _stand_text = kopie_stand(_w)
                     if _stand_text:
                         melde(_stand_text)
+                    if (not stand.get("holen_erneut") or stand.get("kein_weiter")
+                            or stand.get("geraet") is not None):
+                        # Auch bei bestehender Verbindung schließen (8.12.2026:
+                        # »bleibt stehen, obwohl verbindung wieder da«).
+                        einblendung_zu()
                     b = stand.get("import_balken")
-                    if b is not None:
+                    if b is not None and stand.get("holen_erneut"):
+                        # Nicht schließen: Der Balken sagt jetzt, worauf gewartet
+                        # wird (8.12.2026: »bis der import wieder startet passiert
+                        # nichts«). Beim Fortsetzen springt er wieder auf 0.
+                        try:
+                            b.setzen(0.0, T("Warte auf das Pedal — Kabel wieder "
+                                            "einstecken …"))
+                        except Exception:
+                            pass
+                    elif b is not None:
                         try:
                             b.schliessen()
                         except Exception:
@@ -19240,6 +19666,40 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         stand["import_balken"] = None
                     sperren(False)
                     stand["laeuft"] = False
+                    _USB_FENSTER["laeuft"] = False
+                    # Nach einem unterbrochenen Schreiben fragen — bei jedem
+                    # Neuladen, solange der Merker steht (8.12.2026: sonst kam
+                    # die Frage nach dem Wiedereinstecken nie).
+                    if (stand.get("holen_erneut") and stand.get("geraet") is not None
+                            and not stand.get("holen_wieder")
+                            and not stand.get("kein_weiter")):
+                        stand["holen_wieder"] = True
+                        stand["holen_erneut"] = 0
+
+                        def _holen_weiter():
+                            # Merker zurücknehmen, sonst startet ein ZWEITER
+                            # Abbruch kein weiteres Mal (8.12.2026: »beim
+                            # zweiten mal kein import fenster«).
+                            stand["holen_wieder"] = False
+                            _f = stand.get("einblendung")
+                            if _f is not None:
+                                try:
+                                    _f.destroy()
+                                except Exception:
+                                    pass
+                                stand["einblendung"] = None
+                            alles_holen(automatisch=True)
+
+                        f.after(800, _holen_weiter)
+                    if (holen and stand.get("geraet") is not None
+                            and not stand.get("holen_gestartet")):
+                        stand["holen_gestartet"] = True
+                        f.after(500, alles_holen)
+                    if (stand.get("geraet") is not None
+                            and not stand.get("unfertig_offen")
+                            and (einstellung_lesen("usb_unfertig") or "").strip()):
+                        stand["unfertig_offen"] = True
+                        f.after(400, unfertiges_pruefen)
                     if stand.pop("holen", False):
                         try:
                             f.withdraw()
@@ -19274,11 +19734,17 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
 
             basis, patchliste = _pedal_lesen(geraet, speicher, fortschritt)
             stand["basis"], stand["patchliste"] = basis, patchliste
+            stand["speicher"] = speicher
             meldungen.put(("liste", patchliste))
         except Exception as e:
             # Liste IMMER leeren (5.12.2026): Stand hier noch die alte (z. B. Interner
             # Speicher), während oben »SD-Karte« gewählt war, zeigte das Fenster den
             # falschen Inhalt — die Karte steckte im Leser, im Pedal war keine.
+            # Basis und Speicher ebenfalls leeren (8.12.2026): Sonst blieb der PFAD
+            # des alten Speichers stehen, und ein Schreibvorgang landete im falschen
+            # Speicher (SD gewählt, intern geschrieben).
+            stand["basis"] = None
+            stand["speicher"] = None
             stand["patchliste"] = []
             meldungen.put(("liste", []))
             if "Karte" in str(e) or "SD" in str(e):
@@ -19313,19 +19779,31 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                                   "nicht übertragen.")
                            + " " + T("Rechtsklick: Menü"))
 
+    def neu_lesen():
+        """Vom Nutzer ausgelöstes Neulesen: das alte Ergebnis verwerfen."""
+        stand["ergebnis"] = None
+        anstossen()
+
     def anstossen():
         hinweis_setzen()
+        stand["unfertig_offen"] = False     # jede Neulesung darf wieder prüfen
         if stand["laeuft"]:
             return
         stand["laeuft"] = True
+        _USB_FENSTER["laeuft"] = True
         sperren(True)
         melde(T("Lädt …"))
         threading.Thread(target=arbeit, args=(wahl.get(), stand["geraet"], g_modul),
                          daemon=True).start()
 
-    def alles_holen():
+    def alles_holen(automatisch=False):
+        # Ein vom Nutzer gestarteter Lauf hebt ein früheres »Stop« auf; ein
+        # automatisch fortgesetzter nicht (8.12.2026: »kann den vorgang über
+        # stopp nicht wirklich stoppen«).
+        if not automatisch:
+            stand["kein_weiter"] = False
         if not stand["patchliste"]:
-            _hinweis(f, T("Erst „Neu laden“ drücken."))
+            _hinweis(f, T("Erst »Liste neu lesen« drücken."))
             return
         mitlaufen_stoppen()
         ziel = stand.get("ziel") or ""
@@ -19476,7 +19954,13 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                     meldungen.put(("text", T("In der Kopie entfernt (auf dem Pedal nicht "
                                              "mehr vorhanden): %s") % ", ".join(weg)))
                     _protokoll("In der Kopie entfernt: " + ", ".join(weg))
+                stand["holen_erneut"] = 0
                 meldungen.put(("text", T("Fertig:") + " %d Patches → %s" % (len(platzliste), wurzel)))
+                if melden:
+                    try:
+                        melden(T("Kopie geholt: %d Patches.") % len(platzliste))
+                    except Exception:
+                        pass
                 meldungen.put(("text", T("Übertragen: %d Dateien · unverändert übersprungen: %d")
                                % (zaehler["gelesen"], zaehler["uebersprungen"])))
                 if stand.get("geoeffnet") == wurzel:
@@ -19485,6 +19969,30 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 if "Abgebrochen" in type(e).__name__:
                     meldungen.put(("text", T("Abgebrochen.")))
                     meldungen.put(("aufraeumen", (wurzel, geschrieben)))
+                elif ist_verbindungsfehler(e):
+                    # Der Anschluß ist tot — vergessen, sonst meint die
+                    # Warteschleife, es sei noch verbunden (8.12.2026: »nichts
+                    # passiert« nach dem Wiedereinstecken).
+                    stand["geraet"] = None
+                    if melden:
+                        try:
+                            melden(T("Verbindung unterbrochen — Kabel wieder "
+                                     "einstecken; das Holen läuft von selbst weiter."))
+                        except Exception:
+                            pass
+                    # Kabel gezogen: NICHT mit einem Dialog blockieren (8.12.2026:
+                    # »die meldung bleibt stehen«) — kurz melden und nach dem
+                    # Wiederverbinden von selbst weiterholen.
+                    stand["holen_erneut"] = int(stand.get("holen_erneut") or 0) + 1
+                    if stand["holen_erneut"] <= 3:
+                        meldungen.put(("text", T("Verbindung unterbrochen — Kabel "
+                                                 "wieder einstecken; das Holen läuft "
+                                                 "von selbst weiter.")))
+                        meldungen.put(("neu_verbinden", None))
+                    else:
+                        meldungen.put(("text", T("Kopie unvollständig — bitte "
+                                                 "»Ganze Kopie ins Hauptfenster "
+                                                 "holen …« noch einmal drücken.")))
                 else:
                     meldungen.put(("text", T("Fehler beim Lesen:") + " " + str(e)))
             finally:
@@ -19502,6 +20010,60 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             melde(T("Ein Vorgang läuft noch — bitte abwarten."))
             return True
         return False
+
+    def schreibziel_basis():
+        """Die Basis des GEWÄHLTEN Speichers — oder None, wenn sie nicht gilt.
+
+        Anlaß (8.12.2026): Nach einem fehlgeschlagenen Speicherwechsel blieb die
+        Basis des alten Speichers stehen; ein Schreiben landete dann im falschen
+        Speicher. Geschrieben wird nur, wenn die gelesene Basis zu dem Speicher
+        gehört, der oben gewählt ist.
+        """
+        basis = stand.get("basis")
+        if not basis:
+            return None
+        if stand.get("speicher") != wahl.get():
+            return None
+        return basis
+
+    def unfertiges_pruefen():
+        """Nach einem unterbrochenen Schreiben fragen (8.12.2026).
+
+        Der Merker `usb_unfertig` wird vor dem Schreiben gesetzt und bei Erfolg
+        gelöscht. Bleibt er stehen (etwa weil das Kabel gezogen wurde), liegt am
+        Pedal ein unvollständiger Platz — der wird hier angeboten zu löschen.
+        """
+        pfad = (einstellung_lesen("usb_unfertig") or "").strip()
+        if not pfad or stand.get("geraet") is None:
+            return
+        einblendung_zu()
+        eltern, _, name = pfad.rstrip("/").rpartition("/")
+        if not name:
+            einstellung_schreiben("usb_unfertig", "")
+            return
+        try:
+            _, ordner = stand["geraet"].ordner(eltern + "/" if eltern else "/")
+        except Exception:
+            return                     # nicht lesbar — beim nächsten Verbinden wieder
+        if name not in ordner:
+            einstellung_schreiben("usb_unfertig", "")   # schon weg: Merker löschen
+            return
+        if not _frage_ja(
+                f, T("Unvollständiger Platz"),
+                T("Der Platz %s ist unvollständig — das Schreiben wurde "
+                  "unterbrochen. Jetzt löschen?") % name):
+            einstellung_schreiben("usb_unfertig", "")
+            return
+        try:
+            stand["geraet"].loesche(pfad, ist_ordner=True, rekursiv=True)
+        except Exception as fehler:
+            _hinweis(f, T("Der Platz konnte nicht gelöscht werden:") + " " + str(fehler))
+            return
+        einstellung_schreiben("usb_unfertig", "")
+        # Ergebnis merken, sonst überschreibt das Neuladen die Meldung.
+        stand["ergebnis"] = T("Unvollständiger Platz gelöscht: %s") % name
+        melde(stand["ergebnis"])
+        meldungen.put(("neu", None))
 
     def verbindung_neu():
         """Anschluß schließen und neu aufbauen (hilft nach einem Abbruch)."""
@@ -19522,14 +20084,209 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         _geraet_schliessen()
         stand["geraet"] = None
         stand["abbruch"] = False
+        # Gemerkten Anschluß vergessen: nach einem Einstecken heißt er oft anders
+        # (usbmodem12201 → 21101), und der alte Pfad antwortet nicht (8.12.2026).
+        einstellung_schreiben("usb_geraet", "")
         melde(T("Verbindung wird neu aufgebaut …"))
         anstossen()
+
+    def warte_auf_pedal(versuche=None):
+        """Nach einem Kabelziehen warten, bis das Pedal wieder antwortet.
+
+        Ein einzelner Versuch reicht nicht: Julius steckt das Kabel erst ein,
+        wenn die Fehlermeldung schon steht. Deshalb wird alle 2,5 s neu
+        verbunden, bis das Pedal da ist (höchstens zwei Minuten).
+        """
+        versuche = versuche or [0]
+        if stand.get("zu") or stand.get("kein_weiter"):
+            return
+        if stand.get("geraet") is not None and not stand.get("laeuft"):
+            return                      # verbunden — das Laden läuft
+        if stand.get("laeuft"):
+            # Ein Versuch läuft noch — nicht dazwischenfunken.
+            f.after(1000, lambda: warte_auf_pedal(versuche))
+            return
+        versuche[0] += 1
+        if versuche[0] == 3:
+            # Nach ~15 s ist der Anschluß meist tot (Kabel gezogen): Aus/Ein hilft.
+            _text = T("Pedal antwortet nicht — bitte einmal aus- und einschalten, "
+                      "dann »USB neu verbinden«.")
+            melde(_text)
+            if melden:
+                try:
+                    melden(_text)
+                except Exception:
+                    pass
+            try:
+                _alt = stand.get("einblendung")
+                if _alt is not None:
+                    try:
+                        _alt.destroy()
+                    except Exception:
+                        pass
+                stand["einblendung"] = einblendung(_text, 0)
+            except Exception:
+                pass
+        if versuche[0] > 48:            # zwei Minuten
+            _text = T("Das Pedal antwortet nicht — bitte aus- und einschalten, "
+                      "danach »USB neu verbinden« drücken.")
+            if melden:
+                try:
+                    melden(_text)
+                except Exception:
+                    pass
+            _hinweis(f, _text)
+            return
+        melde(T("Warte auf das Pedal — Kabel wieder einstecken …"))
+        verbindung_neu()
+        f.after(2500, lambda: warte_auf_pedal(versuche))
+
+    def vorschlag_platz():
+        """Erster freier Platz im gelesenen Speicher (8.12.2026).
+
+        Anlaß: Julius (»was nicht dau ist die patch 50 vorgabe«) — die Vorgabe
+        »Patch50« schlug einen belegten Platz vor und löste die Sicherungsfrage
+        aus. Jetzt wird der erste freie Platz angeboten.
+        """
+        belegt = set()
+        for eintrag in (stand.get("patchliste") or []):
+            name = str(eintrag[0] if eintrag else "")
+            if name.startswith("Patch"):
+                try:
+                    belegt.add(int(name[5:]))
+                except ValueError:
+                    pass
+        for nummer in range(1, 201):
+            if nummer not in belegt:
+                return "Patch%02d" % nummer
+        return "Patch50"
+
+    def platz_belegt(name):
+        """Steht dieser Platz schon in der geladenen Liste?"""
+        for eintrag in (stand.get("patchliste") or []):
+            if eintrag and str(eintrag[0]) == name:
+                return True
+        return False
+
+    def wechsle_speicher(ziel_speicher):
+        """Speicher umschalten und warten, bis er gelesen ist (8.12.2026)."""
+        if ziel_speicher == wahl.get() and stand.get("speicher") == ziel_speicher:
+            return schreibziel_basis()
+        wahl.set(ziel_speicher)
+        anstossen()
+        import time as _zeit
+        for _i in range(100):
+            f.update()
+            if (stand.get("speicher") == ziel_speicher
+                    and not stand.get("laeuft")):
+                break
+            _zeit.sleep(0.1)
+        return schreibziel_basis()
+
+    def frage_platz_dialog(titel, kopfzeilen, speicher, vorschlag, erklaerung=""):
+        """Platzdialog mit Zielwahl — für Audio und Patch-Ordner (8.12.2026).
+
+        Julius: »ich möchte hier noch mal die ziel auswahl sehen«. Interner
+        Speicher / SD-Karte stehen deshalb IM Dialog; gewechselt wird nach dem OK.
+        Rückgabe: (speicher, platz_text) oder None.
+        """
+        import tkinter as tk
+        from tkinter import messagebox
+
+        fenster = tk.Toplevel(f)
+        fenster.title(titel)
+        fenster.configure(bg=FARBE_HINTERGRUND)
+        fenster.resizable(False, False)
+        ziel = tk.StringVar(value=speicher if speicher in ("intern", "sd") else "intern")
+        antwort = {"wert": None}
+
+        for i, zeile in enumerate(kopfzeilen):
+            tk.Label(fenster, text=zeile, bg=FARBE_HINTERGRUND,
+                     fg=FARBE_SCHRIFT if i == 0 else FARBE_LEISE,
+                     font=schrift(11) if i == 0 else schrift(10),
+                     anchor="w").pack(fill="x", padx=18,
+                                      pady=(14 if i == 0 else 0, 0))
+        tk.Label(fenster, text=T("Wohin?"), bg=FARBE_HINTERGRUND,
+                 fg=FARBE_SCHRIFT, font=schrift(11), anchor="w").pack(
+                     fill="x", padx=18, pady=(10, 2))
+        for wert, text in (("intern", T("Interner Speicher")),
+                           ("sd", T("SD-Karte"))):
+            tk.Radiobutton(fenster, text=text, variable=ziel, value=wert,
+                           bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                           activebackground=FARBE_HINTERGRUND,
+                           activeforeground=FARBE_SCHRIFT,
+                           selectcolor=FARBE_HINTERGRUND,
+                           font=schrift(11), anchor="w").pack(
+                               fill="x", padx=18, pady=1)
+
+        tk.Label(fenster,
+                 text=(T("Vorschlag: %s — der erste freie Platz.") % vorschlag
+                       if not platz_belegt(vorschlag)
+                       else T("Vorschlag: %s — der Platz ist belegt und wird "
+                              "vorher gesichert.") % vorschlag),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(9),
+                 anchor="w", wraplength=520, justify="left").pack(
+                     fill="x", padx=18, pady=(8, 2))
+        if erklaerung:
+            tk.Label(fenster, text=erklaerung, bg=FARBE_HINTERGRUND,
+                     fg=FARBE_LEISE, font=schrift(9), anchor="w",
+                     wraplength=520, justify="left").pack(fill="x", padx=18)
+        tk.Label(fenster, text=T("Zielplatz auf dem Pedal (z. B. 17 oder Patch17):"),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT, font=schrift(10),
+                 anchor="w").pack(fill="x", padx=18, pady=(10, 2))
+        feld = tk.Entry(fenster, width=24, font=schrift(12), bg=FARBE_LISTE,
+                        fg=FARBE_SCHRIFT, relief="flat")
+        feld.insert(0, vorschlag)
+        feld.pack(padx=18, anchor="w")
+        feld.select_range(0, "end")
+        feld.icursor("end")
+
+        def bestaetigen(*_a):
+            roh = feld.get().strip()
+            if not roh:
+                messagebox.showinfo(T("Hinweis"),
+                                    T("Es wurde kein Zielplatz eingegeben."))
+                return
+            antwort["wert"] = (ziel.get(), roh)
+            fenster.destroy()
+
+        def abbrechen(*_a):
+            fenster.destroy()
+
+        leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+        leiste.pack(fill="x", padx=18, pady=(12, 14))
+        KNOPF(leiste, text=T("Abbrechen"), command=abbrechen).pack(side="right")
+        KNOPF(leiste, haupt=True, text=T("OK"), command=bestaetigen).pack(
+            side="right", padx=(0, 8))
+        feld.bind("<Return>", bestaetigen)
+        feld.bind("<Escape>", abbrechen)
+        try:
+            fenster.update_idletasks()
+            fenster.geometry("%dx%d+%d+%d" % (
+                max(470, fenster.winfo_reqwidth()), fenster.winfo_reqheight(),
+                f.winfo_rootx() + 60, f.winfo_rooty() + 80))
+        except Exception:
+            pass
+        try:
+            fenster.transient(f)
+            fenster.grab_set()
+            fenster.lift()
+            feld.focus_force()
+        except Exception:
+            pass
+        f.wait_window(fenster)
+        return antwort["wert"]
 
     def aufs_pedal():
         if laeuft_noch():
             return
         if stand["geraet"] is None:
-            _hinweis(f, T("Erst „Neu laden“ drücken."))
+            _hinweis(f, T("Erst »Liste neu lesen« drücken."))
+            return
+        basis = schreibziel_basis()
+        if not basis:
+            _hinweis(f, T("Der gewählte Speicher ist noch nicht gelesen — bitte "
+                          "erst »Liste neu lesen« drücken."))
             return
         quell = ordner_waehlen(f, T("Ordner des Patches wählen"))
         if not quell:
@@ -19545,19 +20302,31 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                       "Das Pedal kann den Platz dann nicht lesen. Trotzdem "
                       "schreiben?")):
                 return
-        platz = _frage_text(f, T("Aufs Pedal schreiben"),
-                            T("Zielplatz auf dem Pedal (z. B. 17 oder Patch17):"),
-                            "Patch50")
+        vorschlag = vorschlag_platz()
+        _wahl2 = frage_platz_dialog(
+            T("Aufs Pedal schreiben"),
+            [T("Ordner: %s") % os.path.basename(quell.rstrip("/"))],
+            wahl.get(), vorschlag)
+        if _wahl2 is None:
+            return
+        ziel_speicher, platz = _wahl2
+        basis = wechsle_speicher(ziel_speicher)
+        if not basis:
+            _hinweis(f, T("Der gewählte Speicher ist noch nicht gelesen — bitte "
+                          "erst »Liste neu lesen« drücken."))
+            return
+        speicher_name = (T("Interner Speicher") if wahl.get() == "intern"
+                         else T("SD-Karte"))
         platz = _platz_pruefen(f, platz)
         if not platz:
             return
         mitlaufen_stoppen()
-        ziel_pfad = stand["basis"] + platz
+        ziel_pfad = basis + platz
 
         # Sicherheit: liegt dort schon ein Patch, wird er vorher geholt
         vorhanden = False
         try:
-            _, ordner_da = stand["geraet"].ordner(stand["basis"])
+            _, ordner_da = stand["geraet"].ordner(basis)
             vorhanden = platz in ordner_da
         except Exception:
             pass
@@ -19570,6 +20339,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         letzte_sicherung_leeren()
 
         def arbeit():
+            angefangen = False
             try:
                 # Ein belegter Platz wird geleert, nachdem die Sicherung steht:
                 # sonst bleiben Dateien des alten Patches stehen, die der neue
@@ -19591,6 +20361,8 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         stand["geraet"].loesche(ziel_pfad, ist_ordner=True, rekursiv=True)
                     except Exception:
                         pass
+                einstellung_schreiben("usb_unfertig", ziel_pfad)
+                angefangen = True
                 stand["geraet"].erstelle_ordner(ziel_pfad)
                 meldungen.put(("text", T("Schreibe aufs Pedal …")))
                 _patch_schreiben(stand["geraet"], quell, ziel_pfad,
@@ -19598,13 +20370,42 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                                      ("text", "%s %s (%.1f MB)" %
                                       (T("Schreibe:"), name, groesse / 1048576.0))),
                                  stopp=lambda: stand["abbruch"])
-                meldungen.put(("text", T("Fertig:") + " " + ziel_pfad))
+                einstellung_schreiben("usb_unfertig", "")
+                stand["ergebnis"] = T("Fertig: %s (%s)") % (platz, speicher_name)
+                meldungen.put(("text", stand["ergebnis"]))
                 meldungen.put(("neu", None))
             except Exception as e:
+                # Angefangenen Platz wieder entfernen (8.12.2026); eine Meldung
+                # für beides, sonst überschreibt die zweite die erste.
+                entfernt = False
+                if angefangen:
+                    try:
+                        stand["geraet"].loesche(ziel_pfad, ist_ordner=True,
+                                                rekursiv=True)
+                        entfernt = True
+                        einstellung_schreiben("usb_unfertig", "")
+                    except Exception:
+                        pass
                 if "Abgebrochen" in type(e).__name__:
-                    meldungen.put(("text", T("Abgebrochen.")))
+                    meldungen.put(("text", T("Abgebrochen — der angefangene Platz "
+                                             "wurde entfernt.") if entfernt
+                                   else T("Abgebrochen.")))
+                elif entfernt:
+                    meldungen.put(("text", T("Fehler beim Schreiben: %s — der "
+                                             "angefangene Platz wurde entfernt.")
+                                   % fehler_text(e)))
+                elif angefangen:
+                    # Verbindung weg: Dann läßt sich auch nicht aufräumen. Das
+                    # muß dastehen, sonst sucht der Nutzer den toten Platz nicht.
+                    meldungen.put(("text", T("Fehler beim Schreiben: %s — der angefangene "
+                                             "Platz konnte nicht entfernt werden. Bitte nach "
+                                             "dem Verbinden im USB-Fenster löschen.")
+                                   % fehler_text(e)))
                 else:
                     meldungen.put(("text", T("Fehler beim Schreiben:") + " " + str(e)))
+                if ist_verbindungsfehler(e) and not stand.get("zu"):
+                    stand["geraet"] = None
+                    meldungen.put(("neu_verbinden", None))
             finally:
                 stand["abbruch"] = False
                 meldungen.put(("fertig", None))
@@ -19624,10 +20425,15 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         if laeuft_noch():
             return
         if stand["geraet"] is None:
-            _hinweis(f, T("Erst „Neu laden“ drücken."))
+            _hinweis(f, T("Erst »Liste neu lesen« drücken."))
+            return
+        basis = schreibziel_basis()
+        if not basis:
+            _hinweis(f, T("Der gewählte Speicher ist noch nicht gelesen — bitte "
+                          "erst »Liste neu lesen« drücken."))
             return
         try:
-            zuege = plaetze_zusammenruecken(stand["geraet"], stand["basis"])
+            zuege = plaetze_zusammenruecken(stand["geraet"], basis)
         except Exception as e:
             _hinweis(f, T("Fehler:") + " " + str(e))
             return
@@ -19660,8 +20466,8 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                     if stand["abbruch"]:
                         meldungen.put(("text", T("Abgebrochen.")))
                         return
-                    alt_pfad = stand["basis"] + "Patch%02d" % alt
-                    neu_pfad = stand["basis"] + "Patch%02d" % neu
+                    alt_pfad = basis + "Patch%02d" % alt
+                    neu_pfad = basis + "Patch%02d" % neu
                     meldungen.put(("text", "%s %d/%d — %s → %s" %
                                    (T("Rücke auf"), i, len(zuege),
                                     "Patch%02d" % alt, "Patch%02d" % neu)))
@@ -19685,6 +20491,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 meldungen.put(("neu", None))
             except Exception as e:
                 meldungen.put(("text", T("Fehler beim Schreiben:") + " " + str(e)))
+                if ist_verbindungsfehler(e) and not stand.get("zu"):
+                    stand["geraet"] = None      # der Anschluß ist tot
+                    meldungen.put(("neu_verbinden", None))
             finally:
                 stand["abbruch"] = False
                 meldungen.put(("fertig", None))
@@ -19698,7 +20507,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         if laeuft_noch():
             return
         if stand["geraet"] is None:
-            _hinweis(f, T("Erst \u201eNeu laden\u201c dr\u00fccken."))
+            _hinweis(f, T("Erst \u00bbListe neu lesen\u00ab dr\u00fccken."))
             return
         start = stand.get("ziel") or os.path.expanduser("~")
         ordner = ordner_waehlen(f, T("Zielordner f\u00fcr die Firmware"), start)
@@ -19732,7 +20541,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         if laeuft_noch():
             return
         if stand["geraet"] is None:
-            _hinweis(f, T("Erst \u201eNeu laden\u201c dr\u00fccken."))
+            _hinweis(f, T("Erst \u00bbListe neu lesen\u00ab dr\u00fccken."))
             return
         start = stand.get("ziel") or os.path.expanduser("~")
         quell = ordner_waehlen(f, T("Ordner mit der geholten Firmware"), start)
@@ -19788,6 +20597,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                                % (len(ergebnis), sicherung)))
             except Exception as e:
                 meldungen.put(("text", T("Fehler beim Schreiben:") + " " + str(e)))
+                if ist_verbindungsfehler(e) and not stand.get("zu"):
+                    stand["geraet"] = None      # der Anschluß ist tot
+                    meldungen.put(("neu_verbinden", None))
             finally:
                 stand["abbruch"] = False
                 meldungen.put(("fertig", None))
@@ -19805,7 +20617,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         if laeuft_noch():
             return
         if stand["geraet"] is None:
-            _hinweis(f, T("Erst „Neu laden“ drücken."))
+            _hinweis(f, T("Erst »Liste neu lesen« drücken."))
             return
         start = stand.get("ziel") or os.path.expanduser("~")
         vorgabe = "speicherabbild-%s.txt" % datetime.now().strftime("%Y-%m-%d_%H-%M")
@@ -19874,7 +20686,12 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         if laeuft_noch():
             return
         if stand["geraet"] is None:
-            _hinweis(f, T("Erst „Neu laden“ drücken."))
+            _hinweis(f, T("Erst »Liste neu lesen« drücken."))
+            return
+        basis = schreibziel_basis()
+        if not basis:
+            _hinweis(f, T("Der gewählte Speicher ist noch nicht gelesen — bitte "
+                          "erst »Liste neu lesen« drücken."))
             return
         platz = _USB_LOESCH_WUNSCH.get("platz") or ""
         _USB_LOESCH_WUNSCH["platz"] = None
@@ -19885,9 +20702,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         platz = _platz_pruefen(f, platz)
         if not platz:
             return
-        ziel_pfad = stand["basis"] + platz
+        ziel_pfad = basis + platz
         try:
-            _, vorhandene = stand["geraet"].ordner(stand["basis"])
+            _, vorhandene = stand["geraet"].ordner(basis)
         except Exception as e:
             melde(T("Fehler:") + " " + str(e))
             return
@@ -19969,7 +20786,12 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         if laeuft_noch():
             return
         if stand["geraet"] is None:
-            _hinweis(f, T("Erst „Neu laden“ drücken."))
+            _hinweis(f, T("Erst »Liste neu lesen« drücken."))
+            return
+        basis = schreibziel_basis()
+        if not basis:
+            _hinweis(f, T("Der gewählte Speicher ist noch nicht gelesen — bitte "
+                          "erst »Liste neu lesen« drücken."))
             return
         quell = ordner_waehlen(f, T("Ordner mit Patch-Ordnern wählen"))
         if not quell:
@@ -20009,7 +20831,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             stand["abbruch"] = False
             try:
                 geschrieben, uebersprungen, gesichert = patches_aufs_pedal(
-                    stand["geraet"], stand["basis"], quell, ziel_ordner,
+                    stand["geraet"], basis, quell, ziel_ordner,
                     melden=lambda text: meldungen.put(("text", text)),
                     stopp=lambda: stand["abbruch"],
                     sicherung_melden=lambda pfad, p: letzte_sicherung_setzen(
@@ -20023,6 +20845,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                     meldungen.put(("text", T("Abgebrochen.")))
                 else:
                     meldungen.put(("text", T("Fehler beim Schreiben:") + " " + str(e)))
+                if ist_verbindungsfehler(e) and not stand.get("zu"):
+                    stand["geraet"] = None
+                    meldungen.put(("neu_verbinden", None))
             finally:
                 stand["abbruch"] = False
                 meldungen.put(("fertig", None))
@@ -20036,7 +20861,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             return
         mitlaufen_stoppen()
         if not stand["patchliste"] or not stand.get("ziel"):
-            _hinweis(f, T("Erst „Neu laden“ drücken."))
+            _hinweis(f, T("Erst »Liste neu lesen« drücken."))
             return
         name = (T("JamMan") + "-" +
                 (T("intern") if wahl.get() == "intern" else T("Karte")))
@@ -20080,7 +20905,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
 
     def setlist_speichern():
         if not stand["patchliste"]:
-            _hinweis(f, T("Erst „Neu laden“ drücken."))
+            _hinweis(f, T("Erst »Liste neu lesen« drücken."))
             return
         indizes = [i for i in range(len(stand["patchliste"]))
                    if liste.selection_includes(i)]
@@ -20172,7 +20997,12 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
     def setlist_holen():
         mitlaufen_stoppen()
         if stand["geraet"] is None or not stand.get("ziel"):
-            _hinweis(f, T("Erst „Neu laden“ drücken."))
+            _hinweis(f, T("Erst »Liste neu lesen« drücken."))
+            return
+        basis = schreibziel_basis()
+        if not basis:
+            _hinweis(f, T("Der gewählte Speicher ist noch nicht gelesen — bitte "
+                          "erst »Liste neu lesen« drücken."))
             return
         start = einstellung_lesen("usb_setlist_pfad") or stand.get("ziel") or None
         quelle = datei_waehlen(f, T("Setlist laden"), "*.txt", start)
@@ -20189,7 +21019,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             return
         platzliste = [p for p, _ in eintraege]
         wurzel = _hol_wurzel(stand["ziel"],
-                             os.path.basename(stand["basis"].rstrip("/")),
+                             os.path.basename(basis.rstrip("/")),
                              wahl.get())
 
         def arbeit():
@@ -20200,7 +21030,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         return
                     meldungen.put(("text", "%s %d/%d — %s" %
                                    (T("Hole Patch"), i, len(platzliste), platz)))
-                    _patch_holen(stand["geraet"], stand["basis"] + platz,
+                    _patch_holen(stand["geraet"], basis + platz,
                                  os.path.join(wurzel, platz),
                                  stopp=lambda: stand["abbruch"])
                 meldungen.put(("text", T("Fertig:") + " " + wurzel))
@@ -20227,6 +21057,12 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         if not (sicherung and platz and os.path.isdir(sicherung)):
             messagebox.showinfo(T("Hinweis"), T("Es gibt nichts rückgängig zu machen."))
             return
+        basis = schreibziel_basis()
+        if not basis:
+            messagebox.showinfo(T("Hinweis"),
+                                T("Der gewählte Speicher ist noch nicht gelesen — "
+                                  "bitte erst »Liste neu lesen« drücken."))
+            return
         if speicher and speicher != wahl.get():
             # Die Sicherung stammt aus dem anderen Speicher. Früher wurde sie
             # stillschweigend dorthin geschrieben, wo gerade die Auswahl stand
@@ -20242,7 +21078,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
 
         def arbeit():
             try:
-                ziel_pfad = stand["basis"] + platz
+                ziel_pfad = basis + platz
                 meldungen.put(("text", T("Stelle wieder her:") + " " + platz))
                 try:
                     stand["geraet"].loesche(ziel_pfad, ist_ordner=True, rekursiv=True)
@@ -20255,37 +21091,82 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                 meldungen.put(("neu", None))
             except Exception as e:
                 meldungen.put(("text", T("Fehler beim Schreiben:") + " " + str(e)))
+                if ist_verbindungsfehler(e) and not stand.get("zu"):
+                    stand["geraet"] = None      # der Anschluß ist tot
+                    meldungen.put(("neu_verbinden", None))
             finally:
                 meldungen.put(("fertig", None))
         stand["laeuft"] = True
         sperren(True)
         threading.Thread(target=arbeit, daemon=True).start()
 
-    def audio_aufs_pedal():
+    def audio_aufs_pedal(vorgabe=None, platz=None):
         if laeuft_noch():
             return
         if stand["geraet"] is None:
-            _hinweis(f, T("Erst „Neu laden“ drücken."))
+            _hinweis(f, T("Erst »Liste neu lesen« drücken."))
+            return
+        basis = schreibziel_basis()
+        if not basis:
+            _hinweis(f, T("Der gewählte Speicher ist noch nicht gelesen — bitte "
+                          "erst »Liste neu lesen« drücken."))
             return
         start = einstellung_lesen("usb_audio_pfad") or stand.get("ziel") or None
-        quelle = datei_waehlen(f, T("Audiodatei wählen"), "*.wav *.aif *.aiff *.aifc *.caf *.mp3 *.m4a *.aac *.flac *.ogg *.opus *.wma", start)
-        if not quelle:
+        if vorgabe:
+            # Datei kommt aus dem Hauptfenster (8.12.2026): dort wurde sie schon
+            # gewählt, der Dialog würde sie nur ein zweites Mal abfragen.
+            quelle = vorgabe
+        else:
+            quelle = datei_waehlen(f, T("Audiodatei wählen"), "*.wav *.aif *.aiff *.aifc *.caf *.mp3 *.m4a *.aac *.flac *.ogg *.opus *.wma", start)
+            if not quelle:
+                return
+            einstellung_schreiben("usb_audio_pfad", os.path.dirname(quelle))
+        # Länge VOR der Platzfrage prüfen (8.12.2026, DAU): Bisher erfuhr man
+        # erst nach dem OK, daß die Datei zu lang ist.
+        try:
+            dauer_datei = wav_info(quelle)[0]
+        except Exception:
+            dauer_datei = 0.0
+        if dauer_datei > MAX_LOOP_SEKUNDEN:
+            _hinweis(f, T("Die Datei ist %s lang — das Pedal nimmt höchstens "
+                          "10 Minuten je Loop an. Bitte im Hauptfenster kürzen "
+                          "oder teilen.") % sekunden(dauer_datei))
             return
-        einstellung_schreiben("usb_audio_pfad", os.path.dirname(quelle))
-        platz = _frage_text(f, T("Audio aufs Pedal"),
-                            T("Zielplatz auf dem Pedal (z. B. 17 oder Patch17):"),
-                            "Patch50")
+        vorschlag = vorschlag_platz()
+        if platz:
+            # Im Hauptfenster wurde der Platz schon gewählt (8.12.2026: »ich
+            # wählte 40, 38 wird angezeigt«) — nicht noch einmal fragen.
+            ziel_speicher = wahl.get()
+        else:
+            _wahl2 = frage_platz_dialog(
+                T("Audio aufs Pedal"),
+                [T("Datei: %s") % os.path.basename(quelle),
+                 T("Länge: %s") % ("%d:%02d" % (int(dauer_datei) // 60,
+                                               int(dauer_datei) % 60))],
+                wahl.get(), vorschlag,
+                T("Die Datei wird auf 44,1 kHz gewandelt und als neuer Patch "
+                  "geschrieben."))
+            if _wahl2 is None:
+                return
+            ziel_speicher, platz = _wahl2
+        basis = wechsle_speicher(ziel_speicher)
+        if not basis:
+            _hinweis(f, T("Der gewählte Speicher ist noch nicht gelesen — bitte "
+                          "erst »Liste neu lesen« drücken."))
+            return
+        speicher_name = (T("Interner Speicher") if wahl.get() == "intern"
+                         else T("SD-Karte"))
         platz = _platz_pruefen(f, platz)
         if not platz:
             return
         mitlaufen_stoppen()
-        ziel_pfad = stand["basis"] + platz
+        ziel_pfad = basis + platz
         name = os.path.splitext(os.path.basename(quelle))[0]
-        geraetename = os.path.basename(stand["basis"].rstrip("/")) or "JamManSoloXT"
+        geraetename = os.path.basename(basis.rstrip("/")) or "JamManSoloXT"
 
         vorhanden = False
         try:
-            _, ordner_da = stand["geraet"].ordner(stand["basis"])
+            _, ordner_da = stand["geraet"].ordner(basis)
             vorhanden = platz in ordner_da
         except Exception:
             pass
@@ -20298,6 +21179,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
 
         def arbeit():
             import tempfile
+            angefangen = False
             try:
                 if vorhanden:
                     platz_ordner = os.path.join(
@@ -20348,32 +21230,69 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                                    % sekunden(dauer_fertig)))
                     meldungen.put(("fertig", None))
                     return
+                # Merker: Dieser Platz wird gerade geschrieben (8.12.2026).
+                # Bleibt er stehen, fragt das Fenster beim nächsten Verbinden,
+                # ob der unvollständige Platz gelöscht werden soll.
+                einstellung_schreiben("usb_unfertig", ziel_pfad)
                 meldungen.put(("text", T("Schreibe aufs Pedal …")))
+                angefangen = True
                 stand["geraet"].loesche(ziel_pfad, ist_ordner=True, rekursiv=True) if vorhanden else None
                 stand["geraet"].erstelle_ordner(ziel_pfad)
                 stand["geraet"].erstelle_ordner(ziel_pfad + "/PhraseA")
                 _patch_xml, _kennung = _neuer_patch_xml(geraetename, name)
-                stand["geraet"].schreibe_datei(ziel_pfad + "/patch.xml", _patch_xml,
-                                               stopp=lambda: stand["abbruch"])
-                stand["geraet"].schreibe_datei(
-                    ziel_pfad + "/PhraseA/phrase.xml",
+                _schreibe_und_pruefe(stand["geraet"], ziel_pfad + "/patch.xml",
+                                     _patch_xml, stopp=lambda: stand["abbruch"])
+                _schreibe_und_pruefe(
+                    stand["geraet"], ziel_pfad + "/PhraseA/phrase.xml",
                     _neue_phrase_xml(kennung=_kennung, geraetename=geraetename),
                     stopp=lambda: stand["abbruch"])
                 with open(wav, "rb") as fp:
                     daten = fp.read()
-                stand["geraet"].schreibe_datei(ziel_pfad + "/PhraseA/phrase.wav", daten,
-                                               stopp=lambda: stand["abbruch"],
-                                               fortschritt=lambda f, g: meldungen.put(
-                                                   ("text", "%s %.1f / %.1f MB" %
-                                                    (T("Schreibe:"), f / 1048576.0,
-                                                     g / 1048576.0))))
-                meldungen.put(("text", T("Fertig:") + " " + platz + " — " + name))
+                _schreibe_und_pruefe(
+                    stand["geraet"], ziel_pfad + "/PhraseA/phrase.wav", daten,
+                    stopp=lambda: stand["abbruch"],
+                    fortschritt=lambda f, g: meldungen.put(
+                        ("text", "%s %.1f / %.1f MB" %
+                         (T("Schreibe:"), f / 1048576.0, g / 1048576.0))))
+                einstellung_schreiben("usb_unfertig", "")
+                stand["ergebnis"] = T("Fertig: %s — %s (%s)") % (
+                    platz, name, speicher_name)
+                meldungen.put(("text", stand["ergebnis"]))
                 meldungen.put(("neu", None))
             except Exception as e:
+                # Angefangenen Platz wieder entfernen (8.12.2026): Sonst blieb
+                # ein halber Patch als toter Platz am Pedal stehen. Die Meldung
+                # nennt beides in EINEM Satz — zwei Meldungen hintereinander
+                # überschreiben sich in der Kopfzeile (am Pedal gesehen).
+                entfernt = False
+                if angefangen:
+                    try:
+                        stand["geraet"].loesche(ziel_pfad, ist_ordner=True,
+                                                rekursiv=True)
+                        entfernt = True
+                        einstellung_schreiben("usb_unfertig", "")
+                    except Exception:
+                        pass
                 if "Abgebrochen" in type(e).__name__:
-                    meldungen.put(("text", T("Abgebrochen.")))
+                    meldungen.put(("text", T("Abgebrochen — der angefangene Platz "
+                                             "wurde entfernt.") if entfernt
+                                   else T("Abgebrochen.")))
+                elif entfernt:
+                    meldungen.put(("text", T("Fehler beim Schreiben: %s — der "
+                                             "angefangene Platz wurde entfernt.")
+                                   % fehler_text(e)))
+                elif angefangen:
+                    # Verbindung weg: Dann läßt sich auch nicht aufräumen. Das
+                    # muß dastehen, sonst sucht der Nutzer den toten Platz nicht.
+                    meldungen.put(("text", T("Fehler beim Schreiben: %s — der angefangene "
+                                             "Platz konnte nicht entfernt werden. Bitte nach "
+                                             "dem Verbinden im USB-Fenster löschen.")
+                                   % fehler_text(e)))
                 else:
                     meldungen.put(("text", T("Fehler beim Schreiben:") + " " + str(e)))
+                if ist_verbindungsfehler(e) and not stand.get("zu"):
+                    stand["geraet"] = None
+                    meldungen.put(("neu_verbinden", None))
             finally:
                 stand["abbruch"] = False
                 meldungen.put(("fertig", None))
@@ -20427,12 +21346,17 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
             pass
         _geraet_schliessen()
         stand["geraet"] = None
+        einblendung_zu()
+        _USB_FENSTER["stop"] = None
         _USB_FENSTER["fenster"] = None
+        _USB_FENSTER["laeuft"] = False
         f.destroy()
 
     def abbrechen():
         if stand["laeuft"]:
             stand["abbruch"] = True
+            stand["kein_weiter"] = True
+            einblendung_zu()
             melde(T("Wird abgebrochen …"))
 
     # Bedienung: wenige Knöpfe, der Rest in aufklappbaren Menüs. Am 16.11.2026
@@ -20451,7 +21375,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
                         text=T("Ganze Kopie ins Hauptfenster holen …"),
                         command=alles_holen)
     knopf_holen.pack(side="left")
-    KNOPF(reihe1, text=T("Liste neu lesen"), command=anstossen).pack(
+    KNOPF(reihe1, text=T("Liste neu lesen"), command=neu_lesen).pack(
         side="left", padx=8)
 
     def im_dateimanager_oeffnen():
@@ -20528,7 +21452,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         """Die Karte als WAV/CSV herausgeben — eigener Weg, nicht im Sicherungsfenster."""
         basis = stand.get("basis")
         if not basis:
-            _hinweis(f, T("Erst „Neu laden“ drücken."))
+            _hinweis(f, T("Erst »Liste neu lesen« drücken."))
             return
         ziel = ordner_waehlen(f, T("Wohin herausgeben?"))
         if not ziel:
@@ -20716,7 +21640,53 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None):
         f, ausnahmen=(T("Import abbrechen"), T("Schließen"))))
     sperrbar.extend(menues)
     f.after(150, abholen)
+
+    # Von außen (Hauptfenster) eine Audiodatei übergeben (8.12.2026): Der Knopf
+    # »Datei aufs Pedal« nimmt denselben Weg, wenn keine Karte im Leser steckt.
+    # Der Speicher wird dabei ausdrücklich gewählt: intern oder SD-Karte —
+    # die Wahl im Fenster wird gesetzt und abgewartet, bis genau dieser
+    # Speicher eingelesen ist. Sonst landete der Patch im falschen Speicher.
+    def starte_audio(datei, speicher_ziel=None, platz=None):
+        if speicher_ziel in ("intern", "sd"):
+            try:
+                wahl.set(speicher_ziel)
+            except Exception:
+                pass
+
+        def _spaeter(versuche=None):
+            versuche = versuche or [0]
+            versuche[0] += 1
+            if stand["zu"]:
+                return
+            # Fehlt die Karte, ist nicht das Pedal stumm (8.12.2026): Nach
+            # zehn Sekunden ohne gelesenen Speicher die richtige Meldung.
+            if versuche[0] > 20 and not stand.get("basis"):
+                if wahl.get() == "sd":
+                    _hinweis(f, T("Im Pedal steckt keine Karte — Karte einsetzen "
+                                  "oder »Interner Speicher« wählen."))
+                    return
+            if versuche[0] > 90:                       # rund 45 Sekunden
+                _hinweis(f, T("Das Pedal antwortet nicht — Kabel und "
+                              "Einschalten prüfen."))
+                return
+            if (stand["laeuft"] or stand.get("geraet") is None
+                    or not stand.get("basis")):
+                f.after(500, lambda: _spaeter(versuche))
+                return
+            if speicher_ziel in ("intern", "sd") and stand.get("speicher") != speicher_ziel:
+                anstossen()                            # anderen Speicher einlesen
+                f.after(500, lambda: _spaeter(versuche))
+                return
+            audio_aufs_pedal(vorgabe=datei, platz=platz)
+
+        f.after(500, _spaeter)
+
+    f.jamman_audio_starten = starte_audio
+    f.jamman_holen_starten = lambda: alles_holen()
+
     anstossen()
+    if audio:
+        starte_audio(audio, speicher)
 
 
 def ist_kopie(pfad):
@@ -21409,17 +22379,54 @@ def gui(karte):
             _kennung = os.path.abspath(pfad)
             if _befunde and PRUEF_ZUSTAND.get("karte_gemeldet") != _kennung:
                 PRUEF_ZUSTAND["karte_gemeldet"] = _kennung
-                messagebox.showwarning(
-                    T("Karte prüfen"),
-                    T("Diese Karte weicht von dem ab, was das Pedal erwartet:") + "\n\n"
-                    + "\n".join("· " + b for b in _befunde))
+                if _USB_FENSTER.get("laeuft"):
+                    # Gerade läuft eine Kopie am selben Anschluß — keine
+                    # zweite Frage, sonst hängen zwei Vorgänge aneinander.
+                    PRUEF_ZUSTAND["karte_gemeldet"] = None
+                elif ist_kopie(pfad):
+                    # Nicht erklären, sondern anbieten (8.12.2026, Julius:
+                    # »gibt es eine bessere lösung für dau, die das problem
+                    # sofort behebt«): ein Knopf holt die fehlenden Dateien.
+                    antwort = frage_wege(
+                        fenster, T("Kopie unvollständig"),
+                        T("In dieser Kopie fehlt bei manchen Plätzen der Ton:") + "\n"
+                        + "\n".join("· " + b for b in _befunde) + "\n\n"
+                        + T("Soll ich die fehlenden Dateien jetzt vom Pedal holen?"),
+                        [T("Jetzt ergänzen"), T("Später")])
+                    if antwort == 0:
+                        usb_fenster(fenster, holen=True,
+                                    speicher=("intern" if "/intern/" in pfad
+                                              else "sd"),
+                                    melden=lambda text: status_var.set(text))
+                    elif antwort == 1:
+                        # »Später« hält den Lauf an (8.12.2026, Julius) — nicht
+                        # nur die Frage vertagen, sondern den Import stoppen.
+                        stoppen = _USB_FENSTER.get("stop")
+                        if stoppen is not None:
+                            try:
+                                stoppen()
+                            except Exception:
+                                pass
+                else:
+                    messagebox.showwarning(
+                        T("Karte prüfen"),
+                        T("Diese Karte weicht von dem ab, was das Pedal erwartet:")
+                        + "\n\n"
+                        + "\n".join("· " + b for b in _befunde) + "\n\n"
+                        + T("Das betrifft die geöffnete Karte oder Kopie, nicht "
+                            "das Pedal selbst.") + "\n\n"
+                        + T("So beheben: im Fenster »Pedal über USB« den Speicher "
+                            "wählen und »Ganze Kopie ins Hauptfenster holen …« noch "
+                            "einmal drücken — vorhandene Dateien werden "
+                            "übersprungen."))
         except Exception:
             pass
 
     PRUEF_ZUSTAND["oeffne_karte"] = oeffne_karte_pfad
 
     def usb_oeffnen():
-        usb_fenster(fenster, oeffne_karte=oeffne_karte_pfad)
+        usb_fenster(fenster, oeffne_karte=oeffne_karte_pfad,
+                    melden=lambda text: status_var.set(text))
 
     # Selbsttest: prüft das Werkzeug auf DIESEM Rechner, ohne Pedal
     # (19.11.2026 — der Nutzer fragte, wo er ihn findet; ein Knopf ist
@@ -22442,9 +23449,16 @@ def gui(karte):
                 pass
             zustand["alle"] = []
             liste_setzen([
-                {"text": "  " + T("Keine Karte im Rechner gefunden.")},
+                {"text": "  " + T("Keine Kopie geladen — es ist noch kein Ordner "
+                                  "JamManSoloXT offen.")},
                 {"text": ""},
-                {"text": "  " + T("Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.")},
+                {"text": "  " + T("So geht es weiter: „Karte wählen“ drücken und den "
+                                  "Ordner JamManSoloXT aussuchen (die Kopie vom "
+                                  "Pedal), oder die SD-Karte einstecken und „Neu "
+                                  "laden“ drücken.")},
+                {"text": ""},
+                {"text": "  " + T("Kopie = Ordner auf diesem Rechner · Karte = "
+                                  "SD-Karte im Pedal oder im Kartenleser.")},
             ])
             fenster.title(T("JamMan Card Tool") + "  ·  " + eigene_fassung() + " — " + T("keine Karte"))
             zeilen_anwenden()
@@ -22484,7 +23498,7 @@ def gui(karte):
             # Rückwärts und Tempo gehörten schon immer ins Pedal, standen aber
             # nirgends (18.11.2026): „↺" hinter der Wiedergabe, BPM als Spalte.
             wiedergabe = T(loop) + (" ↺" if rueck else "")
-            tempo = ("%d BPM" % round(bpm)) if bpm else "—"
+            tempo = ((bpm_text(bpm) + " BPM") if bpm else "—")
             rohdaten.append((nummer, name, patch_name(pfad)[:28],
                              sekunden(dauer) if w else "—", T(stop),
                              wiedergabe, tempo, T(rhy), marke,
@@ -23199,12 +24213,24 @@ def gui(karte):
                 gehe_zu(int(roh))
             return "break"
         if e.keysym == "Escape":
+            # Esc löscht zuerst eine angefangene Platznummer; war keine da,
+            # hält es die Wiedergabe an (8.12.2026: »esc bewirkt nichts« —
+            # dieser Zweig brach die Weitergabe ab, bevor Stop erreicht wurde).
+            try:
+                _hatte = bool(zustand.get("tippen")) or bool(platz_eingabe.get())
+            except Exception:
+                _hatte = bool(zustand.get("tippen"))
             zustand["tippen"] = ""
             try:
                 platz_eingabe.delete(0, "end")
             except Exception:
                 pass
             status_var.set("")
+            if not _hatte:
+                try:
+                    stoppen()
+                except Exception:
+                    pass
             return "break"
         return None
 
@@ -23426,9 +24452,107 @@ def gui(karte):
             return None, False
         return float(roh), False
 
+    def aufspielen_mit_balken(datei, st, rh, wg, fade_wert, gain_wert, normieren,
+                              kuerzen, platz, neu_bpm, neu_schlaege,
+                              nummer=None):
+        """Aufspielen im Hintergrund, mit Fortschrittsfenster (8.12.2026).
+
+        Anlaß: Julius (»nach aufspielen seh ich keinen fortschrittsbalken«) —
+        der Aufruf lief im Hauptfaden, das Fenster stand still. Jetzt pulsiert
+        ein Balken, bis die Datei geschrieben ist.
+        """
+        import queue
+        import threading
+
+        meldungen = queue.Queue()
+        flag = {"ab": False}
+        try:
+            balken = Fortschritt(fenster, T("Aufspielen"),
+                                 stopp=lambda: flag.__setitem__("ab", True))
+            balken.setzen(0.05, T("Wandle und schreibe …"))
+        except Exception:
+            balken = None
+        lauf = {"wert": 0.05, "richtung": 1}
+
+        def arbeit():
+            try:
+                befehl_aufspielen(zustand["basis"], datei, None, True, st, rh, wg,
+                                  fade_wert, gain_wert, normieren,
+                                  begrenzen_var.get(), kuerzen=kuerzen,
+                                  am_ende=(platz == "ende"), bpm=neu_bpm,
+                                  schlaege=neu_schlaege, platz=nummer,
+                                  stopp=lambda: flag["ab"])
+                meldungen.put(None)
+            except BaseException as fehler:          # auch SystemExit
+                meldungen.put(fehler)
+
+        threading.Thread(target=arbeit, daemon=True).start()
+
+        def pruefen():
+            try:
+                fehler = meldungen.get_nowait()
+            except queue.Empty:
+                lauf["wert"] += 0.04 * lauf["richtung"]
+                if lauf["wert"] >= 0.95:
+                    lauf["richtung"] = -1
+                elif lauf["wert"] <= 0.05:
+                    lauf["richtung"] = 1
+                if balken is not None:
+                    try:
+                        balken.setzen(lauf["wert"], T("Wandle und schreibe …"))
+                    except Exception:
+                        pass
+                fenster.after(120, pruefen)
+                return
+            if balken is not None:
+                try:
+                    balken.schliessen()
+                except Exception:
+                    pass
+            if fehler is not None:
+                text = fehler_text(fehler)
+                if "ausgeworfen" in text or "auswerfen" in text:
+                    messagebox.showinfo(T("Auswerfen"), text)
+                elif "Abgebrochen" in str(fehler) or "Abgebrochen" in text:
+                    status_var.set(T("Abgebrochen."))
+                else:
+                    messagebox.showerror(T("Fehler"), text)
+                return
+            status_var.set(T("Aufgespielt."))
+            neu_laden()
+
+        fenster.after(120, pruefen)
+
     def aufspielen():
         if not zustand["basis"]:
-            messagebox.showinfo(T("Hinweis"), T("Erst eine Karte wählen."))
+            # Ohne Kartenlaufwerk derselbe Weg über USB (8.12.2026, Julius:
+            # »datei aufs pedal muss die gleiche funktion haben wie audio aufs
+            # pedal im usb fenster«). Vorher endete der Klick mit einem Hinweis,
+            # obwohl das USB-Fenster schreiben kann.
+            if not pedal_ueber_usb_da():
+                messagebox.showinfo(
+                    T("Hinweis"),
+                    T("Erst eine Karte wählen.") + "\n\n"
+                    + T("Steckt die Karte nur im Pedal, schreibt das Werkzeug "
+                        "über USB — das Pedal antwortet gerade nicht."))
+                return
+            datei = datei_waehlen(fenster, T("Audiodatei wählen"), "*.wav *.aif *.aiff *.aifc *.caf *.mp3 *.m4a *.aac *.flac *.ogg *.opus *.wma",
+                                    einstellung_lesen("audio_pfad") or None)
+            if not datei:
+                return
+            einstellung_schreiben("audio_pfad", os.path.dirname(datei))
+            # Speicher wählen (8.12.2026, Julius: »bei datei aufs pedal muss ich
+            # die wahl haben ob auf intern oder karte«). Ohne diese Frage landete
+            # der Patch immer im zuletzt gewählten Speicher des USB-Fensters.
+            ziel = frage_wege(
+                fenster, T("Wohin schreiben?"),
+                T("In welchen Speicher des Pedals soll der neue Patch? Der interne "
+                  "Speicher gehört zum Gerät, die SD-Karte steckt im Pedal."),
+                [T("Interner Speicher"), T("SD-Karte")])
+            if ziel is None:
+                return
+            usb_fenster(fenster, audio=datei,
+                        speicher="intern" if ziel == 0 else "sd")
             return
         datei = datei_waehlen(fenster, T("Audiodatei wählen"), "*.wav *.aif *.aiff *.aifc *.caf *.mp3 *.m4a *.aac *.flac *.ogg *.opus *.wma",
                                 einstellung_lesen("audio_pfad") or None)
@@ -23477,18 +24601,22 @@ def gui(karte):
             # EIN Fenster statt drei (6.12.2026, Thomas' Kritik): Datei, Wohin,
             # Tempo und ein Hauptknopf. Die gemerkte Wahl ist vorausgewählt.
             _wahl = frage_aufs_pedal(fenster, datei, dauer_datei,
-                                     einstellung_lesen("patch_platz", "ende"))
+                                     einstellung_lesen("patch_platz", "ende"),
+                                     ziel=zustand.get("basis"))
             if _wahl is None:
                 return
-            platz, platz_merken, neu_bpm, neu_schlaege = _wahl
+            platz, platz_merken, neu_bpm, neu_schlaege, nummer, _ziel = _wahl
+            if _ziel in ("intern", "sd"):
+                # Über USB aufs Pedal (8.12.2026): Der Dialog fragt jetzt, wohin.
+                usb_fenster(fenster, audio=datei, speicher=_ziel,
+                            melden=lambda text: status_var.set(text),
+                            platz=(nummer if platz == "platz" else None))
+                return
             if platz_merken:
                 einstellung_schreiben("patch_platz", platz)
-            befehl_aufspielen(zustand["basis"], datei, None, True, st, rh, wg,
-                              fade_wert, gain_wert, normieren,
-                              begrenzen_var.get(), kuerzen=kuerzen,
-                              am_ende=(platz == "ende"), bpm=neu_bpm,
-                              schlaege=neu_schlaege)
-            neu_laden()
+            aufspielen_mit_balken(datei, st, rh, wg, fade_wert, gain_wert,
+                                  normieren, kuerzen, platz, neu_bpm,
+                                  neu_schlaege, nummer)
         except SystemExit as e:
             # Auswerfen-Sperre ist kein Fehler, sondern ein Schutz (5.12.2026).
             if "ausgeworfen" in str(e) or "auswerfen" in str(e):
@@ -23919,9 +25047,12 @@ def gui(karte):
         bpm, schlaege, nenner = gewaehlt_tempo
         if not frage_ja_nein(
                 fenster, T("Tempo ändern"),
-                T("Patch%d bekommt %.2f BPM, Taktart %d/%d.\n\n"
-                  "Vorher wird gesichert. Fortfahren?")
-                % (n, bpm, schlaege, nenner)):
+                T("Patch%d bekommt %s BPM, Taktart %d/%d.\n\n"
+                  "%s\n\nVorher wird gesichert. Fortfahren?")
+                % (n, bpm_text(bpm), schlaege, nenner,
+                   (T("Ziel: %s") % (zustand.get("basis") or ""))
+                   + ("\n" + T("Kopie auf dem Rechner — nicht aufs Pedal.")
+                      if ist_kopie(zustand.get("basis") or "") else ""))):
             return
 
         def arbeit(melden):
@@ -23941,7 +25072,7 @@ def gui(karte):
                 liste.focus_set()
             except Exception:
                 pass
-            status_var.set(T("Patch%d: %.2f BPM, Taktart %d/%d gespeichert")
+            status_var.set(T("Patch%d: %s BPM, Taktart %d/%d gespeichert")
                            % (n, bpm, schlaege, nenner))
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
@@ -24418,15 +25549,33 @@ def gui(karte):
             metronom["schlag"] = []
         try:
             metronom_bpm.delete(0, "end")
-            metronom_bpm.insert(0, ("%.2f" % bpm).rstrip("0").rstrip("."))
+            # DREI NACHSOMMASTELLEN (8.12.2026, Thomas: »132,40 statt 132,397«):
+            # Die Messung ist genauer als zwei Stellen; das Feld zeigte gerundet.
+            metronom_bpm.insert(0, ("%.3f" % bpm).rstrip("0").rstrip("."))
             metronom["schlaege"] = int(e1.get("takt") or 4)
             metronom_takt.set(str(metronom["schlaege"]))
         except Exception:
             pass
         if e1.get("loop") or not e2 or e2.get("stille"):
-            metronom["eins"] = 0.0
-            eins_meldung((T("%.2f BPM") % bpm) + "  "
-                         + T("Loop: Eins am Anfang."))
+            # Loops fingen bisher immer bei 0 an. Hat die Aufnahme aber ein
+            # Vorspiel, sitzt der Klick daneben (8.12.2026, Patch03: erster
+            # Schlag bei 0,819 s — »am start versetzt, dann wandert es«).
+            _eins = 0.0
+            try:
+                _kand = float(e1.get("eins") or 0.0)
+                _per = 60.0 / max(1.0, bpm)
+                _zu = float(e1.get("phase_zuversicht") or 0.0)
+                if 0.05 < _kand < max(2.0, 2.0 * _per) and _zu >= 0.10:
+                    _eins = _kand
+            except Exception:
+                _eins = 0.0
+            metronom["eins"] = _eins
+            if _eins > 0.0:
+                eins_meldung((T("%.3f BPM") % bpm) + "  "
+                             + T("Loop: Eins bei %.2f s (Vorspiel).") % _eins)
+            else:
+                eins_meldung((T("%.3f BPM") % bpm) + "  "
+                             + T("Loop: Eins am Anfang."))
         else:
             period = 60.0 / bpm
             bar = period * max(1, int(e1.get("takt") or 4))
@@ -24440,7 +25589,7 @@ def gui(karte):
                              % (bpm, metronom["eins"]))
             else:
                 metronom["eins"] = 0.0
-                eins_meldung((T("%.2f BPM") % bpm) + "  "
+                eins_meldung((T("%.3f BPM") % bpm) + "  "
                              + T("Eins unsicher — bitte Patch abspielen "
                                  "und auf der Eins T drücken."))
         # Taktart nur vorschlagen, nicht still setzen (7.12.2026).
@@ -24451,12 +25600,21 @@ def gui(karte):
             ist = 4
         try:
             if tv and int(tv) != ist:
+                # Unsichere Vorschläge trotzdem zeigen, aber kennzeichnen
+                # (8.12.2026: Julius arbeitet mit ungeraden Takten und will
+                # auch einen unsicheren Vorschlag sehen).
+                try:
+                    _zu = float(e1.get("takt_zuversicht") or 0.0)
+                except Exception:
+                    _zu = 0.0
+                _marke = (" (" + T("unsicher") + ")") if _zu < 0.010 else ""
                 knopf_takt.config(
-                    text=T("Taktart %d übernehmen") % int(tv),
+                    text=(T("Taktart %d übernehmen") % int(tv)) + _marke,
+                    width=30,
                     command=lambda m=int(tv): takt_uebernehmen(m))
                 knopf_takt.pack(side="left", padx=(6, 0), before=takt_status)
                 eins_meldung(takt_status.cget("text") + "  "
-                             + T("Taktart %d (Vorschlag)") % int(tv))
+                             + T("Taktart %d (Vorschlag)") % int(tv) + _marke)
             else:
                 knopf_takt.pack_forget()
         except Exception:
@@ -24505,6 +25663,7 @@ def gui(karte):
         eins_meldung(T("Tempo wird gemessen …"))
 
         import queue
+        import time as _zeit
         ergebnis = queue.Queue()
 
         def tempo_aus_puffer():
@@ -24561,7 +25720,9 @@ def gui(karte):
                     e2 = None
                 else:
                     e1 = beat_finden.finde(w, bpm, takt, 60.0)
-                    e2 = beat_finden.finde(w, bpm, takt, 90.0)
+                    # Der zweite Durchlauf (90 s) verdoppelte die Rechenzeit und
+                    # wurde nicht gebraucht (8.12.2026, 192 s Wartezeit).
+                    e2 = None
                 # FEINES TEMPO (7.12.2026, Julius: »der klick geht kontinuierlich
                 # out of time ab ca. 5 Minuten«): Die Autokorrelation trifft das
                 # Tempo nur auf wenige Zehntel; über sieben Minuten läuft der
@@ -24594,20 +25755,90 @@ def gui(karte):
                         pass
             except Exception as ex:
                 fehler = str(ex)
+            if e1 is not None:
+                try:
+                    ergebnis.put(("grob", n, e1))
+                except Exception:
+                    pass
             ergebnis.put((n, e1, e2, fehler))
 
         def eins_warten():
             # Der Faden darf Tk nicht anfassen (7.12.2026): Ergebnis über eine
             # Warteschlange, abgeholt im Hauptfaden.
             try:
-                n2, e1, e2, fehler = ergebnis.get_nowait()
+                daten = ergebnis.get_nowait()
             except queue.Empty:
                 fenster.after(100, eins_warten)
                 return
+            if isinstance(daten, tuple) and daten and daten[0] == "grob":
+                _grob = daten[2]
+                try:
+                    if _grob and not _grob.get("stille"):
+                        eins_meldung(T("Tempo grob gemessen: %.2f BPM — "
+                                       "Feinmessung läuft …") % _grob["bpm"])
+                except Exception:
+                    pass
+                fenster.after(100, eins_warten)
+                return
+            n2, e1, e2, fehler = daten
             eins_auswerten(n2, e1, e2, fehler)
 
-        threading.Thread(target=lauf, daemon=True).start()
-        fenster.after(100, eins_warten)
+        # Die Messung läuft im Hauptfaden (8.12.2026): Der Faden und der
+        # eigene Prozeß antworteten im Fenster beide nicht, obwohl dieselbe
+        # Rechnung allein 11 s braucht. Hier ist sie meßbar und liefert sicher
+        # ein Ergebnis — das Fenster steht währenddessen still, der Text sagt es.
+        eins_meldung(T("Tempo wird gemessen … (bei langen Aufnahmen bis zu einer "
+                       "Minute)"))
+        # Kleines Fenster, solange gerechnet wird (8.12.2026): Ohne das wirkt
+        # die Standzeit wie ein hängendes Programm.
+        _warten = None
+        try:
+            import tkinter as tk
+            _warten = tk.Toplevel(fenster)
+            _warten.title(T("Tempo messen"))
+            _warten.configure(bg=FARBE_HINTERGRUND)
+            _warten.resizable(False, False)
+            tk.Label(_warten,
+                     text=T("Messung läuft — bei langen Aufnahmen bis zu einer "
+                            "Minute …"),
+                     bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                     font=schrift(11)).pack(padx=24, pady=18)
+            _warten.update_idletasks()
+            _warten.geometry("+%d+%d" % (fenster.winfo_rootx() + 80,
+                                         fenster.winfo_rooty() + 120))
+            _warten.update()
+            fenster.config(cursor="watch")
+        except Exception:
+            _warten = None
+        try:
+            fenster.update_idletasks()
+        except Exception:
+            pass
+        try:
+            # OHNE die gespeicherten Werte als Vorgabe: sonst kommt genau die
+            # alte Zahl zurück (8.12.2026: »die anzeige bezieht sich auf 90«).
+            _mess = beat_finden.finde(w)
+            if _mess and not _mess.get("stille"):
+                try:
+                    _fein = beat_finden.feines_tempo(w, _mess["bpm"],
+                                                     wav_info(w)[0])
+                    if (_fein[2] and 0.005 < abs(_fein[0] - _mess["bpm"]) <= 0.5):
+                        _mess["bpm"] = _fein[0]
+                except Exception:
+                    pass
+            eins_auswerten(n, _mess, None, None)
+        except Exception as _messfehler:
+            eins_auswerten(n, None, None, str(_messfehler))
+        finally:
+            try:
+                fenster.config(cursor="")
+            except Exception:
+                pass
+            if _warten is not None:
+                try:
+                    _warten.destroy()
+                except Exception:
+                    pass
 
     def eins_tippen(e=None):
         if not laeuft() or not zustand.get("t0"):
@@ -24631,11 +25862,48 @@ def gui(karte):
         eins_meldung(T("%.2f BPM · Eins bei %.2f s") % (bpm, beat))
         return "break"
 
-    knopf_eins = KNOPF(takt_leiste, text=T("1 finden"),
+    knopf_eins = KNOPF(takt_leiste, text=T("BPM Analyse"),
                        command=lambda: eins_finden())
     knopf_eins.pack(side="left", padx=(0, 4))
-    knopf_refs["1 finden"] = knopf_eins
-    knopf_tipp = KNOPF(takt_leiste, text=T("1 hier (T)"),
+    knopf_refs["BPM Analyse"] = knopf_eins
+    def tempo_halbieren(richtung):
+        try:
+            bpm = float(metronom.get("bpm") or 0.0)
+        except Exception:
+            bpm = 0.0
+        if bpm <= 0:
+            eins_meldung(T("Erst messen."))
+            return
+        neuer = bpm / 2.0 if richtung < 0 else bpm * 2.0
+        # Grenzen des Feldes (30–300) gelten auch hier (8.12.2026: »ich kann
+        # unendlich verdoppeln« — bis 319, 638 … und dann ein Fehlerkasten).
+        if not (30.0 <= neuer <= 300.0):
+            eins_meldung(T("Tempo bleibt zwischen 30 und 300 BPM."))
+            return
+        metronom["bpm"] = neuer
+        # Auch im Feld anzeigen (8.12.2026: »halb gewählt« — Feld blieb auf
+        # 159.733 stehen, gespeichert worden wäre der alte Wert).
+        try:
+            metronom_bpm.delete(0, "end")
+            metronom_bpm.insert(0, ("%.3f" % neuer).rstrip("0").rstrip("."))
+        except Exception:
+            pass
+        try:
+            if metronom.get("an"):
+                metronom_start_phase()
+        except Exception:
+            pass
+        eins_meldung((T("%.2f BPM (halbiert)") if richtung < 0
+                      else T("%.2f BPM (verdoppelt)")) % neuer)
+
+    knopf_halb = KNOPF(takt_leiste, text=T("Halb"),
+                       command=lambda: tempo_halbieren(-1))
+    knopf_halb.pack(side="left", padx=(0, 4))
+    knopf_doppelt = KNOPF(takt_leiste, text=T("Doppelt"),
+                          command=lambda: tempo_halbieren(1))
+    knopf_doppelt.pack(side="left", padx=(0, 8))
+
+    knopf_tipp = KNOPF(takt_leiste, text=T("Eins setzen (T)"),
                        command=lambda: eins_tippen())
     knopf_tipp.pack(side="left", padx=(0, 10))
     takt_status.pack(side="left", fill="x", expand=True)
@@ -25065,9 +26333,12 @@ def gui(karte):
             return
         if not frage_ja_nein(
                 fenster, T("Tempo ändern"),
-                T("Patch%d bekommt %.2f BPM, Taktart %d/%d.\n\n"
-                  "Vorher wird gesichert. Fortfahren?")
-                % (n, bpm, schlaege, nenner)):
+                T("Patch%d bekommt %s BPM, Taktart %d/%d.\n\n"
+                  "%s\n\nVorher wird gesichert. Fortfahren?")
+                % (n, bpm_text(bpm), schlaege, nenner,
+                   (T("Ziel: %s") % (zustand.get("basis") or ""))
+                   + ("\n" + T("Kopie auf dem Rechner — nicht aufs Pedal.")
+                      if ist_kopie(zustand.get("basis") or "") else ""))):
             return
 
         def arbeit(melden):
@@ -25087,7 +26358,7 @@ def gui(karte):
                 liste.focus_set()
             except Exception:
                 pass
-            status_var.set(T("Patch%d: %.2f BPM, Taktart %d/%d gespeichert")
+            status_var.set(T("Patch%d: %s BPM, Taktart %d/%d gespeichert")
                            % (n, bpm, schlaege, nenner))
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
@@ -25112,7 +26383,7 @@ def gui(karte):
     braucht_auswahl = ("Anhören", "Umbenennen …", "Platz ändern …", "Tauschen",
                        "Löschen", "▲ nach oben", "▼ nach unten",
                        "Einstellungen anwenden", "Beschreibung …",
-                       "Tempo aus Länge", "Tempo übernehmen", "1 finden",
+                       "Tempo aus Länge", "Tempo übernehmen", "BPM Analyse",
                        # 19.11.2026: „Zurücknehmen" und „Beschreibung …" brauchten
                        # ebenfalls einen gewählten Patch, blieben aber anklickbar
                        # und antworteten mit „Erst einen Patch wählen".
@@ -25120,7 +26391,9 @@ def gui(karte):
 
     # Ohne Karte sind auch diese Knöpfe sinnlos — sie würden nur melden
     # „Erst eine Karte wählen" (21.11.2026).
-    braucht_karte = ("Neu einlesen", "Datei aufs Pedal", "Datei teilen",
+    # »Datei aufs Pedal« steht seit 8.12.2026 NICHT mehr hier: ohne Karte nimmt
+    # der Knopf den USB-Weg (wie »Audio aufs Pedal …« im USB-Fenster).
+    braucht_karte = ("Neu einlesen", "Datei teilen",
                      "Alle angleichen", "Lücken schließen", "Auswerfen",
                      "Lautstärke rückgängig …", "Rückgängig",
                      "Anhören", "Stopp")
@@ -25230,17 +26503,15 @@ def gui(karte):
                  bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
                  font=schrift(10)).pack(pady=(2, 0))
     if fenster.winfo_screenheight() >= 1050:
-        tk.Label(fenster, text=T("Doppelklick spielt · Ziehen ordnet um · ⌘/Strg zwei markieren, dann Tauschen · Esc hält an · ⌘/Strg O Karte, S Sicherungen, L Lücken"),
+        # Kürzer und mit Erklärung der Fachwörter (8.12.2026, DAU): Vorher
+        # standen elf Befehle in drei Zeilen, und »loop/single/fade« war
+        # nirgends erklärt.
+        tk.Label(fenster, text=T("Doppelklick spielt") + "   ·   "
+                 + T("Esc hält an") + "   ·   " + T("Rechtsklick: Menü"),
                  bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(pady=(0, 2))
-        # Eigene Zeile (3.12.2026): In einer Zeile lief der Hinweis über den Fensterrand —
-        # im Bildschirmfoto war »←/→ rollt« abgeschnitten.
-        tk.Label(fenster, text=T("Leertaste spielt/an") + "   ·   "
-                 + T("Ziehen scrubbt · ←/→ springt") + "   ·   "
-                 + T("Rechtsklick: Menü"),
-                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(pady=(0, 2))
-        tk.Label(fenster, text=T("Eingaben: Enter übernimmt") + "   ·   "
-                 + T("▲5/▼5 blättert fünf Zeilen") + "   ·   "
-                 + T("Haken rechts: für alle Patches"),
+        tk.Label(fenster, text=T("loop = Schleife · single = einmal · "
+                                 "sofort = stoppt sofort · fade = blendet aus · "
+                                 "ohne = ohne Klick"),
                  bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(pady=(0, 10))
 
     # Gespeicherte Fenstergröße darf den Inhalt nicht abschneiden (7.12.2026):
@@ -27073,7 +28344,7 @@ TEXTE["it"] = {
     'Erst eine Karte öffnen — dann lässt sie sich herausgeben.': 'Prima apri una scheda — poi è possibile espellerla.',
     'Erst einen Patch in der Liste wählen.': "Prima scegli un Patch nell'elenco.",
     'Erst einen Patch wählen.': 'Prima scegli un Patch.',
-    'Erst „Neu laden“ drücken.': 'Prima premi «Ricarica».',
+    'Erst »Liste neu lesen« drücken.': 'Prima premi «Ricarica».',
     'Erstes Speicherabbild': 'Prima immagine di memoria',
     'Erstes:': 'Primo:',
     'Es gibt eine neuere Fassung: %s. Sie benutzen %s.': 'Esiste una versione più recente: %s. Stai usando %s.',
@@ -28216,7 +29487,7 @@ TEXTE["pt"] = {
     'Erst eine Karte öffnen — dann lässt sie sich herausgeben.': 'Primeiro abra um cartão — aí é possível exportá-lo.',
     'Erst einen Patch in der Liste wählen.': 'Primeiro escolha um patch na lista.',
     'Erst einen Patch wählen.': 'Primeiro escolha um patch.',
-    'Erst „Neu laden“ drücken.': 'Primeiro pressione „Recarregar“.',
+    'Erst »Liste neu lesen« drücken.': 'Primeiro pressione „Recarregar“.',
     'Erstes Speicherabbild': 'Primeiro instantâneo da memória',
     'Erstes:': 'Primeiro:',
     'Es gibt eine neuere Fassung: %s. Sie benutzen %s.': 'Existe uma versão mais nova: %s. Você usa %s.',
@@ -29359,7 +30630,7 @@ TEXTE["ja"] = {
     'Erst eine Karte öffnen — dann lässt sie sich herausgeben.': '先にカードを開いてください — 開くと書き出せます。',
     'Erst einen Patch in der Liste wählen.': '先にリスト内のPatchを選択してください。',
     'Erst einen Patch wählen.': '先にPatchを選択してください。',
-    'Erst „Neu laden“ drücken.': '先に「再読み込み」を押してください。',
+    'Erst »Liste neu lesen« drücken.': '先に「再読み込み」を押してください。',
     'Erstes Speicherabbild': '1つ目のメモリイメージ',
     'Erstes:': '1つ目:',
     'Es gibt eine neuere Fassung: %s. Sie benutzen %s.': '新しいバージョンがあります: %s。お使いのバージョンは %s です。',
@@ -29940,8 +31211,8 @@ TEXTE["en"].update({
     "Schon auf Ziel: %d von %d Patches — unverändert gelassen.": "Schon auf Ziel: %d von %d Patches — unverändert gelassen.",
     "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ": "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ",
     "… und %d weitere": "… und %d weitere",
-    "1 finden": "Find the 1",
-    "1 hier (T)": "1 here (T)",
+    "BPM Analyse": "BPM analysis",
+    "Eins setzen (T)": "Set the one (T)",
     "Tempo wird gemessen …": "Measuring tempo …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 at %.2f s",
     "Loop: Eins am Anfang.": "Loop: 1 at the start.",
@@ -29954,8 +31225,8 @@ TEXTE["en"].update({
     "Patch%d hat keine WAV.": "Patch%d has no WAV.",
 })
 TEXTE["fr"].update({
-    "1 finden": "Trouver le 1",
-    "1 hier (T)": "Le 1 ici (T)",
+    "BPM Analyse": "Analyse BPM",
+    "Eins setzen (T)": "Définir le 1 (T)",
     "Tempo wird gemessen …": "Mesure du tempo …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 à %.2f s",
     "Loop: Eins am Anfang.": "Boucle : 1 au début.",
@@ -29968,8 +31239,8 @@ TEXTE["fr"].update({
     "Patch%d hat keine WAV.": "Le patch %d n'a pas de WAV.",
 })
 TEXTE["it"].update({
-    "1 finden": "Trova l'1",
-    "1 hier (T)": "L'1 qui (T)",
+    "BPM Analyse": "Analisi BPM",
+    "Eins setzen (T)": "Imposta l'1 (T)",
     "Tempo wird gemessen …": "Misura del tempo …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 a %.2f s",
     "Loop: Eins am Anfang.": "Loop: 1 all'inizio.",
@@ -29982,8 +31253,8 @@ TEXTE["it"].update({
     "Patch%d hat keine WAV.": "Il patch %d non ha WAV.",
 })
 TEXTE["es"].update({
-    "1 finden": "Encontrar el 1",
-    "1 hier (T)": "El 1 aquí (T)",
+    "BPM Analyse": "Análisis BPM",
+    "Eins setzen (T)": "Fijar el 1 (T)",
     "Tempo wird gemessen …": "Midiendo el tempo …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 en %.2f s",
     "Loop: Eins am Anfang.": "Loop: 1 al principio.",
@@ -29996,8 +31267,8 @@ TEXTE["es"].update({
     "Patch%d hat keine WAV.": "El patch %d no tiene WAV.",
 })
 TEXTE["pt"].update({
-    "1 finden": "Encontrar o 1",
-    "1 hier (T)": "O 1 aqui (T)",
+    "BPM Analyse": "Análise BPM",
+    "Eins setzen (T)": "Definir o 1 (T)",
     "Tempo wird gemessen …": "Medindo o tempo …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 em %.2f s",
     "Loop: Eins am Anfang.": "Loop: 1 no início.",
@@ -30010,8 +31281,8 @@ TEXTE["pt"].update({
     "Patch%d hat keine WAV.": "O patch %d não tem WAV.",
 })
 TEXTE["ja"].update({
-    "1 finden": "1を見つける",
-    "1 hier (T)": "ここが1 (T)",
+    "BPM Analyse": "1を見つける",
+    "Eins setzen (T)": "1拍目を設定 (T)",
     "Tempo wird gemessen …": "テンポを測定中 …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 は %.2f 秒",
     "Loop: Eins am Anfang.": "ループ: 1 は先頭。",
@@ -30024,8 +31295,8 @@ TEXTE["ja"].update({
     "Patch%d hat keine WAV.": "パッチ %d に WAV がありません。",
 })
 TEXTE["zh"].update({
-    "1 finden": "找第1拍",
-    "1 hier (T)": "第1拍在此 (T)",
+    "BPM Analyse": "找第1拍",
+    "Eins setzen (T)": "设置第一拍 (T)",
     "Tempo wird gemessen …": "正在测量速度 …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 第1拍在 %.2f 秒",
     "Loop: Eins am Anfang.": "循环：第1拍在开头。",
@@ -31119,7 +32390,7 @@ TEXTE["zh"].update({
 })
 
 for _sprache in ("en", "fr", "it", "es", "pt", "ja", "zh"):
-    TEXTE[_sprache]["%.2f BPM"] = "%.2f BPM"
+    TEXTE[_sprache]["%.3f BPM"] = "%.3f BPM"
 
 TEXTE["en"].update({
     "Taktart %d (Vorschlag)": "Time signature %d (suggestion)",
@@ -32747,6 +34018,94 @@ _USB_DAU_TEXTE = {
         "ja": "音そのものは転送しません。",
         "pt": "O som em si não é transferido.",
         "zh": "声音本身不会传输。"},
+    "Erst »Liste neu lesen« drücken.": {"en": "Press »Re-read list« first.", "fr": "Appuyez d'abord sur « Relire la liste ».", "it": "Premi prima «Rileggi elenco».", "es": "Pulse primero «Volver a leer la lista».", "pt": "Prima carregue em «Reler a lista».", "ja": "先に「リストを読み直す」を押してください。", "zh": "请先按「重新读取列表」。"},
+    "Der gewählte Speicher ist noch nicht gelesen — bitte erst »Liste neu lesen« drücken.": {"en": "The selected memory has not been read yet — please press »Re-read list« first.", "fr": "La mémoire choisie n'a pas encore été lue — appuyez d'abord sur « Relire la liste ».", "it": "La memoria scelta non è ancora stata letta — premi prima «Rileggi elenco».", "es": "La memoria elegida aún no se ha leído: pulse primero «Volver a leer la lista».", "pt": "A memória escolhida ainda não foi lida — prima primeiro «Reler a lista».", "ja": "選択したメモリーはまだ読み込まれていません — 先に「リストを読み直す」を押してください。", "zh": "所选存储尚未读取——请先按「重新读取列表」。"},
+    "Datei: %s": {"en": "File: %s", "fr": "Fichier : %s", "it": "File: %s", "es": "Archivo: %s", "pt": "Ficheiro: %s", "ja": "ファイル: %s", "zh": "文件：%s"},
+    "Ordner: %s": {"en": "Folder: %s", "fr": "Dossier : %s", "it": "Cartella: %s", "es": "Carpeta: %s", "pt": "Pasta: %s", "ja": "フォルダー: %s", "zh": "文件夹：%s"},
+    "Speicher: %s": {"en": "Memory: %s", "fr": "Mémoire : %s", "it": "Memoria: %s", "es": "Memoria: %s", "pt": "Memória: %s", "ja": "メモリー: %s", "zh": "存储：%s"},
+    "Fertig: %s — %s (%s)": {"en": "Done: %s — %s (%s)", "fr": "Terminé : %s — %s (%s)", "it": "Fatto: %s — %s (%s)", "es": "Hecho: %s — %s (%s)", "pt": "Concluído: %s — %s (%s)", "ja": "完了: %s — %s（%s）", "zh": "完成：%s — %s（%s）"},
+    "Fertig: %s (%s)": {"en": "Done: %s (%s)", "fr": "Terminé : %s (%s)", "it": "Fatto: %s (%s)", "es": "Hecho: %s (%s)", "pt": "Concluído: %s (%s)", "ja": "完了: %s（%s）", "zh": "完成：%s（%s）"},
+    "Der angefangene Platz wurde entfernt.": {"en": "The started slot has been removed.", "fr": "L'emplacement commencé a été supprimé.", "it": "Il posto iniziato è stato rimosso.", "es": "El espacio iniciado se ha eliminado.", "pt": "O lugar iniciado foi removido.", "ja": "書きかけの場所は削除されました。", "zh": "已删除未写完的位置。"},
+    "Abgebrochen — der angefangene Platz wurde entfernt.": {"en": "Cancelled — the started slot has been removed.", "fr": "Annulé — l'emplacement commencé a été supprimé.", "it": "Annullato — il posto iniziato è stato rimosso.", "es": "Cancelado: el espacio iniciado se ha eliminado.", "pt": "Cancelado — o lugar iniciado foi removido.", "ja": "中止しました — 書きかけの場所は削除されました。", "zh": "已中止——已删除未写完的位置。"},
+    "Fehler beim Schreiben: %s — der angefangene Platz konnte nicht entfernt werden. Bitte nach dem Verbinden im USB-Fenster löschen.": {"en": "Error while writing: %s — the started slot could not be removed. After reconnecting, delete it in the USB window.", "fr": "Erreur lors de l'écriture : %s — l'emplacement commencé n'a pas pu être supprimé. Après reconnexion, supprimez-le dans la fenêtre USB.", "it": "Errore durante la scrittura: %s — il posto iniziato non è stato rimosso. Dopo la riconnessione, eliminalo nella finestra USB.", "es": "Error al escribir: %s — no se ha podido eliminar el espacio iniciado. Tras reconectar, elimínalo en la ventana USB.", "pt": "Erro ao gravar: %s — não foi possível remover o lugar iniciado. Depois de reconectar, elimine-o na janela USB.", "ja": "書き込みエラー: %s — 書きかけの場所を削除できませんでした。再接続後に USB ウィンドウで削除してください。", "zh": "写入错误：%s——无法删除未写完的位置。重新连接后请在 USB 窗口中删除。"},
+    "Fehler beim Schreiben: %s — der angefangene Platz wurde entfernt.": {"en": "Error while writing: %s — the started slot has been removed.", "fr": "Erreur lors de l'écriture : %s — l'emplacement commencé a été supprimé.", "it": "Errore durante la scrittura: %s — il posto iniziato è stato rimosso.", "es": "Error al escribir: %s — el espacio iniciado se ha eliminado.", "pt": "Erro ao gravar: %s — o lugar iniciado foi removido.", "ja": "書き込みエラー: %s — 書きかけの場所は削除されました。", "zh": "写入错误：%s——已删除未写完的位置。"},
+    "Im Pedal steckt keine Karte — Karte einsetzen oder »Interner Speicher« wählen.": {"en": "There is no card in the pedal — insert a card or choose »Internal memory«.", "fr": "Aucune carte dans la pédale — insérez une carte ou choisissez « Mémoire interne ».", "it": "Nessuna scheda nella pedaliera — inserisci una scheda o scegli «Memoria interna».", "es": "No hay tarjeta en el pedal: inserta una tarjeta o elige «Memoria interna».", "pt": "Não há cartão no pedal — insira um cartão ou escolha «Memória interna».", "ja": "ペダルにカードが入っていません — カードを入れるか「内蔵メモリー」を選んでください。", "zh": "踏板里没有存储卡——请插入存储卡或选择「内部存储」。"},
+    "Das Pedal antwortet nicht — Kabel und Einschalten prüfen.": {"en": "The pedal is not answering — check the cable and that it is switched on.", "fr": "La pédale ne répond pas — vérifiez le câble et qu'elle est allumée.", "it": "La pedaliera non risponde — controllare il cavo e che sia accesa.", "es": "El pedal no responde: comprueba el cable y que esté encendido.", "pt": "O pedal não responde — verifique o cabo e se está ligado.", "ja": "ペダルが応答しません — ケーブルと電源を確認してください。", "zh": "踏板没有响应——请检查线缆和电源。"},
+    "Unvollständiger Platz": {"en": "Incomplete slot", "fr": "Emplacement incomplet", "it": "Posto incompleto", "es": "Espacio incompleto", "pt": "Lugar incompleto", "ja": "未完成の場所", "zh": "未完成的位置"},
+    "Der Platz %s ist unvollständig — das Schreiben wurde unterbrochen. Jetzt löschen?": {"en": "Slot %s is incomplete — writing was interrupted. Delete it now?", "fr": "L'emplacement %s est incomplet — l'écriture a été interrompue. Le supprimer ?", "it": "Il posto %s è incompleto — la scrittura è stata interrotta. Eliminarlo?", "es": "El espacio %s está incompleto: la escritura se interrumpió. ¿Eliminarlo?", "pt": "O lugar %s está incompleto — a gravação foi interrompida. Eliminá-lo?", "ja": "場所 %s は未完成です — 書き込みが中断されました。今すぐ削除しますか？", "zh": "位置 %s 未完成——写入被中断。现在删除吗？"},
+    "Unvollständiger Platz gelöscht: %s": {"en": "Incomplete slot deleted: %s", "fr": "Emplacement incomplet supprimé : %s", "it": "Posto incompleto eliminato: %s", "es": "Espacio incompleto eliminado: %s", "pt": "Lugar incompleto eliminado: %s", "ja": "未完成の場所を削除しました: %s", "zh": "已删除未完成的位置：%s"},
+    "Der Platz konnte nicht gelöscht werden:": {"en": "The slot could not be deleted:", "fr": "L'emplacement n'a pas pu être supprimé :", "it": "Non è stato possibile eliminare il posto:", "es": "No se ha podido eliminar el espacio:", "pt": "Não foi possível eliminar o lugar:", "ja": "場所を削除できませんでした:", "zh": "无法删除该位置："},
+    "Das Pedal antwortet nicht — Kabel prüfen und »USB neu verbinden« drücken.": {"en": "The pedal is not answering — check the cable and press »Reconnect USB«.", "fr": "La pédale ne répond pas — vérifiez le câble et appuyez sur « Reconnecter l'USB ».", "it": "La pedaliera non risponde — controlla il cavo e premi «Riconnetti USB».", "es": "El pedal no responde: comprueba el cable y pulsa «Reconectar USB».", "pt": "O pedal não responde — verifique o cabo e prima «Reconectar USB».", "ja": "ペダルが応答しません — ケーブルを確認し、「USB を再接続」を押してください。", "zh": "踏板没有响应——请检查线缆并按「重新连接 USB」。"},
+    "Warte auf das Pedal — Kabel wieder einstecken …": {"en": "Waiting for the pedal — plug the cable back in …", "fr": "En attente de la pédale — rebranchez le câble …", "it": "In attesa della pedaliera — ricollega il cavo …", "es": "Esperando el pedal: vuelve a conectar el cable …", "pt": "À espera do pedal — volte a ligar o cabo …", "ja": "ペダルを待っています — ケーブルを差し直してください…", "zh": "正在等待踏板——请重新插上线缆…"},
+    "Vorschlag: %s — der erste freie Platz.": {"en": "Suggestion: %s — the first free slot.", "fr": "Proposition : %s — le premier emplacement libre.", "it": "Proposta: %s — il primo posto libero.", "es": "Sugerencia: %s — el primer espacio libre.", "pt": "Sugestão: %s — o primeiro lugar livre.", "ja": "提案: %s — 最初の空き場所です。", "zh": "建议：%s——第一个空闲位置。"},
+    "Vorschlag: %s — der Platz ist belegt und wird vorher gesichert.": {"en": "Suggestion: %s — the slot is used and will be backed up first.", "fr": "Proposition : %s — l'emplacement est occupé et sera sauvegardé d'abord.", "it": "Proposta: %s — il posto è occupato e verrà salvato prima.", "es": "Sugerencia: %s — el espacio está ocupado y se guardará antes.", "pt": "Sugestão: %s — o lugar está ocupado e será guardado antes.", "ja": "提案: %s — 使用中のため、先に保存します。", "zh": "建议：%s——该位置已占用，会先备份。"},
+    "Länge: %s": {"en": "Length: %s", "fr": "Durée : %s", "it": "Durata: %s", "es": "Duración: %s", "pt": "Duração: %s", "ja": "長さ: %s", "zh": "长度：%s"},
+    "Speicher: %s — wechseln oben im Fenster": {"en": "Memory: %s — change it at the top of the window", "fr": "Mémoire : %s — changez-la en haut de la fenêtre", "it": "Memoria: %s — cambiala in alto nella finestra", "es": "Memoria: %s — cámbiala arriba en la ventana", "pt": "Memória: %s — altere no topo da janela", "ja": "メモリー: %s — ウィンドウ上部で切り替えます", "zh": "存储：%s——可在窗口上方切换"},
+    "Die Datei wird auf 44,1 kHz gewandelt und als neuer Patch geschrieben.": {"en": "The file is converted to 44.1 kHz and written as a new patch.", "fr": "Le fichier est converti en 44,1 kHz et écrit comme nouveau patch.", "it": "Il file viene convertito a 44,1 kHz e scritto come nuovo patch.", "es": "El archivo se convierte a 44,1 kHz y se escribe como patch nuevo.", "pt": "O ficheiro é convertido para 44,1 kHz e gravado como novo patch.", "ja": "ファイルは 44.1 kHz に変換され、新しい音色として書き込まれます。", "zh": "文件会转换为 44.1 kHz 并作为新音色写入。"},
+    "Speicher: %s (oben umschaltbar)": {"en": "Memory: %s (switchable at the top)", "fr": "Mémoire : %s (modifiable en haut)", "it": "Memoria: %s (modificabile in alto)", "es": "Memoria: %s (se cambia arriba)", "pt": "Memória: %s (alterável no topo)", "ja": "メモリー: %s（上部で切替可）", "zh": "存储：%s（上方可切换）"},
+    "Ziel: %s": {"en": "Target: %s", "fr": "Cible : %s", "it": "Destinazione: %s", "es": "Destino: %s", "pt": "Destino: %s", "ja": "保存先: %s", "zh": "目标：%s"},
+    "Kopie auf dem Rechner — nicht aufs Pedal.": {"en": "Copy on the computer — not the pedal.", "fr": "Copie sur l'ordinateur — pas sur la pédale.", "it": "Copia sul computer — non sulla pedaliera.", "es": "Copia en el ordenador: no en el pedal.", "pt": "Cópia no computador — não no pedal.", "ja": "コンピューター上のコピー — ペダルではありません。", "zh": "电脑上的副本——不是踏板。"},
+    "Auf die Karte im Laufwerk.": {"en": "Onto the card in the reader.", "fr": "Sur la carte dans le lecteur.", "it": "Sulla scheda nel lettore.", "es": "En la tarjeta del lector.", "pt": "No cartão do leitor.", "ja": "カードリーダーのカードへ。", "zh": "写入读卡器中的存储卡。"},
+    "An welche Stelle?": {"en": "Where on the card?", "fr": "À quel endroit ?", "it": "In quale posizione?", "es": "¿En qué lugar?", "pt": "Em que lugar?", "ja": "どの位置に？", "zh": "放在哪个位置？"},
+    "%d Plätze ohne Tonspur: %s — das Pedal zeigt solche Plätze nicht an": {"en": "%d slots without audio: %s — the pedal does not show such slots", "fr": "%d emplacements sans audio : %s — la pédale n'affiche pas ces emplacements", "it": "%d posti senza audio: %s — la pedaliera non mostra questi posti", "es": "%d espacios sin audio: %s — el pedal no muestra esos espacios", "pt": "%d lugares sem áudio: %s — o pedal não mostra esses lugares", "ja": "%d 個の場所に音声がありません: %s — ペダルはそのような場所を表示しません", "zh": "%d 个位置没有音频：%s——踏板不会显示这些位置"},
+    "Das betrifft die geöffnete Karte oder Kopie, nicht das Pedal selbst.": {"en": "This concerns the opened card or copy, not the pedal itself.", "fr": "Cela concerne la carte ou la copie ouverte, pas la pédale elle-même.", "it": "Riguarda la scheda o la copia aperta, non la pedaliera stessa.", "es": "Afecta a la tarjeta o copia abierta, no al pedal.", "pt": "Isto diz respeito ao cartão ou à cópia aberta, não ao pedal.", "ja": "これは開いたカードまたはコピーのことで、ペダル本体ではありません。", "zh": "这涉及打开的存储卡或副本，而不是踏板本身。"},
+    "So beheben: im Fenster »Pedal über USB« den Speicher wählen und »Ganze Kopie ins Hauptfenster holen …« noch einmal drücken — vorhandene Dateien werden übersprungen.": {"en": "To fix: in the »Pedal via USB« window pick the memory and press »Fetch the whole copy into the main window …« again — existing files are skipped.", "fr": "Pour corriger : dans la fenêtre « Pédale via USB », choisissez la mémoire et appuyez de nouveau sur « Charger la copie entière dans la fenêtre principale … » — les fichiers existants sont ignorés.", "it": "Per risolvere: nella finestra «Pedaliera via USB» scegli la memoria e premi di nuovo «Carica l'intera copia nella finestra principale …» — i file esistenti vengono saltati.", "es": "Para corregirlo: en la ventana «Pedal por USB» elige la memoria y pulsa de nuevo «Cargar la copia completa en la ventana principal …» — los archivos existentes se omiten.", "pt": "Para corrigir: na janela «Pedal via USB» escolha a memória e prima novamente «Trazer a cópia inteira para a janela principal …» — os ficheiros existentes são ignorados.", "ja": "解決方法: 「USB 経由のペダル」ウィンドウでメモリーを選び、「コピー全体をメインウィンドウに読み込む…」をもう一度押してください。既存のファイルは省略されます。", "zh": "解决方法：在「通过 USB 的踏板」窗口中选择存储，再按一次「将整个副本载入主窗口…」——已存在的文件会跳过。"},
+    "Aufgespielt.": {"en": "Imported.", "fr": "Importé.", "it": "Importato.", "es": "Importado.", "pt": "Importado.", "ja": "書き込みました。", "zh": "已写入。"},
+    "Wandle und schreibe …": {"en": "Converting and writing …", "fr": "Conversion et écriture …", "it": "Conversione e scrittura …", "es": "Convirtiendo y escribiendo …", "pt": "A converter e gravar …", "ja": "変換して書き込み中…", "zh": "正在转换并写入…"},
+    "Auf einen bestimmten Platz": {"en": "To a specific slot", "fr": "À un emplacement précis", "it": "In un posto specifico", "es": "A un espacio concreto", "pt": "Para um lugar específico", "ja": "指定した場所へ", "zh": "写入指定位置"},
+    "Belegt — der alte Patch wird vorher gesichert.": {"en": "Occupied — the old patch will be backed up first.", "fr": "Occupé — l'ancien patch sera sauvegardé d'abord.", "it": "Occupato — il vecchio patch verrà salvato prima.", "es": "Ocupado: el patch anterior se guardará antes.", "pt": "Ocupado — o patch antigo será guardado antes.", "ja": "使用中 — 元の音色は先に保存されます。", "zh": "已占用——旧音色会先备份。"},
+    "Frei.": {"en": "Free.", "fr": "Libre.", "it": "Libero.", "es": "Libre.", "pt": "Livre.", "ja": "空きです。", "zh": "空闲。"},
+    "Bitte eine Platznummer von 1 bis 200 eingeben.": {"en": "Please enter a slot number from 1 to 200.", "fr": "Veuillez saisir un numéro d'emplacement de 1 à 200.", "it": "Inserisci un numero di posto da 1 a 200.", "es": "Introduce un número de espacio del 1 al 200.", "pt": "Introduza um número de lugar de 1 a 200.", "ja": "1〜200 の場所番号を入力してください。", "zh": "请输入 1 到 200 的位置编号。"},
+    "Alter Platz gesichert: %s": {"en": "Old slot backed up: %s", "fr": "Ancien emplacement sauvegardé : %s", "it": "Vecchio posto salvato: %s", "es": "Espacio anterior guardado: %s", "pt": "Lugar antigo guardado: %s", "ja": "元の場所を保存しました: %s", "zh": "已备份原位置：%s"},
+    "Fehler: '%s' ist kein Platz.": {"en": "Error: '%s' is not a slot.", "fr": "Erreur : « %s » n'est pas un emplacement.", "it": "Errore: «%s» non è un posto.", "es": "Error: «%s» no es un espacio.", "pt": "Erro: «%s» não é um lugar.", "ja": "エラー: 「%s」は場所ではありません。", "zh": "错误：「%s」不是位置。"},
+    "Fehler: Platz %d gibt es nicht (1 bis 200).": {"en": "Error: slot %d does not exist (1 to 200).", "fr": "Erreur : l'emplacement %d n'existe pas (1 à 200).", "it": "Errore: il posto %d non esiste (da 1 a 200).", "es": "Error: el espacio %d no existe (1 a 200).", "pt": "Erro: o lugar %d não existe (1 a 200).", "ja": "エラー: 場所 %d はありません（1〜200）。", "zh": "错误：位置 %d 不存在（1 到 200）。"},
+    "Wohin?": {"en": "Where to?", "fr": "Où ?", "it": "Dove?", "es": "¿Adónde?", "pt": "Para onde?", "ja": "どこへ？", "zh": "到哪里？"},
+    "Kopie auf dem Rechner": {"en": "Copy on the computer", "fr": "Copie sur l'ordinateur", "it": "Copia sul computer", "es": "Copia en el ordenador", "pt": "Cópia no computador", "ja": "コンピューター上のコピー", "zh": "电脑上的副本"},
+    "Karte im Laufwerk": {"en": "Card in the reader", "fr": "Carte dans le lecteur", "it": "Scheda nel lettore", "es": "Tarjeta en el lector", "pt": "Cartão no leitor", "ja": "カードリーダーのカード", "zh": "读卡器中的存储卡"},
+    "Aufs Pedal — Interner Speicher": {"en": "To the pedal — internal memory", "fr": "Sur la pédale — mémoire interne", "it": "Sulla pedaliera — memoria interna", "es": "Al pedal — memoria interna", "pt": "Para o pedal — memória interna", "ja": "ペダルへ — 内蔵メモリー", "zh": "到踏板——内部存储"},
+    "Aufs Pedal — SD-Karte": {"en": "To the pedal — SD card", "fr": "Sur la pédale — carte SD", "it": "Sulla pedaliera — scheda SD", "es": "Al pedal — tarjeta SD", "pt": "Para o pedal — cartão SD", "ja": "ペダルへ — SD カード", "zh": "到踏板——SD 卡"},
+    "In welchen Speicher des Pedals soll der neue Patch?": {"en": "Which memory of the pedal should get the new patch?", "fr": "Dans quelle mémoire de la pédale le nouveau patch doit-il aller ?", "it": "In quale memoria della pedaliera deve andare il nuovo patch?", "es": "¿En qué memoria del pedal debe ir el nuevo patch?", "pt": "Em que memória do pedal deve ficar o novo patch?", "ja": "新しい音色をペダルのどのメモリーに書き込みますか？", "zh": "新音色写入踏板的哪个存储？"},
+    "Kopie unvollständig": {"en": "Copy incomplete", "fr": "Copie incomplète", "it": "Copia incompleta", "es": "Copia incompleta", "pt": "Cópia incompleta", "ja": "コピーが不完全です", "zh": "副本不完整"},
+    "In dieser Kopie fehlt bei manchen Plätzen der Ton:": {"en": "In this copy, some slots have no audio:", "fr": "Dans cette copie, certains emplacements n'ont pas d'audio :", "it": "In questa copia manca l'audio in alcuni posti:", "es": "En esta copia falta el audio en algunos espacios:", "pt": "Nesta cópia falta o áudio em alguns lugares:", "ja": "このコピーには音声のない場所があります:", "zh": "此副本中有些位置没有音频："},
+    "Soll ich die fehlenden Dateien jetzt vom Pedal holen?": {"en": "Shall I fetch the missing files from the pedal now?", "fr": "Puis-je récupérer maintenant les fichiers manquants depuis la pédale ?", "it": "Devo prelevare ora i file mancanti dalla pedaliera?", "es": "¿Traigo ahora los archivos que faltan del pedal?", "pt": "Devo buscar agora os ficheiros em falta do pedal?", "ja": "足りないファイルを今ペダルから取得しますか？", "zh": "要现在从踏板补取缺少的文件吗？"},
+    "Jetzt ergänzen": {"en": "Fill in now", "fr": "Compléter maintenant", "it": "Completa ora", "es": "Completar ahora", "pt": "Completar agora", "ja": "今すぐ補完", "zh": "现在补齐"},
+    "Später": {"en": "Later", "fr": "Plus tard", "it": "Più tardi", "es": "Más tarde", "pt": "Mais tarde", "ja": "後で", "zh": "稍后"},
+    "Verbindung unterbrochen — die Kopie ist unvollständig.": {"en": "Connection lost — the copy is incomplete.", "fr": "Connexion interrompue — la copie est incomplète.", "it": "Connessione interrotta — la copia è incompleta.", "es": "Conexión interrumpida: la copia está incompleta.", "pt": "Ligação interrompida — a cópia está incompleta.", "ja": "接続が切れました — コピーは不完全です。", "zh": "连接中断——副本不完整。"},
+    "Das Kabel wurde gezogen oder das Pedal antwortet nicht mehr. Die Kopie auf dem Rechner ist dadurch unvollständig. Kabel wieder einstecken — das Fenster verbindet sich selbst; danach noch einmal »Ganze Kopie ins Hauptfenster holen …« drücken. Vorhandene Dateien werden übersprungen.": {"en": "The cable was pulled or the pedal no longer answers. The copy on the computer is therefore incomplete. Plug the cable back in — the window reconnects by itself; then press »Fetch the whole copy into the main window …« again. Existing files are skipped.", "fr": "Le câble a été débranché ou la pédale ne répond plus. La copie sur l'ordinateur est donc incomplète. Rebranchez le câble — la fenêtre se reconnecte d'elle-même ; appuyez ensuite de nouveau sur « Charger la copie entière dans la fenêtre principale … ». Les fichiers existants sont ignorés.", "it": "Il cavo è stato scollegato o la pedaliera non risponde più. La copia sul computer è quindi incompleta. Ricollega il cavo — la finestra si riconmette da sola; poi premi di nuovo «Carica l'intera copia nella finestra principale …». I file esistenti vengono saltati.", "es": "Se ha desconectado el cable o el pedal ya no responde. Por eso la copia en el ordenador está incompleta. Vuelve a conectar el cable: la ventana se reconecta sola; después pulsa de nuevo «Cargar la copia completa en la ventana principal …». Los archivos existentes se omiten.", "pt": "O cabo foi desligado ou o pedal já não responde. Por isso a cópia no computador está incompleta. Volte a ligar o cabo — a janela reconecta-se sozinha; depois prima novamente «Trazer a cópia inteira para a janela principal …». Os ficheiros existentes são ignorados.", "ja": "ケーブルが抜けたか、ペダルが応答しません。そのためコンピューター上のコピーは不完全です。ケーブルを差し直してください — ウィンドウは自動的に再接続します。その後「コピー全体をメインウィンドウに読み込む…」をもう一度押してください。既存のファイルは省略されます。", "zh": "线缆被拔出或踏板不再响应，因此电脑上的副本不完整。请重新插上线缆——窗口会自动重新连接；然后再按一次「将整个副本载入主窗口…」。已存在的文件会跳过。"},
+    "Verbindung unterbrochen — Kabel wieder einstecken; das Holen läuft von selbst weiter.": {"en": "Connection lost — plug the cable back in; fetching continues by itself.", "fr": "Connexion interrompue — rebranchez le câble ; la copie continue d'elle-même.", "it": "Connessione interrotta — ricollega il cavo; la copia continua da sola.", "es": "Conexión interrumpida: vuelve a conectar el cable; la copia continúa sola.", "pt": "Ligação interrompida — volte a ligar o cabo; a cópia continua sozinha.", "ja": "接続が切れました — ケーブルを差し直してください。コピーは自動で続きます。", "zh": "连接中断——请重新插上线缆；复制会自动继续。"},
+    "Kopie unvollständig — bitte »Ganze Kopie ins Hauptfenster holen …« noch einmal drücken.": {"en": "Copy incomplete — please press »Fetch the whole copy into the main window …« again.", "fr": "Copie incomplète — appuyez de nouveau sur « Charger la copie entière dans la fenêtre principale … ».", "it": "Copia incompleta — premi di nuovo «Carica l'intera copia nella finestra principale …».", "es": "Copia incompleta: pulsa de nuevo «Cargar la copia completa en la ventana principal …».", "pt": "Cópia incompleta — prima novamente «Trazer a cópia inteira para a janela principal …».", "ja": "コピーが不完全です — 「コピー全体をメインウィンドウに読み込む…」をもう一度押してください。", "zh": "副本不完整——请再按一次「将整个副本载入主窗口…」。"},
+    "Pedal antwortet nicht — bitte einmal aus- und einschalten, dann »USB neu verbinden«.": {"en": "The pedal is not answering — switch it off and on once, then »Reconnect USB«.", "fr": "La pédale ne répond pas — éteignez-la puis rallumez-la, puis « Reconnecter l'USB ».", "it": "La pedaliera non risponde — spegnila e riaccendila, poi «Riconnetti USB».", "es": "El pedal no responde: apágalo y enciéndelo, luego «Reconectar USB».", "pt": "O pedal não responde — desligue e ligue, depois «Reconectar USB».", "ja": "ペダルが応答しません — 一度電源を切って入れ直し、「USB を再接続」を押してください。", "zh": "踏板没有响应——请关机再开机，然后按「重新连接 USB」。"},
+    "Das Pedal antwortet nicht — bitte aus- und einschalten, danach »USB neu verbinden« drücken.": {"en": "The pedal is not answering — switch it off and on, then press »Reconnect USB«.", "fr": "La pédale ne répond pas — éteignez-la puis rallumez-la, puis appuyez sur « Reconnecter l'USB ».", "it": "La pedaliera non risponde — spegnila e riaccendila, poi premi «Riconnetti USB».", "es": "El pedal no responde: apágalo y enciéndelo, luego pulsa «Reconectar USB».", "pt": "O pedal não responde — desligue e ligue, depois prima «Reconectar USB».", "ja": "ペダルが応答しません — 電源を切って入れ直し、「USB を再接続」を押してください。", "zh": "踏板没有响应——请关机再开机，然后按「重新连接 USB」。"},
+    "Tempo wird gemessen … (%d s) — bei langen Aufnahmen dauert das bis zu einer Minute.": {"en": "Measuring tempo … (%d s) — for long recordings this takes up to a minute.", "fr": "Mesure du tempo … (%d s) — pour les longs enregistrements, cela prend jusqu'à une minute.", "it": "Misura del tempo … (%d s) — per registrazioni lunghe ci vuole fino a un minuto.", "es": "Midiendo el tempo… (%d s); en grabaciones largas tarda hasta un minuto.", "pt": "A medir o tempo… (%d s) — em gravações longas demora até um minuto.", "ja": "テンポを測定中…（%d 秒）— 長い録音では最大 1 分かかります。", "zh": "正在测量速度…（%d 秒）——长录音最多需要一分钟。"},
+    "Tempo grob gemessen: %.2f BPM — Feinmessung läuft …": {"en": "Tempo roughly measured: %.2f BPM — fine measurement running …", "fr": "Tempo mesuré grossièrement : %.2f BPM — mesure fine en cours …", "it": "Tempo misurato grossolanamente: %.2f BPM — misura fine in corso …", "es": "Tempo medido de forma aproximada: %.2f BPM; medición fina en curso…", "pt": "Tempo medido de forma aproximada: %.2f BPM — medição fina em curso…", "ja": "テンポのおおよその測定: %.2f BPM — 精密測定中…", "zh": "速度粗测：%.2f BPM——精细测量进行中…"},
+    "Erst messen.": {"en": "Measure first.", "fr": "Mesurez d'abord.", "it": "Prima misura.", "es": "Primero mide.", "pt": "Meça primeiro.", "ja": "先に測定してください。", "zh": "请先测量。"},
+    "%.2f BPM (halbiert)": {"en": "%.2f BPM (halved)", "fr": "%.2f BPM (divisé par deux)", "it": "%.2f BPM (dimezzato)", "es": "%.2f BPM (mitad)", "pt": "%.2f BPM (metade)", "ja": "%.2f BPM（半分）", "zh": "%.2f BPM（减半）"},
+    "%.2f BPM (verdoppelt)": {"en": "%.2f BPM (doubled)", "fr": "%.2f BPM (doublé)", "it": "%.2f BPM (raddoppiato)", "es": "%.2f BPM (doble)", "pt": "%.2f BPM (dobro)", "ja": "%.2f BPM（倍）", "zh": "%.2f BPM（加倍）"},
+    "Halb": {"en": "Half", "fr": "Moitié", "it": "Metà", "es": "Mitad", "pt": "Metade", "ja": "半分", "zh": "减半"},
+    "Doppelt": {"en": "Double", "fr": "Double", "it": "Doppio", "es": "Doble", "pt": "Dobro", "ja": "倍", "zh": "加倍"},
+    "Messung antwortet nicht (%d s) — bitte noch einmal drücken.": {"en": "Measurement is not responding (%d s) — please press again.", "fr": "La mesure ne répond pas (%d s) — appuyez de nouveau.", "it": "La misura non risponde (%d s) — premi di nuovo.", "es": "La medición no responde (%d s): pulsa de nuevo.", "pt": "A medição não responde (%d s) — prima novamente.", "ja": "測定が応答しません（%d 秒）— もう一度押してください。", "zh": "测量没有响应（%d 秒）——请再按一次。"},
+    "Tempo bleibt zwischen 30 und 300 BPM.": {"en": "Tempo stays between 30 and 300 BPM.", "fr": "Le tempo reste entre 30 et 300 BPM.", "it": "Il tempo resta tra 30 e 300 BPM.", "es": "El tempo se queda entre 30 y 300 BPM.", "pt": "O tempo fica entre 30 e 300 BPM.", "ja": "テンポは 30〜300 BPM の範囲です。", "zh": "速度保持在 30 到 300 BPM 之间。"},
+    "Tempo wird gemessen … (bei langen Aufnahmen bis zu einer Minute)": {"en": "Measuring tempo … (for long recordings up to a minute)", "fr": "Mesure du tempo … (jusqu'à une minute pour les longs enregistrements)", "it": "Misura del tempo … (fino a un minuto per le registrazioni lunghe)", "es": "Midiendo el tempo… (en grabaciones largas hasta un minuto)", "pt": "A medir o tempo… (até um minuto em gravações longas)", "ja": "テンポを測定中…（長い録音では最大 1 分）", "zh": "正在测量速度…（长录音最多一分钟）"},
+    "Patch%d bekommt %.2f BPM, Taktart %d/%d.\n\n%s\n\nVorher wird gesichert. Fortfahren?": {"en": "Patch%d gets %.2f BPM, time signature %d/%d.\n\n%s\n\nIt will be backed up first. Continue?", "fr": "Patch%d reçoit %.2f BPM, mesure %d/%d.\n\n%s\n\nUne sauvegarde est faite avant. Continuer ?", "it": "Patch%d riceve %.2f BPM, tempo %d/%d.\n\n%s\n\nPrima viene salvato. Continuare?", "es": "Patch%d recibe %.2f BPM, compás %d/%d.\n\n%s\n\nSe guardará antes. ¿Continuar?", "pt": "Patch%d recebe %.2f BPM, compasso %d/%d.\n\n%s\n\nSerá guardado antes. Continuar?", "ja": "Patch%d は %.2f BPM、拍子 %d/%d になります。\n\n%s\n\n先に保存します。続けますか？", "zh": "Patch%d 将设为 %.2f BPM，拍号 %d/%d。\n\n%s\n\n会先备份。继续吗？"},
+    "Tempo messen": {"en": "Measure tempo", "fr": "Mesurer le tempo", "it": "Misura il tempo", "es": "Medir tempo", "pt": "Medir o tempo", "ja": "テンポを測定", "zh": "测量速度"},
+    "Messung läuft — bei langen Aufnahmen bis zu einer Minute …": {"en": "Measurement running — up to a minute for long recordings …", "fr": "Mesure en cours — jusqu'à une minute pour les longs enregistrements …", "it": "Misura in corso — fino a un minuto per le registrazioni lunghe …", "es": "Medición en curso: hasta un minuto en grabaciones largas…", "pt": "Medição em curso — até um minuto em gravações longas…", "ja": "測定中 — 長い録音では最大 1 分かかります…", "zh": "测量进行中——长录音最多一分钟…"},
+    "Patch%d bekommt %s BPM, Taktart %d/%d.\n\n%s\n\nVorher wird gesichert. Fortfahren?": {"en": "Patch%d gets %s BPM, time signature %d/%d.\n\n%s\n\nIt will be backed up first. Continue?", "fr": "Patch%d reçoit %s BPM, mesure %d/%d.\n\n%s\n\nUne sauvegarde est faite avant. Continuer ?", "it": "Patch%d riceve %s BPM, tempo %d/%d.\n\n%s\n\nPrima viene salvato. Continuare?", "es": "Patch%d recibe %s BPM, compás %d/%d.\n\n%s\n\nSe guardará antes. ¿Continuar?", "pt": "Patch%d recebe %s BPM, compasso %d/%d.\n\n%s\n\nSerá guardado antes. Continuar?", "ja": "Patch%d は %s BPM、拍子 %d/%d になります。\n\n%s\n\n先に保存します。続けますか？", "zh": "Patch%d 将设为 %s BPM，拍号 %d/%d。\n\n%s\n\n会先备份。继续吗？"},
+    "Patch%d: %s BPM, Taktart %d/%d gespeichert": {"en": "Patch%d: %s BPM, time signature %d/%d saved", "fr": "Patch%d : %s BPM, mesure %d/%d enregistrés", "it": "Patch%d: %s BPM, tempo %d/%d salvati", "es": "Patch%d: %s BPM, compás %d/%d guardados", "pt": "Patch%d: %s BPM, compasso %d/%d guardados", "ja": "Patch%d: %s BPM、拍子 %d/%d を保存しました", "zh": "Patch%d：%s BPM，拍号 %d/%d 已保存"},
+    "unsicher": {"en": "uncertain", "fr": "incertain", "it": "incerto", "es": "incierto", "pt": "incerto", "ja": "不確か", "zh": "不确定"},
+    "Das Kabel ist getrennt oder das Pedal antwortet nicht.": {"en": "The cable is disconnected or the pedal is not answering.", "fr": "Le câble est débranché ou la pédale ne répond pas.", "it": "Il cavo è scollegato o la pedaliera non risponde.", "es": "El cable está desconectado o el pedal no responde.", "pt": "O cabo está desligado ou o pedal não responde.", "ja": "ケーブルが抜けているか、ペダルが応答しません。", "zh": "线缆已断开，或踏板没有响应。"},
+    "Der Speicher ist voll.": {"en": "The memory is full.", "fr": "La mémoire est pleine.", "it": "La memoria è piena.", "es": "La memoria está llena.", "pt": "A memória está cheia.", "ja": "メモリーがいっぱいです。", "zh": "存储已满。"},
+    "Den Platz gibt es nicht mehr.": {"en": "That slot no longer exists.", "fr": "Cet emplacement n'existe plus.", "it": "Quel posto non esiste più.", "es": "Ese espacio ya no existe.", "pt": "Esse lugar já não existe.", "ja": "その場所はもうありません。", "zh": "该位置已不存在。"},
+    "Kein Zugriff auf diesen Platz.": {"en": "No access to this slot.", "fr": "Pas d'accès à cet emplacement.", "it": "Nessun accesso a questo posto.", "es": "Sin acceso a este espacio.", "pt": "Sem acesso a este lugar.", "ja": "この場所にアクセスできません。", "zh": "无法访问该位置。"},
+    "Keine Kopie geladen — es ist noch kein Ordner JamManSoloXT offen.": {"en": "No copy loaded — no JamManSoloXT folder is open yet.", "fr": "Aucune copie chargée — aucun dossier JamManSoloXT n'est ouvert.", "it": "Nessuna copia caricata — nessuna cartella JamManSoloXT è aperta.", "es": "No hay copia cargada: todavía no hay ninguna carpeta JamManSoloXT abierta.", "pt": "Nenhuma cópia carregada — ainda não há nenhuma pasta JamManSoloXT aberta.", "ja": "コピーが読み込まれていません — JamManSoloXT フォルダーがまだ開かれていません。", "zh": "尚未载入副本——还没有打开 JamManSoloXT 文件夹。"},
+    "So geht es weiter: „Karte wählen“ drücken und den Ordner JamManSoloXT aussuchen (die Kopie vom Pedal), oder die SD-Karte einstecken und „Neu laden“ drücken.": {"en": "To continue: press »Choose card« and pick the JamManSoloXT folder (the copy from the pedal), or insert the SD card and press »Reload«.", "fr": "Pour continuer : appuyez sur « Choisir la carte » et sélectionnez le dossier JamManSoloXT (la copie de la pédale), ou insérez la carte SD et appuyez sur « Recharger ».", "it": "Per continuare: premi «Scegli scheda» e seleziona la cartella JamManSoloXT (la copia della pedaliera), oppure inserisci la scheda SD e premi «Ricarica».", "es": "Para continuar: pulsa «Elegir tarjeta» y elige la carpeta JamManSoloXT (la copia del pedal), o inserta la tarjeta SD y pulsa «Recargar».", "pt": "Para continuar: prima «Escolher cartão» e escolha a pasta JamManSoloXT (a cópia do pedal), ou insira o cartão SD e prima «Recarregar».", "ja": "次へ: 「カードを選ぶ」を押して JamManSoloXT フォルダー（ペダルのコピー）を選ぶか、SD カードを入れて「再読み込み」を押します。", "zh": "继续：按「选择存储卡」并选中 JamManSoloXT 文件夹（踏板的副本），或插入 SD 卡后按「重新载入」。"},
+    "Kopie = Ordner auf diesem Rechner · Karte = SD-Karte im Pedal oder im Kartenleser.": {"en": "Copy = folder on this computer · Card = SD card in the pedal or in the reader.", "fr": "Copie = dossier sur cet ordinateur · Carte = carte SD dans la pédale ou dans le lecteur.", "it": "Copia = cartella su questo computer · Scheda = scheda SD nella pedaliera o nel lettore.", "es": "Copia = carpeta en este ordenador · Tarjeta = tarjeta SD en el pedal o en el lector.", "pt": "Cópia = pasta neste computador · Cartão = cartão SD no pedal ou no leitor.", "ja": "コピー = このコンピューター上のフォルダー · カード = ペダルまたはカードリーダーの SD カード", "zh": "副本 = 本机上的文件夹 · 存储卡 = 踏板或读卡器中的 SD 卡"},
+    "Doppelklick spielt · Esc hält an · Rechtsklick: Menü · Hilfe = alle Befehle": {"en": "Double-click plays · Esc stops · Right-click: menu · Help = all commands", "fr": "Double-clic lit · Échap arrête · Clic droit : menu · Aide = toutes les commandes", "it": "Doppio clic suona · Esc ferma · Clic destro: menu · Aiuto = tutti i comandi", "es": "Doble clic reproduce · Esc detiene · Clic derecho: menú · Ayuda = todos los comandos", "pt": "Duplo clique reproduz · Esc para · Clique direito: menu · Ajuda = todos os comandos", "ja": "ダブルクリックで再生 · Esc で停止 · 右クリック: メニュー · ヘルプ = すべての操作", "zh": "双击播放 · Esc 停止 · 右键：菜单 · 帮助＝全部命令"},
+    "loop = Schleife · single = einmal · sofort = stoppt sofort · fade = blendet aus · ohne = ohne Klick": {"en": "loop = repeats · single = plays once · immediately = stops at once · fade = fades out · none = no click", "fr": "boucle = répétition · unique = une seule fois · immédiatement = arrêt immédiat · fondu = disparaît en fondu · aucun = sans clic", "it": "loop = ripete · singolo = una volta · subito = stop immediato · dissolvenza = sfuma · nessuno = senza click", "es": "bucle = se repite · único = una vez · inmediatamente = para en el acto · fundido = se desvanece · ninguno = sin clic", "pt": "loop = repete · single = uma vez · imediato = para logo · fade = esbate · sem = sem clique", "ja": "ループ = 繰り返し · 1回 = 一度だけ · 即時 = すぐ停止 · フェード = 徐々に消える · なし = クリックなし", "zh": "循环 = 重复 · 单次 = 只播一次 · 立即 = 立即停止 · 淡出 = 逐渐消失 · 无 = 无节拍"},
+    "Kopie geholt: %d Patches.": {"en": "Copy fetched: %d patches.", "fr": "Copie récupérée : %d patches.", "it": "Copia scaricata: %d patch.", "es": "Copia traída: %d patches.", "pt": "Cópia obtida: %d patches.", "ja": "コピーを取得しました: %d 件", "zh": "已获取副本：%d 个"},
+    "Doppelklick spielt": {"en": "Double-click plays", "fr": "Double-clic lit", "it": "Doppio clic suona", "es": "Doble clic reproduce", "pt": "Duplo clique reproduz", "ja": "ダブルクリックで再生", "zh": "双击播放"},
+    "Esc hält an": {"en": "Esc stops", "fr": "Échap arrête", "it": "Esc ferma", "es": "Esc detiene", "pt": "Esc para", "ja": "Esc で停止", "zh": "Esc 停止"},
+    "Rechtsklick: Menü": {"en": "Right-click: menu", "fr": "Clic droit : menu", "it": "Clic destro: menu", "es": "Clic derecho: menú", "pt": "Clique direito: menu", "ja": "右クリック: メニュー", "zh": "右键：菜单"},
+    "Loop: Eins bei %.2f s (Vorspiel).": {"en": "Loop: downbeat at %.2f s (intro).", "fr": "Boucle : premier temps à %.2f s (intro).", "it": "Loop: primo tempo a %.2f s (intro).", "es": "Bucle: primer tiempo en %.2f s (intro).", "pt": "Loop: primeiro tempo em %.2f s (intro).", "ja": "ループ: 1 拍目は %.2f 秒（前奏）。", "zh": "循环：第一拍在 %.2f 秒（前奏）。"},
 }
 for _de, _je in _USB_DAU_TEXTE.items():
     for _sprache, _text in _je.items():
@@ -32910,6 +34269,61 @@ for _de, _je in _MENUE_DAU_TEXTE.items():
     for _sprache, _text in _je.items():
         TEXTE.setdefault(_sprache, {})[_de] = _text
 
+
+
+# Größenprüfung beim Schreiben über USB (8.12.2026) — Meldung in acht Sprachen.
+TEXTE["en"].update({"Nicht vollständig geschrieben: %s (%d statt %d Bytes)": "Not fully written: %s (%d instead of %d bytes)"})
+TEXTE["fr"].update({"Nicht vollständig geschrieben: %s (%d statt %d Bytes)": "Écriture incomplète : %s (%d au lieu de %d octets)"})
+TEXTE["it"].update({"Nicht vollständig geschrieben: %s (%d statt %d Bytes)": "Scrittura incompleta: %s (%d invece di %d byte)"})
+TEXTE["es"].update({"Nicht vollständig geschrieben: %s (%d statt %d Bytes)": "Escritura incompleta: %s (%d en lugar de %d bytes)"})
+TEXTE["pt"].update({"Nicht vollständig geschrieben: %s (%d statt %d Bytes)": "Gravação incompleta: %s (%d em vez de %d bytes)"})
+TEXTE["ja"].update({"Nicht vollständig geschrieben: %s (%d statt %d Bytes)": "書き込みが不完全です: %s（%d / %d バイト）"})
+TEXTE["zh"].update({"Nicht vollständig geschrieben: %s (%d statt %d Bytes)": "写入不完整：%s（%d 字节，应为 %d 字节）"})
+
+
+
+# Sichtbarer Knopf im USB-Fenster (8.12.2026) — Beschriftung in acht Sprachen.
+TEXTE["en"].update({"Audio aufs Pedal …": "Audio to the pedal …"})
+TEXTE["fr"].update({"Audio aufs Pedal …": "Audio vers la pédale …"})
+TEXTE["it"].update({"Audio aufs Pedal …": "Audio sulla pedaliera …"})
+TEXTE["es"].update({"Audio aufs Pedal …": "Audio al pedal …"})
+TEXTE["pt"].update({"Audio aufs Pedal …": "Áudio para o pedal …"})
+TEXTE["ja"].update({"Audio aufs Pedal …": "音声をペダルへ …"})
+TEXTE["zh"].update({"Audio aufs Pedal …": "音频写入踏板 …"})
+
+
+# Hinweis ohne Karte und ohne Pedal (8.12.2026) — acht Sprachen.
+TEXTE["en"].update({"Steckt die Karte nur im Pedal, schreibt das Werkzeug über USB — das Pedal antwortet gerade nicht.": "If the card is only in the pedal, the tool writes over USB — but the pedal is not answering right now."})
+TEXTE["fr"].update({"Steckt die Karte nur im Pedal, schreibt das Werkzeug über USB — das Pedal antwortet gerade nicht.": "Si la carte est uniquement dans la pédale, l'outil écrit par USB — mais la pédale ne répond pas pour le moment."})
+TEXTE["it"].update({"Steckt die Karte nur im Pedal, schreibt das Werkzeug über USB — das Pedal antwortet gerade nicht.": "Se la scheda è solo nella pedaliera, lo strumento scrive via USB — ma la pedaliera non risponde in questo momento."})
+TEXTE["es"].update({"Steckt die Karte nur im Pedal, schreibt das Werkzeug über USB — das Pedal antwortet gerade nicht.": "Si la tarjeta está solo en el pedal, la herramienta escribe por USB — pero el pedal no responde en este momento."})
+TEXTE["pt"].update({"Steckt die Karte nur im Pedal, schreibt das Werkzeug über USB — das Pedal antwortet gerade nicht.": "Se o cartão estiver apenas no pedal, a ferramenta grava por USB — mas o pedal não está a responder agora."})
+TEXTE["ja"].update({"Steckt die Karte nur im Pedal, schreibt das Werkzeug über USB — das Pedal antwortet gerade nicht.": "カードがペダルにしか入っていない場合、ツールは USB 経由で書き込みます — ただし現在ペダルが応答していません。"})
+TEXTE["zh"].update({"Steckt die Karte nur im Pedal, schreibt das Werkzeug über USB — das Pedal antwortet gerade nicht.": "如果存储卡只在踏板里，工具会通过 USB 写入——但踏板目前没有响应。"})
+
+
+# Speicherwahl beim Schreiben (8.12.2026) — acht Sprachen.
+TEXTE["en"].update({"Wohin schreiben?": "Where to write?"})
+TEXTE["fr"].update({"Wohin schreiben?": "Où écrire ?"})
+TEXTE["it"].update({"Wohin schreiben?": "Dove scrivere?"})
+TEXTE["es"].update({"Wohin schreiben?": "¿Dónde escribir?"})
+TEXTE["pt"].update({"Wohin schreiben?": "Onde gravar?"})
+TEXTE["ja"].update({"Wohin schreiben?": "どこに書き込みますか？"})
+TEXTE["zh"].update({"Wohin schreiben?": "写入哪里？"})
+TEXTE["en"].update({"In welchen Speicher des Pedals soll der neue Patch? Der interne Speicher gehört zum Gerät, die SD-Karte steckt im Pedal.": "Which memory of the pedal should get the new patch? The internal memory belongs to the device; the SD card sits in the pedal."})
+TEXTE["fr"].update({"In welchen Speicher des Pedals soll der neue Patch? Der interne Speicher gehört zum Gerät, die SD-Karte steckt im Pedal.": "Dans quelle mémoire de la pédale le nouveau patch doit-il aller ? La mémoire interne appartient à l'appareil, la carte SD est dans la pédale."})
+TEXTE["it"].update({"In welchen Speicher des Pedals soll der neue Patch? Der interne Speicher gehört zum Gerät, die SD-Karte steckt im Pedal.": "In quale memoria della pedaliera deve andare il nuovo patch? La memoria interna appartiene al dispositivo, la scheda SD sta nella pedaliera."})
+TEXTE["es"].update({"In welchen Speicher des Pedals soll der neue Patch? Der interne Speicher gehört zum Gerät, die SD-Karte steckt im Pedal.": "¿En qué memoria del pedal debe ir el nuevo patch? La memoria interna pertenece al aparato; la tarjeta SD está en el pedal."})
+TEXTE["pt"].update({"In welchen Speicher des Pedals soll der neue Patch? Der interne Speicher gehört zum Gerät, die SD-Karte steckt im Pedal.": "Em que memória do pedal deve ficar o novo patch? A memória interna pertence ao aparelho; o cartão SD está no pedal."})
+TEXTE["ja"].update({"In welchen Speicher des Pedals soll der neue Patch? Der interne Speicher gehört zum Gerät, die SD-Karte steckt im Pedal.": "新しい音色をペダルのどのメモリに書き込みますか？内蔵メモリは本体のもの、SD カードはペダルに入っています。"})
+TEXTE["zh"].update({"In welchen Speicher des Pedals soll der neue Patch? Der interne Speicher gehört zum Gerät, die SD-Karte steckt im Pedal.": "新音色写入踏板的哪个存储？内部存储属于设备，SD 卡插在踏板里。"})
+TEXTE["en"].update({"Das Pedal antwortet nicht — Kabel und Einschalten prüfen.": "The pedal is not answering — check the cable and that it is switched on."})
+TEXTE["fr"].update({"Das Pedal antwortet nicht — Kabel und Einschalten prüfen.": "La pédale ne répond pas — vérifiez le câble et qu'elle est allumée."})
+TEXTE["it"].update({"Das Pedal antwortet nicht — Kabel und Einschalten prüfen.": "La pedaliera non risponde — controllare il cavo e che sia accesa."})
+TEXTE["es"].update({"Das Pedal antwortet nicht — Kabel und Einschalten prüfen.": "El pedal no responde: comprueba el cable y que esté encendido."})
+TEXTE["pt"].update({"Das Pedal antwortet nicht — Kabel und Einschalten prüfen.": "O pedal não responde — verifique o cabo e se está ligado."})
+TEXTE["ja"].update({"Das Pedal antwortet nicht — Kabel und Einschalten prüfen.": "ペダルが応答しません — ケーブルと電源を確認してください。"})
+TEXTE["zh"].update({"Das Pedal antwortet nicht — Kabel und Einschalten prüfen.": "踏板没有响应——请检查线缆和电源。"})
 
 if __name__ == "__main__":
     # Liegt das Paket noch flach (Fassung 3.120 oder älter), wird es beim

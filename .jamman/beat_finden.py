@@ -280,7 +280,10 @@ def takt_vorschlag(chroma, fps, zeiten, kandidaten=(3, 4, 5, 7)):
     """
     # Erst ab 32 Schlägen ist die Wiederholung überhaupt beobachtbar;
     # kürzere Loops liefern nur Zufall (7.12.2026 an Patch14 gesehen).
-    if len(zeiten) < 32 or len(zeiten) < 2 * min(kandidaten):
+    # Früher: unter 32 Schlägen gar kein Vorschlag. Julius (8.12.2026):
+    # »auch wenn vielleicht ungenau will ich es sehen« — deshalb liefern wir
+    # ab zwei Kandidatenlängen einen Vorschlag, aber mit kleinere Zuversicht.
+    if len(zeiten) < 2 * min(kandidaten):
         return None, 0.0
     C = []
     for t in zeiten:
@@ -304,12 +307,15 @@ def takt_vorschlag(chroma, fps, zeiten, kandidaten=(3, 4, 5, 7)):
         return s / c if c else 0.0
 
     werte = []
+    doppelt = {}
     for m in kandidaten:
         if len(C) < m:
             continue
         v = aehnlich(m)
-        if len(C) >= 2 * m:
-            v = 0.5 * v + 0.5 * aehnlich(2 * m)
+        v2 = aehnlich(2 * m) if len(C) >= 2 * m else None
+        doppelt[m] = v2
+        if v2 is not None:
+            v = 0.5 * v + 0.5 * v2
         werte.append((m, v))
     if not werte:
         return None, 0.0
@@ -322,13 +328,27 @@ def takt_vorschlag(chroma, fps, zeiten, kandidaten=(3, 4, 5, 7)):
             break
     if best is None:
         best = max(werte, key=lambda x: x[1])
-    # Zuversicht: Abstand zum besten Kandidaten, der kein Vielfaches/Teiler ist
     m0 = best[0]
+    # GRUPPIERUNG (8.12.2026): 3/4 gegen 6/8 und 4/4 gegen 8/8.
+    # Ist der doppelte Abstand deutlich ähnlicher als der einfache, wiederholt
+    # sich das Muster erst nach zwei Gruppen — dann ist 6 bzw. 8 der Takt.
+    # Anlaß: Peace Punchy 6/8 bekam »3«, obwohl die zwei Dreiergruppen
+    # verschieden sind.
+    try:
+        _v2 = doppelt.get(m0)
+        if _v2 is not None and 2 * m0 <= 12:
+            _v1 = dict((m, v) for m, v in werte).get(m0, 0.0)
+            if _v2 - _v1 > 0.02:
+                m0 = 2 * m0
+                best = (m0, _v2)
+    except Exception:
+        pass
+    # Zuversicht: Abstand zum besten Kandidaten, der kein Vielfaches/Teiler ist
     rest = [v for m, v in werte
             if m % m0 != 0 and m0 % m != 0]
     zu = best[1] - max(rest) if rest else 0.0
-    if zu < 0.004:
-        return None, zu
+    # Wenig Material → wenig Zuversicht (nie mehr ganz schweigen).
+    zu = zu * min(1.0, len(zeiten) / 32.0)
     return m0, zu
 
 def finde(pfad, bpm_hinweis=None, takt=4, max_sekunden=90.0,

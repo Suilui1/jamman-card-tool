@@ -369,9 +369,11 @@ class JamManUSB:
             vorhanden = finde_anschluesse()
             if vorhanden:
                 raise RuntimeError(
-                    "Anschluß gefunden (%s), aber keine Antwort. Mögliche Ursachen: "
-                    "andere Firmware im Pedal, anderes Modell — oder das Pedal ist im "
-                    "falschen USB-Modus. Karte notfalls über einen Kartenleser öffnen."
+                    "Das Pedal antwortet nicht. Bitte einmal aus- und einschalten "
+                    "(oder das Kabel abziehen und wieder einstecken), danach "
+                    "»USB neu verbinden« drücken. Anschlüsse gefunden: %s. "
+                    "Mögliche weitere Ursachen: andere Firmware, anderes Modell, "
+                    "falscher USB-Modus."
                     % ", ".join(vorhanden))
             raise
         self.port = _Port(self.geraet)

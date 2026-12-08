@@ -80,7 +80,8 @@ löscht keine Aufnahmen.
 ```
 Karte im Kartenleser   normale Dateioperationen, atomar, mit Sicherung
 Pedal über USB         greenglass.py spricht das Protokoll; nach jeder Datei
-                       wird die Größe verglichen
+                       wird die Größe verglichen (für Firmware seit jeher, für
+                       Patches und Audio seit 8.12.2026)
 Firmware übertragen    nur auf ausdrückliche Bestätigung, vorher Sicherung
                        ALLER Systemdateien des Zielgeräts, danach Größenprüfung;
                        unit_guid.attr, JamManSoloXT.xml und .filetable bleiben

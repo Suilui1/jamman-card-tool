@@ -57,6 +57,15 @@ def main():
             elif z != "disabled":
                 fehler.append("ohne Karte: %s ist %s (soll disabled)" % (name, z))
 
+        # 1b) OHNE KARTE muß »Datei aufs Pedal« bedienbar sein — es schreibt
+        # dann über USB (8.12.2026, Julius: »datei aufs pedal muss die gleiche
+        # funktion haben wie audio aufs pedal im usb fenster«).
+        z = zustand_von(refs, "Datei aufs Pedal")
+        if z is None:
+            fehler.append("Datei aufs Pedal fehlt in knopf_refs")
+        elif z != "normal":
+            fehler.append("ohne Karte: Datei aufs Pedal ist %s (soll normal)" % z)
+
         # 2) MIT KARTE, OHNE AUSWAHL
         try:
             if not os.path.isdir(DEMO):

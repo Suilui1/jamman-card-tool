@@ -1,3 +1,292 @@
+## 3.145.165 — 2026-12-08
+
+Sammelfassung: enthält alle Änderungen seit 3.145.99 (Einträge 3.145.100 bis
+3.145.159 gelten unverändert). Neu in dieser Fassung:
+
+- **Hilfezeile entlastet.** Unten im Hauptfenster stehen nur noch Doppelklick,
+  Esc und Rechtsklick; die Fachwörter der Spalte »Wiedergabe« erklärt darunter
+  eine eigene Legende — in jeder Sprache mit ihren eigenen Wörtern.
+- **Esc hält die Wiedergabe an.** Die Tippen-Behandlung verschluckte die Taste
+  bisher, weil sie nach jedem Tastendruck den Fokus zurückholte.
+- **Loop mit Vorspiel:** Beginnt eine Loop-Aufnahme nicht mit der Eins, setzt
+  der Klick bei der gemessenen Eins ein statt bei 0 (Patch03: 0,82 s;
+  vorher »am Anfang versetzt, dann wandert es«).
+- **Fehlertexte in Klartext**, auch beim Aufspielen aus dem Hauptfenster; der
+  Stop-Knopf wirkt dort jetzt.
+- **Leerzustand erklärt »Kopie« und »Karte«**, wenn noch nichts geöffnet ist.
+- **»Kopie geholt: N Patches.«** steht auch in der Statuszeile des Hauptfensters.
+- **Die Einblendung bei Unterbrechungen folgt dem Farbsatz.** Vorher war sie
+  fest dunkel und paßte im hellen Farbsatz nicht zum Fenster.
+
+## 3.145.159 — 2026-12-08
+
+- **Taktart: Gruppierung erkannt (3/4 gegen 6/8, 4/4 gegen 8/8).** Anlaß: Julius
+  arbeitet mit ungeraden Takten; Peace Punchy 6/8 bekam »3«. Jetzt wird geprüft,
+  ob sich das Muster erst nach zwei Gruppen wiederholt. Gemessen an 20 Patches:
+  vorher 5 von 20 richtig (12 ohne Vorschlag), jetzt **17 von 20**.
+- Unsichere Vorschläge werden mit »(unsicher)« gekennzeichnet statt verschwiegen.
+
+## 3.145.134 — 2026-12-08
+
+- **Auch der zweite Abbruch setzt das Holen fort.** Der Merker für den Neustart
+  blieb nach dem ersten Versuch stehen, deshalb kam beim zweiten Kabelziehen kein
+  Fortschrittsfenster mehr (Julius: »beim zweiten mal kein import fenster«).
+
+## 3.145.133 — 2026-12-08
+
+- **Nach dem Wiedereinstecken passiert jetzt etwas.** Beim Holen blieb der tote
+  Anschluß im Zustand stehen; die Warteschleife hielt ihn für verbunden und tat
+  nichts (Julius: »kleine meldung kommt nach neu stecken weg aber nichts
+  passiert«). Jetzt wird er vergessen, der Anschluß neu aufgebaut und das Holen
+  fortgesetzt.
+
+## 3.145.131 — 2026-12-08
+
+- **Meldungen erscheinen auch im Hauptfenster.** Das USB-Fenster versteckt sich
+  nach dem Holen — deshalb sah Julius beim Kabelziehen »keine meldung«: der Text
+  stand in der Kopfzeile des verborgenen Fensters. Jetzt gehen Unterbrechung und
+  der Hinweis »Pedal aus- und einschalten« auch in die Statuszeile des
+  Hauptfensters.
+
+## 3.145.130 — 2026-12-08
+
+- **Fehlermeldungen bleiben in der Kopfzeile stehen.** Julius: »keine kopfzeile« —
+  das Neuladen überschrieb die Meldung sofort mit dem Kopie-Stand.
+- **Toter USB-Anschluß wird erklärt:** Antwortet das Pedal nach rund 15 Sekunden
+  nicht, steht in der Kopfzeile »Bitte einmal aus- und einschalten, dann USB neu
+  verbinden« — denn ein abgerissener Anschluß im Pedal läßt sich nur so beleben.
+
+## 3.145.129 — 2026-12-08
+
+- **Nach einem Kabelziehen beim Holen läuft es von selbst weiter.** Der bisherige
+  Hinweis war ein Dialog und blieb stehen (Julius: »die meldung bleibt stehen«) —
+  er blockierte den Selbst-Neuaufbau. Jetzt steht die Meldung nur in der
+  Kopfzeile, das Fenster verbindet sich neu und holt die fehlenden Dateien
+  selbst nach (bis zu drei Versuche).
+
+## 3.145.128 — 2026-12-08
+
+- **Kein Einfrieren mehr, wenn während einer Kopie die Karte geöffnet wird.**
+  Anlaß: Julius' App fror ein; im Protokoll lief eine Kopie bis Patch22 und
+  gleichzeitig wurde die Karte im Hauptfenster geöffnet (17:01:15/17:01:19).
+  Solange eine Kopie läuft, kommt jetzt keine zweite Nachfrage; der Lauf-Zustand
+  wird beim Schließen des Fensters zurückgesetzt.
+
+## 3.145.127 — 2026-12-08
+
+- **Kabelziehen beim Holen wird gemeldet.** Bisher erschien beim Kopieren vom Pedal
+  keine Meldung, wenn das Kabel gezogen wurde. Jetzt sagt ein Hinweis, daß die
+  Kopie unvollständig ist, und das Fenster verbindet sich von selbst neu; danach
+  ergänzt ein zweiter Lauf die fehlenden Dateien.
+
+## 3.145.126 — 2026-12-08
+
+- **Der Fortschrittsbalken beim Holen springt nicht mehr zurück** (Julius: »das
+  aufnahme holen fenster ist unruhig«). Die Meldungen kommen je Datei, der Anteil
+  begann dabei wieder bei 0. Jetzt behält der Balken den höchsten Stand und läuft
+  nur vorwärts.
+
+## 3.145.125 — 2026-12-08
+
+- **Unvollständige Kopie: ein Knopf statt einer Anleitung.** Julius: »gibt es eine
+  bessere lösung für dau, die das problem sofort behebt«. Statt der langen
+  Erklärung fragt das Werkzeug jetzt »Soll ich die fehlenden Dateien jetzt vom
+  Pedal holen?« mit **[Jetzt ergänzen] [Später]**. Ein Klick öffnet das USB-Fenster,
+  wählt den richtigen Speicher und holt nur die fehlenden Dateien.
+
+## 3.145.124 — 2026-12-08
+
+- **Die Zielwahl steht jetzt IM Platzdialog.** Julius: »es ist zwar oben sd karte
+  gewählt aber ich möchte hier noch mal die ziel auswahl sehen«. Der Dialog zeigt
+  Datei, Länge, »Wohin?« (Interner Speicher / SD-Karte), Vorschlag, Erklärung und
+  Platz — für Audio und für Patch-Ordner gleich. Wird der Speicher gewechselt,
+  liest das Fenster ihn erst und schreibt dann in den gewählten.
+
+## 3.145.123 — 2026-12-08
+
+- **Auch im USB-Fenster fragt der Audio-Import jetzt »Wohin?«** (Julius: »hier
+  könnte doch auch eine wohin auswahl sein«): Interner Speicher oder SD-Karte,
+  danach Platzwahl. Wird der Speicher gewechselt, liest das Fenster ihn erst und
+  fragt dann den Platz — der Vorschlag ist der erste freie Platz dieses Speichers.
+
+## 3.145.122 — 2026-12-08
+
+- **Der Aufspielen-Dialog fragt jetzt »Wohin?«** — Kopie auf dem Rechner (bzw.
+  Karte im Laufwerk), **Aufs Pedal — Interner Speicher** oder **Aufs Pedal —
+  SD-Karte**. Anlaß: Julius zog das Kabel während eines Imports, der in die Kopie
+  auf dem Rechner schrieb — es konnte keine Meldung geben, weil das Pedal gar
+  nicht beteiligt war. Mit »Aufs Pedal« läuft der Import über USB im USB-Fenster.
+
+## 3.145.121 — 2026-12-08
+
+- **Im Aufspielen-Dialog läßt sich ein bestimmter Platz wählen** (Julius: »hier
+  möchte ich auch einen belegten patch wählen können«). Dritter Punkt »Auf einen
+  bestimmten Platz« mit Zahlenfeld; daneben steht »Frei.« oder »Belegt — der alte
+  Patch wird vorher gesichert.«. Die Sicherung landet unter
+  `vor-ueberschreiben/PatchNN/<Zeitstempel>`.
+
+## 3.145.120 — 2026-12-08
+
+- **»Aufspielen« zeigt einen Fortschritt.** Der Vorgang lief im Hauptfaden, das
+  Fenster stand still (Julius: »nach aufspielen seh ich keinen fortschrittsbalken«).
+  Jetzt läuft er im Hintergrund, ein Balken pulsiert mit »Wandle und schreibe …«,
+  und am Ende steht »Aufgespielt.« in der Statuszeile.
+
+## 3.145.119 — 2026-12-08
+
+- **Die Kartenwarnung sagt jetzt, was zu tun ist.** Statt Dateipfaden nennt sie
+  die Plätze (»3 Plätze ohne Tonspur: Patch04, Patch10, Patch37«), stellt klar,
+  daß die geöffnete Karte bzw. Kopie gemeint ist und nicht das Pedal, und nennt
+  den Weg: im USB-Fenster den Speicher wählen und »Ganze Kopie ins Hauptfenster
+  holen …« noch einmal drücken — vorhandene Dateien werden übersprungen.
+
+## 3.145.118 — 2026-12-08
+
+- **Der Aufspielen-Dialog im Hauptfenster sagt jetzt mehr.** Die Länge steht als
+  »9:30« (vorher »570.00 s«), es steht das **Ziel** da — bei einer geladenen Kopie
+  ausdrücklich »Kopie auf dem Rechner — nicht aufs Pedal« — und die Frage heißt
+  »An welche Stelle?« statt »Wohin soll der neue Patch?«.
+
+## 3.145.117 — 2026-12-08
+
+- **Platzdialog: Lesbarkeit.** Die Länge steht als »9:30« da (vorher »9:30.0«),
+  die Speicherzeile ist kürzer (»Interner Speicher (oben umschaltbar)«), und das
+  Fenster bekommt seine Größe aus dem Inhalt — vorher war das Eingabefeld unten
+  abgeschnitten.
+
+## 3.145.116 — 2026-12-08
+
+- **Der Platzdialog sagt jetzt, was er tut.** Er zeigt die **Länge** der Datei,
+  den **Speicher** mit dem Hinweis, wo man ihn wechselt (»oben im Fenster«), den
+  Vorschlag mit Begründung und den Satz »Die Datei wird auf 44,1 kHz gewandelt
+  und als neuer Patch geschrieben.«
+- **Zu lange Dateien werden vor der Platzfrage abgefangen** — bisher erfuhr man
+  es erst nach dem OK.
+
+## 3.145.114 — 2026-12-08
+
+- **Der Platzdialog kommt wieder.** In 3.145.113 fehlte die Funktion, die den
+  ersten freien Platz vorschlägt — der Aufruf stand da, die Definition nicht.
+  Folge: Nach der Dateiauswahl passierte nichts (NameError). Jetzt ist der
+  Helfer da; die Vorgabe ist der erste freie Platz (bei belegten 1–19 und 50
+  also Patch20).
+
+## 3.145.113 — 2026-12-08
+
+- **Der Platzdialog schlägt den ersten FREIEN Platz vor** (Julius: »was nicht dau
+  ist die patch 50 vorgabe«). Vorher stand dort immer »Patch50« — auch wenn der
+  Platz belegt war, und dann kam die Sicherungsfrage. Jetzt wird der erste freie
+  Platz des gelesenen Speichers angeboten; jeder andere Name geht weiterhin.
+
+## 3.145.112 — 2026-12-08
+
+- **Der Selbst-Neuaufbau läuft jetzt wirklich.** Er wurde aus dem Arbeitsfaden
+  angestoßen — dort greift `after()` von Tk nicht, die Meldung verpuffte. Jetzt
+  geht der Auftrag über die Warteschlange in den Hauptstrang: Fehlermeldung →
+  »Warte auf das Pedal — Kabel wieder einstecken …« → Verbinden → Frage nach dem
+  unvollständigen Platz.
+
+## 3.145.110 — 2026-12-08
+
+- **Einstecken wirkt jetzt.** Nach einem Kabelziehen heißt der USB-Anschluß oft
+  anders (usbmodem12201 → 21101); das Fenster hielt den alten und schwieg.
+  Jetzt wird der gemerkte Anschluß vergessen, wenn er nicht antwortet, und alle
+  Anschlüsse werden durchsucht.
+- **Das Fenster wartet auf das Pedal.** Statt eines einzelnen Versuchs wird alle
+  2,5 Sekunden neu verbunden (bis zwei Minuten) — mit dem Hinweis »Warte auf das
+  Pedal — Kabel wieder einstecken …«. Danach kommt die Frage nach dem
+  unvollständigen Platz von selbst.
+
+## 3.145.109 — 2026-12-08
+
+- **Nach einem Verbindungsabbruch baut das Fenster den Anschluß selbst neu auf.**
+  Bisher blieb es nach einem gezogenen Kabel mit einem toten Anschluß sitzen;
+  die Frage nach dem unvollständigen Platz konnte deshalb nicht kommen. Jetzt
+  wird nach einem Verbindungsfehler nach 1,5 s neu verbunden — danach kommt die
+  Frage von selbst.
+
+## 3.145.108 — 2026-12-08
+
+- **Die Frage nach einem unvollständigen Platz kommt jetzt auch nach dem
+  Wiedereinstecken.** Bisher wurde nur einmal je Fenster geprüft; nach
+  »Liste neu lesen« oder einer neuen Verbindung blieb sie aus.
+
+## 3.145.107 — 2026-12-08
+
+- **Unvollständige Plätze werden beim nächsten Verbinden angeboten.** Bricht ein
+  Schreiben ab (etwa Kabel gezogen), merkt sich das Werkzeug den Platz. Beim
+  nächsten Verbinden fragt es: »Der Platz PatchNN ist unvollständig — das
+  Schreiben wurde unterbrochen. Jetzt löschen?« Nach dem Löschen bleibt die
+  Meldung stehen. Ist der Platz schon weg, wird der Merker still gelöscht.
+
+## 3.145.106 — 2026-12-08
+
+- **Kabel gezogen mitten im Schreiben:** Läßt sich der angefangene Platz nicht
+  mehr aufräumen (weil die Verbindung weg ist), sagt das Fenster es jetzt:
+  »… der angefangene Platz konnte nicht entfernt werden. Bitte nach dem
+  Verbinden im USB-Fenster löschen.« Vorher blieb der halbe Platz am Pedal
+  stehen, ohne daß jemand es erfuhr.
+
+## 3.145.105 — 2026-12-08
+
+- **Abbruch meldet sich in einem Satz:** »Abgebrochen — der angefangene Platz
+  wurde entfernt.« Vorher überschrieb die zweite Meldung die erste, so daß die
+  Aufräum-Meldung nie zu sehen war (am Pedal gesehen).
+
+## 3.145.104 — 2026-12-08
+
+- **Kein Schreiben in den falschen Speicher.** Nach einem fehlgeschlagenen
+  Speicherwechsel blieb der Pfad des alten Speichers stehen; geschrieben wurde
+  dann dorthin. Jetzt wird der Pfad beim Fehler geleert, und geschrieben wird nur,
+  wenn der gelesene Speicher zu der Wahl oben paßt — sonst kommt ein Hinweis.
+- **Kein toter Platz nach Abbruch.** Bricht das Schreiben ab, wird der
+  angefangene Platz wieder entfernt und das gesagt.
+- **Die Erfolgsmeldung bleibt stehen** und nennt den Speicher:
+  »Fertig: Patch50 — Name (Interner Speicher)«.
+- **Der Hinweis nennt den richtigen Knopf:** »Erst „Liste neu lesen“ drücken«
+  statt »Neu laden«.
+- **Der Platzdialog zeigt Datei (oder Ordner) und Speicher**, bevor geschrieben wird.
+- **Fehlende Karte wird als solche gemeldet** — nicht nach 45 Sekunden als
+  »Das Pedal antwortet nicht«.
+
+## 3.145.103 — 2026-12-08
+
+- **Beim Aufspielen wird der Speicher gefragt.** »Datei aufs Pedal« fragt jetzt,
+  ob der neue Patch in den **internen Speicher** oder auf die **SD-Karte** soll —
+  und zwar auch auf dem USB-Weg. Bisher landete er in dem Speicher, der im
+  USB-Fenster zuletzt gewählt war.
+
+## 3.145.102 — 2026-12-08
+
+- **»Datei aufs Pedal« kann dasselbe wie »Audio aufs Pedal …«.** Steckt die
+  Karte nur im Pedal, nimmt der Knopf im Hauptfenster jetzt denselben Weg über
+  USB: Audiodatei wählen, umwandeln, als neuen Patch schreiben, Größe prüfen.
+  Bisher blieb nur der Hinweis »Erst eine Karte wählen«. Damit ist der Knopf
+  auch ohne Kartenlaufwerk bedienbar.
+
+## 3.145.101 — 2026-12-08
+
+- **»Audio aufs Pedal …« ist jetzt ein Knopf.** Der Weg (Audiodatei wählen,
+  umwandeln, als neuen Patch schreiben) stand bisher nur im Menü »Schreiben«
+  des USB-Fensters; jetzt sitzt er sichtbar neben der Speicherwahl.
+- **Schreiben über USB prüft jetzt die Größe jeder Datei.** Bisher wurde
+  geschrieben und gehofft: Ein halb übertragenes WAV blieb am Pedal als toter
+  Platz stehen, ohne daß es jemand merkte. Jetzt wird nach jeder Datei die
+  Größe verglichen — wie es `ARCHITEKTUR.md` für den USB-Weg immer schon
+  versprach. Bei Abweichung bricht das Werkzeug mit einer klaren Meldung ab,
+  statt einen unbrauchbaren Platz zu hinterlassen.
+
+## 3.145.100 — 2026-12-08
+
+- **Zwei Knöpfe heißen jetzt, was sie tun** (Vorschlag von Thomas): »1 finden«
+  heißt »BPM Analyse«, »1 hier (T)« heißt »Eins setzen«. Die Übersetzungen sind
+  angepaßt.
+- **»BPM Analyse« zeigt drei Nachkommastellen** (Thomas: 132,40 statt 132,397 —
+  die Messung war genauer, das Feld rundete).
+- **»Datei aufs Pedal« unter Linux.** Der Dialog »Aufspielen« öffnete sich hinter
+  dem Hauptfenster — der Klick wirkte, als passiere nichts. Er wird jetzt nach vorn
+  geholt und bekommt den Fokus; dasselbe gilt für den Selbsttest-Dialog.
+
 ## 3.145.99 — 2026-12-08
 
 - **Selbsttest: Knopfprüfung unabhängig von der Sprache.** Die Prüfung aus 3.145.92
