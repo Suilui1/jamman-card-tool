@@ -41,7 +41,14 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 ; Ohne Administratorrechte: der Installer schreibt nur in den eigenen Ordner.
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+; KEINE Wahl des Verwaltungsmodus (8.12.2026). Anlaß: Mit
+; »PrivilegesRequiredOverridesAllowed=dialog« hat ein STILLER Lauf aus einer
+; Aufgabe mit erhöhtem Konto den Verwaltungsmodus gewählt, sich mit /ALLUSERS
+; neu gestartet und einmal nach Adminrechten gefragt (UAC). Das war im
+; Windows-Beleg vom 8.12. zu sehen: »Administrative install mode: Yes«,
+; Startmenü unter C:\ProgramData. Ein Doppelklick ist davon nicht betroffen
+; (Manifest asInvoker), ein Selbstupdate aus dem Programm heraus aber schon.
+; Ohne diese Zeile bleibt jeder Lauf im Benutzerprofil.
 
 [Languages]
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"

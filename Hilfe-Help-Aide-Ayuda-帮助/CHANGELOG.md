@@ -1,3 +1,13 @@
+## 3.145.166 — 2026-12-08
+
+- **Der Windows-Installer fragt nicht mehr nach Administratorrechten.** Anlaß:
+  Ein stiller Lauf (Selbstaktualisierung, Prüflauf) wählte den Verwaltungsmodus,
+  startete sich mit `/ALLUSERS` neu und zeigte eine UAC-Rückfrage; installiert
+  wurde für alle Benutzer (`C:\ProgramData\…`). Jetzt bleibt jeder Lauf im
+  Benutzerprofil. Ursache war `PrivilegesRequiredOverridesAllowed=dialog` in
+  `tools/windows.iss`. Ein Doppelklick war nie betroffen (Manifest
+  `asInvoker`) — der stille Weg war es.
+
 ## 3.145.165 — 2026-12-08
 
 Sammelfassung: enthält alle Änderungen seit 3.145.99 (Einträge 3.145.100 bis
