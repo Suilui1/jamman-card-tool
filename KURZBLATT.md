@@ -1,7 +1,7 @@
 # Kurzblatt — JamMan Card Tool
 
 **Zum Weitergeben:** Diese Seite ist absichtlich selbsttragend. Wer sie in eine
-neue Sitzung kopiert, kann sofort arbeiten. Stand: 8.12.2026.
+neue Sitzung kopiert, kann sofort arbeiten. Stand: 8.12.2026, abends.
 
 ## Was das Werkzeug ist
 
@@ -97,12 +97,16 @@ Interactive`), sonst bleiben sie unsichtbar. Meßwerte schreibt man am besten
 vom Programm selbst in eine Logdatei — Tk meldet unter Windows die Höhe des
 *primären* Bildschirms (800), die wirkliche Arbeitsfläche kann kleiner sein.
 
-## Stand 8.12.2026
+## Stand 8.12.2026, abends
 
-- **3.145.99 veröffentlicht** (Selbsttest sprachunabhängig), Seiten und Bilder
-  aktuell, Übergabe: `notizen/uebergabe-2026-12-08.txt`.
-- **Offen, behoben aber unveröffentlicht:** Issue #6 (Linux: der Dialog
-  »Aufspielen« öffnet hinter dem Hauptfenster → wirkt wirkungslos). Korrektur
-  im Arbeitsbaum: `update_idletasks` + `lift` + `focus_force` in
-  `frage_aufs_pedal` **und** `frage_selbsttest`.
-- Bausperre: 9 gesammelte Punkte, keine Freigabe.
+- **3.145.165 veröffentlicht** (Sammelfassung seit 3.145.99: Schreibprüfung über
+  USB, Fortsetzen nach Abbruch, BPM mit drei Stellen, Taktart mit Gruppierung,
+  Hilfezeile mit Legende, Esc hält an, Loop mit Vorspiel). Pakete: ZIP, deb,
+  Windows-Setup, DMG, PKG. Seiten, Bilder, GitHub-Pages-Fassung und Stick sind
+  nachgezogen. Übergabe: `notizen/uebergabe-2026-12-08-abend.txt`.
+- **Belegt:** Windows 3.145.97 → 3.145.165 (nicht erhöht installiert;
+  `notizen/belege/windows-3.145.165.json`), Pedal über USB gelesen (305
+  Einträge); Ubuntu 26.04: Fassung, Karte, sieben Tonprüfungen.
+- Bausperre: zurückgesetzt (bereit für die nächste Runde).
+- **Offen:** der Riegel verlangt einen grünen Beleg, den Abschnitt 10/18/21 vor
+  der Veröffentlichung unmöglich machen (siehe Übergabe, Teil C).

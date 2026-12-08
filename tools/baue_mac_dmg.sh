@@ -38,6 +38,13 @@ cp -R "$HIER/Hilfe-Help-Aide-Ayuda-帮助" "$INHALT/"
 cp -R "$HIER/JamMan Card Tool.app" "$INHALT/"
 chmod +x "$INHALT/JamMan-macOS.command" "$INHALT/JamMan Card Tool.app/Contents/MacOS/start"
 
+# FASSUNG IN DAS BÜNDEL SCHREIBEN (8.12.2026): Im Finder stand »1.0«, weil die
+# Info.plist der Vorlage nie fortgeschrieben wurde (offener Punkt 5 seit dem 5.12.).
+# Der Bundname bleibt »JamMan Card Tool«, nur die Version kommt aus der Quelle.
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $FASSUNG" \
+    -c "Set :CFBundleVersion $FASSUNG" \
+    "$INHALT/JamMan Card Tool.app/Contents/Info.plist"
+
 # SELBSTTRAGENDES BÜNDEL (1.12.2026): Die Programmdateien kommen zusätzlich INS Bündel
 # (Contents/Resources/jamman). Julius zog das Symbol aus dem DMG nach »Programme« und
 # bekam »Die Programmdateien liegen nicht mehr neben dem Bündel« — zu Recht. Jetzt trägt
