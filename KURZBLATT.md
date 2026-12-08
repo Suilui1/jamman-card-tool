@@ -53,6 +53,15 @@ python3 werkzeuge/was_muss_neu.py                   # welche Plattform wirklich 
 ```
 
 **Erst sammeln, dann EIN Bau** — nicht nach jeder Einzelkorrektur bauen.
+
+**Wenn der macOS-Läufer hängt** (Warteschlange länger als etwa 20 Minuten), nicht
+warten: DMG und PKG lokal bauen (`sh tools/baue_mac_dmg.sh /tmp/macbau`, prüft
+die Fassung im Bündel) und selbst an die Veröffentlichung hängen
+(`gh api -X POST https://uploads.github.com/repos/SUILUI1/…/releases/<id>/assets?name=<datei>
+--input <datei>`). Wird der Läufer später doch frei, hängt die Automatik ihre
+eigenen Pakete mit `--clobber` daneben — gleicher Stand. Danach **nachprüfen**:
+`artefakt_pruefen.py`, `release_pruefen.py`, und den Stick mit den Dateien AUS
+DER VERÖFFENTLICHUNG neu füllen (nicht mit den lokal gebauten).
 **Vor dem Bau prüfen, ob der grüne Beleg überhaupt erreichbar ist:** Abschnitte
 10/18/19 von `pruefen.sh` vergleichen mit der *veröffentlichten* Fassung und
 können erst nach der Veröffentlichung grün werden. Ist der Beleg nicht
