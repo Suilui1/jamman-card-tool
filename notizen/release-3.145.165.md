@@ -30,3 +30,8 @@ darunter erklärt eine Legende die Wörter der Spalte »Wiedergabe«. Esc hält 
 Wiedergabe an. Fehlertexte stehen in Klartext, der Leerzustand erklärt »Kopie«
 und »Karte«, und die kurze Einblendung bei Unterbrechungen folgt jetzt dem
 gewählten Farbsatz.
+
+**Danke an Thomas** (Issue #6): Sein Bericht von einem echten JamMan Stereo unter
+Linux zeigte, daß »Datei aufs Pedal« wirkungslos aussah — der Dialog ging hinter
+dem Hauptfenster auf. Danke für die genaue Beschreibung — das ist in dieser
+Fassung behoben.

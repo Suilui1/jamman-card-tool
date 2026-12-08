@@ -29,3 +29,8 @@ right-click; a legend below explains the words in the »Playback« column. Esc
 stops playback. Error messages are in plain language, the empty state explains
 »copy« and »card«, and the short interruption notice now follows the selected
 colour scheme.
+
+**Thanks to Thomas** (issue #6): his report from a real JamMan Stereo under Linux
+showed that »Import file« appeared to do nothing — the import dialog was opening
+behind the main window. Thanks for the precise description — that is fixed in
+this version.

@@ -33,7 +33,11 @@ writes it that way.
 shown, the WAV was not. So: copy the card before writing to it for the first
 time. Stereo support was tested with a rebuilt card and, since
 13 November 2026, **confirmed by a user on a real JamMan Stereo (Kubuntu)** —
-copy the card before writing to it for the first time.
+copy the card before writing to it for the first time. On 8 December 2026
+*Thomas* (thomaszieglerkri) reported from his own **JamMan Stereo under Linux**
+that »Import file« appeared to do nothing (issue #6); the cause was the import
+dialog opening behind the main window, and it is fixed in 3.145.165. His
+confirmation of the fix is still pending.
 
 **If the tool ever stops working.** A card should not hold anyone hostage:
 `jamman.py herausgeben --karte <path> --ziel <folder>` (or in the window "Manage
@@ -412,7 +416,7 @@ arrives — not when something sounds plausible.
 | Device | Device folder | Evidence | Layout | Open |
 |---|---|---|---|---|
 | JamMan Solo XT | `JamManSoloXT` | own device, in daily use | confirmed | — |
-| JamMan Stereo | `JamManStereo` | a user on his own pedal, Kubuntu, 13 Nov 2026 ("Funktioniert, top.") | confirmed | other systems untested |
+| JamMan Stereo | `JamManStereo` | a user on his own pedal, Kubuntu, 13 Nov 2026 ("Funktioniert, top."); Thomas reported the import bug from a real Stereo under Linux (issue #6, 8 Dec 2026, fixed in 3.145.165 — confirmation pending) | confirmed | other systems untested |
 | JamMan Delay | `JamManDelay` | Plywood1107: `patch.xml`/`phrase.xml` from the pedal (20 Nov 2026) and the folder listing over USB (23 Nov 2026) — 13 patches, `Patch01/PhraseA/phrase.wav` | confirmed | — |
 | JamMan Solo HD | `JamManSoloXT` | own unit, 4 Dec 2026: 50 patches read; writing, renaming and deleting verified on the card | reading and writing verified | **device status unresolved**: the unit identifies itself over USB as a Solo XT (firmware 5632, files from 2012) and carries the XT factory loops; a statement from the manufacturer is pending. How an undisputed Solo HD identifies itself is unknown |
 

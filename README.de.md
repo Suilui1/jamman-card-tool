@@ -34,7 +34,11 @@ war zu sehen, die WAV-Datei nicht. Vor dem ersten Schreiben also weiterhin die
 Karte kopieren. Die Stereo-Unterstützung wurde mit
 einer nachgebauten Karte geprüft und seit 13.11.2026 **von einem Nutzer an einem
 echten JamMan Stereo (Kubuntu) bestätigt** („Funktioniert, top.") — trotzdem vor
-dem ersten Schreiben die Karte kopieren.
+dem ersten Schreiben die Karte kopieren. Am 8.12.2026 meldete *Thomas*
+(thomaszieglerkri) von seinem eigenen **JamMan Stereo unter Linux**, daß
+»Datei aufs Pedal« wirkungslos aussah (Issue #6); die Ursache war der Dialog,
+der hinter dem Hauptfenster aufging — behoben in 3.145.165. Seine Bestätigung
+steht noch aus.
 Stereo-Karte und seit 13.11.2026 **von einem Nutzer an einem echten
 JamMan Stereo (Kubuntu) bestätigt** ("Funktioniert, top.") — trotzdem
 vor dem ersten Schreiben die Karte kopieren.
@@ -415,7 +419,7 @@ ein Beleg dazukommt — nicht, wenn etwas plausibel klingt.
 | Gerät | Geräteordner | Beleg durch | Aufbau | Offen |
 |---|---|---|---|---|
 | JamMan Solo XT | `JamManSoloXT` | eigenes Gerät, täglich im Einsatz | geprüft | — |
-| JamMan Stereo | `JamManStereo` | Nutzer am eigenen Pedal, Kubuntu, 13.11.2026 („Funktioniert, top.") | geprüft | andere Systeme ungeprüft |
+| JamMan Stereo | `JamManStereo` | Nutzer am eigenen Pedal, Kubuntu, 13.11.2026 („Funktioniert, top."); Thomas meldete den Aufspielen-Fehler von einem echten Stereo unter Linux (Issue #6, 8.12.2026, behoben in 3.145.165 — Bestätigung steht aus) | geprüft | andere Systeme ungeprüft |
 | JamMan Delay | `JamManDelay` | Plywood1107: `patch.xml`/`phrase.xml` vom Gerät (20.11.2026) und die Ordnerliste über USB (23.11.2026) — 13 Patches, `Patch01/PhraseA/phrase.wav` | geprüft | — |
 | JamMan Solo HD | `JamManSoloXT` | eigenes Gerät, 4.12.2026: 50 Patches gelesen, Schreiben/Umbenennen/Löschen auf der Karte geprüft | Lesen und Schreiben belegt | **Gerätestand nicht geklärt**: das gelieferte Gerät meldet sich über USB als Solo XT (Firmware 5632, Dateien von 2012) und trägt die XT-Werksloops; Herstellerauskunft steht aus. Wie ein unbestritten echter Solo HD sich meldet, ist unbekannt |
 
