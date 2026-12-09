@@ -1,3 +1,26 @@
+## 3.145.170 — 2026-12-09
+
+- **»Datei aufs Pedal« schrieb nichts — seit 3.145.165.** Wer eine Datei über den
+  Knopf aufspielte, sah einen Fehlerkasten; geschrieben wurde nie. Die
+  Schreibfunktion hatte denselben Parameter zweimal (Stoppart und Abbruch), und
+  der Aufruf übergab beides. Behoben — der Selbsttest ruft die Funktion jetzt
+  genau so auf wie die Oberfläche.
+- **Die Erfolgsmeldung nennt Platz und Ziel:** »Aufgespielt: Patch14 — in der
+  Kopie auf dem Rechner — nicht im Pedal.« Bisher stand dort nur »Aufgespielt.«
+- **Der Hinweis »Dies ist eine Kopie vom Pedal« erscheint jetzt immer**, wenn in
+  eine Kopie geschrieben wird — auch wenn sie in einem anderen Ordner liegt.
+- **Der Dialog sagt, was er tut:** »Nur in die Kopie auf diesem Rechner (nicht ins
+  Pedal)« statt »Kopie auf dem Rechner«.
+- **Nach dem Schreiben in eine Kopie fragt das Werkzeug: »Auch ins Pedal?«**
+- **»Diese Wahl merken« hält, was es verspricht:** gemerkt werden Platzwahl,
+  Platznummer und Speicher — bisher nur »ans Ende« oder »erste Lücke«.
+- **Vier Hinweise an Stellen, deren Wirkung man nicht sieht:** Klick-Lautstärke
+  (wirkt sofort, nur mit Haken hörbar), Metronom-Klick (nicht in der Aufnahme),
+  Ausblenden am Ende (nur bei loop), Lautstärke (ändert die Datei).
+- **Die Textprüfung deckt alle acht Sprachen ab.** In it, pt und ja fehlten
+  dreizehn Texte; zwölf davon gab es schon, nur mit anderer Einrückung — sie
+  erschienen deshalb auf Deutsch. Die Übersetzung findet sie jetzt.
+
 ## 3.145.169 — 2026-12-09
 
 - **»Das Werkzeug läuft bereits« ohne offenes Fenster ist behoben.** Die Sperre

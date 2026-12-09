@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.169 (09.12.2026)"
+FASSUNG = "3.145.170 (09.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -3580,11 +3580,11 @@ def phrase_mit_neuer_kennung(text):
                   text, count=1)
 
 
-def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
+def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None,
                       wiedergabe=None, fade=None, gain=None, normieren=False,
                       begrenzen=True, trotzdem=False, kuerzen=False,
                       laenge=None, am_ende=None, bpm=None, schlaege=None,
-                      platz=None):
+                      platz=None, stopp=None):
     wav = os.path.abspath(os.path.expanduser(wav))
     if not os.path.exists(wav):
         raise SystemExit(T("Fehler: '%s' gibt es nicht.") % wav)
@@ -3641,8 +3641,8 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
     print(T("Dauer: %s") % sekunden(dauer))
     print(T("Format: %d Hz / %d Bit / %d Kanal/Kanäle%s") %
           (rate, bits, kanaele, "" if passt else T("← wird umgewandelt")))
-    print(T("Stopp: %s") % (T("wie Vorlage") if not stopp else
-          "%s (%s)" % (stopp, STOPP.get(stopp, stopp))))
+    print(T("Stopp: %s") % (T("wie Vorlage") if not stopmodus else
+          "%s (%s)" % (stopmodus, STOPP.get(stopmodus, stopmodus))))
     print(T("Rhythmus: %s") % (T("wie Vorlage") if not rhythmus else
           "%s (%s)" % (rhythmus, RHYTHMUS.get(rhythmus, (rhythmus,))[0])))
     print(T("Wiedergabe: %s") % (T("wie Vorlage") if not wiedergabe else
@@ -3747,8 +3747,8 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
                   "<PatchName>%s</PatchName>" % name.replace("&", "&amp;").replace("<", "&lt;"),
                   text, count=1, flags=re.DOTALL)
     text = re.sub(r"<ID>.*?</ID>", "<ID>%s</ID>" % uuid.uuid4(), text, count=1, flags=re.DOTALL)
-    if stopp and stopp in STOPP:
-        text, vorhanden = setze_wert(text, "StopMode", STOPP[stopp])
+    if stopmodus and stopmodus in STOPP:
+        text, vorhanden = setze_wert(text, "StopMode", STOPP[stopmodus])
         if not vorhanden:
             print(T("Hinweis: Die Vorlage hatte kein Feld StopMode - es wurde ergänzt."))
     if rhythmus and rhythmus in RHYTHMUS:
@@ -3763,6 +3763,9 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopp=None, rhythmus=None,
     saeubere_karte(basis)
     print(T("Fertig: %s angelegt.") % zielpfad)
     print(T("Karte auswerfen, in den JamMan stecken — der Patch erscheint als Patch%s.") % zielnummer)
+    # Rückgabe für die Meldung danach (9.12.2026): Ohne den Pfad konnte die
+    # Oberfläche nur »Aufgespielt.« sagen, ohne Platz und Ziel zu nennen.
+    return zielpfad
 
 
 def sicherung_der_einstellungen(basis, pfad, grund, wurzel=None):
@@ -4846,6 +4849,18 @@ TEXTE = {
          'Moved up: %d slots',
         'Kopie auf dem Rechner — Änderungen hier wirken nicht auf das Pedal.':
          'Copy on the computer — changes here do not affect the pedal.',
+        'Nur in die Kopie auf diesem Rechner (nicht ins Pedal)':
+         'Only into the copy on this computer (not into the pedal)',
+        'Aufgespielt: %s — %s':
+         'Imported: %s — %s',
+        'in der Kopie auf dem Rechner — nicht im Pedal':
+         'into the copy on the computer — not into the pedal',
+        'auf der Karte im Laufwerk':
+         'onto the card in the drive',
+        'Auch ins Pedal?':
+         'Also into the pedal?',
+        'Der Patch liegt nur in der Kopie auf dem Rechner. Jetzt auch ins Pedal schreiben?':
+         'The patch is only in the copy on the computer. Write it into the pedal now as well?',
         'Patch%d wird aus der Kopie auf dem Rechner entfernt. Das Pedal bleibt unverändert. Fortfahren?':
          'Patch%d will be removed from the copy on the computer. The pedal stays unchanged. Continue?',
         'Patch%d wird von der Karte entfernt. Vorher wird er auf dem Rechner gesichert. Fortfahren?':
@@ -6522,6 +6537,18 @@ TEXTE = {
          'Remontés : %d emplacements',
         'Kopie auf dem Rechner — Änderungen hier wirken nicht auf das Pedal.':
          "Copie sur l'ordinateur — les modifications ici n'affectent pas la pédale.",
+        'Nur in die Kopie auf diesem Rechner (nicht ins Pedal)':
+         'Uniquement dans la copie sur cet ordinateur (pas dans la pédale)',
+        'Aufgespielt: %s — %s':
+         'Importé : %s — %s',
+        'in der Kopie auf dem Rechner — nicht im Pedal':
+         "dans la copie sur l'ordinateur — pas dans la pédale",
+        'auf der Karte im Laufwerk':
+         'sur la carte dans le lecteur',
+        'Auch ins Pedal?':
+         'Aussi dans la pédale ?',
+        'Der Patch liegt nur in der Kopie auf dem Rechner. Jetzt auch ins Pedal schreiben?':
+         "Le patch n'existe que dans la copie sur l'ordinateur. L'écrire aussi dans la pédale maintenant ?",
         'Patch%d wird aus der Kopie auf dem Rechner entfernt. Das Pedal bleibt unverändert. Fortfahren?':
          "Patch%d sera supprimé de la copie sur l'ordinateur. La pédale reste inchangée. Continuer ?",
         'Patch%d wird von der Karte entfernt. Vorher wird er auf dem Rechner gesichert. Fortfahren?':
@@ -8107,6 +8134,18 @@ TEXTE = {
          'Subidas: %d plazas',
         'Kopie auf dem Rechner — Änderungen hier wirken nicht auf das Pedal.':
          'Copia en el ordenador: los cambios aquí no afectan al pedal.',
+        'Nur in die Kopie auf diesem Rechner (nicht ins Pedal)':
+         'Solo en la copia de este ordenador (no en el pedal)',
+        'Aufgespielt: %s — %s':
+         'Importado: %s — %s',
+        'in der Kopie auf dem Rechner — nicht im Pedal':
+         'en la copia del ordenador — no en el pedal',
+        'auf der Karte im Laufwerk':
+         'en la tarjeta del lector',
+        'Auch ins Pedal?':
+         '¿También en el pedal?',
+        'Der Patch liegt nur in der Kopie auf dem Rechner. Jetzt auch ins Pedal schreiben?':
+         'El patch solo está en la copia del ordenador. ¿Escribirlo ahora también en el pedal?',
         'Patch%d wird aus der Kopie auf dem Rechner entfernt. Das Pedal bleibt unverändert. Fortfahren?':
          'Patch%d se eliminará de la copia en el ordenador. El pedal no cambia. ¿Continuar?',
         'Patch%d wird von der Karte entfernt. Vorher wird er auf dem Rechner gesichert. Fortfahren?':
@@ -9692,6 +9731,18 @@ TEXTE = {
          '已前移：%d 个位置',
         'Kopie auf dem Rechner — Änderungen hier wirken nicht auf das Pedal.':
          '电脑上的副本——此处的更改不会影响踏板。',
+        'Nur in die Kopie auf diesem Rechner (nicht ins Pedal)':
+         '仅写入本机副本（不写入踏板）',
+        'Aufgespielt: %s — %s':
+         '已导入：%s — %s',
+        'in der Kopie auf dem Rechner — nicht im Pedal':
+         '写入本机副本 — 未写入踏板',
+        'auf der Karte im Laufwerk':
+         '写入读卡器中的卡',
+        'Auch ins Pedal?':
+         '也写入踏板吗？',
+        'Der Patch liegt nur in der Kopie auf dem Rechner. Jetzt auch ins Pedal schreiben?':
+         '该音色目前只在本机副本中。现在也写入踏板吗？',
         'Patch%d wird aus der Kopie auf dem Rechner entfernt. Das Pedal bleibt unverändert. Fortfahren?':
          '将从电脑上的副本中删除 Patch%d。踏板保持不变。继续吗？',
         'Patch%d wird von der Karte entfernt. Vorher wird er auf dem Rechner gesichert. Fortfahren?':
@@ -10684,27 +10735,45 @@ def uebersetzt_mb(mb):
     return Huelle(mb)
 
 
+# Zwischenspeicher für den Vergleich ohne Mehrfach-Leerzeichen (9.12.2026).
+_OHNE_ABSTAND = {}
+
+
 def T(text):
     """Übersetzung holen: gewählte Sprache, sonst Englisch, sonst Deutsch.
 
     Einrückungen bleiben erhalten: die Katalogeinträge stehen ohne
     führende Leerzeichen, die Ausgabe behält ihre Spalten.
+
+    Leerzeichen-Toleranz (9.12.2026, Julius: »wir haben insgesamt 8 sprachen«):
+    Ältere Kataloge (it, pt, ja) führen dieselben Texte mit anderer Einrückung —
+    zwei statt vier Leerzeichen, ein Absatz statt zwei. Dadurch fand die
+    Übersetzung sie nicht und zeigte in diesen Sprachen Deutsch. Zuletzt wird
+    deshalb ohne Mehrfach-Leerzeichen verglichen.
     """
     if SPRACHE == "de" or not isinstance(text, str):
         return text
     katalog = TEXTE.get(SPRACHE) or {}
     englisch = TEXTE.get("en") or {}
-    if text in katalog:
-        return katalog[text]
-    if text in englisch:
-        return englisch[text]
     einrueckung = text[:len(text) - len(text.lstrip())]
     rest = text.lstrip()
-    if einrueckung and rest:
-        if rest in katalog:
-            return einrueckung + katalog[rest]
-        if rest in englisch:
-            return einrueckung + englisch[rest]
+    # Zuerst die LANDESSPRACHE in allen drei Schreibweisen, erst dann Englisch
+    # (9.12.2026): Vorher gewann ein englischer Eintrag mit exakt gleicher
+    # Schreibweise, und die Landessprache blieb unbenutzt.
+    for quelle in (katalog, englisch):
+        if not quelle:
+            continue
+        if text in quelle:
+            return quelle[text]
+        if einrueckung and rest and rest in quelle:
+            return einrueckung + quelle[rest]
+        index = _OHNE_ABSTAND.get(id(quelle))
+        if index is None:
+            index = {re.sub(r"\s+", " ", k).strip(): v for k, v in quelle.items()}
+            _OHNE_ABSTAND[id(quelle)] = index
+        schlanker = re.sub(r"\s+", " ", text).strip()
+        if schlanker in index:
+            return index[schlanker]
     return text
 
 
@@ -14434,7 +14503,13 @@ def audiotest(basis=None, ausgeben=True):
         import contextlib as _cl
         import io as _io
         with _cl.redirect_stdout(_io.StringIO()):
-            befehl_aufspielen(probe_karte, quelle, "Prüfimport", True)
+            # AUFRUF WIE DIE OBERFLÄCHE (9.12.2026): aufspielen_mit_balken übergibt
+            # die Stoppart an Position 5 UND den Abbruch-Rückruf als Schlüsselwort
+            # (stopp=). Genau daran scheiterte 3.145.165–.169 mit »got multiple
+            # values for argument 'stopp'« — der Selbsttest rief die Funktion
+            # anders auf (ohne Stoppart und ohne Rückruf) und merkte nichts.
+            befehl_aufspielen(probe_karte, quelle, "Prüfimport", True, "fade",
+                              stopp=lambda: False)
         ziel = os.path.join(probe_karte, "Patch02", "PhraseA", "phrase.wav")
         if os.path.exists(ziel):
             dauer_i, rate_i, kanaele_i, bits_i = wav_info(ziel)
@@ -18703,7 +18778,9 @@ def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende", ziel=None):
     fenster.title(T("Aufspielen"))
     fenster.configure(bg=FARBE_HINTERGRUND)
     fenster.resizable(False, False)
-    wahl = tk.StringVar(value=vorgabe if vorgabe in ("ende", "erste-freie") else "ende")
+    # »Diese Wahl merken« speichert seit 9.12.2026 auch eine feste Platznummer.
+    wahl = tk.StringVar(
+        value=vorgabe if vorgabe in ("ende", "erste-freie", "platz") else "ende")
     merken = tk.BooleanVar(value=True)
     antwort = {"wert": None}
     vorschlag = bpm_vorschlag(sekunden)
@@ -18727,12 +18804,20 @@ def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende", ziel=None):
                      fill="x", padx=18, pady=(2, 0))
 
     kopie = bool(ziel) and ist_kopie(ziel)
-    zielwahl = tk.StringVar(value="kopie" if kopie else "karte")
+    # Der gemerkte Speicher (9.12.2026): Vorher stand das Kästchen »Diese Wahl
+    # merken«, gespeichert wurde aber nur die Platzwahl — nicht der Speicher.
+    _gemerktes_ziel = einstellung_lesen("patch_ziel", "")
+    _vorgabe_ziel = "kopie" if kopie else "karte"
+    if _gemerktes_ziel in ("kopie", "karte", "intern", "sd"):
+        if _gemerktes_ziel not in ("kopie", "karte") or ziel:
+            _vorgabe_ziel = _gemerktes_ziel
+    zielwahl = tk.StringVar(value=_vorgabe_ziel)
     tk.Label(fenster, text=T("Wohin?"), bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
              font=schrift(11), anchor="w").pack(fill="x", padx=18, pady=(12, 4))
     for _wert, _text in (
             ("kopie" if kopie else "karte",
-             T("Kopie auf dem Rechner") if kopie else T("Karte im Laufwerk")),
+             T("Nur in die Kopie auf diesem Rechner (nicht ins Pedal)")
+             if kopie else T("Karte im Laufwerk")),
             ("intern", T("Aufs Pedal — Interner Speicher")),
             ("sd", T("Aufs Pedal — SD-Karte"))):
         tk.Radiobutton(fenster, text=_text, variable=zielwahl, value=_wert,
@@ -18760,7 +18845,10 @@ def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende", ziel=None):
     # Bestimmten Platz wählen (8.12.2026): auch einen belegten — der alte
     # Patch wird vorher gesichert.
     platz_nummer = tk.StringVar(value="")
-    if ziel:
+    _gemerkte_nummer = str(einstellung_lesen("patch_nummer", "") or "").strip()
+    if wahl.get() == "platz" and _gemerkte_nummer.isdigit():
+        platz_nummer.set(str(int(_gemerkte_nummer)))
+    elif ziel:
         _belegt = {nr for nr, _n, _p in patches(ziel)}
         for _k in range(1, 201):
             if _k not in _belegt:
@@ -22890,8 +22978,12 @@ def gui(karte):
     try:
         sicherungsziel = einstellung_lesen("usb_ziel") or os.path.join(
             os.path.expanduser("~/Documents"), "JamMan-Sicherung")
-        if basis and os.path.abspath(basis).startswith(
-                os.path.abspath(sicherungsziel) + os.sep):
+        # ZWEI Regeln zusammen (9.12.2026, Thomas' Issue #7): die Pfadform
+        # (/karte/, /intern/) ODER das eingestellte Ziel. Vorher hing der Hinweis
+        # allein am eingestellten Ziel — lag die Kopie woanders (bei Thomas in
+        # ~/JamMan-Sicherung), fehlte er, obwohl in eine Kopie geschrieben wurde.
+        if basis and (ist_kopie(basis) or os.path.abspath(basis).startswith(
+                os.path.abspath(sicherungsziel) + os.sep)):
             tk.Label(fenster,
                      text=T("Dies ist eine Kopie vom Pedal, nicht die Karte selbst. "
                             "Über „Karte wählen“ die Karte öffnen."),
@@ -24807,10 +24899,12 @@ def gui(karte):
         except Exception:
             balken = None
         lauf = {"wert": 0.05, "richtung": 1}
+        ergebnis = {"pfad": None}
 
         def arbeit():
             try:
-                befehl_aufspielen(zustand["basis"], datei, None, True, st, rh, wg,
+                ergebnis["pfad"] = befehl_aufspielen(
+                                  zustand["basis"], datei, None, True, st, rh, wg,
                                   fade_wert, gain_wert, normieren,
                                   begrenzen_var.get(), kuerzen=kuerzen,
                                   am_ende=(platz == "ende"), bpm=neu_bpm,
@@ -24852,8 +24946,35 @@ def gui(karte):
                 else:
                     messagebox.showerror(T("Fehler"), text)
                 return
-            status_var.set(T("Aufgespielt."))
+            ziel = ergebnis.get("pfad") or ""
+            kopie = bool(zustand.get("basis")) and ist_kopie(zustand["basis"])
+            # Platz UND Ziel nennen (9.12.2026, Thomas' Issue #7): Vorher stand
+            # dort nur »Aufgespielt.« — wer in die Kopie schrieb, glaubte, es sei
+            # im Pedal.
+            if ziel:
+                ort = (T("in der Kopie auf dem Rechner — nicht im Pedal") if kopie
+                       else T("auf der Karte im Laufwerk"))
+                status_var.set(T("Aufgespielt: %s — %s")
+                               % (os.path.basename(ziel), ort))
+            else:
+                status_var.set(T("Aufgespielt."))
             neu_laden()
+            # Nur in der Kopie? Dann den Weg ins Pedal anbieten (9.12.2026).
+            if ziel and kopie:
+                if frage_ja_nein(
+                        fenster, T("Auch ins Pedal?"),
+                        T("Der Patch liegt nur in der Kopie auf dem Rechner. "
+                          "Jetzt auch ins Pedal schreiben?")):
+                    ziel2 = frage_wege(
+                        fenster, T("Wohin schreiben?"),
+                        T("In welchen Speicher des Pedals soll der neue Patch? Der "
+                          "interne Speicher gehört zum Gerät, die SD-Karte steckt im "
+                          "Pedal."),
+                        [T("Interner Speicher"), T("SD-Karte")])
+                    if ziel2 is not None:
+                        usb_fenster(fenster, audio=datei,
+                                    speicher="intern" if ziel2 == 0 else "sd",
+                                    melden=lambda text: status_var.set(text))
 
         fenster.after(120, pruefen)
 
@@ -24940,14 +25061,19 @@ def gui(karte):
             if _wahl is None:
                 return
             platz, platz_merken, neu_bpm, neu_schlaege, nummer, _ziel = _wahl
+            # WIRKLICH merken (9.12.2026): Platzwahl, Nummer UND Speicher — vorher
+            # speicherte der Haken nur »ende« oder »erste-freie«.
+            if platz_merken:
+                einstellung_schreiben("patch_platz", platz)
+                einstellung_schreiben("patch_nummer",
+                                      str(nummer) if nummer is not None else "")
+                einstellung_schreiben("patch_ziel", _ziel)
             if _ziel in ("intern", "sd"):
                 # Über USB aufs Pedal (8.12.2026): Der Dialog fragt jetzt, wohin.
                 usb_fenster(fenster, audio=datei, speicher=_ziel,
                             melden=lambda text: status_var.set(text),
                             platz=(nummer if platz == "platz" else None))
                 return
-            if platz_merken:
-                einstellung_schreiben("patch_platz", platz)
             aufspielen_mit_balken(datei, st, rh, wg, fade_wert, gain_wert,
                                   normieren, kuerzen, platz, neu_bpm,
                                   neu_schlaege, nummer)
@@ -25759,8 +25885,13 @@ def gui(karte):
                 "zaehler": 0, "pausiert": False, "gen": 0,
                 "eins": 0.0, "versatz": 0.0}
     metronom_an = tk.BooleanVar(value=False)
-    HAKEN(metronom_leiste, text=T("Metronom-Klick (hörbar)"), variable=metronom_an,
-          command=lambda: metronom_umschalten()).pack(side="left", padx=(0, 8))
+    haken_klick = HAKEN(metronom_leiste, text=T("Metronom-Klick (hörbar)"),
+                        variable=metronom_an,
+                        command=lambda: metronom_umschalten())
+    haken_klick.pack(side="left", padx=(0, 8))
+    # Hinweis an der Abhängigkeit (9.12.2026): Der Klick ist nur zum Hören da.
+    hinweis(haken_klick, T("Der Klick ist nur beim Anhören zu hören — er landet "
+                           "nicht in der Aufnahme."))
     metronom_punkt = tk.Label(metronom_leiste, text="●", bg=FARBE_HINTERGRUND,
                               fg=FARBE_HINTERGRUND, font=schrift(14))
     metronom_punkt.pack(side="left", padx=(0, 10))
@@ -25803,7 +25934,9 @@ def gui(karte):
     _laut_label = tk.Label(laut_leiste, text=T("Klick-Lautstärke") + ":",
                            bg=FARBE_HINTERGRUND, fg=FARBE_LEISE)
     _laut_label.pack(side="left")
-    hinweis(_laut_label, T("Lautstärke des Metronom-Klicks — nicht der Aufnahme."))
+    hinweis(_laut_label, T("Lautstärke des Metronom-Klicks — nicht der Aufnahme. "
+                           "Wirkt sofort beim Abspielen; hörbar nur mit dem Haken "
+                           "»Metronom-Klick (hörbar)«."))
     metronom_laut = tk.IntVar(value=60)
     metronom_skala = tk.Scale(
         laut_leiste, from_=0, to=100, orient="horizontal",
@@ -26823,8 +26956,10 @@ def gui(karte):
                 if k is not None:
                     k.config(state="disabled")
 
-    tk.Label(wahl, text=T("Ausblenden am Ende"), bg=FARBE_HINTERGRUND,
-             fg=FARBE_LEISE).pack(side="left", padx=(10, 2))
+    _fade_label = tk.Label(wahl, text=T("Ausblenden am Ende"), bg=FARBE_HINTERGRUND,
+                           fg=FARBE_LEISE)
+    _fade_label.pack(side="left", padx=(10, 2))
+    hinweis(_fade_label, T("Gilt nur für loop-Patches."))
     fade_eingabe = FELD(wahl, width=5, justify="center",
                             bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
                             relief="solid", borderwidth=1)
@@ -26835,8 +26970,11 @@ def gui(karte):
 
     wahl2 = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     wahl2.pack(pady=(2, 0))
-    tk.Label(wahl2, text=T("Lautstärke"), bg=FARBE_HINTERGRUND,
-             fg=FARBE_LEISE).pack(side="left", padx=(0, 4))
+    _pegel_label = tk.Label(wahl2, text=T("Lautstärke"), bg=FARBE_HINTERGRUND,
+                            fg=FARBE_LEISE)
+    _pegel_label.pack(side="left", padx=(0, 4))
+    hinweis(_pegel_label, T("Ändert die Datei. »Lautstärke rückgängig« nimmt es "
+                            "zurück."))
     pegel_eingabe = FELD(wahl2, width=6, justify="center",
                              bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
                              relief="solid", borderwidth=1)
@@ -28269,7 +28407,7 @@ TEXTE["it"] = {
     '  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte': '  collegato al computer, o una finestra del Finder trattiene il file. Rimedio:',
     '  auswerfen und neu einstecken — dann noch einmal versuchen.': '  espellere la scheda e reinserirla — poi riprovare.',
     '  Patch%d liegt nicht auf der Karte — wird aus der Sicherung angelegt.': '  Patch%d non è sulla scheda — viene creato dal backup.',
-    '\n  %d Patches, %s belegt.': '\n  %d Patch, %s in uso.',
+    '\n %d Patches, %s belegt.': '\n  %d Patch, %s in uso.',
     '                  das Textmenü geht trotzdem: jamman.py menu)': '                  il menu testuale funziona comunque: jamman.py menu)',
     '                 (Fenster geht mit diesem Python nicht;': '                 (la finestra non funziona con questo Python;',
     '                (verändert die Audiodatei; vorher wird gesichert)': '                (modifica il file audio; prima viene salvato)',
@@ -28375,7 +28513,7 @@ TEXTE["it"] = {
     '  Hinweis: Fade konnte nicht eingerechnet werden.': '  Nota: non è stato possibile applicare il fade.',
     '  Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?).': '  Nota: non è stato possibile modificare il livello (WAV non a 16 bit?).',
     '  Hinweis: Pegelprotokoll konnte nicht geschrieben werden.': '  Nota: non è stato possibile scrivere il registro dei livelli.',
-    '  Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.': '  Nota: la parte %d sarebbe di %.1f min - viene ridotta a 9:59.',
+    'Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.': '  Nota: la parte %d sarebbe di %.1f min - viene ridotta a 9:59.',
     '  Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:': '  Nota: questi elementi non esistono sulla scheda e vengono creati:',
     '  Hinweis: keine brauchbaren Pausen gefunden (%s) -': '  Nota: nessuna pausa utilizzabile trovata (%s) -',
     '  Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.': '  Nota: formato WAV sconosciuto 0x%04X - non modificato.',
@@ -28391,6 +28529,7 @@ TEXTE["it"] = {
     '  Keine Patches auf der Karte.': '  Nessun Patch sulla scheda.',
     '  Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben': '  Testata:      intestazione WAV riscritta in PCM semplice',
     '  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  Riduci:       tagliato a %s (taglio netto, 12 ms di dissolvenza)',
+    'Kürzen: auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  Riduci:       tagliato a %s (taglio netto, 12 ms di dissolvenza)',
     '  Laufwerke mit JamManSoloXT:': '  Volumi con JamManSoloXT:',
     '  Name (leer = Dateiname): ': '  Nome (vuoto = nome file): ',
     '  Name:         %s': '  Nome:         %s',
@@ -28603,11 +28742,13 @@ TEXTE["it"] = {
     '  entfernt: %d Demo-Kopien': '  rimosse: %d copie demo',
     '  Kopien der Demo-Karte: %d (Testdaten, wertlos)': '  Copie della scheda demo: %d (dati di prova, senza valore)',
     '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Cartella di backup: %d copie della scheda demo (dati di prova, senza valore) — rimuovere con: aufraeumen --ziel <cartella> --schreiben',
+    'Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Cartella di backup: %d copie della scheda demo (dati di prova, senza valore) — rimuovere con: aufraeumen --ziel <cartella> --schreiben',
     '  Sicherungsordner: leerer Ordner wieder entfernt': '  Cartella di backup: cartella vuota rimossa',
     '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   comandi: %d selezioni, %d immissioni, %d clic sull’onda, %d scorciatoie, %d trascinamenti, %d clic destri',
+    '[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   comandi: %d selezioni, %d immissioni, %d clic sull’onda, %d scorciatoie, %d trascinamenti, %d clic destri',
     'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.': 'Lo strumento verifica se stesso — senza scheda e senza pedale.\n\nSemplice: finestra, pulsanti, campi, forma d’onda, comandi di file.\nCon test audio: otto misurazioni in più (durata, taglio, normalizzazione, accorciamento, conversione, MP3, divisione, importazione).\nTutte le lingue: la stessa prova in otto lingue — circa un minuto.\n\nSpazio: al massimo 10 MB nella cartella temporanea, svuotata dopo.\nLe sue schede e i suoi file non vengono modificati.\n\nDurata: circa 8 s semplice, circa 10 s con l’audio.',
     'Alle Sprachen (mit Audio)': 'Tutte le lingue (con audio)',
-    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel': '  [ok]   comandi: %d selezioni, %d immissioni, %d clic sull’onda, %d scorciatoie',
+    '[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel': '  [ok]   comandi: %d selezioni, %d immissioni, %d clic sull’onda, %d scorciatoie',
     '  Import:           nicht prüfbar: %s': '  Importa:          non verificabile: %s',
     '  Import:           keine Datei angelegt   FEHLER': '  Importa:          nessun file creato   ERRORE',
     '  Import:           %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit   %s': '  Importa:          %.3f s · %d Hz · %d canale/canali · %d bit   %s',
@@ -28617,10 +28758,10 @@ TEXTE["it"] = {
     '  [ok]   Pfeiltaste bewegt den Cursor': '  [ok]   la freccia sposta il cursore',
     'Mausrad wirkt nicht': 'la rotella non ha effetto',
     '  [ok]   Mausrad wirkt (TouchpadScroll)': '  [ok]   la rotella funziona (TouchpadScroll)',
-    '  [ok]   Mausrad kommt an (Ereignis gezählt)': '  [ok]   la rotella arriva (evento contato)',
-    '  [Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)': '  [nota] la rotella non arriva nella finestra di prova (non è un difetto)',
+    '[ok] Mausrad kommt an (Ereignis gezählt)': '  [ok]   la rotella arriva (evento contato)',
+    '[Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)': '  [nota] la rotella non arriva nella finestra di prova (non è un difetto)',
     'Springen': 'Salta',
-    '  [Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)': '  [nota] controllo dei tasti senza effetto nella finestra di prova (non è un difetto)',
+    '[Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)': '  [nota] controllo dei tasti senza effetto nella finestra di prova (non è un difetto)',
     '  [Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)': '  [nota] freccia senza effetto nella finestra di prova (non è un difetto)',
     'Taste + zoomt nicht': 'il tasto + non ingrandisce',
     'Pfeil → rollt nicht': 'la freccia → non scorre',
@@ -28784,6 +28925,7 @@ TEXTE["it"] = {
     'Fehler beim Schreiben:': 'Errore durante la scrittura:',
     'Fehler beim Sichern:': 'Errore durante il salvataggio:',
     'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.': 'Errore durante la conversione. Il file ha %d Hz / %d canale/canali;\n  servono 44100 Hz e 2 canali. Convertilo prima oppure\n  installa ffmpeg.',
+    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n ffmpeg installieren.': 'Errore durante la conversione. Il file ha %d Hz / %d canale/canali;\n  servono 44100 Hz e 2 canali. Convertilo prima oppure\n  installa ffmpeg.',
     'Fehler beim Öffnen:': "Errore durante l'apertura:",
     'Fehler:': 'Errore:',
     'Fehler: %.1f Minuten pro Teil sind zu lang (Grenze %d Minuten).': 'Errore: %.1f minuti per parte sono troppi (limite %d minuti).',
@@ -28811,13 +28953,13 @@ TEXTE["it"] = {
     'Fehler: Die Aufnahme ließ sich nicht ausblenden (kein 16-Bit-WAV?).': 'Errore: impossibile applicare la dissolvenza alla registrazione (WAV non a 16 bit?).',
     'Fehler: Die Datei ist %.1f Minuten lang.\n  Der JamMan Solo XT nimmt höchstens %d Minuten pro Loop an\n  (Handbuch, Seite 60: "Max. Individual Loop Time: 10 minutes").\n  Längere Loops erscheinen auf der Karte, werden vom Pedal aber\n  nicht erkannt - und können dabei verschwinden.\n\n  So geht es weiter:\n    --kuerzen            auf 9:59 kürzen (harter Schnitt am Ende,\n                         12 ms ausgeblendet, damit es nicht knackt)\n    --laenge 480         auf 8:00 kürzen\n    --trotzdem           unverändert schreiben (zum Ausprobieren)': 'Errore: il file dura %.1f minuti.\n  Il JamMan Solo XT accetta al massimo %d minuti per loop\n  (manuale, pagina 60: "Max. Individual Loop Time: 10 minutes").\n  I loop più lunghi compaiono sulla scheda, ma il pedale non li\n  riconosce - e possono sparire.\n\n  Come procedere:\n    --kuerzen            accorcia a 9:59 (taglio netto alla fine,\n                         12 ms di dissolvenza per evitare rumori)\n    --laenge 480         accorcia a 8:00\n    --trotzdem           scrivi invariato (per fare una prova)',
     'Fehler: Die Datei ließ sich nicht kürzen.': 'Errore: impossibile accorciare il file.',
-    'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben (nur Stille). Datei prüfen: %s': 'Errore: la conversione non ha prodotto una registrazione\n  udibile (solo silenzio). Controlla il file: %s',
+    'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n ergeben (nur Stille). Datei prüfen: %s': 'Errore: la conversione non ha prodotto una registrazione\n  udibile (solo silenzio). Controlla il file: %s',
     'Fehler: Nummern müssen zwischen 1 und %d liegen.': 'Errore: i numeri devono essere compresi tra 1 e %d.',
     'Fehler: Patch%d gibt es nicht.': 'Errore: Patch%d non esiste.',
     'Fehler: Patch%d hat keine WAV.': 'Errore: Patch%d non ha un WAV.',
     'Fehler: Patch%d hat keine phrase.wav.': 'Errore: Patch%d non ha un phrase.wav.',
     'Fehler: Platz %d ist belegt (%s).': 'Errore: la posto %d è occupata (%s).',
-    'Fehler: Platz %d ist belegt (%s).\n  Zum Tauschen:  tauschen --patch %d --mit %d': 'Errore: la posto %d è occupata (%s).\n  Per scambiare:  tauschen --patch %d --mit %d',
+    'Fehler: Platz %d ist belegt (%s).\n Zum Tauschen: tauschen --patch %d --mit %d': 'Errore: la posto %d è occupata (%s).\n  Per scambiare:  tauschen --patch %d --mit %d',
     "Fehler: Sicherungsordner '%s' gibt es nicht.": "Errore: la cartella di backup '%s' non esiste.",
     'Fehler: Teil %d ließ sich nicht schneiden.': 'Errore: impossibile tagliare la parte %d.',
     "Fehler: auf '%s' liegt kein Ordner '%s' oder '%s'. Das ist keine JamMan-Karte.": "Errore: in '%s' non c'è una cartella '%s' o '%s'. Non è una scheda JamMan.",
@@ -28942,6 +29084,13 @@ TEXTE["it"] = {
     'Keine Setlist nannte einen bewegten Platz.': 'Nessuna setlist indicava un posto spostato.',
     'Kopf:         WAV-Kopf auf einfaches PCM umgeschrieben': 'Intestazione:         intestazione WAV riscritta in PCM semplice',
     'Kopie auf dem Rechner — Änderungen hier wirken nicht auf das Pedal.': 'Copia sul computer — le modifiche qui non hanno effetto sul pedale.',
+    'Nur in die Kopie auf diesem Rechner (nicht ins Pedal)': 'Solo nella copia su questo computer (non nel pedale)',
+    'Aufgespielt: %s — %s': 'Importato: %s — %s',
+    'in der Kopie auf dem Rechner — nicht im Pedal': 'nella copia sul computer — non nel pedale',
+    'auf der Karte im Laufwerk': 'sulla scheda nel lettore',
+    'Das Werkzeug läuft bereits — bitte das offene Fenster benutzen.': 'Lo strumento è già in esecuzione — usa la finestra aperta.',
+    'Auch ins Pedal?': 'Anche nel pedale?',
+    'Der Patch liegt nur in der Kopie auf dem Rechner. Jetzt auch ins Pedal schreiben?': 'Il patch è solo nella copia sul computer. Scriverlo ora anche nel pedale?',
     'Kopie vom Pedal': 'Copia dal pedale',
     'Kopieren': 'Copia',
     'Kopieren ging nicht.': 'Copia non riuscita.',
@@ -29412,7 +29561,7 @@ TEXTE["pt"] = {
     '  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte': '  ligado ao computador, ou uma janela do Finder retém o ficheiro. Solução:',
     '  auswerfen und neu einstecken — dann noch einmal versuchen.': '  ejetar o cartão e voltar a inseri-lo — depois tentar de novo.',
     '  Patch%d liegt nicht auf der Karte — wird aus der Sicherung angelegt.': '  Patch%d não está no cartão — é criado a partir da cópia de segurança.',
-    '\n  %d Patches, %s belegt.': '\n  %d Patches, %s em uso.',
+    '\n %d Patches, %s belegt.': '\n  %d Patches, %s em uso.',
     '                  das Textmenü geht trotzdem: jamman.py menu)': '                  o menu de texto funciona mesmo assim: jamman.py menu)',
     '                 (Fenster geht mit diesem Python nicht;': '                 (a janela não funciona com este Python;',
     '                (verändert die Audiodatei; vorher wird gesichert)': '                (altera o arquivo de áudio; antes é feito um backup)',
@@ -29518,7 +29667,7 @@ TEXTE["pt"] = {
     '  Hinweis: Fade konnte nicht eingerechnet werden.': '  Observação: não foi possível aplicar o fade.',
     '  Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?).': '  Observação: não foi possível alterar o nível (WAV não é de 16 bits?).',
     '  Hinweis: Pegelprotokoll konnte nicht geschrieben werden.': '  Observação: não foi possível gravar o registro de níveis.',
-    '  Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.': '  Observação: a parte %d teria %.1f min - ela é reduzida para 9:59.',
+    'Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.': '  Observação: a parte %d teria %.1f min - ela é reduzida para 9:59.',
     '  Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:': '  Observação: estes não existem no cartão e serão criados:',
     '  Hinweis: keine brauchbaren Pausen gefunden (%s) -': '  Observação: nenhuma pausa utilizável encontrada (%s) -',
     '  Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.': '  Observação: formato WAV desconhecido 0x%04X - não alterado.',
@@ -29750,7 +29899,7 @@ TEXTE["pt"] = {
     '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   controles: %d seleções, %d entradas, %d cliques na onda, %d atalhos, %d arrastos, %d cliques direitos',
     'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.': 'A ferramenta testa a si mesma — sem cartão e sem pedal.\n\nSimples: janela, botões, campos, forma de onda, comandos de arquivo.\nCom teste de áudio: oito medições adicionais (duração, corte, normalizar, encurtar, converter, MP3, dividir, importar).\nTodos os idiomas: o mesmo teste em oito idiomas — cerca de um minuto.\n\nEspaço: no máximo 10 MB na pasta temporária, esvaziada depois.\nSeus cartões e arquivos não são alterados.\n\nDuração: cerca de 8 s simples, cerca de 10 s com áudio.',
     'Alle Sprachen (mit Audio)': 'Todos os idiomas (com áudio)',
-    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel': '  [ok]   controles: %d seleções, %d entradas, %d cliques na onda, %d atalhos',
+    '[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel': '  [ok]   controles: %d seleções, %d entradas, %d cliques na onda, %d atalhos',
     '  Import:           nicht prüfbar: %s': '  Importar:         não verificável: %s',
     '  Import:           keine Datei angelegt   FEHLER': '  Importar:         nenhum arquivo criado   FALHA',
     '  Import:           %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit   %s': '  Importar:         %.3f s · %d Hz · %d canal/canais · %d bit   %s',
@@ -29760,10 +29909,10 @@ TEXTE["pt"] = {
     '  [ok]   Pfeiltaste bewegt den Cursor': '  [ok]   a seta move o cursor',
     'Mausrad wirkt nicht': 'a roda não funciona',
     '  [ok]   Mausrad wirkt (TouchpadScroll)': '  [ok]   a roda funciona (TouchpadScroll)',
-    '  [ok]   Mausrad kommt an (Ereignis gezählt)': '  [ok]   a roda chega (evento contado)',
-    '  [Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)': '  [nota] a roda não chega na janela de teste (não é falha)',
+    '[ok] Mausrad kommt an (Ereignis gezählt)': '  [ok]   a roda chega (evento contado)',
+    '[Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)': '  [nota] a roda não chega na janela de teste (não é falha)',
     'Springen': 'Saltar',
-    '  [Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)': '  [nota] verificação de teclas sem efeito na janela de teste (não é falha)',
+    '[Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)': '  [nota] verificação de teclas sem efeito na janela de teste (não é falha)',
     '  [Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)': '  [nota] seta sem efeito na janela de teste (não é falha)',
     'Taste + zoomt nicht': 'a tecla + não amplia',
     'Pfeil → rollt nicht': 'a seta → não rola',
@@ -29954,13 +30103,13 @@ TEXTE["pt"] = {
     'Fehler: Die Aufnahme ließ sich nicht ausblenden (kein 16-Bit-WAV?).': 'Erro: não foi possível esmaecer a gravação (não é WAV de 16 bits?).',
     'Fehler: Die Datei ist %.1f Minuten lang.\n  Der JamMan Solo XT nimmt höchstens %d Minuten pro Loop an\n  (Handbuch, Seite 60: "Max. Individual Loop Time: 10 minutes").\n  Längere Loops erscheinen auf der Karte, werden vom Pedal aber\n  nicht erkannt - und können dabei verschwinden.\n\n  So geht es weiter:\n    --kuerzen            auf 9:59 kürzen (harter Schnitt am Ende,\n                         12 ms ausgeblendet, damit es nicht knackt)\n    --laenge 480         auf 8:00 kürzen\n    --trotzdem           unverändert schreiben (zum Ausprobieren)': 'Erro: o arquivo tem %.1f minutos.\n  O JamMan Solo XT aceita no máximo %d minutos por loop\n  (manual, página 60: "Max. Individual Loop Time: 10 minutes").\n  Loops mais longos aparecem no cartão, mas não são reconhecidos\n  pelo pedal - e podem desaparecer nesse processo.\n\n  Como continuar:\n    --kuerzen            encurtar para 9:59 (corte seco no final,\n                         12 ms esmaecidos para não estalar)\n    --laenge 480         encurtar para 8:00\n    --trotzdem           gravar sem alterações (para testar)',
     'Fehler: Die Datei ließ sich nicht kürzen.': 'Erro: não foi possível encurtar o arquivo.',
-    'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben (nur Stille). Datei prüfen: %s': 'Erro: a conversão não gerou uma gravação audível\n  (apenas silêncio). Verifique o arquivo: %s',
+    'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n ergeben (nur Stille). Datei prüfen: %s': 'Erro: a conversão não gerou uma gravação audível\n  (apenas silêncio). Verifique o arquivo: %s',
     'Fehler: Nummern müssen zwischen 1 und %d liegen.': 'Erro: os números devem estar entre 1 e %d.',
     'Fehler: Patch%d gibt es nicht.': 'Erro: Patch%d não existe.',
     'Fehler: Patch%d hat keine WAV.': 'Erro: Patch%d não tem WAV.',
     'Fehler: Patch%d hat keine phrase.wav.': 'Erro: Patch%d não tem phrase.wav.',
     'Fehler: Platz %d ist belegt (%s).': 'Erro: a posição %d está ocupada (%s).',
-    'Fehler: Platz %d ist belegt (%s).\n  Zum Tauschen:  tauschen --patch %d --mit %d': 'Erro: a posição %d está ocupada (%s).\n  Para trocar:  tauschen --patch %d --mit %d',
+    'Fehler: Platz %d ist belegt (%s).\n Zum Tauschen: tauschen --patch %d --mit %d': 'Erro: a posição %d está ocupada (%s).\n  Para trocar:  tauschen --patch %d --mit %d',
     "Fehler: Sicherungsordner '%s' gibt es nicht.": "Erro: a pasta de backup '%s' não existe.",
     'Fehler: Teil %d ließ sich nicht schneiden.': 'Erro: não foi possível cortar a parte %d.',
     "Fehler: auf '%s' liegt kein Ordner '%s' oder '%s'. Das ist keine JamMan-Karte.": "Erro: em '%s' não há a pasta '%s' nem '%s'. Isso não é um cartão JamMan.",
@@ -30079,6 +30228,13 @@ TEXTE["pt"] = {
     'Keine Karte gefunden': 'Nenhum cartão encontrado',
     'Keine Karte gefunden unter %s.': 'Nenhum cartão encontrado em %s.',
     'Keine Karte im Rechner gefunden.': 'Nenhum cartão encontrado no computador.',
+    'Nur in die Kopie auf diesem Rechner (nicht ins Pedal)': 'Apenas na cópia neste computador (não no pedal)',
+    'Aufgespielt: %s — %s': 'Importado: %s — %s',
+    'in der Kopie auf dem Rechner — nicht im Pedal': 'na cópia no computador — não no pedal',
+    'auf der Karte im Laufwerk': 'no cartão no leitor',
+    'Das Werkzeug läuft bereits — bitte das offene Fenster benutzen.': 'A ferramenta já está em execução — use a janela aberta.',
+    'Auch ins Pedal?': 'Também no pedal?',
+    'Der Patch liegt nur in der Kopie auf dem Rechner. Jetzt auch ins Pedal schreiben?': 'O patch está apenas na cópia no computador. Escrever agora também no pedal?',
     'Keine Patches auf der Karte.': 'Nenhum patch no cartão.',
     'Noch kein Platz vorhanden — zuerst eine Datei aufs Pedal.': 'Ainda não há nenhum espaço — importe primeiro um arquivo.',
     'Keine Pause gefunden.': 'Nenhuma pausa encontrada.',
@@ -30555,7 +30711,7 @@ TEXTE["ja"] = {
     '  am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: Karte': '  接続されている、または Finder がファイルを保持しています。対処: カードを',
     '  auswerfen und neu einstecken — dann noch einmal versuchen.': '  取り出して差し直してください — それからもう一度お試しください。',
     '  Patch%d liegt nicht auf der Karte — wird aus der Sicherung angelegt.': '  Patch%d はカードにありません — バックアップから作成します。',
-    '\n  %d Patches, %s belegt.': '\n  Patch %d 件、%s 使用中です。',
+    '\n %d Patches, %s belegt.': '\n  Patch %d 件、%s 使用中です。',
     '                  das Textmenü geht trotzdem: jamman.py menu)': '                  テキストメニューは使えます: jamman.py menu)',
     '                 (Fenster geht mit diesem Python nicht;': '                 (この Python ではウィンドウを表示できません;',
     '                (verändert die Audiodatei; vorher wird gesichert)': '                (音声ファイルを変更します。変更前にバックアップします)',
@@ -30661,7 +30817,7 @@ TEXTE["ja"] = {
     '  Hinweis: Fade konnte nicht eingerechnet werden.': '  補足: フェードを反映できませんでした。',
     '  Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?).': '  補足: レベルを変更できませんでした (16 Bit の WAV ではない可能性)。',
     '  Hinweis: Pegelprotokoll konnte nicht geschrieben werden.': '  補足: レベルの記録を書き出せませんでした。',
-    '  Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.': '  補足: 部分 %d は %.1f min になります - 9:59 に短縮します。',
+    'Hinweis: Teil %d wäre %.1f min - er wird auf 9:59 gekürzt.': '  補足: 部分 %d は %.1f min になります - 9:59 に短縮します。',
     '  Hinweis: diese gibt es auf der Karte nicht und werden neu angelegt:': '  補足: これらはカードに存在しないため、新しく作成します:',
     '  Hinweis: keine brauchbaren Pausen gefunden (%s) -': '  補足: 使える無音区間が見つかりません (%s) -',
     '  Hinweis: unbekanntes WAV-Format 0x%04X - nicht angefasst.': '  補足: 不明な WAV 形式 0x%04X - 変更していません。',
@@ -30893,7 +31049,7 @@ TEXTE["ja"] = {
     '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   操作：%d 回の選択、%d 回の入力、%d 回の波形クリック、%d 個のショートカット、%d 回のドラッグ、%d 回の右クリック',
     'Das Werkzeug prüft sich selbst — ohne Karte und ohne Pedal.\n\nEinfach: Fenster, Knöpfe, Eingabefelder, Wellenform, Dateibefehle.\nMit Audiotest: zusätzlich acht Tonmessungen (Dauer, Schneiden, Angleichen, Kürzen, Umwandeln, MP3, Teilen, Import).\nAlle Sprachen: derselbe Lauf in acht Sprachen — etwa eine Minute.\n\nPlatz: höchstens 10 MB im temporären Ordner, danach geleert.\nIhre Karten und Ihre Dateien werden nicht verändert.\n\nDauer: einfach etwa 8 s, mit Ton etwa 10 s.': 'ツールは自分自身を検査します — カードもペダルも不要です。\n\n簡易：ウィンドウ、ボタン、入力欄、波形、ファイルコマンド。\n音声テスト付き：さらに八つの音声測定（長さ、切り取り、正規化、短縮、変換、MP3、分割、取り込み）。\nすべての言語：同じ検査を八つの言語で — 約一分。\n\n容量：一時フォルダに最大 10 MB、終了後に削除されます。\nお客様のカードとファイルは変更されません。\n\n所要時間：簡易で約 8 秒、音声付きで約 10 秒。',
     'Alle Sprachen (mit Audio)': 'すべての言語（音声あり）',
-    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel': '  [ok]   操作：%d 回の選択、%d 回の入力、%d 回の波形クリック、%d 個のショートカット',
+    '[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel': '  [ok]   操作：%d 回の選択、%d 回の入力、%d 回の波形クリック、%d 個のショートカット',
     '  Import:           nicht prüfbar: %s': '  取り込み：        確認できません：%s',
     '  Import:           keine Datei angelegt   FEHLER': '  取り込み：        ファイルが作成されません   失敗',
     '  Import:           %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit   %s': '  取り込み：        %.3f 秒 · %d Hz · %d チャンネル · %d ビット   %s',
@@ -30903,10 +31059,10 @@ TEXTE["ja"] = {
     '  [ok]   Pfeiltaste bewegt den Cursor': '  [ok]   矢印キーでカーソルが移動します',
     'Mausrad wirkt nicht': 'ホイールが効きません',
     '  [ok]   Mausrad wirkt (TouchpadScroll)': '  [ok]   ホイールが効きます（TouchpadScroll）',
-    '  [ok]   Mausrad kommt an (Ereignis gezählt)': '  [ok]   ホイールのイベントが届きました（計測済み）',
-    '  [Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)': '  [注記] テスト窓ではホイールが届きません（不具合ではありません）',
+    '[ok] Mausrad kommt an (Ereignis gezählt)': '  [ok]   ホイールのイベントが届きました（計測済み）',
+    '[Hinweis] Mausrad kommt im Testfenster nicht an (kein Befund)': '  [注記] テスト窓ではホイールが届きません（不具合ではありません）',
     'Springen': '移動',
-    '  [Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)': '  [注記] テスト窓ではキー操作が効きません（不具合ではありません）',
+    '[Hinweis] Tastenprüfung im Testfenster ohne Wirkung (kein Befund)': '  [注記] テスト窓ではキー操作が効きません（不具合ではありません）',
     '  [Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)': '  [注記] テスト窓では矢印キーが効きません（不具合ではありません）',
     'Taste + zoomt nicht': '＋キーで拡大しません',
     'Pfeil → rollt nicht': '→キーでスクロールしません',
@@ -31097,13 +31253,13 @@ TEXTE["ja"] = {
     'Fehler: Die Aufnahme ließ sich nicht ausblenden (kein 16-Bit-WAV?).': 'エラー: 録音をフェードアウトできませんでした（16ビットWAVではありませんか？）。',
     'Fehler: Die Datei ist %.1f Minuten lang.\n  Der JamMan Solo XT nimmt höchstens %d Minuten pro Loop an\n  (Handbuch, Seite 60: "Max. Individual Loop Time: 10 minutes").\n  Längere Loops erscheinen auf der Karte, werden vom Pedal aber\n  nicht erkannt - und können dabei verschwinden.\n\n  So geht es weiter:\n    --kuerzen            auf 9:59 kürzen (harter Schnitt am Ende,\n                         12 ms ausgeblendet, damit es nicht knackt)\n    --laenge 480         auf 8:00 kürzen\n    --trotzdem           unverändert schreiben (zum Ausprobieren)': 'エラー: ファイルの長さは %.1f 分です。\n  JamMan Solo XT は1ループあたり最大 %d 分までです\n  （取扱説明書60ページ: "Max. Individual Loop Time: 10 minutes"）。\n  それより長いループはカード上に現れますが、ペダルが\n  認識せず、その際に消えてしまうことがあります。\n\n  対処方法:\n    --kuerzen            9:59 に短縮（末尾を強制的にカットし、\n                         12 ms フェードアウトしてプツ音を防ぎます）\n    --laenge 480         8:00 に短縮\n    --trotzdem           変更せずに書き込む（試用向け）',
     'Fehler: Die Datei ließ sich nicht kürzen.': 'エラー: ファイルを短縮できませんでした。',
-    'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben (nur Stille). Datei prüfen: %s': 'エラー: 変換の結果、聞こえる録音が\n  得られませんでした（無音のみ）。ファイルを確認してください: %s',
+    'Fehler: Die Umwandlung hat keine hörbare Aufnahme\n ergeben (nur Stille). Datei prüfen: %s': 'エラー: 変換の結果、聞こえる録音が\n  得られませんでした（無音のみ）。ファイルを確認してください: %s',
     'Fehler: Nummern müssen zwischen 1 und %d liegen.': 'エラー: 番号は 1 から %d の範囲で指定してください。',
     'Fehler: Patch%d gibt es nicht.': 'エラー: Patch%d は存在しません。',
     'Fehler: Patch%d hat keine WAV.': 'エラー: Patch%d にWAVがありません。',
     'Fehler: Patch%d hat keine phrase.wav.': 'エラー: Patch%d に phrase.wav がありません。',
     'Fehler: Platz %d ist belegt (%s).': 'エラー: スロット %d は使用中です（%s）。',
-    'Fehler: Platz %d ist belegt (%s).\n  Zum Tauschen:  tauschen --patch %d --mit %d': 'エラー: スロット %d は使用中です（%s）。\n  入れ替えるには:  tauschen --patch %d --mit %d',
+    'Fehler: Platz %d ist belegt (%s).\n Zum Tauschen: tauschen --patch %d --mit %d': 'エラー: スロット %d は使用中です（%s）。\n  入れ替えるには:  tauschen --patch %d --mit %d',
     "Fehler: Sicherungsordner '%s' gibt es nicht.": "エラー: バックアップフォルダ '%s' は存在しません。",
     'Fehler: Teil %d ließ sich nicht schneiden.': 'エラー: パート %d を分割できませんでした。',
     "Fehler: auf '%s' liegt kein Ordner '%s' oder '%s'. Das ist keine JamMan-Karte.": "エラー: '%s' にフォルダ '%s' または '%s' がありません。JamManカードではありません。",
@@ -31210,6 +31366,13 @@ TEXTE["ja"] = {
     'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'ペダル内のカード:    右上の「USB経由のペダル」 — そこでカードと内部メモリにアクセスできます。',
     'Karte im Rechner:  „Karte wählen“ drücken.': 'コンピュータ内のカード:  「カードを選択」を押してください。',
     'Karte nicht lesbar': 'カードを読み取れません',
+    'Nur in die Kopie auf diesem Rechner (nicht ins Pedal)': 'このパソコンのコピーにのみ保存（ペダルには保存しません）',
+    'Aufgespielt: %s — %s': 'インポートしました：%s — %s',
+    'in der Kopie auf dem Rechner — nicht im Pedal': 'パソコンのコピーに — ペダルには保存していません',
+    'auf der Karte im Laufwerk': 'リーダーのカードに',
+    'Das Werkzeug läuft bereits — bitte das offene Fenster benutzen.': 'ツールはすでに実行中です — 開いているウィンドウを使用してください。',
+    'Auch ins Pedal?': 'ペダルにも書き込みますか？',
+    'Der Patch liegt nur in der Kopie auf dem Rechner. Jetzt auch ins Pedal schreiben?': 'パッチはパソコンのコピーにしかありません。今からペダルにも書き込みますか？',
     'Speicherkarte': 'メモリーカード',
     'Karte wählen': 'カードを選択',
     'Karte:': 'カード:',
@@ -31862,8 +32025,8 @@ TEXTE["pt"].update({
     'Sicherungen: FEHLER %s': 'Cópias de segurança: FALHA %s',
     'Update (DMG still): übersprungen (DMG nicht baubar)': 'Atualização (DMG em silêncio): ignorada (não é possível criar a DMG)',
     'In diesem Ordner liegen keine Sicherungen:\n\n  %s': 'Não há cópias de segurança nesta pasta:\n\n  %s',
-    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.': 'Erro ao converter. O ficheiro tem %d Hz / %d canal(ais);\n  são necessários 44100 Hz e 2 canais. Converta primeiro ou\n  instale o ffmpeg.',
-    '  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  Encurtar:     cortado para %s (corte duro, 12 ms esbatidos)',
+    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n ffmpeg installieren.': 'Erro ao converter. O ficheiro tem %d Hz / %d canal(ais);\n  são necessários 44100 Hz e 2 canais. Converta primeiro ou\n  instale o ffmpeg.',
+    'Kürzen: auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  Encurtar:     cortado para %s (corte duro, 12 ms esbatidos)',
     "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Erro: não é possível escrever '%s'.\n  Escolha outra pasta:  --sicherung <caminho>",
     "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "Erro: não se pode escrever em '%s'.\n  Escolha outra pasta:  --sicherung <caminho>",
 })
@@ -31885,8 +32048,8 @@ TEXTE["ja"].update({
     'Sicherungen: FEHLER %s': 'バックアップ: エラー %s',
     'Update (DMG still): übersprungen (DMG nicht baubar)': '更新（DMG を静かに）: 省略（DMG を作成できない）',
     'In diesem Ordner liegen keine Sicherungen:\n\n  %s': 'このフォルダーにはバックアップがありません:\n\n  %s',
-    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.': '変換エラー。ファイルは %d Hz / %d チャンネルです。\n  44100 Hz と 2 チャンネルが必要です。先に変換するか、\n  ffmpeg をインストールしてください。',
-    '  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  短縮:         %s にカット（ハードカット、12 ms フェードアウト）',
+    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n ffmpeg installieren.': '変換エラー。ファイルは %d Hz / %d チャンネルです。\n  44100 Hz と 2 チャンネルが必要です。先に変換するか、\n  ffmpeg をインストールしてください。',
+    'Kürzen: auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  短縮:         %s にカット（ハードカット、12 ms フェードアウト）',
     "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "エラー: '%s' に書き込めません。\n  別のフォルダーを指定してください:  --sicherung <パス>",
     "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "エラー: '%s' には書き込めません。\n  別のフォルダーを指定してください:  --sicherung <パス>",
 })
@@ -31908,8 +32071,8 @@ TEXTE["zh"].update({
     'Sicherungen: FEHLER %s': '备份：错误 %s',
     'Update (DMG still): übersprungen (DMG nicht baubar)': '更新（静默 DMG）：已跳过（无法生成 DMG）',
     'In diesem Ordner liegen keine Sicherungen:\n\n  %s': '此文件夹中没有备份：\n\n  %s',
-    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n  ffmpeg installieren.': '转换出错。文件为 %d Hz / %d 声道；\n  需要 44100 Hz 和 2 声道。请先转换，或\n  安装 ffmpeg。',
-    '  Kürzen:       auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  缩短：        已剪到 %s（硬切，淡出 12 毫秒）',
+    'Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n ffmpeg installieren.': '转换出错。文件为 %d Hz / %d 声道；\n  需要 44100 Hz 和 2 声道。请先转换，或\n  安装 ffmpeg。',
+    'Kürzen: auf %s geschnitten (harter Schnitt, 12 ms ausgeblendet)': '  缩短：        已剪到 %s（硬切，淡出 12 毫秒）',
     "Fehler: '%s' lässt sich nicht schreiben.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "错误：无法写入 '%s'。\n  请选择其他文件夹：  --sicherung <路径>",
     "Fehler: in '%s' darf nicht geschrieben werden.\n  Nimm einen anderen Ordner:  --sicherung <pfad>": "错误：不可写入 '%s'。\n  请选择其他文件夹：  --sicherung <路径>",
 })
@@ -32401,8 +32564,8 @@ TEXTE["pt"].update({
     '← wird umgewandelt': '← será convertido',
     '← über 10 min, Pedal nimmt sie nicht an': '← acima de 10 min, o pedal não aceita',
     '→ %s': '→ %s',
-    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Pasta de backup: %d cópias do cartão de demonstração (dados de teste, sem valor) — remover com: aufraeumen --ziel <pasta> --schreiben',
-    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   controles: %d seleções, %d entradas, %d cliques na onda, %d atalhos, %d arrastos, %d cliques direitos',
+    'Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  Pasta de backup: %d cópias do cartão de demonstração (dados de teste, sem valor) — remover com: aufraeumen --ziel <pasta> --schreiben',
+    '[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   controles: %d seleções, %d entradas, %d cliques na onda, %d atalhos, %d arrastos, %d cliques direitos',
     '%d Schnitt(e) auf die verlangte Länge gelegt (%s).': '%d corte(s) colocado(s) no comprimento pedido (%s).',
     '(ungewöhnlich)': '(incomum)',
     'Achtung: %s — %s': 'Atenção: %s — %s',
@@ -32587,8 +32750,8 @@ TEXTE["ja"].update({
     '← wird umgewandelt': '← 変換対象',
     '← über 10 min, Pedal nimmt sie nicht an': '← 10 分超、ペダルは受け付けません',
     '→ %s': '→ %s',
-    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  バックアップフォルダー: デモカードのコピーが %d 件 (テストデータ、無価値) — 削除: aufraeumen --ziel <フォルダー> --schreiben',
-    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   操作: %d 選択、%d 入力、%d 波形クリック、%d ショートカット、%d ドラッグ、%d 右クリック',
+    'Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  バックアップフォルダー: デモカードのコピーが %d 件 (テストデータ、無価値) — 削除: aufraeumen --ziel <フォルダー> --schreiben',
+    '[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   操作: %d 選択、%d 入力、%d 波形クリック、%d ショートカット、%d ドラッグ、%d 右クリック',
     '%d Schnitt(e) auf die verlangte Länge gelegt (%s).': '%d 箇所を指定の長さに分割しました (%s)。',
     '(ungewöhnlich)': '(標準外)',
     'Achtung: %s — %s': '警告: %s — %s',
@@ -32643,8 +32806,8 @@ TEXTE["zh"].update({
     '← abweichend': '← 不一致',
     '← wird umgewandelt': '← 正在转换',
     '← über 10 min, Pedal nimmt sie nicht an': '← 超过 10 分钟，踏板不接受',
-    '  Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  备份文件夹：其中有 %d 份演示卡副本（测试数据，无价值）— 删除方法：aufraeumen --ziel <folder> --schreiben',
-    '  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   操作：%d 次选择，%d 次输入，%d 次波形点击，%d 次快捷键，%d 次拖拽尝试，%d 次右键点击',
+    'Sicherungsordner: %d Kopien der Demo-Karte darin (Testdaten, wertlos) — entfernen mit: aufraeumen --ziel <Ordner> --schreiben': '  备份文件夹：其中有 %d 份演示卡副本（测试数据，无价值）— 删除方法：aufraeumen --ziel <folder> --schreiben',
+    '[ok] Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, %d Kürzel, %d Ziehversuche, %d Rechtsklicks': '  [ok]   操作：%d 次选择，%d 次输入，%d 次波形点击，%d 次快捷键，%d 次拖拽尝试，%d 次右键点击',
     '%d Schnitt(e) auf die verlangte Länge gelegt (%s).': '%d 个剪辑已调整为所需长度（%s）。',
     '(ungewöhnlich)': '（异常）',
     'Achtung: %s — %s': '注意：%s — %s',
@@ -34818,6 +34981,52 @@ for _sprache, _texte in {
 }.items():
     TEXTE[_sprache].update(_texte)
 
+
+# Hinweise an Abhängigkeiten (9.12.2026, Julius: »gibt es DAU bedarf für mehr
+# Hinweise wie z.b. bei klick lautstärke«). Als update-Block, weil die
+# Kataloge im Quelltext an mehreren Stellen stehen.
+TEXTE["en"].update({
+    'Lautstärke des Metronom-Klicks — nicht der Aufnahme. Wirkt sofort beim Abspielen; hörbar nur mit dem Haken »Metronom-Klick (hörbar)«.': 'Volume of the metronome click — not of the recording. Takes effect immediately during playback; audible only with the »Metronome click (audible)« box ticked.',
+    'Der Klick ist nur beim Anhören zu hören — er landet nicht in der Aufnahme.': 'The click is only audible while listening — it does not end up in the recording.',
+    'Gilt nur für loop-Patches.': 'Applies to loop patches only.',
+    'Ändert die Datei. »Lautstärke rückgängig« nimmt es zurück.': 'Changes the file. »Undo level« takes it back.',
+})
+TEXTE["fr"].update({
+    'Lautstärke des Metronom-Klicks — nicht der Aufnahme. Wirkt sofort beim Abspielen; hörbar nur mit dem Haken »Metronom-Klick (hörbar)«.': "Volume du clic du métronome — pas de l'enregistrement. Agit immédiatement pendant la lecture ; audible seulement avec la case « Clic du métronome (audible) » cochée.",
+    'Der Klick ist nur beim Anhören zu hören — er landet nicht in der Aufnahme.': "Le clic n'est audible qu'à l'écoute — il ne figure pas dans l'enregistrement.",
+    'Gilt nur für loop-Patches.': "Ne s'applique qu'aux patches en boucle (loop).",
+    'Ändert die Datei. »Lautstärke rückgängig« nimmt es zurück.': 'Modifie le fichier. « Annuler le volume » le rétablit.',
+})
+TEXTE["es"].update({
+    'Lautstärke des Metronom-Klicks — nicht der Aufnahme. Wirkt sofort beim Abspielen; hörbar nur mit dem Haken »Metronom-Klick (hörbar)«.': 'Volumen del clic del metrónomo — no el de la grabación. Actúa al instante durante la reproducción; solo audible con la casilla »Clic del metrónomo (audible)«.',
+    'Der Klick ist nur beim Anhören zu hören — er landet nicht in der Aufnahme.': 'El clic solo se oye al escuchar — no queda en la grabación.',
+    'Gilt nur für loop-Patches.': 'Solo se aplica a patches en loop.',
+    'Ändert die Datei. »Lautstärke rückgängig« nimmt es zurück.': 'Modifica el archivo. »Deshacer volumen« lo restaura.',
+})
+TEXTE["zh"].update({
+    'Lautstärke des Metronom-Klicks — nicht der Aufnahme. Wirkt sofort beim Abspielen; hörbar nur mit dem Haken »Metronom-Klick (hörbar)«.': '节拍器咔嗒声的音量 — 不是录音的音量。播放时立即生效；只有勾选「节拍器咔嗒声（可听）」时才听得到。',
+    'Der Klick ist nur beim Anhören zu hören — er landet nicht in der Aufnahme.': '咔嗒声只在试听时能听到 — 不会录入录音。',
+    'Gilt nur für loop-Patches.': '仅适用于循环（loop）音色。',
+    'Ändert die Datei. »Lautstärke rückgängig« nimmt es zurück.': '会改动文件。「撤销音量」可以恢复。',
+})
+TEXTE["it"].update({
+    'Lautstärke des Metronom-Klicks — nicht der Aufnahme. Wirkt sofort beim Abspielen; hörbar nur mit dem Haken »Metronom-Klick (hörbar)«.': 'Volume del clic del metronomo — non della registrazione. Ha effetto subito durante la riproduzione; udibile solo con la casella »Clic del metronomo (udibile)«.',
+    'Der Klick ist nur beim Anhören zu hören — er landet nicht in der Aufnahme.': "Il clic si sente solo durante l'ascolto — non finisce nella registrazione.",
+    'Gilt nur für loop-Patches.': 'Vale solo per i patch in loop.',
+    'Ändert die Datei. »Lautstärke rückgängig« nimmt es zurück.': 'Modifica il file. »Annulla volume« lo ripristina.',
+})
+TEXTE["pt"].update({
+    'Lautstärke des Metronom-Klicks — nicht der Aufnahme. Wirkt sofort beim Abspielen; hörbar nur mit dem Haken »Metronom-Klick (hörbar)«.': 'Volume do clique do metrônomo — não da gravação. Tem efeito imediato durante a reprodução; audível apenas com a caixa »Clique do metrônomo (audível)«.',
+    'Der Klick ist nur beim Anhören zu hören — er landet nicht in der Aufnahme.': 'O clique só se ouve ao escutar — não entra na gravação.',
+    'Gilt nur für loop-Patches.': 'Vale apenas para patches em loop.',
+    'Ändert die Datei. »Lautstärke rückgängig« nimmt es zurück.': 'Altera o arquivo. »Desfazer volume« restaura.',
+})
+TEXTE["ja"].update({
+    'Lautstärke des Metronom-Klicks — nicht der Aufnahme. Wirkt sofort beim Abspielen; hörbar nur mit dem Haken »Metronom-Klick (hörbar)«.': 'メトロノームクリックの音量 — 録音の音量ではありません。再生中はすぐに反映されます。聞こえるのは「メトロノームクリック（聞こえる）」にチェックが入っているときだけです。',
+    'Der Klick ist nur beim Anhören zu hören — er landet nicht in der Aufnahme.': 'クリックは試聴中にだけ聞こえます — 録音には入りません。',
+    'Gilt nur für loop-Patches.': 'ループのパッチにのみ適用されます。',
+    'Ändert die Datei. »Lautstärke rückgängig« nimmt es zurück.': 'ファイルを変更します。「音量を元に戻す」で戻せます。',
+})
 
 if __name__ == "__main__":
     # Liegt das Paket noch flach (Fassung 3.120 oder älter), wird es beim
