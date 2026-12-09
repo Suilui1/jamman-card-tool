@@ -13204,19 +13204,21 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
             if len(werte) < 2:
                 continue
             vorher = objekt.variable.get()
+            if not MAC:
+                # Natives Menü (Windows/Linux): NICHT öffnen (9.12.2026). Auf Windows
+                # blockiert tk_popup mit einem Grab — der CI-Lauf hing dadurch drei
+                # Stunden (»Selbsttest (Windows): Failed in 3 hours«). Geprüft wird
+                # dort nur, daß die Liste Einträge hat; das Anklicken prüft der
+                # Mac-Zweig, weil nur dort die Fläche im Fenster entsteht.
+                if not getattr(objekt, "menue", None):
+                    fehler.append("Auswahlliste %r hat kein Menü" % vorher)
+                zahlen["auswahlen"] += 1
+                continue
             try:
                 objekt._oeffnen()
                 fenster.update()
             except Exception as ausnahme:
                 fehler.append("Auswahlliste %r öffnet nicht: %s" % (vorher, ausnahme))
-                continue
-            if not MAC:
-                # natives Menü: gleich wieder schließen, nichts anklicken
-                try:
-                    objekt.menue.unpost()
-                except Exception:
-                    pass
-                zahlen["auswahlen"] += 1
                 continue
             # Die Fläche im Fenster finden: ein Rahmen mit Beschriftungen
             flaeche = None
@@ -20270,10 +20272,8 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
 
     def platz_belegt(name):
         """Steht dieser Platz schon in der geladenen Liste?"""
-        for eintrag in (stand.get("patchliste") or []):
-            if eintrag and str(eintrag[0]) == name:
-                return True
-        return False
+        return any(eintrag and str(eintrag[0]) == name
+                   for eintrag in (stand.get("patchliste") or []))
 
     def wechsle_speicher(ziel_speicher):
         """Speicher umschalten und warten, bis er gelesen ist (8.12.2026)."""
@@ -26015,7 +26015,6 @@ def gui(karte):
         eins_meldung(T("Tempo wird gemessen …"))
 
         import queue
-        import time as _zeit
         ergebnis = queue.Queue()
 
         def tempo_aus_puffer():
