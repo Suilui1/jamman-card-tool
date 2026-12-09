@@ -1,3 +1,14 @@
+## 3.145.173 — 2026-12-09
+
+- **Das Aktualisieren zielt jetzt auf das Bündel, in dem das Werkzeug läuft.**
+  Bisher wurde das Ziel aus dem Python-Interpreter abgeleitet: mit Homebrew-Python
+  ergab das nichts, mit dem Framework `…/Python.app` — beides ist nicht das
+  JamMan-Bündel. Die neue Fassung landete deshalb in `~/Applications`, während das
+  Werkzeug in `/Applications` lief; danach standen zwei Fassungen nebeneinander.
+  Jetzt wird das Ziel aus dem Skriptpfad abgeleitet.
+- **Eine Prüfung wacht darüber:** `tests/test_app_pfad.py` (Abschnitt 11a2) prüft,
+  daß das Ziel das laufende Bündel ist und `sys.executable` nicht mehr gelesen wird.
+
 ## 3.145.172 — 2026-12-09
 
 - **Der Selbsttest öffnet keine fremden Programme mehr.** Er drückte auch »Hilfe« —

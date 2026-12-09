@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.172 (09.12.2026)"
+FASSUNG = "3.145.173 (09.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -15544,15 +15544,32 @@ def _app_aus_dmg(dmg, ziel_app=None):
         _dmg_aushaengen(punkt)
 
 
-def _laufende_app():
-    """Der Pfad der laufenden .app (oder None, wenn nicht im Bündel)."""
-    import sys
-    lauf = os.path.realpath(sys.executable)
-    teile = lauf.split(os.sep)
+def app_pfad(pfad_skript):
+    """Aus einem Skriptpfad das App-Bündel ableiten (oder None).
+
+    …/JamMan Card Tool.app/Contents/Resources/programm/.jamman/jamman.py
+      → …/JamMan Card Tool.app
+    Ein Skript im Projektordner liegt in keinem Bündel → None.
+    """
+    pfad = os.path.realpath(pfad_skript)
+    teile = pfad.split(os.sep)
     for i, teil in enumerate(teile):
         if teil.endswith(".app"):
             return os.sep.join(teile[:i + 1])
     return None
+
+
+def _laufende_app():
+    """Der Pfad der laufenden .app (oder None, wenn nicht im Bündel).
+
+    Aus dem SKRIPTPFAD, nicht aus dem Interpreter (9.12.2026): Vorher stand hier
+    sys.executable. Das ist Python — je nach Startart /opt/homebrew/…/python3.15
+    (kein .app) oder …/Python.app. Dann zielte das Update auf das falsche Bündel
+    oder in den Rückfallweg ~/Applications, und es lagen zwei Fassungen
+    nebeneinander — am 9.12.2026 genau so passiert (.170 in ~/Applications,
+    .172 in /Applications).
+    """
+    return app_pfad(__file__)
 
 
 def _bundle_aktualisieren(stand, sag):
