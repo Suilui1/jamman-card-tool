@@ -1,3 +1,28 @@
+## 3.145.167 — 2026-12-09
+
+- **Die Auswahlmenüs lassen sich auf dem Mac wieder bedienen.** Sie erschienen als
+  eigenes kleines Fenster; mit erzwungenem Fokus nahm der erste Klick nur das
+  Fenster in Beschlag, ohne Fokus blieb es leer. Jetzt öffnet sich die Liste als
+  Fläche im Fenster — Klick trifft den Eintrag, Escape oder ein Klick daneben
+  schließt sie.
+- **Ein Klick in die Patchliste hält an, ein Doppelklick startet** (Doppelklick auf
+  den laufenden Patch springt an den Anfang). Vorher begann jeder Doppelklick von
+  vorn.
+- **Die Klick-Lautstärke wirkt sofort.** Bisher wurde sie erst beim nächsten Start
+  in die Klick-Spur gebaut; jetzt setzt der Regler den laufenden Klick neu auf.
+- **Sortierung »Name« sortiert nach dem Patch-Namen.** Sie sortierte nach dem
+  Ordnernamen (Patch01, Patch02 …) und war damit dasselbe wie »Platz«.
+- **Klarere Bezeichnungen:** »Platz« statt »Ordner«, »Metronom-Klick (hörbar)«,
+  »Freie Plätze nachrücken«, »Sicherungen verwalten«, »Alte Fassung zurückholen«,
+  »Tempo messen«, »Laufwerk auswerfen«, Fenstertitel »Speicherkarte«.
+- **Hinweise beim Überfahren** für Tempo, Klick-Lautstärke, »Einstellungen
+  anwenden« und »beim Start sichern« — abschaltbar über den Haken »Hinweise beim
+  Überfahren«; die Einstellung bleibt gespeichert.
+- **Das USB-Fenster schneidet die Meldung nicht mehr ab**, wenn die Schrift groß
+  ist (kleine Bildschirme, Skala 0,55).
+- **Der Selbsttest öffnet jetzt jede Auswahlliste und klickt einen Eintrag an** —
+  die Fehlerklasse, die diesen Menüfehler monatelang verborgen hat.
+
 ## 3.145.166 — 2026-12-08
 
 - **Der Windows-Installer fragt nicht mehr nach Administratorrechten.** Anlaß:
