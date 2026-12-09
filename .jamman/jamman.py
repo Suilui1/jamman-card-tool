@@ -21773,12 +21773,22 @@ def schrift_grundlage(fenster):
 
 
 def zeige_menue(menue, x, y):
-    """Ein Kontextmenü zeigen — auf macOS OHNE tk_popup (7.12.2026).
+    """Ein Kontextmenü zeigen — auf macOS als Fläche IM Fenster (9.12.2026).
 
-    Anlaß (Absturzbericht 7.12.2026: SIGABRT in TkpPostMenu → NSMenu): Auf
-    macOS 27/Tk 9 blockiert das native Menü den Event-Loop und reißt das
-    Programm ab. Hier wird es als eigenes kleines Fenster gezeigt; Windows und
-    Linux behalten tk_popup.
+    Anlaß (Absturzbericht 7.12.2026: SIGABRT in TkpPostMenu → NSMenu): Das native
+    tk_popup-Menü blockiert unter macOS 27/Tk 9 den Eventloop und reißt das Programm
+    ab. Seit 3.145.97 wurde es deshalb als eigenes kleines Fenster gezeigt — und das
+    hatte zwei Fehler, die Julius am 9.12. nacheinander gemeldet hat:
+
+      · mit focus_force:  »menü öffnet aber ich kann nichts markieren« (der erste
+        Klick aktiviert das fokussierte Fenster, statt den Eintrag zu treffen)
+      · ohne focus_force: »das auswahlfenster blieb nicht offen« und »schwarzes Feld«
+        (ein override-redirect-Fenster ohne Fokus wird nicht gezeichnet und schließt)
+
+    Beides verschwindet, wenn es GAR KEIN eigenes Fenster gibt: Das Menü wird als
+    Rahmen in das Fenster gelegt, zu dem es gehört. Klicks treffen dann gewöhnliche
+    Knöpfe — kein Fokus, keine Fensteraktivierung, kein Neuzeichnen von außen.
+    Windows und Linux behalten das gewohnte tk_popup.
     """
     import tkinter as tk
     if not MAC:
@@ -21790,61 +21800,84 @@ def zeige_menue(menue, x, y):
             except Exception:
                 pass
         return
-    try:
-        # Der Elternteil eines Fensters muß ein Widget sein — ein Menü ist keines
-        # (7.12.2026: mit Toplevel(menue) entstand kein Fenster, die Auswahl fiel
-        # auf tk_popup zurück und war wieder schlecht bedienbar).
-        gruppe = tk.Toplevel(menue.master)
-        gruppe.wm_overrideredirect(True)
-        gruppe.geometry("+%d+%d" % (int(x), int(y)))
-        rahmen = tk.Frame(gruppe, bg=FARBE_RAHMEN, padx=1, pady=1)
-        rahmen.pack()
-        for i in range(menue.index("end") + 1):
-            if menue.type(i) == "separator":
-                tk.Frame(rahmen, height=1, bg=FARBE_RAHMEN).pack(fill="x")
-                continue
-            try:
-                beschriftung = menue.entrycget(i, "label")
-            except Exception:
-                continue
-            knopf = tk.Label(rahmen, text=beschriftung, anchor="w",
-                             bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
-                             padx=18, pady=7, font=schrift(11))
-            knopf.pack(fill="x")
-            knopf.bind("<Enter>", lambda _e, k=knopf: k.config(
-                bg=FARBE_AUSWAHL, fg="#ffffff"))
-            knopf.bind("<Leave>", lambda _e, k=knopf: k.config(
-                bg=FARBE_LISTE, fg=FARBE_SCHRIFT))
 
-            def _klick(_e, _i=i, _g=gruppe):
-                _g.destroy()
-                try:
-                    menue.invoke(_i)
-                except Exception:
-                    pass
+    haupt = menue.master.winfo_toplevel()
+    rahmen = tk.Frame(haupt, bg=FARBE_RAHMEN, bd=0,
+                      highlightthickness=1, highlightbackground=FARBE_RAHMEN)
+    xr = max(0, int(x) - haupt.winfo_rootx())
+    yr = max(0, int(y) - haupt.winfo_rooty())
+    rahmen.place(x=xr, y=yr)
 
-            knopf.bind("<Button-1>", _klick)
-        gruppe.bind("<Escape>", lambda _e: gruppe.destroy())
-        # Kein FocusOut mehr: Auf dem Mac nahm das Fenster den Fokus nicht an und
-        # schloß sich sofort wieder — die Auswahl war dadurch »schwer auswählbar«.
-        # Geschlossen wird über einen Klick (Eintrag), Escape oder den Klick daneben.
-        gruppe.focus_force()
-        # Klick außerhalb schließt (wie bei einem Menü).
-        def _aussen(_e):
+    bindung = {"id": None}
+
+    def schliessen(*_a):
+        if bindung["id"]:
             try:
-                if _e.widget.winfo_toplevel() is not gruppe:
-                    gruppe.destroy()
+                haupt.unbind("<Button-1>", bindung["id"])
             except Exception:
                 pass
-        gruppe.bind_all("<Button-1>", _aussen, add="+")
-    except Exception:
+            bindung["id"] = None
         try:
-            menue.tk_popup(x, y)
-        finally:
+            rahmen.destroy()
+        except Exception:
+            pass
+
+    def drin(widget):
+        """Gehört das Widget zum Menü? (Klick außerhalb schließt.)"""
+        w = widget
+        while w is not None:
+            if w is rahmen:
+                return True
+            w = getattr(w, "master", None)
+        return False
+
+    def aussen(ereignis):
+        if not drin(ereignis.widget):
+            schliessen()
+
+    for i in range(menue.index("end") + 1):
+        if menue.type(i) == "separator":
+            tk.Frame(rahmen, height=1, bg=FARBE_RAHMEN).pack(fill="x")
+            continue
+        try:
+            beschriftung = menue.entrycget(i, "label")
+        except Exception:
+            continue
+        # BESCHRIFTUNG STATT KNOPF (9.12.2026). Julius: »geht aber sieht furchtbar
+        # aus, auf win hat es die rahmen nicht«. Ein tk.Button bekommt auf macOS 27
+        # einen eigenen Rahmen und graue Fläche, egal was relief/bd sagen — das Menü
+        # sah wie drei Kästchen aus. Eine Beschriftung zeichnet nur Text und Fläche;
+        # sie bekommt den Klick über zwei Bindungen. In einem Fenster (nicht mehr in
+        # einem eigenen) kommen Klicks zuverlässig an.
+        zeile = tk.Label(rahmen, text=beschriftung, anchor="w",
+                         bg=FARBE_LISTE, fg=FARBE_SCHRIFT, bd=0,
+                         highlightthickness=0,
+                         padx=18, pady=7, font=schrift(11))
+        zeile.pack(fill="x")
+
+        def _waehlen(_e, _i=i):
+            schliessen()
             try:
-                menue.grab_release()
+                menue.invoke(_i)
             except Exception:
                 pass
+
+        zeile.bind("<ButtonRelease-1>", _waehlen)
+        zeile.bind("<Enter>", lambda _e, w=zeile: w.config(
+            bg=FARBE_AUSWAHL, fg="#ffffff"))
+        zeile.bind("<Leave>", lambda _e, w=zeile: w.config(
+            bg=FARBE_LISTE, fg=FARBE_SCHRIFT))
+
+    rahmen.lift()
+    try:
+        bindung["id"] = haupt.bind("<Button-1>", aussen, add="+")
+        haupt.bind("<Escape>", schliessen, add="+")
+    except Exception:
+        pass
+    try:
+        rahmen.focus_set()
+    except Exception:
+        pass
 
 
 def gui(karte):
