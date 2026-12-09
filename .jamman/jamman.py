@@ -27890,7 +27890,12 @@ def main():
                 _w.destroy()
             except Exception:
                 pass
-            return 1
+            # RÜCKGABE 0, KEIN FEHLER (9.12.2026): Die Meldung »läuft bereits« ist
+            # eine Auskunft, kein Fehlschlag. Mit Rückgabe 1 meldete der Starter
+            # (JamMan-Linux.sh) »Das Werkzeug wurde mit einem Fehler beendet« und
+            # zeigte über zenity einen zweiten Fehlerkasten — auf Julius' Ubuntu war
+            # das »Ein Fehler ist aufgetreten.« (zenity-Vorgabe bei leerem Text).
+            return 0
         gui(a.karte)
         return
     if a.befehl == "funktionstest":
