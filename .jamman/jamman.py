@@ -21982,6 +21982,17 @@ def zeige_menue(menue, x, y):
         pass
 
 
+def sortierschluessel_name(zeile):
+    """Sortierschlüssel für »Name«: alphabetisch nach dem PATCH-Namen.
+
+    Leere Namen kommen ans Ende (sonst stünden die namenlosen Patches oben, weil
+    der leere Text alphabetisch der kleinste ist). Eigene Funktion, damit die
+    Regel ohne Fenster prüfbar ist (tests/test_sortierung.py).
+    """
+    name = (zeile.get("pname") or "").strip().lower()
+    return (name == "", name)
+
+
 def doppelklick_entscheidung(gewaehlt, spielend, laeuft):
     """Was ein Doppelklick auf einen Patch tut: »start« oder »stopp«.
 
@@ -23187,7 +23198,12 @@ def gui(karte):
         # (20.11.2026): vorher stand hier „Name"/„Dauer" — beides erreichte nie
         # einen Zweig, die Liste blieb in Ordner-Reihenfolge.
         if art == "name":
-            zeilen.sort(key=lambda z: (z.get("name") or "").lower())
+            # NACH DEM PATCH-NAMEN, nicht nach dem Ordner (9.12.2026, Julius:
+            # »aber wenn ich name wähle ändert sich nichts«). »name« war der
+            # Ordnername (Patch01, Patch02 …) — also dieselbe Reihenfolge wie
+            # »Ordner«. Der sichtbare Name steht in »pname«; leere Namen sortieren
+            # ans Ende statt nach oben.
+            zeilen.sort(key=sortierschluessel_name)
         elif art == "dauer":
             zeilen.sort(key=lambda z: -(z.get("dauer") or 0))
         rest = [] if muster else hinweise
@@ -23706,8 +23722,8 @@ def gui(karte):
         for (nummer, name, _pname, _dauer, _stop, _wdg, _tempo, _rhy, marke,
              dauer, bpm, rueck, hat_ton), zeile in zip(rohdaten, gesetzt):
             zeilen.append({"text": zeile + marke, "nummer": nummer, "name": name,
-                           "dauer": dauer, "bpm": bpm, "rueck": rueck,
-                           "hat_ton": hat_ton})
+                           "pname": _pname, "dauer": dauer, "bpm": bpm,
+                           "rueck": rueck, "hat_ton": hat_ton})
             zustand["nummern"].append(nummer)
         zustand["spalten"] = {
             "kopf": kopf_spalten,
