@@ -1,3 +1,16 @@
+## 3.145.168 — 2026-12-09
+
+- **Der zweite Start meldet keinen Fehler mehr.** Wer das Werkzeug ein zweites Mal
+  öffnete, sah die richtige Meldung »Das Werkzeug läuft bereits« — und danach einen
+  zweiten Kasten »Ein Fehler ist aufgetreten.«. Ursache: Die Sperre gab den
+  Rückgabewert 1 zurück, und der Starter wertete das als Fehlschlag. Jetzt ist die
+  Auskunft kein Fehler mehr.
+- **Selbsttest auf Windows: kein Hänger mehr.** Der neue Schritt »Auswahllisten
+  öffnen und anklicken« öffnete dort das native Menü; das setzt einen Grab und
+  kehrt nicht zurück — der Prüflauf hing über drei Stunden. Auf Windows und Linux
+  wird das native Menü jetzt nicht mehr geöffnet.
+- **Zwei Linter-Befunde behoben** (Schleife statt `any()`, unbenutzter Import).
+
 ## 3.145.167 — 2026-12-09
 
 - **Die Auswahlmenüs lassen sich auf dem Mac wieder bedienen.** Sie erschienen als
