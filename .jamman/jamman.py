@@ -22878,13 +22878,17 @@ def gui(karte):
                            "MP3 und M4A: ffmpeg installieren")
 
     if ffmpeg_fehlt():
-        hinweis = tk.Frame(fenster, bg=FARBE_HINWEIS_FLAECHE)
-        hinweis.pack(fill="x", padx=14, pady=(6, 0))
-        tk.Label(hinweis, text=T("MP3 und M4A brauchen ffmpeg -"),
+        # Lokale Variable NICHT »hinweis« nennen (9.12.2026): Seit es die Funktion
+        # hinweis() für die Tooltips gibt, machte dieser Name sie in der ganzen
+        # Funktion zu einer lokalen Variablen — der Start brach mit
+        # »UnboundLocalError: hinweis« ab, sobald ffmpeg vorhanden war.
+        ffmpeg_hinweis = tk.Frame(fenster, bg=FARBE_HINWEIS_FLAECHE)
+        ffmpeg_hinweis.pack(fill="x", padx=14, pady=(6, 0))
+        tk.Label(ffmpeg_hinweis, text=T("MP3 und M4A brauchen ffmpeg -"),
                  bg=FARBE_HINWEIS_FLAECHE, fg="#f0d48a").pack(side="left", padx=(10, 4))
-        KNOPF(hinweis, text=T("Anleitung"),
+        KNOPF(ffmpeg_hinweis, text=T("Anleitung"),
                   command=zeige_ffmpeg_anleitung).pack(side="left", pady=4)
-        tk.Label(hinweis, text=T("WAV geht auch ohne"),
+        tk.Label(ffmpeg_hinweis, text=T("WAV geht auch ohne"),
                  bg=FARBE_HINWEIS_FLAECHE, fg="#a0a0a0").pack(side="left", padx=8)
 
     # Kopfzeile als Variable: sie richtet sich nach denselben Breiten wie die
