@@ -8,10 +8,12 @@ und es lagen zwei Fassungen nebeneinander: .170 in `~/Applications`, .172 in
 `/Applications`. Hier wird die reine Ableitung geprüft, ohne Bündel und ohne
 Karte.
 
-Aufruf:  python3 tests/test_app_pfad.py
+Aufruf als Skript:  python3 tests/test_app_pfad.py
+Oder über pytest:    python -m pytest tests/test_app_pfad.py -q
 """
 import inspect
 import os
+import re
 import sys
 
 HIER = os.path.dirname(os.path.abspath(__file__))
@@ -23,25 +25,36 @@ BUENDEL_SKRIPT = ("/x/JamMan Card Tool.app/Contents/Resources/programm/"
                   ".jamman/jamman.py")
 PROJEKT_SKRIPT = "/x/jamman-card-tool/.jamman/jamman.py"
 
-fehler = []
 
-erkannt = j.app_pfad(BUENDEL_SKRIPT)
-if erkannt != "/x/JamMan Card Tool.app":
-    fehler.append("Bündelpfad nicht erkannt: %r" % (erkannt,))
+def befunde():
+    """Alle Abweichungen als Liste — leer heißt in Ordnung."""
+    fehler = []
 
-if j.app_pfad(PROJEKT_SKRIPT) is not None:
-    fehler.append("Projektordner fälschlich als Bündel erkannt")
+    erkannt = j.app_pfad(BUENDEL_SKRIPT)
+    if erkannt != "/x/JamMan Card Tool.app":
+        fehler.append("Bündelpfad nicht erkannt: %r" % (erkannt,))
 
-# Der Docstring nennt sys.executable als abschreckendes Beispiel — zählt nicht.
-import re
-_quelle = re.sub(r'"""[\s\S]*?"""', "", inspect.getsource(j._laufende_app))
-if "sys.executable" in _quelle:
-    fehler.append("_laufende_app liest noch sys.executable (Interpreter statt Bündel)")
-if "app_pfad(__file__)" not in _quelle:
-    fehler.append("_laufende_app leitet nicht aus dem Skriptpfad ab")
+    if j.app_pfad(PROJEKT_SKRIPT) is not None:
+        fehler.append("Projektordner fälschlich als Bündel erkannt")
 
-for f in fehler:
-    print("  [FEHL] " + f)
-print("  %s" % ("[ok]   Ziel ist das laufende Bündel" if not fehler
-                else "%d Befund(e)" % len(fehler)))
-sys.exit(1 if fehler else 0)
+    # Der Docstring nennt sys.executable als abschreckendes Beispiel — zählt nicht.
+    quelle = re.sub(r'"""[\s\S]*?"""', "", inspect.getsource(j._laufende_app))
+    if "sys.executable" in quelle:
+        fehler.append("_laufende_app liest noch sys.executable (Interpreter statt Bündel)")
+    if "app_pfad(__file__)" not in quelle:
+        fehler.append("_laufende_app leitet nicht aus dem Skriptpfad ab")
+    return fehler
+
+
+def test_app_pfad_ist_das_laufende_buendel():
+    """pytest-Einstieg: keine Abweichung."""
+    assert befunde() == []
+
+
+if __name__ == "__main__":
+    fehler = befunde()
+    for f in fehler:
+        print("  [FEHL] " + f)
+    print("  %s" % ("[ok]   Ziel ist das laufende Bündel" if not fehler
+                    else "%d Befund(e)" % len(fehler)))
+    sys.exit(1 if fehler else 0)
