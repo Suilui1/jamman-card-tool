@@ -21993,6 +21993,72 @@ def sortierschluessel_name(zeile):
     return (name == "", name)
 
 
+HINWEISE = {"an": einstellung_lesen("hinweise") != "nein",
+           "fenster": None, "wecker": None}
+
+
+def hinweis(widget, text):
+    """Kleiner grauer Hinweis beim Überfahren (9.12.2026, auf Julius' Wunsch).
+
+    Abschaltbar (Haken »Hinweise beim Überfahren«); die Einstellung steht in
+    ~/.jamman-werkzeug.cnf unter »hinweise«. Der Hinweis erscheint als eigenes
+    kleines Fenster neben dem Zeiger — ohne Fokus, damit er nichts stört; nach
+    500 ms, damit schnelles Überfahren nicht flackert.
+    """
+    import tkinter as tk
+
+    def zeigen(_e=None):
+        if not HINWEISE["an"] or HINWEISE["fenster"] is not None:
+            return
+        try:
+            x = widget.winfo_rootx()
+            y = widget.winfo_rooty() + widget.winfo_height() + 4
+        except Exception:
+            return
+        try:
+            fenster = tk.Toplevel(widget)
+            fenster.wm_overrideredirect(True)
+            fenster.attributes("-topmost", True)
+            rahmen = tk.Frame(fenster, bg=FARBE_RAHMEN, padx=1, pady=1)
+            rahmen.pack()
+            tk.Label(rahmen, text=text, bg=FARBE_HINWEIS_FLAECHE, fg=FARBE_SCHRIFT,
+                     justify="left", anchor="w", wraplength=420,
+                     padx=8, pady=5, font=schrift(9)).pack()
+            fenster.update_idletasks()
+            fenster.geometry("+%d+%d" % (x, y))
+            HINWEISE["fenster"] = fenster
+        except Exception:
+            HINWEISE["fenster"] = None
+
+    def weg(_e=None):
+        if HINWEISE["wecker"]:
+            try:
+                widget.after_cancel(HINWEISE["wecker"])
+            except Exception:
+                pass
+            HINWEISE["wecker"] = None
+        if HINWEISE["fenster"] is not None:
+            try:
+                HINWEISE["fenster"].destroy()
+            except Exception:
+                pass
+            HINWEISE["fenster"] = None
+
+    def spaeter(_e=None):
+        weg()
+        try:
+            HINWEISE["wecker"] = widget.after(500, zeigen)
+        except Exception:
+            pass
+
+    try:
+        widget.bind("<Enter>", spaeter, add="+")
+        widget.bind("<Leave>", weg, add="+")
+        widget.bind("<Button-1>", weg, add="+")
+    except Exception:
+        pass
+
+
 def doppelklick_entscheidung(gewaehlt, spielend, laeuft):
     """Was ein Doppelklick auf einen Patch tut: »start« oder »stopp«.
 
@@ -22984,12 +23050,37 @@ def gui(karte):
         status_var.set("Sicherung beim Start: %s"
                        % ("ein" if start_sicher_var.get() else "aus"))
 
-    HAKEN(zeile_unten, text=T("beim Start sichern"),
+    haken_start_sichern = HAKEN(zeile_unten, text=T("beim Start sichern"),
                    variable=start_sicher_var, command=start_sicherung_umschalten,
                    bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
                    activebackground=FARBE_HINTERGRUND,
                    activeforeground=FARBE_SCHRIFT,
-                   selectcolor=FARBE_HINTERGRUND).pack(side="left", padx=(0, 14))
+                   selectcolor=FARBE_HINTERGRUND)
+    haken_start_sichern.pack(side="left", padx=(0, 14))
+    hinweis(haken_start_sichern, T("Legt bei jedem Start eine Sicherung der "
+                                   "Speicherkarte an."))
+
+    # Hinweise abschaltbar (9.12.2026, Julius: »tooltips abschaltbar«)
+    hinweis_var = tk.BooleanVar(value=HINWEISE["an"])
+
+    def hinweise_umschalten():
+        HINWEISE["an"] = bool(hinweis_var.get())
+        einstellung_schreiben("hinweise", "ja" if HINWEISE["an"] else "nein")
+        if not HINWEISE["an"]:
+            try:
+                if HINWEISE["fenster"] is not None:
+                    HINWEISE["fenster"].destroy()
+            except Exception:
+                pass
+            HINWEISE["fenster"] = None
+
+    haken_hinweise = HAKEN(zeile_unten, text=T("Hinweise beim Überfahren"),
+                   variable=hinweis_var, command=hinweise_umschalten,
+                   bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
+                   activebackground=FARBE_HINTERGRUND,
+                   activeforeground=FARBE_SCHRIFT,
+                   selectcolor=FARBE_HINTERGRUND)
+    haken_hinweise.pack(side="left", padx=(0, 14))
     HAKEN(zeile_unten, text=T("automatisch weiter"),
                    variable=weiter_var, bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
                    activebackground=FARBE_HINTERGRUND,
@@ -23162,8 +23253,6 @@ def gui(karte):
         try:
             _zeilen_anwenden()
         except Exception as e:
-            import traceback
-            traceback.print_exc()
             try:
                 status_var.set(T("Suche fehlgeschlagen: %s") % e)
             except Exception:
@@ -25586,6 +25675,15 @@ def gui(karte):
         ("Sicherung", [("Sicherungen verwalten", sicherungen_aufraeumen),
                        ("Alte Fassung zurückholen", sicherung_zurueckholen)], ""),
     ])
+    # Hinweis am Knopf, der die drei Auswahlfelder in den Patch schreibt
+    try:
+        _knopf_einst = knopf_refs.get("Einstellungen anwenden")
+        if _knopf_einst is not None:
+            hinweis(_knopf_einst, T("Schreibt Ende, Rhythmus und Wiedergabe in "
+                                    "den gewählten Patch."))
+    except Exception:
+        pass
+
     # Auf knappen Bildschirmen entfällt diese Reihe — dieselben Befehle stehen im
     # Rechtsklick-Menü der Liste (7.12.2026, Windows 768: die unterste Zeile fiel
     # sonst unter die Taskleiste).
@@ -25620,8 +25718,11 @@ def gui(karte):
     metronom_punkt = tk.Label(metronom_leiste, text="●", bg=FARBE_HINTERGRUND,
                               fg=FARBE_HINTERGRUND, font=schrift(14))
     metronom_punkt.pack(side="left", padx=(0, 10))
-    tk.Label(metronom_leiste, text=T("Tempo (BPM)") + ":",
-             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(side="left")
+    _tempo_label = tk.Label(metronom_leiste, text=T("Tempo (BPM)") + ":",
+                            bg=FARBE_HINTERGRUND, fg=FARBE_LEISE)
+    _tempo_label.pack(side="left")
+    hinweis(_tempo_label, T("Gilt für den Metronom-Klick. »Tempo speichern« "
+                            "schreibt es in den Patch."))
     metronom_bpm = FELD(metronom_leiste, width=6, justify="center",
                         bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
                         insertbackground=FARBE_SCHRIFT, relief="solid",
@@ -25653,8 +25754,10 @@ def gui(karte):
     knopf_tempo.pack(side="left")
     # Wie die anderen schreibenden Knöpfe sperren (Nur-Lesen, keine Auswahl).
     knopf_refs["Tempo übernehmen"] = knopf_tempo
-    tk.Label(laut_leiste, text=T("Klick-Lautstärke") + ":",
-             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(side="left")
+    _laut_label = tk.Label(laut_leiste, text=T("Klick-Lautstärke") + ":",
+                           bg=FARBE_HINTERGRUND, fg=FARBE_LEISE)
+    _laut_label.pack(side="left")
+    hinweis(_laut_label, T("Lautstärke des Metronom-Klicks — nicht der Aufnahme."))
     metronom_laut = tk.IntVar(value=60)
     metronom_skala = tk.Scale(
         laut_leiste, from_=0, to=100, orient="horizontal",
@@ -34627,3 +34730,87 @@ if __name__ == "__main__":
         raise
 
 # ---------------------------------------------------------------------------------
+
+# ---------------------------------------------------------------- Hinweise (9.12.2026)
+# Neue Texte für die Hinweise beim Überfahren. Sie stehen hier gesammelt, weil
+# die Wörterbücher oben je Sprache gepflegt werden — so bleibt eine Stelle.
+for _sprache, _texte in {
+    "en": {
+        "Hinweise beim Überfahren": "Hints on hover",
+        "Legt bei jedem Start eine Sicherung der Speicherkarte an.":
+            "Creates a backup of the memory card on every start.",
+        "Schreibt Ende, Rhythmus und Wiedergabe in den gewählten Patch.":
+            "Writes end, rhythm and playback into the selected patch.",
+        "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
+            "Volume of the metronome click — not of the recording.",
+        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+            "Applies to the metronome click. »Save tempo« writes it into the patch.",
+    },
+    "fr": {
+        "Hinweise beim Überfahren": "Astuces au survol",
+        "Legt bei jedem Start eine Sicherung der Speicherkarte an.":
+            "Crée une sauvegarde de la carte mémoire à chaque démarrage.",
+        "Schreibt Ende, Rhythmus und Wiedergabe in den gewählten Patch.":
+            "Écrit fin, rythme et lecture dans le patch choisi.",
+        "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
+            "Volume du clic du métronome — pas de l'enregistrement.",
+        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+            "Vaut pour le clic du métronome. « Enregistrer le tempo » l'écrit dans le patch.",
+    },
+    "it": {
+        "Hinweise beim Überfahren": "Suggerimenti al passaggio",
+        "Legt bei jedem Start eine Sicherung der Speicherkarte an.":
+            "Crea un backup della scheda a ogni avvio.",
+        "Schreibt Ende, Rhythmus und Wiedergabe in den gewählten Patch.":
+            "Scrive fine, ritmo e riproduzione nella patch scelta.",
+        "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
+            "Volume del clic del metronomo — non della registrazione.",
+        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+            "Vale per il clic del metronomo. «Salva tempo» lo scrive nella patch.",
+    },
+    "es": {
+        "Hinweise beim Überfahren": "Ayudas al pasar el ratón",
+        "Legt bei jedem Start eine Sicherung der Speicherkarte an.":
+            "Crea una copia de la tarjeta en cada inicio.",
+        "Schreibt Ende, Rhythmus und Wiedergabe in den gewählten Patch.":
+            "Escribe final, ritmo y reproducción en el patch elegido.",
+        "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
+            "Volumen del clic del metrónomo — no de la grabación.",
+        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+            "Vale para el clic del metrónomo. «Guardar tempo» lo escribe en el patch.",
+    },
+    "pt": {
+        "Hinweise beim Überfahren": "Dicas ao passar o mouse",
+        "Legt bei jedem Start eine Sicherung der Speicherkarte an.":
+            "Cria uma cópia do cartão a cada início.",
+        "Schreibt Ende, Rhythmus und Wiedergabe in den gewählten Patch.":
+            "Grava fim, ritmo e reprodução no patch escolhido.",
+        "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
+            "Volume do clique do metrônomo — não da gravação.",
+        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+            "Vale para o clique do metrônomo. «Salvar andamento» grava no patch.",
+    },
+    "ja": {
+        "Hinweise beim Überfahren": "マウスを重ねると説明",
+        "Legt bei jedem Start eine Sicherung der Speicherkarte an.":
+            "起動のたびにメモリーカードのバックアップを作ります。",
+        "Schreibt Ende, Rhythmus und Wiedergabe in den gewählten Patch.":
+            "終わり方・リズム・再生方法を選んだパッチに書き込みます。",
+        "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
+            "メトロノームのクリックの音量（録音の音量ではありません）。",
+        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+            "メトロノームのクリックに使われます。「テンポを保存」でパッチに書き込みます。",
+    },
+    "zh": {
+        "Hinweise beim Überfahren": "悬停提示",
+        "Legt bei jedem Start eine Sicherung der Speicherkarte an.":
+            "每次启动都会备份存储卡。",
+        "Schreibt Ende, Rhythmus und Wiedergabe in den gewählten Patch.":
+            "把结束方式、节奏和播放方式写入所选音色。",
+        "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
+            "节拍器点击的音量——不是录音的音量。",
+        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+            "用于节拍器点击。“保存速度”会写入音色。",
+    },
+}.items():
+    TEXTE[_sprache].update(_texte)
