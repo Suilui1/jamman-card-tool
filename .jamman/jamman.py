@@ -13183,6 +13183,108 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
 
     schritt("Auswahllisten", menues)
 
+    # 3) AUSWAHLLISTEN WIRKLICH ÖFFNEN UND EINEN EINTRAG ANKLICKEN (9.12.2026).
+    # Anlaß: Julius — »menü öffnet aber ich kann nichts markieren«. Der Schritt oben
+    # ruft nur menue.invoke(i) auf und geht damit AM FENSTER VORBEI; die kaputte
+    # Auswahlfläche fiel deshalb wochenlang nicht auf. Hier wird der Weg gegangen,
+    # den ein Mensch geht: Liste öffnen, Eintrag anklicken, prüfen, ob der Wert
+    # ankommt. Auf Windows und Linux ist es das native Menü (dort gibt es keine
+    # Fläche im Fenster) — dort wird nur gezählt.
+    def auswahl_klicken():
+        import time as _zeit
+        for kind in list(_alle(fenster)):
+            # Das Widget ist eine Leinwand; das Auswahl-Objekt hängt daran
+            # (auswahl_objekt) — genau wie bei den runden Knöpfen (9.12.2026:
+            # beim ersten Versuch wurde das Widget geprüft, es hat kein »werte«,
+            # und der Schritt lief leer durch).
+            objekt = getattr(kind, "auswahl_objekt", None)
+            if objekt is None:
+                continue
+            werte = list(getattr(objekt, "werte", []) or [])
+            if len(werte) < 2:
+                continue
+            vorher = objekt.variable.get()
+            try:
+                objekt._oeffnen()
+                fenster.update()
+            except Exception as ausnahme:
+                fehler.append("Auswahlliste %r öffnet nicht: %s" % (vorher, ausnahme))
+                continue
+            if not MAC:
+                # natives Menü: gleich wieder schließen, nichts anklicken
+                try:
+                    objekt.menue.unpost()
+                except Exception:
+                    pass
+                zahlen["auswahlen"] += 1
+                continue
+            # Die Fläche im Fenster finden: ein Rahmen mit Beschriftungen
+            flaeche = None
+            for kind in _alle(fenster):
+                try:
+                    if kind.winfo_class() != "Frame":
+                        continue
+                    beschriftet = [k for k in kind.winfo_children()
+                                   if k.winfo_class() == "Label"]
+                except Exception:
+                    continue
+                if len(beschriftet) >= 2 and all(
+                        str(k.cget("text")) in werte for k in beschriftet):
+                    flaeche = kind
+                    break
+            if flaeche is None:
+                fehler.append("Auswahlliste %r: die geöffnete Fläche wurde nicht "
+                              "gefunden (Klick käme ins Leere)" % vorher)
+                continue
+            # Am liebsten den EINTRAG ANKLICKEN, DER SCHON GEWÄHLT IST — dann ändert
+            # der Test keine Einstellung. Fehlt er in der Liste, den ersten nehmen
+            # und den alten Wert danach zurücksetzen.
+            labels = [k for k in flaeche.winfo_children()
+                      if k.winfo_class() == "Label"]
+            ziel = None
+            for k in labels:
+                if str(k.cget("text")) == vorher:
+                    ziel = k
+                    break
+            zurueck = False
+            if ziel is None:
+                ziel = labels[0]
+                zurueck = True
+            try:
+                ziel.event_generate("<ButtonRelease-1>")
+            except Exception as ausnahme:
+                fehler.append("Auswahlliste %r: Klick nicht auslösbar: %s"
+                              % (vorher, ausnahme))
+                continue
+            for _ in range(20):
+                fenster.update()
+                _zeit.sleep(0.01)
+            nachher = objekt.variable.get()
+            if nachher not in werte:
+                fehler.append("Auswahlliste %r: nach dem Klick steht %r im Feld"
+                              % (vorher, nachher))
+            elif zurueck and nachher != vorher:
+                try:
+                    objekt.variable.set(vorher)
+                except Exception:
+                    pass
+            zahlen["auswahlen"] += 1
+            # Fläche muß nach dem Klick zu sein
+            try:
+                if flaeche.winfo_exists():
+                    fehler.append("Auswahlliste %r: die Fläche blieb nach dem Klick "
+                                  "offen" % vorher)
+                    flaeche.destroy()
+            except Exception:
+                pass
+        # Nach dem Lauf die Sortierung/Einstellungen nicht verändert lassen
+        try:
+            fenster.update()
+        except Exception:
+            pass
+
+    schritt("Auswahllisten öffnen und anklicken", auswahl_klicken)
+
     # 2) Eingabefelder: Unsinn und Gutes eingeben, Return und Fokuswechsel auslösen
     def felder():
         for w in _alle(fenster):
