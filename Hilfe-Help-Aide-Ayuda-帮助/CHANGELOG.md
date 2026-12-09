@@ -1,3 +1,16 @@
+## 3.145.169 — 2026-12-09
+
+- **»Das Werkzeug läuft bereits« ohne offenes Fenster ist behoben.** Die Sperre
+  wurde genommen, bevor das Fenster stand. Konnte das Fenster nicht aufgehen
+  (nach einem Neustart ist die Sitzung manchmal noch nicht bereit), blieb der
+  Prozeß hängen und hielt die Sperre — jeder weitere Start meldete dann »läuft
+  bereits«. Jetzt wird gesperrt, nachdem das Fenster steht; außerdem wird die
+  Sperrdatei nicht mehr bei jedem Start gekürzt, und die Auskunft »läuft bereits«
+  gilt nicht mehr als Fehler.
+- **Die Tempo-Spalte steht rechtsbündig.** Zweistellige Werte standen anders als
+  dreistellige, die Einheit »BPM« wanderte. Dazu hat die Kopfzeile zwischen
+  »Tempo« und »Rhythmus« wieder eine Lücke.
+
 ## 3.145.168 — 2026-12-09
 
 - **Der zweite Start meldet keinen Fehler mehr.** Wer das Werkzeug ein zweites Mal
