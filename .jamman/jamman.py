@@ -1234,7 +1234,7 @@ def auswerfen_datentraeger(karte, bestaetigen=None):
     if WINDOWS:
         r = subprocess.run(["powershell", "-NoProfile", "-Command",
                             "(New-Object -ComObject Shell.Application).Namespace(17)"
-                            ".ParseName('%s').InvokeVerb('Eject')" % wurzel.rstrip("\\")],
+                            ".ParseName('%s').InvokeVerb('Eject drive')" % wurzel.rstrip("\\")],
                            capture_output=True, text=True)
         if r.returncode == 0:
             return True, "Karte ausgeworfen."
@@ -4614,8 +4614,8 @@ TEXTE = {
          'Another folder …',
         'Neue Sicherung anlegen (alles sichern)':
          'Create a new backup (everything)',
-        'Sicherungen …':
-         'Backups …',
+        'Sicherungen verwalten':
+         'Manage backups',
         'Ordner mit den Sicherungen':
          'Folder with the backups',
         'Sammelsicherung':
@@ -5025,7 +5025,7 @@ TEXTE = {
         'Dies ist eine Kopie vom Pedal, nicht die Karte selbst. Über „Karte wählen“ die Karte öffnen.':
          'This is a copy taken from the pedal, not the card itself. Use “Choose card” to open the card.',
         'JamMan Card Tool': 'JamMan Card Tool',
-        'Karte und interner Speicher': 'card and internal memory',
+        'Speicherkarte': 'memory card',
         '(für Rückgängig nötig)':
          '(needed for Undo)',
         'Darunter ist die Sicherung für Rückgängig. Danach lässt sich der letzte Schreibvorgang nicht mehr zurücknehmen. Trotzdem löschen?':
@@ -6290,7 +6290,7 @@ TEXTE = {
          'Autre dossier …',
         'Neue Sicherung anlegen (alles sichern)':
          'Créer une nouvelle sauvegarde (tout)',
-        'Sicherungen …':
+        'Sicherungen verwalten':
          'Sauvegardes …',
         'Ordner mit den Sicherungen':
          'Dossier des sauvegardes',
@@ -6507,7 +6507,7 @@ TEXTE = {
         'Setlists angepaßt: ':
          'Setlists adaptées : ',
         'Plätze aufrücken':
-         'Combler les trous',
+         'Combler les places libres',
         'Plätze aufrücken …':
          'Combler les trous …',
         'Es gibt keine Lücken — die Plätze sind schon lückenlos belegt.':
@@ -6699,7 +6699,7 @@ TEXTE = {
         'Dies ist eine Kopie vom Pedal, nicht die Karte selbst. Über „Karte wählen“ die Karte öffnen.':
          'Ceci est une copie prise sur la pédale, pas la carte elle-même. Utilisez « Choisir la carte ».',
         'JamMan Card Tool': 'JamMan Card Tool',
-        'Karte und interner Speicher': 'carte et mémoire interne',
+        'Speicherkarte': 'carte mémoire',
         '(für Rückgängig nötig)':
          '(nécessaire pour Annuler)',
         'Darunter ist die Sicherung für Rückgängig. Danach lässt sich der letzte Schreibvorgang nicht mehr zurücknehmen. Trotzdem löschen?':
@@ -7875,8 +7875,8 @@ TEXTE = {
          'Otra carpeta …',
         'Neue Sicherung anlegen (alles sichern)':
          'Crear una copia nueva (todo)',
-        'Sicherungen …':
-         'Copias …',
+        'Sicherungen verwalten':
+         'Gestionar copias',
         'Ordner mit den Sicherungen':
          'Carpeta con las copias',
         'Sammelsicherung':
@@ -8286,7 +8286,7 @@ TEXTE = {
         'Dies ist eine Kopie vom Pedal, nicht die Karte selbst. Über „Karte wählen“ die Karte öffnen.':
          'Esta es una copia tomada del pedal, no la tarjeta. Usa «Elegir tarjeta».',
         'JamMan Card Tool': 'JamMan Card Tool',
-        'Karte und interner Speicher': 'tarjeta y memoria interna',
+        'Speicherkarte': 'tarjeta de memoria',
         '(für Rückgängig nötig)':
          '(necesaria para Deshacer)',
         'Darunter ist die Sicherung für Rückgängig. Danach lässt sich der letzte Schreibvorgang nicht mehr zurücknehmen. Trotzdem löschen?':
@@ -9460,7 +9460,7 @@ TEXTE = {
          '其他文件夹 …',
         'Neue Sicherung anlegen (alles sichern)':
          '新建备份（全部）',
-        'Sicherungen …':
+        'Sicherungen verwalten':
          '备份 …',
         'Ordner mit den Sicherungen':
          '存放备份的文件夹',
@@ -9869,7 +9869,7 @@ TEXTE = {
         'Dies ist eine Kopie vom Pedal, nicht die Karte selbst. Über „Karte wählen“ die Karte öffnen.':
          '这是从踏板取回的副本，不是卡本身。请用“选择卡”打开卡。',
         'JamMan Card Tool': 'JamMan Card Tool',
-        'Karte und interner Speicher': '卡与内部存储',
+        'Speicherkarte': '存储卡',
         '(für Rückgängig nötig)':
          '（撤销需要）',
         'Darunter ist die Sicherung für Rückgängig. Danach lässt sich der letzte Schreibvorgang nicht mehr zurücknehmen. Trotzdem löschen?':
@@ -16712,7 +16712,7 @@ def frage_ja_nein_konsole(text=None):
 def _setlist_speichern(patchliste, indizes, ziel_datei, geraetename=""):
     """Eine Auswahl von Patches als Setlist (Textdatei) sichern."""
     with open(ziel_datei, "w", encoding="utf-8") as fp:
-        fp.write("# " + T("JamMan Card Tool") + " — " + T("Karte und interner Speicher") + "\n")
+        fp.write("# " + T("JamMan Card Tool") + " — " + T("Speicherkarte") + "\n")
         if geraetename:
             fp.write("# Gerät: %s\n" % geraetename)
         for i in indizes:
@@ -23769,7 +23769,7 @@ def gui(karte):
             pass
         if zustand["nummern"]:
             fenster.title(T("JamMan Card Tool") + " — %s (%d)" % (
-                T("Karte und interner Speicher"), len(zustand["nummern"])))
+                T("Speicherkarte"), len(zustand["nummern"])))
             if not zustand["nummern"] and zustand["basis"] and not zustand.get("lesefehler_gemeldet"):
                 fehler = karte_lesefehler(zustand["basis"])
                 if fehler:
@@ -24711,7 +24711,7 @@ def gui(karte):
             if fehler is not None:
                 text = fehler_text(fehler)
                 if "ausgeworfen" in text or "auswerfen" in text:
-                    messagebox.showinfo(T("Auswerfen"), text)
+                    messagebox.showinfo(T("Laufwerk auswerfen"), text)
                 elif "Abgebrochen" in str(fehler) or "Abgebrochen" in text:
                     status_var.set(T("Abgebrochen."))
                 else:
@@ -24819,7 +24819,7 @@ def gui(karte):
         except SystemExit as e:
             # Auswerfen-Sperre ist kein Fehler, sondern ein Schutz (5.12.2026).
             if "ausgeworfen" in str(e) or "auswerfen" in str(e):
-                messagebox.showinfo(T("Auswerfen"), str(e))
+                messagebox.showinfo(T("Laufwerk auswerfen"), str(e))
             else:
                 messagebox.showerror(T("Fehler"), str(e))
 
@@ -25140,7 +25140,7 @@ def gui(karte):
         beispiele = ", ".join(T("Patch%d → Patch%d") % (a, b) for a, b in zuege[:4])
         weitere = "" if len(zuege) <= 4 else " …"
         if not frage_ja_nein(
-                fenster, T("Lücken schließen"),
+                fenster, T("Freie Plätze nachrücken"),
                 T("%d Patches rücken nach vorn: %s%s\n\n"
                   "Die Reihenfolge bleibt, nur die Platznummern ändern sich. "
                   "Die Zuordnung wird vorher gesichert. Setlist-Dateien, die auf "
@@ -25422,7 +25422,7 @@ def gui(karte):
     def karte_auswerfen():
         if laeuft():
             stoppen()
-        if not frage_ja_nein(fenster, "Auswerfen",
+        if not frage_ja_nein(fenster, T("Laufwerk auswerfen"),
                 "Karte auswerfen? Danach kann sie abgezogen werden."):
             return
         quelle = zustand["basis"] or pfad_var.get()
@@ -25443,7 +25443,7 @@ def gui(karte):
             zustand["marke"] = None
             zeichne_welle()
             zeit_var.set(T("kein Patch gewählt"))
-            fenster.title(T("JamMan Card Tool") + "  ·  " + eigene_fassung() + " — " + T("Karte und interner Speicher"))
+            fenster.title(T("JamMan Card Tool") + "  ·  " + eigene_fassung() + " — " + T("Speicherkarte"))
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
 
@@ -25582,9 +25582,9 @@ def gui(karte):
                    ("Neu einlesen", neu_laden),
                    ("Datei aufs Pedal", aufspielen),
                    ("Datei teilen", datei_teilen),
-                   ("Auswerfen", karte_auswerfen)], "Datei aufs Pedal"),
-        ("Sicherung", [("Sicherungen …", sicherungen_aufraeumen),
-                       ("Sicherung zurückholen …", sicherung_zurueckholen)], ""),
+                   ("Laufwerk auswerfen", karte_auswerfen)], "Datei aufs Pedal"),
+        ("Sicherung", [("Sicherungen verwalten", sicherungen_aufraeumen),
+                       ("Alte Fassung zurückholen", sicherung_zurueckholen)], ""),
     ])
     # Auf knappen Bildschirmen entfällt diese Reihe — dieselben Befehle stehen im
     # Rechtsklick-Menü der Liste (7.12.2026, Windows 768: die unterste Zeile fiel
@@ -25594,7 +25594,7 @@ def gui(karte):
             ("Sortierung", [("▲ nach oben", lambda: verschieben(-1)),
                             ("▼ nach unten", lambda: verschieben(1)),
                             ("Tauschen", tauschen),
-                            ("Lücken schließen", luecken_schliessen),
+                            ("Freie Plätze nachrücken", luecken_schliessen),
                             ("Rückgängig", zuruecknehmen)], ""),
         ])
 
@@ -25615,7 +25615,7 @@ def gui(karte):
                 "zaehler": 0, "pausiert": False, "gen": 0,
                 "eins": 0.0, "versatz": 0.0}
     metronom_an = tk.BooleanVar(value=False)
-    HAKEN(metronom_leiste, text=T("Klick (Ton)"), variable=metronom_an,
+    HAKEN(metronom_leiste, text=T("Metronom-Klick (hörbar)"), variable=metronom_an,
           command=lambda: metronom_umschalten()).pack(side="left", padx=(0, 8))
     metronom_punkt = tk.Label(metronom_leiste, text="●", bg=FARBE_HINTERGRUND,
                               fg=FARBE_HINTERGRUND, font=schrift(14))
@@ -26094,10 +26094,10 @@ def gui(karte):
         eins_meldung(T("%.2f BPM · Eins bei %.2f s") % (bpm, beat))
         return "break"
 
-    knopf_eins = KNOPF(takt_leiste, text=T("BPM Analyse"),
+    knopf_eins = KNOPF(takt_leiste, text=T("Tempo messen"),
                        command=lambda: eins_finden())
     knopf_eins.pack(side="left", padx=(0, 4))
-    knopf_refs["BPM Analyse"] = knopf_eins
+    knopf_refs["Tempo messen"] = knopf_eins
     def tempo_halbieren(richtung):
         try:
             bpm = float(metronom.get("bpm") or 0.0)
@@ -26611,8 +26611,8 @@ def gui(karte):
                   "Einstellungen anwenden", "Beschreibung …",
                   "Tempo aus Länge", "Tempo übernehmen",
                   "Datei aufs Pedal", "Alle angleichen",
-                  "Lücken schließen", "Rückgängig",
-                  "Lautstärke rückgängig …", "Auswerfen")
+                  "Freie Plätze nachrücken", "Rückgängig",
+                  "Lautstärke rückgängig …", "Laufwerk auswerfen")
     # 21.11.2026: „Datei teilen" braucht KEINEN gewählten Patch - die Datei wird
     # im Fenster ausgesucht. Vorher war der Knopf ohne Auswahl gesperrt, obwohl
     # Teilen nichts mit dem gewählten Platz zu tun hat.
@@ -26621,7 +26621,7 @@ def gui(karte):
     braucht_auswahl = ("Anhören", "Umbenennen …", "Platz ändern …", "Tauschen",
                        "Löschen", "▲ nach oben", "▼ nach unten",
                        "Einstellungen anwenden", "Beschreibung …",
-                       "Tempo aus Länge", "Tempo übernehmen", "BPM Analyse",
+                       "Tempo aus Länge", "Tempo übernehmen", "Tempo messen",
                        # 19.11.2026: „Zurücknehmen" und „Beschreibung …" brauchten
                        # ebenfalls einen gewählten Patch, blieben aber anklickbar
                        # und antworteten mit „Erst einen Patch wählen".
@@ -26632,7 +26632,7 @@ def gui(karte):
     # »Datei aufs Pedal« steht seit 8.12.2026 NICHT mehr hier: ohne Karte nimmt
     # der Knopf den USB-Weg (wie »Audio aufs Pedal …« im USB-Fenster).
     braucht_karte = ("Neu einlesen", "Datei teilen",
-                     "Alle angleichen", "Lücken schließen", "Auswerfen",
+                     "Alle angleichen", "Freie Plätze nachrücken", "Laufwerk auswerfen",
                      "Lautstärke rückgängig …", "Rückgängig",
                      "Anhören", "Stopp")
 
@@ -27101,7 +27101,7 @@ def gui(karte):
     listenmenue.add_command(label=T("Tempo ändern"), command=tempo_aendern)
     listenmenue.add_command(label=T("Beschreibung …"), command=beschreibung_aendern)
     listenmenue.add_separator()
-    listenmenue.add_command(label=T("Lücken schließen"), command=luecken_schliessen)
+    listenmenue.add_command(label=T("Freie Plätze nachrücken"), command=luecken_schliessen)
     listenmenue.add_command(label=T("Löschen"), command=loeschen)
     listenmenue.add_separator()
     listenmenue.add_command(label=T("Rückgängig"), command=zuruecknehmen)
@@ -27191,7 +27191,7 @@ def gui(karte):
             zustand["marke"] = 0.0
             zustand["start"] = 0.0
             zeichne_welle()
-            status_var.set(T("am Anfang — Doppelklick startet"))
+
         else:
             abspielen()
 
@@ -27442,7 +27442,7 @@ def gui(karte):
     # Fenstergröße erst jetzt bestimmen - vorher gibt es noch keine
     # Bedienelemente und die Messung wäre wertlos.
     fenster.update_idletasks()
-    fenster.title(T("JamMan Card Tool") + "  ·  " + eigene_fassung() + " — " + T("Karte und interner Speicher"))
+    fenster.title(T("JamMan Card Tool") + "  ·  " + eigene_fassung() + " — " + T("Speicherkarte"))
     # Größe aus dem Bedarf der Bedienelemente - sonst werden die rechten
     # Knöpfe abgeschnitten (am 10.11.2026 gesehen: 1162 statt 1080 px).
     fenster.update_idletasks()
@@ -28733,7 +28733,7 @@ TEXTE["it"] = {
     'Herausgabe: %d Zeilen in der Liste, %d erwartet': "Espulsione: %d righe nell'elenco, %d attese",
     'Herausgabe: LIESMICH.txt fehlt': 'Espulsione: manca LIESMICH.txt',
     'Herausgabe: karte.csv fehlt': 'Espulsione: manca karte.csv',
-    'Herausgeben': 'Espelli',
+    'Herausgeben': 'Espelli il volume',
     'Herausgegeben nach: %s': 'Espulso in: %s',
     'Herunterladen fehlgeschlagen: %s': 'Download non riuscito: %s',
     'Hier liegen einmal die Zusatzstarter und die Textdateien.\nDer Selbsttest im Werkzeug schreibt seinen Bericht dorthin, wo das Programm liegt: .jamman/.\n': "Qui si trovano gli avvii aggiuntivi e i file di testo.\nL'autotest dello strumento scrive il suo rapporto dove si trova il programma: .jamman/.\n",
@@ -28779,7 +28779,7 @@ TEXTE["it"] = {
     'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'Scheda nel pedale:    in alto a destra «Pedale via USB» — da lì sono accessibili la scheda e la memoria interna.',
     'Karte im Rechner:  „Karte wählen“ drücken.': 'Scheda nel computer:  premi «Scegli scheda».',
     'Karte nicht lesbar': 'Scheda non leggibile',
-    'Karte und interner Speicher': 'Scheda e memoria interna',
+    'Speicherkarte': 'scheda di memoria',
     'Karte wählen': 'Scegli scheda',
     'Karte:': 'Scheda:',
     'Karte: %s': 'Scheda: %s',
@@ -28986,7 +28986,7 @@ TEXTE["it"] = {
     'Sicherungen im Zielordner': 'Backup nella cartella di destinazione',
     'Sicherungen löschen': 'Elimina i backup',
     'Sicherungen verwalten …': 'Gestisci i backup …',
-    'Sicherungen …': 'Backup …',
+    'Sicherungen verwalten': 'Gestisci i backup',
     "Sicherungsordner für 'zuruecknehmen'": "Cartella dei backup per 'zuruecknehmen'",
     'Sie benutzen bereits die neueste Fassung (%s).': 'Stai già usando la versione più recente (%s).',
     'Sollen vorhandene Setlist-Dateien auf die neuen Platznummern umgeschrieben werden?': 'Riscrivere i file di setlist esistenti con i nuovi numeri di posto?',
@@ -29922,7 +29922,7 @@ TEXTE["pt"] = {
     'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'Cartão no pedal:    no canto superior direito „Pedal via USB“ — ali o cartão e a memória interna ficam acessíveis.',
     'Karte im Rechner:  „Karte wählen“ drücken.': 'Cartão no computador:  pressione „Escolher cartão“.',
     'Karte nicht lesbar': 'Cartão ilegível',
-    'Karte und interner Speicher': 'Cartão e memória interna',
+    'Speicherkarte': 'cartão de memória',
     'Karte wählen': 'Escolher cartão',
     'Karte:': 'Cartão:',
     'Karte: %s': 'Cartão: %s',
@@ -30129,7 +30129,7 @@ TEXTE["pt"] = {
     'Sicherungen im Zielordner': 'Backups na pasta de destino',
     'Sicherungen löschen': 'Apagar backups',
     'Sicherungen verwalten …': 'Gerenciar backups …',
-    'Sicherungen …': 'Backups …',
+    'Sicherungen verwalten': 'Manage backups',
     "Sicherungsordner für 'zuruecknehmen'": "Pasta de backup para 'zuruecknehmen'",
     'Sie benutzen bereits die neueste Fassung (%s).': 'Você já está usando a versão mais recente (%s).',
     'Sollen vorhandene Setlist-Dateien auf die neuen Platznummern umgeschrieben werden?': 'Os arquivos de setlist existentes devem ser reescritos para os novos números de posição?',
@@ -31065,7 +31065,7 @@ TEXTE["ja"] = {
     'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'ペダル内のカード:    右上の「USB経由のペダル」 — そこでカードと内部メモリにアクセスできます。',
     'Karte im Rechner:  „Karte wählen“ drücken.': 'コンピュータ内のカード:  「カードを選択」を押してください。',
     'Karte nicht lesbar': 'カードを読み取れません',
-    'Karte und interner Speicher': 'カードと内部メモリ',
+    'Speicherkarte': 'メモリーカード',
     'Karte wählen': 'カードを選択',
     'Karte:': 'カード:',
     'Karte: %s': 'カード: %s',
@@ -31272,7 +31272,7 @@ TEXTE["ja"] = {
     'Sicherungen im Zielordner': '保存先フォルダーのバックアップ',
     'Sicherungen löschen': 'バックアップを削除',
     'Sicherungen verwalten …': 'バックアップを管理…',
-    'Sicherungen …': 'バックアップ…',
+    'Sicherungen verwalten': 'バックアップの管理',
     "Sicherungsordner für 'zuruecknehmen'": "'zuruecknehmen'のバックアップフォルダー",
     'Sie benutzen bereits die neueste Fassung (%s).': 'すでに最新のバージョン（%s）を使用しています。',
     'Sollen vorhandene Setlist-Dateien auf die neuen Platznummern umgeschrieben werden?': '既存のセットリストファイルを新しいプレイス番号に書き換えますか？',
@@ -31475,7 +31475,7 @@ TEXTE["en"].update({
     "Schon auf Ziel: %d von %d Patches — unverändert gelassen.": "Schon auf Ziel: %d von %d Patches — unverändert gelassen.",
     "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ": "Fehler: Die Umwandlung hat keine hörbare Aufnahme\n  ergeben ",
     "… und %d weitere": "… und %d weitere",
-    "BPM Analyse": "BPM analysis",
+    "Tempo messen": "Measure tempo",
     "Eins setzen (T)": "Set the one (T)",
     "Tempo wird gemessen …": "Measuring tempo …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 at %.2f s",
@@ -31489,7 +31489,7 @@ TEXTE["en"].update({
     "Patch%d hat keine WAV.": "Patch%d has no WAV.",
 })
 TEXTE["fr"].update({
-    "BPM Analyse": "Analyse BPM",
+    "Tempo messen": "Mesurer le tempo",
     "Eins setzen (T)": "Définir le 1 (T)",
     "Tempo wird gemessen …": "Mesure du tempo …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 à %.2f s",
@@ -31503,7 +31503,7 @@ TEXTE["fr"].update({
     "Patch%d hat keine WAV.": "Le patch %d n'a pas de WAV.",
 })
 TEXTE["it"].update({
-    "BPM Analyse": "Analisi BPM",
+    "Tempo messen": "Misura il tempo",
     "Eins setzen (T)": "Imposta l'1 (T)",
     "Tempo wird gemessen …": "Misura del tempo …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 a %.2f s",
@@ -31517,7 +31517,7 @@ TEXTE["it"].update({
     "Patch%d hat keine WAV.": "Il patch %d non ha WAV.",
 })
 TEXTE["es"].update({
-    "BPM Analyse": "Análisis BPM",
+    "Tempo messen": "Medir el tempo",
     "Eins setzen (T)": "Fijar el 1 (T)",
     "Tempo wird gemessen …": "Midiendo el tempo …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 en %.2f s",
@@ -31531,7 +31531,7 @@ TEXTE["es"].update({
     "Patch%d hat keine WAV.": "El patch %d no tiene WAV.",
 })
 TEXTE["pt"].update({
-    "BPM Analyse": "Análise BPM",
+    "Tempo messen": "Medir o andamento",
     "Eins setzen (T)": "Definir o 1 (T)",
     "Tempo wird gemessen …": "Medindo o tempo …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 em %.2f s",
@@ -31545,7 +31545,7 @@ TEXTE["pt"].update({
     "Patch%d hat keine WAV.": "O patch %d não tem WAV.",
 })
 TEXTE["ja"].update({
-    "BPM Analyse": "1を見つける",
+    "Tempo messen": "テンポを測る",
     "Eins setzen (T)": "1拍目を設定 (T)",
     "Tempo wird gemessen …": "テンポを測定中 …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 1 は %.2f 秒",
@@ -31559,7 +31559,7 @@ TEXTE["ja"].update({
     "Patch%d hat keine WAV.": "パッチ %d に WAV がありません。",
 })
 TEXTE["zh"].update({
-    "BPM Analyse": "找第1拍",
+    "Tempo messen": "测量速度",
     "Eins setzen (T)": "设置第一拍 (T)",
     "Tempo wird gemessen …": "正在测量速度 …",
     "%.2f BPM · Eins bei %.2f s": "%.2f BPM · 第1拍在 %.2f 秒",
@@ -33513,9 +33513,9 @@ _NEU_512 = {
         "ja": "このフォルダーにはバックアップがありません:\n\n  %s",
         "pt": "Não há cópias de segurança nesta pasta:\n\n  %s",
         "zh": "此文件夹中没有备份：\n\n  %s"},
-    "Auswerfen": {
-        "en": "Eject", "es": "Expulsar", "fr": "Éjecter", "it": "Espelli",
-        "ja": "取り出し", "pt": "Ejetar", "zh": "弹出"},
+    "Laufwerk auswerfen": {
+        "en": "Eject drive", "es": "Expulsar la unidad", "fr": "Éjecter le volume", "it": "Espelli il volume",
+        "ja": "取り出し", "pt": "Ejetar a unidade", "zh": "弹出驱动器"},
     '»%s« liegt auf dem Rechner — eine Kopie, keine Karte im Leser. Nichts ausgeworfen.': {
         'en': '»%s« is on the computer — a copy, not a card in the reader. Nothing ejected.',
         'es': '»%s« está en el ordenador — una copia, no una tarjeta en el lector. No se expulsó nada.',
@@ -33882,10 +33882,10 @@ _NEU_512 = {
     "Abbrechen": {
         "en": "Cancel", "es": "Cancelar", "fr": "Annuler", "it": "Annulla",
         "ja": "キャンセル", "pt": "Cancelar", "zh": "取消"},
-    "Sicherung zurückholen …": {
-        "en": "Restore backup …", "es": "Restaurar copia …", "fr": "Restaurer la sauvegarde …",
-        "it": "Ripristina copia …", "ja": "バックアップを復元 …", "pt": "Restaurar cópia …",
-        "zh": "恢复备份 …"},
+    "Alte Fassung zurückholen": {
+        "en": "Restore older version", "es": "Recuperar una versión anterior", "fr": "Restaurer une ancienne version",
+        "it": "Ripristina una versione precedente", "ja": "以前の版に戻す", "pt": "Restaurar uma versão anterior",
+        "zh": "恢复旧版本"},
     "In %s liegt keine vollständige Sicherung.": {
         "en": "There is no complete backup in %s.",
         "es": "No hay ninguna copia completa en %s.",
@@ -34091,32 +34091,32 @@ _DAU_TEXTE = {
         "fr": "Relire la carte", "it": "Rileggi la scheda",
         "ja": "カードを読み直す", "pt": "Reler o cartão",
         "zh": "重新读取存储卡"},
-    "Sicherungen …": {
-        "en": "Backups …", "es": "Copias …", "fr": "Sauvegardes …",
-        "it": "Backup …", "ja": "バックアップ…", "pt": "Cópias …",
-        "zh": "备份…"},
+    "Sicherungen verwalten": {
+        "en": "Manage backups", "es": "Gestionar copias", "fr": "Gérer les sauvegardes",
+        "it": "Gestisci i backup", "ja": "バックアップの管理", "pt": "Gerenciar cópias",
+        "zh": "管理备份"},
     "Neu einlesen": {
         "en": "Reload", "es": "Volver a leer", "fr": "Relire",
         "it": "Rileggi", "ja": "読み直す", "pt": "Reler", "zh": "重新读取"},
-    "Auswerfen": {
-        "en": "Eject", "es": "Expulsar", "fr": "Éjecter", "it": "Espelli",
-        "ja": "取り出す", "pt": "Ejetar", "zh": "弹出"},
+    "Laufwerk auswerfen": {
+        "en": "Eject drive", "es": "Expulsar la unidad", "fr": "Éjecter le volume", "it": "Espelli il volume",
+        "ja": "ドライブを取り出す", "pt": "Ejetar a unidade", "zh": "弹出驱动器"},
     "Tempo speichern": {
         "en": "Save tempo", "es": "Guardar el tempo",
         "fr": "Enregistrer le tempo", "it": "Salva tempo",
         "ja": "テンポを保存", "pt": "Guardar o tempo", "zh": "保存速度"},
-    "Klick (Ton)": {
-        "en": "Click (sound)", "es": "Clic (sonido)", "fr": "Clic (son)",
-        "it": "Clic (suono)", "ja": "クリック（音）", "pt": "Clique (som)",
-        "zh": "点击（声音）"},
+    "Metronom-Klick (hörbar)": {
+        "en": "Metronome click (audible)", "es": "Clic del metrónomo (audible)", "fr": "Clic du métronome (audible)",
+        "it": "Clic del metronomo (udibile)", "ja": "メトロノームのクリック（音）", "pt": "Clique do metrônomo (audível)",
+        "zh": "节拍器点击（有声）"},
     "Metronom (Ton)": {
         "en": "Metronome (sound)", "es": "Metrónomo (sonido)",
         "fr": "Métronome (son)", "it": "Metronomo (suono)",
         "ja": "メトロノーム（音）", "pt": "Metrônomo (som)",
         "zh": "节拍器（声音）"},
-    "Lücken schließen": {
-        "en": "Close gaps", "es": "Cerrar huecos", "fr": "Combler les trous",
-        "it": "Chiudi gli spazi", "ja": "すき間を詰める", "pt": "Fechar lacunas",
+    "Freie Plätze nachrücken": {
+        "en": "Move up free slots", "es": "Rellenar los huecos libres", "fr": "Combler les places libres",
+        "it": "Riempi i posti liberi", "ja": "空きを詰める", "pt": "Preencher os lugares livres",
         "zh": "填补空位"},
     "Platzlücken schließen": {
         "en": "Close slot gaps", "es": "Cerrar los huecos de posición",
