@@ -19241,9 +19241,14 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         pass
     _USB_FENSTER["fenster"] = f
 
+    # KEINE feste Höhe (9.12.2026): Mit height=3 wurde die lange Meldung
+    # (»Kein JamMan gefunden … Anschlüsse gefunden … mögliche weitere Ursachen …«)
+    # abgeschnitten, sobald die Schrift größer wurde als geplant — auf kleinen
+    # Bildschirmen (Skala 0,55) fehlten die letzten Zeilen. Die Beschriftung wächst
+    # jetzt mit ihrem Text; das Fenster hat feste Größe, die Liste darunter gibt nach.
     kopf = tk.Label(f, text=T("Verbinde mit dem Pedal …"), bg=FARBE_HINTERGRUND,
                     fg=FARBE_SCHRIFT, font=schrift(11, fest=True),
-                    wraplength=720, justify="center", height=3)
+                    wraplength=720, justify="center")
     kopf.pack(pady=(10, 4))
 
     wahl = tk.StringVar(value=speicher if speicher in ("intern", "sd") else "intern")
@@ -21927,6 +21932,16 @@ def gui(karte):
         SKALA = waehle_skala(dpi, fenster.winfo_screenheight())
     except Exception:
         SKALA = 1.0
+    # PRÜFHILFE (9.12.2026): JAMMAN_SKALA erzwingt eine Skala. Damit läßt sich die
+    # Sichtprüfung auf kleinen Bildschirmen nachstellen (0,55 ist der Wert, den ein
+    # 768-Pixel-Rechner mit hoher Skalierung bekommt) — ohne sie müßte man einen
+    # solchen Bildschirm haben, um zu sehen, ob Schriften und Knöpfe passen.
+    _erzwungen = os.environ.get("JAMMAN_SKALA")
+    if _erzwungen:
+        try:
+            SKALA = max(0.3, min(2.0, float(_erzwungen)))
+        except ValueError:
+            pass
     HOEHE_MINDEST = max(22, round(28 * SKALA))
     HOEHE_BERUEHRUNG = max(34, round(44 * SKALA))
     GUI_FENSTER = fenster
