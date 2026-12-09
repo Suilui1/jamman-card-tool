@@ -21998,12 +21998,13 @@ HINWEISE = {"an": einstellung_lesen("hinweise") != "nein",
 
 
 def hinweis(widget, text):
-    """Kleiner grauer Hinweis beim Überfahren (9.12.2026, auf Julius' Wunsch).
+    """Kleiner gray Hinweis beim Überfahren — als Fläche IM Fenster (9.12.2026).
 
-    Abschaltbar (Haken »Hinweise beim Überfahren«); die Einstellung steht in
-    ~/.jamman-werkzeug.cnf unter »hinweise«. Der Hinweis erscheint als eigenes
-    kleines Fenster neben dem Zeiger — ohne Fokus, damit er nichts stört; nach
-    500 ms, damit schnelles Überfahren nicht flackert.
+    Anlaß: Julius sah keine Hinweise. Ein eigenes kleines Fenster (Toplevel) wird
+    auf macOS 27/Tk 9 hinter das Hauptfenster gelegt oder gar nicht gezeichnet —
+    dieselbe Erfahrung wie bei den Auswahlmenüs. Deshalb jetzt eine Fläche im
+    Hauptfenster, ganz oben: kein eigenes Fenster, keine Frage nach Fokus oder
+    Ebene. Abschaltbar über den Haken »Hinweise beim Überfahren«.
     """
     import tkinter as tk
 
@@ -22011,22 +22012,20 @@ def hinweis(widget, text):
         if not HINWEISE["an"] or HINWEISE["fenster"] is not None:
             return
         try:
-            x = widget.winfo_rootx()
-            y = widget.winfo_rooty() + widget.winfo_height() + 4
-        except Exception:
-            return
-        try:
-            fenster = tk.Toplevel(widget)
-            fenster.wm_overrideredirect(True)
-            fenster.attributes("-topmost", True)
-            rahmen = tk.Frame(fenster, bg=FARBE_RAHMEN, padx=1, pady=1)
-            rahmen.pack()
-            tk.Label(rahmen, text=text, bg=FARBE_HINWEIS_FLAECHE, fg=FARBE_SCHRIFT,
-                     justify="left", anchor="w", wraplength=420,
-                     padx=8, pady=5, font=schrift(9)).pack()
-            fenster.update_idletasks()
-            fenster.geometry("+%d+%d" % (x, y))
-            HINWEISE["fenster"] = fenster
+            haupt = widget.winfo_toplevel()
+            x = widget.winfo_rootx() - haupt.winfo_rootx()
+            y = (widget.winfo_rooty() - haupt.winfo_rooty()
+                 + widget.winfo_height() + 4)
+            rahmen = tk.Frame(haupt, bg=FARBE_HINWEIS_FLAECHE,
+                              highlightthickness=1,
+                              highlightbackground=FARBE_RAHMEN)
+            rahmen.place(x=max(0, x), y=max(0, y))
+            tk.Label(rahmen, text=text, bg=FARBE_HINWEIS_FLAECHE,
+                     fg=FARBE_SCHRIFT, justify="left", anchor="w",
+                     wraplength=420, padx=8, pady=5,
+                     font=schrift(9)).pack()
+            rahmen.lift()
+            HINWEISE["fenster"] = rahmen
         except Exception:
             HINWEISE["fenster"] = None
 
