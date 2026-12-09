@@ -26715,6 +26715,12 @@ def gui(karte):
 
     # --- Ziehen und Ablegen: Reihenfolge ändern -------------------------
     def zieh_start(e):
+        # EIN KLICK HÄLT AN (9.12.2026, Julius: »es soll doppelklick starten,
+        # einfachklick stoppen wo es ist«). Das steht HIER, weil dieser Handler
+        # »break« zurückgibt — eine eigene Bindung an <Button-1> kam nie dran
+        # (Julius: »einfach klick bewirkt nichts«).
+        if laeuft():
+            stoppen(merker_weg=False)
         strich_weg()
         i = liste_index(e.y)
         # Nur echte Patch-Zeilen lassen sich ziehen: Hinweiszeilen (etwa
@@ -27117,18 +27123,7 @@ def gui(karte):
 
     liste.bind("<Double-Button-1>", liste_doppelklick)
 
-    def liste_einfachklick(_e=None):
-        """EIN Klick in die Liste hält an — an der Stelle, wo es gerade ist.
 
-        Julius (9.12.2026): »es soll doppelklick starten, einfachklick stoppen wo es
-        ist«. Also: der Klick spielt NICHTS an und setzt nichts zurück — er stoppt
-        nur, und der Cursor bleibt stehen (merker_weg=False). Starten tut der
-        Doppelklick; der springt beim laufenden Patch an den Anfang.
-        """
-        if laeuft():
-            stoppen(merker_weg=False)
-
-    liste.bind("<Button-1>", liste_einfachklick, add="+")
     fenster.bind("<Escape>", lambda e: stoppen())
 
     # LEERTASTE SPIELT UND HÄLT AN (3.12.2026, Julius: »start/stop mit leertaste wäre cool«).
