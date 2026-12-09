@@ -21982,6 +21982,18 @@ def zeige_menue(menue, x, y):
         pass
 
 
+def doppelklick_entscheidung(gewaehlt, spielend, laeuft):
+    """Was ein Doppelklick auf einen Patch tut: »start« oder »stopp«.
+
+    Läuft bereits GENAU dieser Patch, hält der Doppelklick ihn an; sonst startet er
+    (auch beim Wechsel auf einen anderen Patch). Eigene Funktion, damit die Regel
+    ohne Fenster prüfbar ist (tests/test_doppelklick.py).
+    """
+    if laeuft and gewaehlt and spielend == gewaehlt:
+        return "stopp"
+    return "start"
+
+
 def gui(karte):
     """Oberfläche. Der Ton läuft nebenher: kein Warten, Stopp jederzeit."""
     # Drei Zeilen im Terminal, damit man sieht, dass es läuft und was es sieht
@@ -27083,7 +27095,21 @@ def gui(karte):
 
     fenster.protocol("WM_DELETE_WINDOW", beim_schliessen)
 
-    liste.bind("<Double-Button-1>", lambda e: abspielen())
+    def liste_doppelklick(_e=None):
+        """Doppelklick auf einen Patch: starten — oder ANHALTEN, wenn er schon läuft.
+
+        Anlaß (9.12.2026, Julius): »wenn ich mit maus auf z.b. patch13 doppelklicke
+        startet es den track aber in weiterer doppelklick stopt ihn nicht«. Vorher
+        begann jeder Doppelklick von vorn — der zweite startete den Patch also neu,
+        statt ihn anzuhalten.
+        """
+        n = gewaehlt()
+        if doppelklick_entscheidung(n, zustand.get("spielend"), laeuft()) == "stopp":
+            stoppen()
+        else:
+            abspielen()
+
+    liste.bind("<Double-Button-1>", liste_doppelklick)
     fenster.bind("<Escape>", lambda e: stoppen())
 
     # LEERTASTE SPIELT UND HÄLT AN (3.12.2026, Julius: »start/stop mit leertaste wäre cool«).
