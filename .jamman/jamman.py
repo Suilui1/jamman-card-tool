@@ -22857,7 +22857,11 @@ def gui(karte):
              font=schrift(11)).pack(side="left")
     # Drei Sortierungen, mehr braucht es nicht (20.11.2026): „Länge" war ein
     # zweiter Name für die Dauer und wurde nie erreicht.
-    SORTIERUNG = [("Ordner", "ordner"), ("Name", "name"), ("Dauer", "dauer")]
+    # »Platz« statt »Ordner« (9.12.2026, Julius): Der Eintrag sortiert nach der
+    # Platznummer — genau wie die Spalte daneben heißt. »Ordner« ließ vermuten, es
+    # gehe um Ordnernamen; tatsächlich war es dieselbe Reihenfolge wie die Karte.
+    # Der gespeicherte Schlüssel bleibt »ordner«, damit alte Einstellungen gelten.
+    SORTIERUNG = [("Platz", "ordner"), ("Name", "name"), ("Dauer", "dauer")]
     # Zuletzt benutzte Sortierung (19.11.2026).
     _sortierung = einstellung_lesen("sortierung") or "ordner"
     if _sortierung not in ("ordner", "name", "dauer"):
