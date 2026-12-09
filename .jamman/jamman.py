@@ -22528,7 +22528,12 @@ def gui(karte):
         except Exception:          # bewusst: der Link wird stattdessen angezeigt
             messagebox.showinfo(T("Spenden"), SPENDEN_LINK)
 
-    KNOPF(aktionen, text=T("Spenden"), command=spenden).pack(side="right", padx=(0, 12))
+    # Den Knopf NUR zeigen, wenn es einen Link gibt (9.12.2026): Vorher stand er
+    # immer da, und ein Klick zeigte einen Satz für den Entwickler (»Er steht in
+    # jamman.py in der Zeile SPENDEN_LINK«) — für einen Nutzer sinnlos.
+    if SPENDEN_LINK:
+        KNOPF(aktionen, text=T("Spenden"), command=spenden).pack(
+            side="right", padx=(0, 12))
     def oeffne_karte_pfad(pfad):
         """Öffnet einen geholten Ordner im Hauptfenster (3.12.2026).
 
@@ -23702,7 +23707,9 @@ def gui(karte):
             _mess = Messschrift(fenster, liste.cget("font"))
         except Exception:
             _mess = None
-        kopf_spalten = [T("Ordner"), T("Name"), T("Dauer"), T("Ende"),
+        # Kopf der ersten Spalte heißt »Platz« wie die Sortierung (9.12.2026):
+        # Vorher stand dort »Ordner«, während das Sortiermenü schon »Platz« sagte.
+        kopf_spalten = [T("Platz"), T("Name"), T("Dauer"), T("Ende"),
                         T("Wiedergabe"), T("Tempo"), T("Rhythmus")]
         kopfzeile, gesetzt = spalten_layout(
             kopf_spalten, felder, schrift_obj=_mess,
