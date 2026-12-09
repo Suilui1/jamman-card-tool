@@ -23814,6 +23814,14 @@ def gui(karte):
                              sekunden(dauer) if w else "—", T(stop),
                              wiedergabe, tempo, T(rhy), marke,
                              dauer, bpm, rueck, bool(w)))
+        # TEMPO RECHTSBÜNDIG (9.12.2026, Julius: »achte auf die falsche
+        # Einrückung bei zweistelligen bpm«): Die Spalte wurde linksbündig gesetzt,
+        # also stand »75 BPM« anders als »120 BPM«. Jetzt werden alle Werte auf die
+        # Breite des längsten aufgefüllt — die Einheit BPM steht untereinander.
+        _tempo_breite = max((len(r[6]) for r in rohdaten), default=0)
+        if _tempo_breite:
+            rohdaten = [(*r[:6], r[6].rjust(_tempo_breite), *r[7:])
+                        for r in rohdaten]
         # Bündig setzen: Breiten nach dem längsten Wert DIESER Sprache
         # (20.11.2026 — vorher standen sie fest im Code und paßten nur deutsch).
         felder = [(r[1], r[2], r[3], r[4], r[5], r[6], r[7]) for r in rohdaten]
@@ -23832,7 +23840,12 @@ def gui(karte):
         # Kopf der ersten Spalte heißt »Platz« wie die Sortierung (9.12.2026):
         # Vorher stand dort »Ordner«, während das Sortiermenü schon »Platz« sagte.
         kopf_spalten = [T("Platz"), T("Name"), T("Dauer"), T("Ende"),
-                        T("Wiedergabe"), T("Tempo"), T("Rhythmus")]
+                        T("Wiedergabe"),
+                        # Ein Leerzeichen dahinter: sonst klebte »Tempo« an
+                        # »Rhythmus« (»TempoRhythmus«), weil die Spalte genau so
+                        # breit ist wie ihre Werte (9.12.2026).
+                        T("Tempo").rjust(max(len(T("Tempo")), _tempo_breite)) + " ",
+                        T("Rhythmus")]
         kopfzeile, gesetzt = spalten_layout(
             kopf_spalten, felder, schrift_obj=_mess,
             # Beim Aufbau ist die Liste noch nicht gezeichnet (Breite 0);
