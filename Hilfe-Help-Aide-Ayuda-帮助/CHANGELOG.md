@@ -1,3 +1,12 @@
+## 3.145.172 — 2026-12-09
+
+- **Der Selbsttest öffnet keine fremden Programme mehr.** Er drückte auch »Hilfe« —
+  und auf Linux startete das den Browser samt Editor. Der Prüflauf endete dadurch
+  mit Rückgabe 1, obwohl der Selbsttest »keine Befunde« meldete. Jetzt unterbleiben
+  Browser, Mailprogramm, Editor und Dateimanager während des Tests.
+- **Der Veröffentlicher wartet auf die Pakete der CI** (bis zu 30 Minuten), statt
+  sofort zu prüfen und mit einer halbfertigen Veröffentlichung abzubrechen.
+
 ## 3.145.171 — 2026-12-09
 
 - **Die Aktualisierung im App-Bündel startet das Werkzeug wieder selbst.** Nach dem

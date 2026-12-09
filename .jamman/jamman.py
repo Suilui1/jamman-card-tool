@@ -86,12 +86,17 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.171 (09.12.2026)"
+FASSUNG = "3.145.172 (09.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
 _TEMPO_PUFFER = os.path.join(os.path.expanduser("~"), ".jamman-tempo.json")
 WINDOWS = os.name == "nt"
+# Selbsttest öffnet NICHTS nach außen (9.12.2026, CI-Befund: der Linux-Lauf
+# startete Chromium und Vim über »Hilfe« und endete mit Rückgabe 1, obwohl der
+# Test »keine Befunde« meldete). Ist STILL gesetzt, unterbleiben Browser,
+# Mailprogramm, Editor und Dateimanager.
+STILL = False
 MAC = sys.platform == "darwin"
 
 
@@ -12806,6 +12811,8 @@ def bericht_fenster(haupfenster, text):
         ziel = ("https://github.com/Suilui1/jamman-card-tool/issues/new"
                 "?title=%s&body=%s" % (urllib.parse.quote(titel),
                                        urllib.parse.quote(rumpf)))
+        if STILL:
+            return
         try:
             webbrowser.open(ziel)
             status.config(text=T("Issue im Browser vorbereitet — abschicken "
@@ -12826,6 +12833,8 @@ def bericht_fenster(haupfenster, text):
         rumpf = text[-5000:]
         ziel = ("mailto:suilui@julius-k.de?subject=%s&body=%s"
                 % (urllib.parse.quote(betreff), urllib.parse.quote(rumpf)))
+        if STILL:
+            return
         try:
             webbrowser.open(ziel)
             status.config(text=T("Mail im Mailprogramm vorbereitet — abschicken "
@@ -13516,7 +13525,8 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
     import contextlib
     import io
     import tempfile
-    global SICHERUNG_WURZEL
+    global STILL, SICHERUNG_WURZEL
+    STILL = True
 
     if sprachen is not None and len(sprachen) > 1 and not os.environ.get(
             "JAMMAN_FENSTERTEST_EINZELN"):
@@ -22718,6 +22728,8 @@ def gui(karte):
                 + "\n\n"
                 + T("Er steht in jamman.py in der Zeile SPENDEN_LINK."))
             return
+        if STILL:
+            return
         try:
             import webbrowser
             webbrowser.open(SPENDEN_LINK)
@@ -22859,6 +22871,8 @@ def gui(karte):
 
     def hilfe_oeffnen():
         """Die Anleitung öffnen — deutsch oder englisch, je nach Sprache."""
+        if STILL:                  # Selbsttest: kein fremdes Programm starten
+            return
         basis = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         name = "README.de.md" if SPRACHE == "de" else "README.md"
         pfad = os.path.join(basis, name)
