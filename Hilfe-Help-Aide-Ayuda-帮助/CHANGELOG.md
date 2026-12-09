@@ -1,3 +1,11 @@
+## 3.145.174 — 2026-12-09
+
+- **Die Deinstallation läßt keine Programmreste mehr stehen.** Nach dem
+  Deinstallieren blieben `.jamman` (mit `__pycache__`), `sicherung-vor-update`,
+  `JamMan Card Tool.app.alt` und Protokolldateien im Programmordner zurück, und
+  der Ordner selbst blieb. Der Installer nimmt sie jetzt mit. Die Einstellungen
+  des Nutzers (`~/.jamman-werkzeug.cnf`) bleiben ausdrücklich stehen.
+
 ## 3.145.173 — 2026-12-09
 
 - **Das Aktualisieren zielt jetzt auf das Bündel, in dem das Werkzeug läuft.**
