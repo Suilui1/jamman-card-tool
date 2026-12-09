@@ -27720,7 +27720,11 @@ def _instanz_sperre():
     global _SPERR_GRIFF
     pfad = os.path.join(os.path.expanduser("~"), ".jamman-werkzeug.lock")
     try:
-        griff = open(pfad, "w")
+        # NICHT mit "w" öffnen (9.12.2026): Das kürzt die Datei bei JEDEM Start und
+        # löscht die PID, die die laufende Instanz hineingeschrieben hat — auf
+        # Julius' Ubuntu stand die Sperrdatei deshalb mit 0 Bytes da, während zwei
+        # Fenster offen waren. Mit "a+" bleibt der Inhalt, und die Sperre wirkt.
+        griff = open(pfad, "a+")
     except OSError:
         return True            # ohne Sperrdatei lieber starten als blockieren
     try:
