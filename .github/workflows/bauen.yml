@@ -277,7 +277,12 @@ jobs:
         # bereits ein geprüftes ZIP angehängt (24 Dateien). Dieses eigene ZIP hat es
         # zweimal ÜBERSCHRIEBEN — der Veröffentlicher fand danach eine andere Datei vor
         # und brach bei Schritt 6 ab. Jetzt wird nur gebaut, wenn noch keine
-        # Veröffentlichung da ist.
+        # Veröffentlichung da ist — und dafür braucht `gh` ein Token: ohne
+        # GH_TOKEN scheiterte die Abfrage am 9.12.2026 immer, der Schutz griff
+        # nie, und das eigene ZIP überschrieb das geprüfte (2.597.671 statt
+        # 878.169 Bytes).
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view "${{ github.ref_name }}" --repo "${{ github.repository }}" \
                >/dev/null 2>&1; then
@@ -326,7 +331,20 @@ jobs:
           # releases/latest/download/<name>; ein Name mit Fassungsnummer bricht bei jeder
           # neuen Fassung (1.12.2026: jamman-card-tool_3.145.8_all.deb).
           for deb in pakete/*.deb; do cp "$deb" pakete/jamman-card-tool.deb; done
+          # Ein ZIP des Veröffentlichers ist das GEPRÜFTE und bleibt stehen
+          # (9.12.2026: die CI überschrieb es, weil ihr ZIP-Schutz ohne Token
+          # nie greifen konnte). Ein eigenes ZIP hängt nur an, wenn keines da ist.
+          HAT_ZIP=0
+          if gh release view "${{ github.ref_name }}" --repo "${{ github.repository }}" \
+               --json assets --jq '.assets[].name' 2>/dev/null \
+               | grep -qx "jamman-card-tool.zip"; then
+            HAT_ZIP=1
+            echo "ZIP des Veröffentlichers steht schon am Release — es bleibt stehen"
+          fi
           for datei in pakete/*.deb pakete/*.exe pakete/*.dmg pakete/*.pkg pakete/*.zip; do
+            if [ "$HAT_ZIP" = 1 ] && [ "${datei##*.}" = "zip" ]; then
+              continue
+            fi
             echo "Hänge $datei an ${{ github.ref_name }}"
             gh release upload "${{ github.ref_name }}" "$datei" --clobber \
               --repo "${{ github.repository }}"
