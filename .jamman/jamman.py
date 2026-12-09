@@ -22008,14 +22008,28 @@ def hinweis(widget, text):
     """
     import tkinter as tk
 
+    # Die runden Knöpfe sind Objekte, keine Widgets (9.12.2026): KNOPF() gibt ein
+    # RunderKnopf-Objekt zurück, dessen Fläche `leinwand` heißt. Ein bind() darauf
+    # gibt es nicht — der Hinweis am Knopf »Einstellungen anwenden« blieb deshalb
+    # unsichtbar. Hier wird das richtige Widget gesucht.
+    ziel = widget
+    if not hasattr(ziel, "bind"):
+        for name in ("leinwand", "knopf_objekt", "widget"):
+            kandidat = getattr(widget, name, None)
+            if kandidat is not None and hasattr(kandidat, "bind"):
+                ziel = kandidat
+                break
+    if not hasattr(ziel, "bind"):
+        return
+
     def zeigen(_e=None):
         if not HINWEISE["an"] or HINWEISE["fenster"] is not None:
             return
         try:
-            haupt = widget.winfo_toplevel()
-            x = widget.winfo_rootx() - haupt.winfo_rootx()
-            y = (widget.winfo_rooty() - haupt.winfo_rooty()
-                 + widget.winfo_height() + 4)
+            haupt = ziel.winfo_toplevel()
+            x = ziel.winfo_rootx() - haupt.winfo_rootx()
+            y = (ziel.winfo_rooty() - haupt.winfo_rooty()
+                 + ziel.winfo_height() + 4)
             rahmen = tk.Frame(haupt, bg=FARBE_HINWEIS_FLAECHE,
                               highlightthickness=1,
                               highlightbackground=FARBE_RAHMEN)
@@ -22046,14 +22060,14 @@ def hinweis(widget, text):
     def spaeter(_e=None):
         weg()
         try:
-            HINWEISE["wecker"] = widget.after(500, zeigen)
+            HINWEISE["wecker"] = ziel.after(500, zeigen)
         except Exception:
             pass
 
     try:
-        widget.bind("<Enter>", spaeter, add="+")
-        widget.bind("<Leave>", weg, add="+")
-        widget.bind("<Button-1>", weg, add="+")
+        ziel.bind("<Enter>", spaeter, add="+")
+        ziel.bind("<Leave>", weg, add="+")
+        ziel.bind("<Button-1>", weg, add="+")
     except Exception:
         pass
 
