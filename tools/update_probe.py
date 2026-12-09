@@ -287,8 +287,9 @@ def main() -> int:
         sage("probe_marker=behalten" in inhalt, "Einstellungen erhalten")
 
         print()
-        if (WURZEL / "notizen").is_dir():
-            beleg = WURZEL / "notizen" / "belege"
+        beleg_dir = os.environ.get("JAMMAN_UPDATE_PROBE_BELEG", "")
+        if beleg_dir:
+            beleg = Path(beleg_dir)
             beleg.mkdir(parents=True, exist_ok=True)
             if args.gegenprobe:
                 (beleg / "update-probe-gegenprobe.json").write_text(json.dumps({
