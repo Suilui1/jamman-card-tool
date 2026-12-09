@@ -1,3 +1,14 @@
+## 3.145.171 — 2026-12-09
+
+- **Die Aktualisierung im App-Bündel startet das Werkzeug wieder selbst.** Nach dem
+  Ersetzen des Bündels zeigte der Neustart auf ein Arbeitsverzeichnis, das es nicht
+  mehr gab; das Werkzeug meldete »Das Laden der neuen Fassung ist gescheitert:
+  [Errno 2]«, obwohl die neue Fassung längst installiert war. Jetzt wird geprüft, ob
+  der Ordner noch existiert, und die Meldung nennt die Art des Fehlers.
+- **Eine Paketinstallation sagt jetzt, wie sie aktualisiert wird.** Liegt das Programm
+  unter /usr/lib und gehört root (Debian-Paket), kann es sich nicht selbst ersetzen.
+  Statt »Permission denied« steht dort der Weg über die Paketverwaltung.
+
 ## 3.145.170 — 2026-12-09
 
 - **»Datei aufs Pedal« schrieb nichts — seit 3.145.165.** Wer eine Datei über den

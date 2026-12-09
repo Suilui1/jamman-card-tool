@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.170 (09.12.2026)"
+FASSUNG = "3.145.171 (09.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -15360,7 +15360,10 @@ def starte_neu(fenster=None, verzoegerung=400):
         pfad = next((k for k in kandidaten if os.path.exists(k)), kandidaten[0])
         if os.path.exists(pfad):
             try:
-                _sp.Popen(["/bin/sh", pfad], cwd=ordner, close_fds=True,
+                # Das Programmverzeichnis kann beim Ersetzen des Bündels
+                # verschwunden sein — Popen mit totem cwd gibt [Errno 2] (9.12.2026).
+                _cwd = ordner if os.path.isdir(ordner) else None
+                _sp.Popen(["/bin/sh", pfad], cwd=_cwd, close_fds=True,
                           start_new_session=True)
                 if fenster is not None:
                     try:
@@ -15374,7 +15377,8 @@ def starte_neu(fenster=None, verzoegerung=400):
     # 3) Letzter Weg: das Programm selbst, aber als eigener Prozeßverbund.
     try:
         programm = os.path.abspath(sys.argv[0])
-        _sp.Popen([sys.executable, programm, *sys.argv[1:]], cwd=ordner,
+        _sp.Popen([sys.executable, programm, *sys.argv[1:]],
+                  cwd=(ordner if os.path.isdir(ordner) else None),
                   close_fds=True, start_new_session=True)
     except Exception:                  # bewusst: Aufrufer zeigt dann den Hinweis
         return False
@@ -15664,6 +15668,15 @@ def _aktualisieren(melden=None):
         ziel_ordner = os.path.dirname(programm_ordner)
     else:
         ziel_ordner = programm_ordner
+    # SYSTEMINSTALLATION (9.12.2026, Installer-Prüfung): Liegt das Programm unter
+    # /usr/lib und gehört root (Debian-Paket), kann das Werkzeug sich nicht selbst
+    # ersetzen. Statt »Permission denied« sagt es, woher die neue Fassung kommt.
+    if not os.access(ziel_ordner, os.W_OK):
+        return False, (T("Diese Fassung kam aus einem Paket (Systeminstallation). "
+                         "Die neue Fassung wird über die Paketverwaltung "
+                         "eingespielt:") + "\n"
+                       + "  sudo apt update && sudo apt install --only-upgrade "
+                         "jamman-card-tool")
     anzahl = 0
     with tempfile.TemporaryDirectory() as temp:
         paket = os.path.join(temp, "neu.zip")
@@ -35026,6 +35039,29 @@ TEXTE["ja"].update({
     'Der Klick ist nur beim Anhören zu hören — er landet nicht in der Aufnahme.': 'クリックは試聴中にだけ聞こえます — 録音には入りません。',
     'Gilt nur für loop-Patches.': 'ループのパッチにのみ適用されます。',
     'Ändert die Datei. »Lautstärke rückgängig« nimmt es zurück.': 'ファイルを変更します。「音量を元に戻す」で戻せます。',
+})
+
+# Paketinstallation (9.12.2026): eigener Hinweis statt »Permission denied«.
+TEXTE["en"].update({
+    'Diese Fassung kam aus einem Paket (Systeminstallation). Die neue Fassung wird über die Paketverwaltung eingespielt:': 'This version came from a package (system installation). The new version is installed through the package manager:',
+})
+TEXTE["fr"].update({
+    'Diese Fassung kam aus einem Paket (Systeminstallation). Die neue Fassung wird über die Paketverwaltung eingespielt:': "Cette version provient d'un paquet (installation système). La nouvelle version s'installe par le gestionnaire de paquets :",
+})
+TEXTE["es"].update({
+    'Diese Fassung kam aus einem Paket (Systeminstallation). Die neue Fassung wird über die Paketverwaltung eingespielt:': 'Esta versión proviene de un paquete (instalación del sistema). La nueva versión se instala con el gestor de paquetes:',
+})
+TEXTE["zh"].update({
+    'Diese Fassung kam aus einem Paket (Systeminstallation). Die neue Fassung wird über die Paketverwaltung eingespielt:': '此版本来自软件包（系统安装）。新版本通过软件包管理器安装：',
+})
+TEXTE["it"].update({
+    'Diese Fassung kam aus einem Paket (Systeminstallation). Die neue Fassung wird über die Paketverwaltung eingespielt:': 'Questa versione proviene da un pacchetto (installazione di sistema). La nuova versione si installa con il gestore dei pacchetti:',
+})
+TEXTE["pt"].update({
+    'Diese Fassung kam aus einem Paket (Systeminstallation). Die neue Fassung wird über die Paketverwaltung eingespielt:': 'Esta versão veio de um pacote (instalação do sistema). A nova versão é instalada pelo gerenciador de pacotes:',
+})
+TEXTE["ja"].update({
+    'Diese Fassung kam aus einem Paket (Systeminstallation). Die neue Fassung wird über die Paketverwaltung eingespielt:': 'このバージョンはパッケージ（システムインストール）です。新しいバージョンはパッケージマネージャーで導入します。',
 })
 
 if __name__ == "__main__":
