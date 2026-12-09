@@ -27117,51 +27117,18 @@ def gui(karte):
 
     liste.bind("<Double-Button-1>", liste_doppelklick)
 
-    def liste_einfachklick(e=None):
-        """EIN Klick in die Liste: den Patch spielen — der laufende wird angehalten.
+    def liste_einfachklick(_e=None):
+        """EIN Klick in die Liste hält an — an der Stelle, wo es gerade ist.
 
-        Wie im Wellenfeld (9.12.2026, Julius: »es sollte wie in der Wellenform
-        funktionieren«). Dort setzt ein Klick die Stelle und spielt sie an
-        (welle_setzen + welle_loslassen); ein Klick auf die laufende Stelle hält an.
-        Hier gilt dasselbe für den Patch: Klick spielt ihn ab Anfang, Klick auf den
-        laufenden Patch hält an. Der Doppelklick auf den laufenden Patch springt
-        zusätzlich an den Anfang.
+        Julius (9.12.2026): »es soll doppelklick starten, einfachklick stoppen wo es
+        ist«. Also: der Klick spielt NICHTS an und setzt nichts zurück — er stoppt
+        nur, und der Cursor bleibt stehen (merker_weg=False). Starten tut der
+        Doppelklick; der springt beim laufenden Patch an den Anfang.
         """
-        if e is None:
-            return
-        try:
-            i = liste.nearest(e.y)
-        except Exception:
-            return
-        nummern = zustand.get("nummern") or []
-        if not (0 <= i < len(nummern)):
-            return
-        # Kein Start, wenn der Zeiger seit dem Drücken gewandert ist: das ist ein
-        # ZIEHEN (Umsortieren), kein Klick. Im Wellenfeld gilt dasselbe — Drücken
-        # hält an, erst das Loslassen spielt.
-        druck = zustand.get("liste_druck")
-        if druck is None or druck.get("i") != i:
-            return
-        if abs(druck.get("y", e.y) - e.y) > 6:
-            return
-        nummer = nummern[i]
-        if laeuft() and zustand.get("spielend") == nummer:
-            stoppen()
-        else:
-            abspielen(nummer)
-
-    def liste_druecken(e):
-        """Merkt sich, wo gedrückt wurde — und hält wie im Wellenfeld den Ton an."""
-        try:
-            i = liste.nearest(e.y)
-        except Exception:
-            return
-        zustand["liste_druck"] = {"i": i, "y": e.y}
         if laeuft():
             stoppen(merker_weg=False)
 
-    liste.bind("<Button-1>", liste_druecken, add="+")
-    liste.bind("<ButtonRelease-1>", liste_einfachklick, add="+")
+    liste.bind("<Button-1>", liste_einfachklick, add="+")
     fenster.bind("<Escape>", lambda e: stoppen())
 
     # LEERTASTE SPIELT UND HÄLT AN (3.12.2026, Julius: »start/stop mit leertaste wäre cool«).
