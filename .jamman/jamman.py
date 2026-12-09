@@ -34692,45 +34692,6 @@ TEXTE["pt"].update({"Das Pedal antwortet nicht — Kabel und Einschalten prüfen
 TEXTE["ja"].update({"Das Pedal antwortet nicht — Kabel und Einschalten prüfen.": "ペダルが応答しません — ケーブルと電源を確認してください。"})
 TEXTE["zh"].update({"Das Pedal antwortet nicht — Kabel und Einschalten prüfen.": "踏板没有响应——请检查线缆和电源。"})
 
-if __name__ == "__main__":
-    # Liegt das Paket noch flach (Fassung 3.120 oder älter), wird es beim
-    # ersten Start umgebaut und danach neu gestartet (19.11.2026).
-    try:
-        _rechte_pruefen()
-    except Exception:
-        pass
-    try:
-        if _aufteilung_migrieren():
-            import subprocess as _sp
-            neuer = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                 ".jamman", "jamman.py")
-            print(T("Ordner aufgeräumt — das Werkzeug startet neu …"))
-            _sp.Popen([sys.executable, neuer, *sys.argv[1:]], cwd=os.path.dirname(
-                os.path.dirname(os.path.abspath(__file__))))
-            sys.exit(0)
-    except Exception:
-        pass
-    try:
-        sys.exit(main() or 0)
-    except SystemExit:
-        raise
-    except PermissionError as fehler:
-        # LESBAR STATT SPUR (1.12.2026, von der Ablaufprüfung gefunden): Bei einer
-        # schreibgeschützten Datei auf der Karte erschien ein Python-Stack mit
-        # »PermissionError: [Errno 13]«. Julius' Regel: eine Meldung, die man versteht.
-        print(T("Fehler: die Karte lässt sich nicht beschreiben (%s).") % (fehler.filename or
-                                                                         fehler.strerror))
-        print(T("Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt "
-                "noch am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: "
-                "Karte auswerfen und neu einstecken — dann noch einmal versuchen."))
-        _absturz_protokoll(fehler)
-        sys.exit(1)
-    except BaseException as fehler:        # auch Strg+C beim Start
-        _absturz_protokoll(fehler)
-        raise
-
-# ---------------------------------------------------------------------------------
-
 # ---------------------------------------------------------------- Hinweise (9.12.2026)
 # Neue Texte für die Hinweise beim Überfahren. Sie stehen hier gesammelt, weil
 # die Wörterbücher oben je Sprache gepflegt werden — so bleibt eine Stelle.
@@ -34814,3 +34775,43 @@ for _sprache, _texte in {
     },
 }.items():
     TEXTE[_sprache].update(_texte)
+
+
+if __name__ == "__main__":
+    # Liegt das Paket noch flach (Fassung 3.120 oder älter), wird es beim
+    # ersten Start umgebaut und danach neu gestartet (19.11.2026).
+    try:
+        _rechte_pruefen()
+    except Exception:
+        pass
+    try:
+        if _aufteilung_migrieren():
+            import subprocess as _sp
+            neuer = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                 ".jamman", "jamman.py")
+            print(T("Ordner aufgeräumt — das Werkzeug startet neu …"))
+            _sp.Popen([sys.executable, neuer, *sys.argv[1:]], cwd=os.path.dirname(
+                os.path.dirname(os.path.abspath(__file__))))
+            sys.exit(0)
+    except Exception:
+        pass
+    try:
+        sys.exit(main() or 0)
+    except SystemExit:
+        raise
+    except PermissionError as fehler:
+        # LESBAR STATT SPUR (1.12.2026, von der Ablaufprüfung gefunden): Bei einer
+        # schreibgeschützten Datei auf der Karte erschien ein Python-Stack mit
+        # »PermissionError: [Errno 13]«. Julius' Regel: eine Meldung, die man versteht.
+        print(T("Fehler: die Karte lässt sich nicht beschreiben (%s).") % (fehler.filename or
+                                                                         fehler.strerror))
+        print(T("Häufigste Ursachen: die Karte ist schreibgeschützt, das Pedal hängt "
+                "noch am Rechner, oder ein Finder-Fenster hält die Datei. Abhilfe: "
+                "Karte auswerfen und neu einstecken — dann noch einmal versuchen."))
+        _absturz_protokoll(fehler)
+        sys.exit(1)
+    except BaseException as fehler:        # auch Strg+C beim Start
+        _absturz_protokoll(fehler)
+        raise
+
+# ---------------------------------------------------------------------------------
