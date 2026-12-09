@@ -1,5 +1,5 @@
 Package: jamman-card-tool
-Version: 3.145.168
+Version: 3.145.169
 Section: sound
 Priority: optional
 Architecture: all
@@ -10,6 +10,6 @@ Homepage: https://www.julius-k.de/tool/
 Description: Speicherkarte des JamMan Solo XT am Rechner verwalten
  Ordnet Patches, prüft WAV-Dateien, sichert die Karte und verwaltet den internen
  Speicher — auch über USB. Ersatz für JamManager XT.
-Filename: pool/jamman-card-tool_3.145.168_all.deb
-Size: 2329778
-SHA256: 6fc33391c4a48b56f92eba357b01b945c73bd4ded50eeed5d9d6307e44f19fcd
+Filename: pool/jamman-card-tool_3.145.169_all.deb
+Size: 2315656
+SHA256: a6f83122c98d49b11e9bdfe7523081f2953452be53b2bd4860ea554bc652e2e5

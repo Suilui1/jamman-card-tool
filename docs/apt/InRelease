@@ -3,31 +3,31 @@ Hash: SHA256
 
 Origin: Text schwärzen Plus
 Label: Text schwärzen Plus
-Date: Wed, 09 Dec 2026 04:50:36 GMT
+Date: Wed, 09 Dec 2026 05:34:15 GMT
 Suite: stable
 Codename: stable
 Architectures: all amd64 arm64
 Components: main
 Description: Paketquelle für Text schwärzen Plus
 MD5Sum:
- 29ee52dba4a6c153cec8f085fa2d3460 593 Packages
- 2095785b5ce5988da804c534b118ac4e 444 Packages.gz
+ 1a6e9e662a52c5e0b9fa925fe91d3209 593 Packages
+ 805f669cd7442f903351f34ab4d10e10 444 Packages.gz
 SHA256:
- 6e52c9ca7cf2bd8a9ddc69c1bb49efde228d1cf90e0dbac7e3b3ffd70094a652 593 Packages
- 458b92c7a3ce2dec451520f7f06cf603d54e4c5ad00b2bbf69a6f0a717ee4165 444 Packages.gz
+ 8516bd9b0dfaa4fc9676a74b4cfaf7f6e6ed47bceb43fc3d5cc2a1863dc2cc2a 593 Packages
+ ae998de6ac864678fd8ec93105ff108d7e6f1893f01072fb40366eccc6ffaa0b 444 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCAAdFiEESWRiF8aSZwgTw0bAuG3Mgl7pk68FAmsY3hwACgkQuG3Mgl7p
-k6/dMxAA0TgwB8h2kG1bBV2ulVYR6eAZfj5F3EEtGzRwkizT6+X2Uh+O7D6/AOR0
-1rdcbIJB8U3mordYsUmiZvY7Mx/g0/OYUGDSpFAlOBJFk5OiOjBXCPvXrSWrt312
-NlaUstBSE9ZrmgI/cZZ8p+QF66tN03nZ4o7coNS/i25r12US5zGTUSpxzNPBQsQ8
-6F/sGon2rgS1eSpM81ELCoJJPTr8b/P3oJIRe5fMG/RDMp0HRfeE79AKgJl2B7/L
-f2C3uBgAszIPxRPp/NWWA3dLTtdRwto3xjlf6iJ2HBzC64SSpLomOf8ddHRn7/Vz
-W/K1T6iwHpYV4yp0fd3p6lALuy3Px1LW9P4cqvlbyF3rUqmxcDwKXONbqSLr8NaE
-gA/S7RbFskyOVR3DnRh1LLtxog5T2Ov6vYlEFEjGM/q0AbXmpcTxPBbitSj4df5D
-dJIQEktJztYH+zpFz7swLsuteebS18zVRrO9AnJEUvuiYHJHVd45/f2fyDKabIp3
-Zzs7Co/RL/2rII8B7Dlri64e6tlUbfBiTVRvdduRCCPQCedybFQsYIkblTfpLOEe
-ByqlbaEHDulBJN9bGomIMrpwUiA4rR5EiKhtbtj9BV5s0yoYsMiT4XyYg0g40Taj
-cRjHkdYKb0biQROq4tkI6dm5ZhcxQARMxPj8tbOvlsNWbMHUJWA=
-=On+w
+iQIzBAEBCAAdFiEESWRiF8aSZwgTw0bAuG3Mgl7pk68FAmsY6FcACgkQuG3Mgl7p
+k6+4wg//Sv2z2VNd27cS1AiAIHgMuuYey68DjHO6977do/Z+2E/i2N9LIWdxwGpl
+UIHwR1kMjnkYgwtksG8HAuwFAdXvks6LFYzjm+30EgAsqKQfmFlWTwQvTS5cz8uo
+yxrQH4fHaUZqlEznAGyMUPHHCgfhLVC4BDP9ypFN8MD7RULkOBgwDr2ym6XHNhHT
+tQbhlC+7x+laQS1vY+XcBZKDruNgVJenszAZP/sgPQu8cqpW/LFTf8RHJcM7DBGF
+xr8jB9syKlBFGj+HJCkL86Ckc3mlatbeMV6JSP2n+5w+3kiFHiNnLSKNbVWrxZne
+Zf9aE1fG2fSylxAAzYv1RO9gO8pO9G1X5+0eD8POIUQhFBhj3uE/nslG9cwK+sFm
+VEAcnncFPDq15SAL+ABGKBTamwJLa109gG7UGU9V73DGtqsQCXAoBeAjfaNWGbLr
+vwzzH2Ex0SPI7Ve9XzQHlTWH317kEK+XnoM+V1Me8zPPBVLo+aOsLztUMxy8nHWQ
+1/8yGhLacFKwRKLvFzOTiJLWbudbuk/wmyJqo3LLcScpWpEkiJWbevcCjWSb2XCh
+sJmJ/B1mKG7CRM8yrK2wgXdX0VtCcCFLz0Z7HQc6rY1vy0pmhKvap22jeK2fXhGI
+IPndYKaE48VsveISS5Ux+3UXcX/93o1OUkIwempj0HpSyUPpJzk=
+=zt/c
 -----END PGP SIGNATURE-----
