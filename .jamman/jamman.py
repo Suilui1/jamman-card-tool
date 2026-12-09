@@ -15185,6 +15185,22 @@ def _url_oeffnen(anfrage, zeitlimit, unsicher=False):
                                   context=_ssl_kontext(unsicher))
 
 
+def _update_quelle():
+    """(api, web) der Update-Quelle.
+
+    Ohne JAMMAN_UPDATE_QUELLE: GitHub (API und Web getrennt).
+    Mit gesetzter Variable: beides dieselbe Adresse — die Update-Probe
+    (werkzeuge/update_probe.py) stellt dort einen lokalen Release-Server hin,
+    damit der ECHTE Weg (DMG laden, Bündel ersetzen, still neu starten)
+    geprüft werden kann, ohne eine echte Veröffentlichung zu berühren.
+    """
+    eigen = (os.environ.get("JAMMAN_UPDATE_QUELLE") or "").strip().rstrip("/")
+    if eigen:
+        return eigen, eigen
+    return ("https://api.github.com/repos/Suilui1/jamman-card-tool",
+            "https://github.com/Suilui1/jamman-card-tool")
+
+
 def neueste_fassung(zeitlimit=15):
     """Neueste Veröffentlichung bei GitHub.
 
@@ -15194,8 +15210,8 @@ def neueste_fassung(zeitlimit=15):
     """
     import json
     import urllib.request
-    adresse = ("https://api.github.com/repos/Suilui1/"
-               "jamman-card-tool/releases/latest")
+    api, web = _update_quelle()
+    adresse = api + "/releases/latest"
     anfrage = urllib.request.Request(adresse, headers={
         "User-Agent": "jamman-card-tool",
         "Accept": "application/vnd.github+json"})
@@ -15226,15 +15242,14 @@ def neueste_fassung(zeitlimit=15):
     # Ersatzweg ohne API: die Seite /releases/latest leitet auf den Tag um
     try:
         anfrage = urllib.request.Request(
-            "https://github.com/Suilui1/jamman-card-tool/releases/latest",
+            web + "/releases/latest",
             headers={"User-Agent": "jamman-card-tool"})
         with _url_oeffnen(anfrage, zeitlimit, unsicher=not geprueft) as antwort:
             ziel = antwort.geturl() or ""
         tag = ziel.rstrip("/").split("/")[-1].lstrip("vV")
         if tag and tag[:1].isdigit():
             return {"tag": tag,
-                    "url": ("https://github.com/Suilui1/jamman-card-tool/"
-                            "releases/download/v%s/jamman-card-tool-%s.zip"
+                    "url": (web + "/releases/download/v%s/jamman-card-tool-%s.zip"
                             % (tag, tag)),
                     "groesse": 0,
                     "zertifikat": geprueft,
@@ -15586,8 +15601,8 @@ def _bundle_aktualisieren(stand, sag):
     # steht er MIT (»v3.145.40«). Ohne diese Zeile kam HTTP 404 (am 2.12.2026 geprüft).
     pfad_tag = tag if tag.startswith("v") else "v" + tag
     name = "JamMan-Card-Tool-macos.dmg"
-    adresse = ("https://github.com/Suilui1/jamman-card-tool/releases/download/%s/%s"
-               % (pfad_tag, name))
+    _, web = _update_quelle()
+    adresse = "%s/releases/download/%s/%s" % (web, pfad_tag, name)
     ziel = os.path.join(os.path.expanduser("~/Downloads"), "JamMan-Card-Tool-%s.dmg" % pfad_tag)
     try:
         sag(0.05, T("Neue Fassung wird geladen …"))
