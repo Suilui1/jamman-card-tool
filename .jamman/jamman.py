@@ -24579,6 +24579,14 @@ def gui(karte):
             # bis die Klicks in die Aufnahme gemischt werden (offen).
             if metronom["an"] and not rueck:
                 try:
+                    # DIAGNOSE (9.12.2026, nur mit JAMMAN_KLICK_LOG=1): meldet bei
+                    # jedem Start die Lautstärke, die wirklich in die Klick-Spur
+                    # geht. Anlaß: »Regler bewegt sich, Lautstärke ändert sich
+                    # nicht« — ohne Messung ist nicht zu sehen, ob der Wert ankommt.
+                    if os.environ.get("JAMMAN_KLICK_LOG") == "1":
+                        with open("/tmp/jamman-klick.log", "a", encoding="utf-8") as _f:
+                            _f.write("Start: Klick-Lautstärke %s\n"
+                                     % int(metronom_laut.get()))
                     _k = metronom_klang.get()
                     _klang = ("hoch" if _k == T("hoch") else
                               "tief" if _k == T("tief") else "betonung")
@@ -25647,7 +25655,40 @@ def gui(karte):
                                      + (5 if d > 0 else -5))))
         return "break"
 
+    def metronom_laut_geaendert(*_a):
+        """Regler bewegt: den Klick SOFORT mit der neuen Lautstärke neu aufsetzen.
+
+        Anlaß (9.12.2026, Julius): »während des abspielens lautstärke gleich,
+        regler keine wirkung«. Bisher wurde die Lautstärke nur beim nächsten Start
+        gebaut. Jetzt wird der laufende Klick nach 250 ms Ruhe an der aktuellen
+        Stelle neu erzeugt — dann ist die Änderung sofort zu hören.
+        """
+        if not metronom.get("an"):
+            return
+        try:
+            if not laeuft():
+                return
+        except Exception:
+            return
+        alt_wecker = metronom.get("laut_wecker")
+        if alt_wecker:
+            try:
+                fenster.after_cancel(alt_wecker)
+            except Exception:
+                pass
+
+        def jetzt():
+            metronom["laut_wecker"] = None
+            try:
+                pos = (zustand.get("start", 0.0)
+                       + max(0.0, time.time() - zustand.get("t0", time.time())))
+                metronom_spur_neu(pos)
+            except Exception:
+                pass
+        metronom["laut_wecker"] = fenster.after(250, jetzt)
+
     metronom_laut.trace_add("write", metronom_laut_anzeigen)
+    metronom_laut.trace_add("write", metronom_laut_geaendert)
     for _w in (metronom_skala, metronom_laut_wert):
         _w.bind("<MouseWheel>", metronom_laut_rad)
         _w.bind("<Button-4>", metronom_laut_rad)
@@ -26212,6 +26253,12 @@ def gui(karte):
             laut = int(metronom_laut.get())
         except Exception:
             laut = 60
+        if os.environ.get("JAMMAN_KLICK_LOG") == "1":
+            try:
+                with open("/tmp/jamman-klick.log", "a", encoding="utf-8") as _f:
+                    _f.write("Einzelklick: %d Hz, Lautstärke %d\n" % (frequenz, laut))
+            except Exception:
+                pass
         try:
             abspielen_datei(metronom_wav(frequenz, laut))
         except (Exception, SystemExit):
