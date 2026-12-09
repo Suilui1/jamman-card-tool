@@ -106,3 +106,21 @@ jobs:
         run: |
           if exist .jamman\jamman-fehler.log type .jamman\jamman-fehler.log
           exit /b 0
+
+  update-probe:
+    name: Update-Probe (echter Lauf im Test-Bündel)
+    # 9.12.2026 (D2d): Der Update-Weg wird bei JEDER Änderung gegangen — nicht erst
+    # beim Veröffentlichen. Die Probe baut ein Test-Bündel und eine Test-DMG und ruft
+    # den echten Befehl `jamman.py aktualisieren` auf. Die Gegenprobe dreht das Ziel
+    # absichtlich falsch — dann MUSS die Probe rot werden (Rückgabe 1 = blind).
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Update-Probe
+        run: python tools/update_probe.py
+      - name: Gegenprobe (absichtlich falsches Ziel)
+        run: python tools/update_probe.py --gegenprobe

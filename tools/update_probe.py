@@ -1,0 +1,329 @@
+#!/usr/bin/env python3
+"""Update-Probe: der ECHTE Update-Weg gegen einen lokalen Release-Server.
+
+Warum es das gibt (9.12.2026, Julius: »installer und updater sind die
+visitenkarte eines programs«): Der Update-Weg wurde bisher nur in Bausteinen
+geprüft (pruefe_aktualisierung.py: Paketaufbau, Entpacken, Fassung lesen).
+Nie lief er ganz: DMG laden, Bündel ersetzen, still neu starten. Zwei Fehler
+vom 9.12. (zwei Fassungen nebeneinander; »[Errno 2]« beim Neustart) wären so
+aufgefallen.
+
+Was die Probe tut:
+  1. baut ein Test-Bündel »Test.app« mit der AKTUELLEN Fassung (aus .jamman/)
+  2. baut eine »neue« Fassung 9.9.9 und daraus eine DMG
+  3. stellt einen lokalen Release-Server hin (JAMMAN_UPDATE_QUELLE)
+  4. ruft den echten Befehl `jamman.py aktualisieren` im Test-Bündel auf
+  5. prüft: Ziel = laufendes Bündel, alte Kopie weg, keine zweite Kopie in
+     ~/Applications, Einstellungen erhalten, stiller Neustart angekommen,
+     Fassung im Bündel stimmt
+
+Die Umgebungsvariable HOME zeigt auf einen Temp-Ordner — die echten
+Einstellungen und ~/Downloads des Nutzers bleiben unberührt.
+
+Aufruf:
+    python3 werkzeuge/update_probe.py
+    python3 werkzeuge/update_probe.py --gegenprobe   # absichtlich kaputt → muß rot werden
+    python3 werkzeuge/update_probe.py --behalten     # Temp-Ordner nicht löschen
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import http.server
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+HIER = Path(__file__).resolve().parent
+WURZEL = HIER.parent
+# Zwei Lagen: im Arbeitsbereich liegt das Programm unter
+# jamman-card-tool/.jamman/, im Repository selbst (tools/update_probe.py)
+# direkt unter .jamman/. Eine Fassung des Skripts, beide Wege.
+PROGRAMM = WURZEL / "jamman-card-tool" / ".jamman" / "jamman.py"
+if not PROGRAMM.exists():
+    PROGRAMM = WURZEL / ".jamman" / "jamman.py"
+FASSUNG_NEU = "9.9.9"
+befunde: list[str] = []
+
+
+def sage(ok: bool, was: str, wert: str = "") -> None:
+    print("  %-5s %s%s" % ("ok" if ok else "FEHLT", was, (" · " + wert) if wert else ""))
+    if not ok:
+        befunde.append(was)
+
+
+def fassung_in(pfad: Path) -> str:
+    try:
+        text = pfad.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    m = re.search(r'FASSUNG\s*=\s*"([0-9][0-9.]*)', text)
+    return m.group(1) if m else ""
+
+
+def schreibe(pfad: Path, inhalt: str, modus: int | None = None) -> None:
+    pfad.parent.mkdir(parents=True, exist_ok=True)
+    pfad.write_text(inhalt, encoding="utf-8")
+    if modus is not None:
+        os.chmod(pfad, modus)
+
+
+def baue_app(ziel: Path, fassung: str, gegenprobe: bool = False) -> Path:
+    """Ein minimales, aber echtes .app-Bündel mit Programm und Starter."""
+    app = ziel / "Test.app"
+    (app / "Contents" / "MacOS").mkdir(parents=True)
+    programm = app / "Contents" / "Resources" / "programm"
+    (programm / ".jamman").mkdir(parents=True)
+
+    schreibe(app / "Contents" / "Info.plist", """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>de.julius-k.jamman-probe</string>
+<key>CFBundleName</key><string>JamManProbe</string>
+<key>CFBundleExecutable</key><string>Test</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+</dict></plist>
+""")
+    schreibe(app / "Contents" / "MacOS" / "Test", """#!/bin/sh
+exec "$(dirname "$0")/../Resources/programm/JamMan-macOS.command"
+""", 0o755)
+
+    # Der Starter schreibt die Erreichung — so ist der stille Neustart meßbar.
+    schreibe(programm / "JamMan-macOS.command", """#!/bin/sh
+echo "erreicht $(date +%s) pid=$$" >> "$(dirname "$0")/neustart-erreicht.txt"
+""", 0o755)
+
+    text = PROGRAMM.read_text(encoding="utf-8")
+    text = re.sub(r'FASSUNG\s*=\s*"[^"]*"',
+                  'FASSUNG = "%s (09.12.2026)"' % fassung, text, count=1)
+    if gegenprobe:
+        # Der alte Fehler vom 9.12.: _laufende_app() zeigt nicht auf das laufende
+        # Bündel, sondern auf eine zweite Kopie in ~/Applications. Das Update
+        # ersetzt dann die falsche — die Probe MUSS das bemerken.
+        alt = "    return app_pfad(__file__)"
+        neu = ('    return app_pfad(os.path.join(os.path.expanduser("~"), '
+               '"Applications", "Test.app"))')
+        if alt not in text:
+            raise SystemExit("Gegenprobe: _laufende_app() nicht gefunden")
+        text = text.replace(alt, neu, 1)
+    schreibe(programm / ".jamman" / "jamman.py", text)
+    greenglass = PROGRAMM.parent / "greenglass.py"
+    if greenglass.exists():
+        shutil.copy2(greenglass, programm / ".jamman" / "greenglass.py")
+    return app
+
+
+def baue_dmg(app_ordner: Path, dmg: Path) -> None:
+    dmg.parent.mkdir(parents=True, exist_ok=True)
+    volumen = "JamManProbe-%d" % os.getpid()
+    lauf = subprocess.run(
+        ["hdiutil", "create", "-volname", volumen, "-srcfolder", str(app_ordner),
+         "-ov", "-format", "UDZO", str(dmg)],
+        capture_output=True, text=True)
+    if lauf.returncode != 0:
+        raise SystemExit("DMG bauen gescheitert: %s"
+                         % (lauf.stderr or lauf.stdout).strip()[:300])
+
+
+class ReleaseServer:
+    """Ein winziger Release-Server: /releases/latest und die DMG."""
+
+    def __init__(self, dmg: Path, zip_datei: Path):
+        self.dmg = dmg
+        self.zip_datei = zip_datei
+        aussen = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):      # bewußt: kein Protokollrauschen
+                pass
+
+            def do_GET(self):
+                if self.path.rstrip("/").endswith("/releases/latest"):
+                    daten = json.dumps({
+                        "tag_name": "v" + FASSUNG_NEU,
+                        "assets": [{
+                            "name": "jamman-card-tool.zip",
+                            "browser_download_url":
+                                "http://127.0.0.1:%d/download/jamman-card-tool.zip"
+                                % aussen.port,
+                            "size": aussen.zip_datei.stat().st_size,
+                        }],
+                    }).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(daten)))
+                    self.end_headers()
+                    self.wfile.write(daten)
+                elif self.path.endswith("JamMan-Card-Tool-macos.dmg"):
+                    self._sende_datei(aussen.dmg)
+                elif self.path.endswith("jamman-card-tool.zip"):
+                    self._sende_datei(aussen.zip_datei)
+                else:
+                    self.send_error(404)
+
+            def _sende_datei(self, pfad: Path):
+                daten = pfad.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/octet-stream")
+                self.send_header("Content-Length", str(len(daten)))
+                self.end_headers()
+                self.wfile.write(daten)
+
+        self.httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port = self.httpd.server_address[1]
+
+    def start(self):
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        return "http://127.0.0.1:%d" % self.port
+
+    def stop(self):
+        self.httpd.shutdown()
+
+
+def baue_zip(zip_datei: Path, fassung: str) -> None:
+    """Ein kleines, gültiges ZIP — nur damit die Asset-Angabe vollständig ist."""
+    import zipfile
+    text = re.sub(r'FASSUNG\s*=\s*"[^"]*"',
+                  'FASSUNG = "%s (09.12.2026)"' % fassung,
+                  PROGRAMM.read_text(encoding="utf-8"), count=1)
+    with zipfile.ZipFile(zip_datei, "w") as z:
+        z.writestr("jamman-card-tool-%s/.jamman/jamman.py" % fassung, text)
+
+
+def main() -> int:
+    a = argparse.ArgumentParser(description="Update-Probe für das JamMan-Werkzeug")
+    a.add_argument("--gegenprobe", action="store_true",
+                   help="absichtlich falsches Ziel — die Probe muß rot werden")
+    a.add_argument("--behalten", action="store_true",
+                   help="Temp-Ordner nach dem Lauf nicht löschen")
+    args = a.parse_args()
+
+    if not sys.platform.startswith("darwin"):
+        print("  ÜBERSPRUNGEN — die Probe braucht macOS (hdiutil/ditto).")
+        return 0
+    for werkzeug in ("hdiutil", "ditto"):
+        if not shutil.which(werkzeug):
+            print("  FEHLT — %s nicht gefunden" % werkzeug)
+            return 1
+
+    print("=" * 70)
+    print("  UPDATE-PROBE%s" % ("  (GEGENPROBE: Ziel absichtlich falsch)" if args.gegenprobe else ""))
+    print("=" * 70)
+    temp = Path(tempfile.mkdtemp(prefix="update-probe-"))
+    server = None
+    try:
+        home = temp / "home"
+        home.mkdir()
+        # Einstellung, die das Update überleben MUSS
+        schreibe(home / ".jamman-werkzeug.cnf", "probe_marker=behalten\n")
+
+        print("1. Test-Bündel bauen (Fassung %s)" % fassung_in(PROGRAMM))
+        alt = baue_app(temp / "alt", fassung_in(PROGRAMM) or "3.145.173",
+                       gegenprobe=args.gegenprobe)
+        if args.gegenprobe:
+            zweite = home / "Applications" / "Test.app"
+            shutil.copytree(alt, zweite)
+            print("   Gegenprobe: zweite Kopie in %s" % zweite)
+
+        print("2. Neue Fassung %s und DMG bauen" % FASSUNG_NEU)
+        baue_app(temp / "neu", FASSUNG_NEU)
+        dmg = temp / "release" / "JamMan-Card-Tool-macos.dmg"
+        baue_dmg(temp / "neu", dmg)
+        zip_datei = temp / "release" / "jamman-card-tool.zip"
+        zip_datei.parent.mkdir(parents=True, exist_ok=True)
+        baue_zip(zip_datei, FASSUNG_NEU)
+
+        print("3. Lokalen Release-Server starten")
+        server = ReleaseServer(dmg, zip_datei)
+        basis = server.start()
+        print("   %s" % basis)
+
+        print("4. Echten Update-Befehl ausführen")
+        env = dict(os.environ)
+        env.update({"HOME": str(home), "JAMMAN_UPDATE_QUELLE": basis,
+                    "JAMMAN_KEIN_DIALOG": "1"})
+        env.pop("JAMMAN_KEIN_UPDATE", None)
+        jamman_pfad = alt / "Contents" / "Resources" / "programm" / ".jamman" / "jamman.py"
+        lauf = subprocess.run([sys.executable, str(jamman_pfad), "aktualisieren"],
+                              cwd=str(alt / "Contents" / "Resources" / "programm"),
+                              env=env, capture_output=True, text=True, timeout=300)
+        print("   Rückgabe %d" % lauf.returncode)
+        for zeile in (lauf.stdout or "").strip().splitlines()[-4:]:
+            print("   | %s" % zeile)
+        if lauf.returncode != 0:
+            print("   | %s" % (lauf.stderr or "").strip()[:400])
+
+        print("5. Prüfen")
+        programm_neu = alt / "Contents" / "Resources" / "programm"
+        sage(lauf.returncode == 0, "Update-Befehl ohne Fehler")
+        sage(fassung_in(programm_neu / ".jamman" / "jamman.py") == FASSUNG_NEU,
+             "laufendes Bündel trägt %s" % FASSUNG_NEU,
+             fassung_in(programm_neu / ".jamman" / "jamman.py"))
+        sage(not Path(str(alt) + ".alt").exists(), "alte Kopie (.alt) ist weg")
+        sage(not (home / "Applications").exists() or not (home / "Applications" / "Test.app").exists(),
+             "keine zweite Kopie in ~/Applications")
+
+        # Stiller Neustart: die Anforderung schreibt der Prozeß, die Erreichung
+        # der Starter. Beides muß da sein — die zweite Datei kommt etwas später.
+        sage((programm_neu / ".jamman" / "neustart-angefordert.txt").exists(),
+             "Neustart angefordert")
+        erreicht = programm_neu / "neustart-erreicht.txt"
+        for _ in range(30):
+            if erreicht.exists():
+                break
+            time.sleep(0.5)
+        sage(erreicht.exists(), "stiller Neustart angekommen")
+
+        # Einstellungen: die Datei ist unangetastet, der Marker noch da.
+        cnf = home / ".jamman-werkzeug.cnf"
+        inhalt = cnf.read_text(encoding="utf-8") if cnf.exists() else ""
+        sage("probe_marker=behalten" in inhalt, "Einstellungen erhalten")
+
+        print()
+        if (WURZEL / "notizen").is_dir():
+            beleg = WURZEL / "notizen" / "belege"
+            beleg.mkdir(parents=True, exist_ok=True)
+            if args.gegenprobe:
+                (beleg / "update-probe-gegenprobe.json").write_text(json.dumps({
+                    "zeit": datetime.datetime.now().isoformat(timespec="seconds"),
+                    "befunde": len(befunde),
+                    "probe_wurde_rot": bool(befunde),
+                }, ensure_ascii=False, indent=1), encoding="utf-8")
+            else:
+                (beleg / "update-probe.json").write_text(json.dumps({
+                    "zeit": datetime.datetime.now().isoformat(timespec="seconds"),
+                    "von": fassung_in(PROGRAMM),
+                    "nach": FASSUNG_NEU,
+                    "befunde": len(befunde),
+                    "geprueft": ["Update-Befehl", "laufendes Bündel", "alte Kopie weg",
+                                 "keine zweite Kopie", "Neustart angefordert",
+                                 "stiller Neustart", "Einstellungen erhalten"],
+                }, ensure_ascii=False, indent=1), encoding="utf-8")
+        if args.gegenprobe:
+            # Bei absichtlich falschem Ziel MUSS die Probe meckern. Tut sie es
+            # nicht, ist sie blind — dann ist die GEGENPROBE gescheitert.
+            erwartet_rot = len(befunde) > 0
+            print("  %s Gegenprobe: die Probe hat den falschen Zielpfad bemerkt"
+                  % ("ok" if erwartet_rot else "FEHLT"))
+            if not erwartet_rot:
+                print("  Die Probe war blind — sie hat trotz falschem Ziel »ok« gesagt.")
+            return 0 if erwartet_rot else 1
+        return 0 if not befunde else 1
+    finally:
+        if server is not None:
+            server.stop()
+        if args.behalten:
+            print("\n  Temp-Ordner behalten: %s" % temp)
+        else:
+            shutil.rmtree(temp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
