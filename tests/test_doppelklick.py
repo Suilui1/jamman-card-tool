@@ -21,9 +21,9 @@ def lade():
     return modul
 
 
-def test_laufender_patch_wird_angehalten():
+def test_laufender_patch_geht_zum_anfang():
     j = lade()
-    assert j.doppelklick_entscheidung(13, 13, True) == "stopp"
+    assert j.doppelklick_entscheidung(13, 13, True) == "anfang"
 
 
 def test_anderer_patch_startet():

@@ -21985,12 +21985,14 @@ def zeige_menue(menue, x, y):
 def doppelklick_entscheidung(gewaehlt, spielend, laeuft):
     """Was ein Doppelklick auf einen Patch tut: »start« oder »stopp«.
 
-    Läuft bereits GENAU dieser Patch, hält der Doppelklick ihn an; sonst startet er
-    (auch beim Wechsel auf einen anderen Patch). Eigene Funktion, damit die Regel
-    ohne Fenster prüfbar ist (tests/test_doppelklick.py).
+    Läuft bereits GENAU dieser Patch, springt der Doppelklick an den ANFANG (und
+    hält an); sonst startet er — auch beim Wechsel auf einen anderen Patch.
+    Angehalten wird mit EINEM Klick (Julius: »doppelklick starten, ein klick
+    stoppen, doppelklick zum anfang«). Eigene Funktion, damit die Regel ohne
+    Fenster prüfbar ist (tests/test_doppelklick.py).
     """
     if laeuft and gewaehlt and spielend == gewaehlt:
-        return "stopp"
+        return "anfang"
     return "start"
 
 
@@ -27104,12 +27106,28 @@ def gui(karte):
         statt ihn anzuhalten.
         """
         n = gewaehlt()
-        if doppelklick_entscheidung(n, zustand.get("spielend"), laeuft()) == "stopp":
-            stoppen()
+        if doppelklick_entscheidung(n, zustand.get("spielend"), laeuft()) == "anfang":
+            stoppen(merker_weg=False)
+            zustand["marke"] = 0.0
+            zustand["start"] = 0.0
+            zeichne_welle()
+            status_var.set(T("am Anfang — Doppelklick startet"))
         else:
             abspielen()
 
     liste.bind("<Double-Button-1>", liste_doppelklick)
+
+    def liste_einfachklick(_e=None):
+        """EIN Klick in die Liste hält die Wiedergabe an (9.12.2026, Julius).
+
+        »es sollte doppelklick starten ein klick stoppen und doppelklick zum
+        anfang«. Der Klick wählt weiterhin aus (die Bindung läuft zusätzlich),
+        hält aber zuerst den Ton an.
+        """
+        if laeuft():
+            stoppen()
+
+    liste.bind("<Button-1>", liste_einfachklick, add="+")
     fenster.bind("<Escape>", lambda e: stoppen())
 
     # LEERTASTE SPIELT UND HÄLT AN (3.12.2026, Julius: »start/stop mit leertaste wäre cool«).
