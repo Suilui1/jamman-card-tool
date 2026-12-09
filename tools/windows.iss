@@ -1,4 +1,4 @@
-﻿; Inno-Setup-Skript für das JamMan Card Tool (Windows)
+; Inno-Setup-Skript für das JamMan Card Tool (Windows)
 ;
 ; Anlaß 1.12.2026: Julius — »lässt sich auch ein komfortabler jamman installer für mac und
 ; win realisieren«. Bisher gab es nur ein ZIP zum Entpacken; der Nutzer musste selbst
@@ -69,6 +69,27 @@ Source: "..\paket\README.de.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\paket\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\paket\.jamman\*"; DestDir: "{app}\.jamman"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\paket\Hilfe-Help-Aide-Ayuda-帮助\*"; DestDir: "{app}\Hilfe"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[UninstallDelete]
+; 9.12.2026: Der Deinstaller ließ Programmreste stehen (.jamman mit
+; __pycache__, sicherung-vor-update, app.alt, Logs) — der Ordner blieb.
+; Diese Einträge nehmen sie mit. Die EINSTELLUNGEN des Nutzers
+; (~/.jamman-werkzeug.cnf) bleiben ausdrücklich stehen.
+Type: filesandordirs; Name: "{app}\.jamman"
+Type: filesandordirs; Name: "{app}\sicherung-vor-update"
+Type: filesandordirs; Name: "{app}\JamMan Card Tool.app.alt"
+Type: filesandordirs; Name: "{app}\Hilfe"
+Type: filesandordirs; Name: "{app}\Hilfe-Help-Aide-Ayuda-帮助"
+Type: files; Name: "{app}\jamman-start.log"
+Type: files; Name: "{app}\JamMan Card Tool.desktop"
+Type: files; Name: "{app}\jamman.icns"
+Type: files; Name: "{app}\jamman.png"
+Type: files; Name: "{app}\pyserial-nachinstallieren.bat"
+Type: files; Name: "{app}\verknuepfung-anlegen.ps1"
+Type: files; Name: "{app}\Verknuepfung-Linux.sh"
+Type: files; Name: "{app}\Verknuepfung-macOS.command"
+Type: files; Name: "{app}\Verknuepfung-Windows.bat"
+Type: dirifempty; Name: "{app}"
 
 [Icons]
 ; Verknüpfung auf die .vbs: startet ohne schwarzes Konsolenfenster (22.11.2026).
