@@ -22160,6 +22160,22 @@ def gui(karte):
     _FLAECHEN_CACHE.clear()
     dpi = windows_dpi_vorbereiten()
     fenster = tk.Tk()
+    # ERST JETZT die Sperre (9.12.2026): Das Fenster steht, also kann ein
+    # gescheiterter Start keine Sperre mehr hinterlassen.
+    if not _instanz_sperre():
+        try:
+            from tkinter import messagebox as _mb2
+            fenster.withdraw()
+            _mb2.showinfo(T("JamMan Card Tool"),
+                          T("Das Werkzeug läuft bereits — bitte das offene "
+                            "Fenster benutzen."))
+        except Exception:
+            pass
+        try:
+            fenster.destroy()
+        except Exception:
+            pass
+        return
     if dpi:
         try:
             fenster.tk.call("tk", "scaling", dpi / 72.0)
@@ -27882,24 +27898,12 @@ def main():
     a.befehl = BEFEHL_ALIAS.get(a.befehl, a.befehl)
 
     if a.befehl == "gui":
-        if not _instanz_sperre():
-            try:
-                import tkinter as _tk
-                from tkinter import messagebox as _mb
-                _w = _tk.Tk()
-                _w.withdraw()
-                _mb.showinfo(T("JamMan Card Tool"),
-                             T("Das Werkzeug läuft bereits — bitte das offene "
-                               "Fenster benutzen."))
-                _w.destroy()
-            except Exception:
-                pass
-            # RÜCKGABE 0, KEIN FEHLER (9.12.2026): Die Meldung »läuft bereits« ist
-            # eine Auskunft, kein Fehlschlag. Mit Rückgabe 1 meldete der Starter
-            # (JamMan-Linux.sh) »Das Werkzeug wurde mit einem Fehler beendet« und
-            # zeigte über zenity einen zweiten Fehlerkasten — auf Julius' Ubuntu war
-            # das »Ein Fehler ist aufgetreten.« (zenity-Vorgabe bei leerem Text).
-            return 0
+        # DIE SPERRE WIRD JETZT IN gui() GENOMMEN (9.12.2026), nicht hier: Vorher
+        # holte sie sich der Prozeß, BEVOR das Fenster stand. Konnte Tk den
+        # Bildschirm nicht öffnen (Sitzung noch nicht bereit, X-Autorisierung),
+        # blieb der Prozeß hängen und hielt die Sperre — jeder weitere Start
+        # meldete dann »läuft bereits«, obwohl kein Fenster offen war. Genau das
+        # war auf Julius' Ubuntu nach dem Neustart zu sehen.
         gui(a.karte)
         return
     if a.befehl == "funktionstest":
