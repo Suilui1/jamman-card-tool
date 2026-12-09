@@ -268,11 +268,22 @@ jobs:
         with:
           path: pakete
           merge-multiple: true
-      - name: ZIP bauen (Selbstaktualisierung braucht es)
+      - name: ZIP bauen (nur wenn die Veröffentlichung noch fehlt)
         # Das Werkzeug aktualisiert sich selbst aus dem ERSTEN .zip am Release. Fehlt es,
         # aktualisiert es nichts — still. Am 1.12.2026 fehlte es im ersten Release dieses
         # Bauwegs, deshalb hier fest verankert.
+        #
+        # ABER (9.12.2026): Legt der Veröffentlicher die Veröffentlichung an, hat er
+        # bereits ein geprüftes ZIP angehängt (24 Dateien). Dieses eigene ZIP hat es
+        # zweimal ÜBERSCHRIEBEN — der Veröffentlicher fand danach eine andere Datei vor
+        # und brach bei Schritt 6 ab. Jetzt wird nur gebaut, wenn noch keine
+        # Veröffentlichung da ist.
         run: |
+          if gh release view "${{ github.ref_name }}" --repo "${{ github.repository }}" \
+               >/dev/null 2>&1; then
+            echo "Veröffentlichung vorhanden — das ZIP des Veröffentlichers bleibt stehen"
+            exit 0
+          fi
           set -e
           rm -rf zipsrc && mkdir -p zipsrc/jamman-card-tool
           cp -R .jamman JamMan-Linux.sh JamMan-Windows.bat JamMan-macOS.command \
