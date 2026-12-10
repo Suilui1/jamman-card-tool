@@ -1,6 +1,7 @@
-# JamMan Card Tool 3.145.177 — Update-Warnung in allen Sprachen
+# JamMan Card Tool 3.145.177 — Fehler verständlich erklären
 
-Diese Fassung ändert nichts an der Bedienung. Sie ergänzt die Warnung im
-Update-Dialog: Wenn das Aktualisieren scheitert, sagt sie jetzt auch, daß
-ältere Fassungen den Wechsel nicht abschließen können und die neue Fassung
-einmal von Hand installiert werden sollte — in allen acht Sprachen.
+Diese Fassung ändert nichts an der Bedienung. Wenn beim Aktualisieren etwas
+schiefgeht, sagt das Werkzeug jetzt in einfachen Worten, was los ist — fehlende
+Datei, kein Netz, kein Speicherplatz, keine Berechtigung — und der technische
+Grund steht in Klammern. Die Warnung für ältere Fassungen gilt in allen acht
+Sprachen.

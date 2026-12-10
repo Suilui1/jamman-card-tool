@@ -4272,6 +4272,12 @@ TEXTE = {
         '  Anzeige:       %dx%d Pixel · Skalierung %s · Oberfläche %d %%': '  Display:       %dx%d pixels · scaling %s · interface %d %%',
         'Bitte die neueste Fassung einmal von Hand laden:': 'Please download the newest version once by hand:',
         'Das Aktualisieren ist gescheitert: %s': 'The update failed: %s',
+        "Die sichere Verbindung ließ sich nicht prüfen.": "The secure connection could not be verified.",
+        "Eine Datei fehlt oder ist nicht mehr vorhanden.": "A file is missing or no longer exists.",
+        "Es fehlt die Berechtigung zum Schreiben.": "There is no permission to write.",
+        "Der Speicherplatz reicht nicht.": "There is not enough free space.",
+        "Die Verbindung hat zu lange gedauert.": "The connection took too long.",
+        "Es besteht keine Verbindung zum Internet.": "There is no internet connection.",
         'Ältere Fassungen können den Selbst-Update nicht abschließen — bitte die neue Fassung einmal von Hand installieren (DMG oder ZIP).': 'Older versions may not finish the self-update — please install the new version once by hand (DMG or ZIP).',
         'Neue Fassung %s ist verfügbar — ein Klick in der Kopfleiste holt sie.': 'Version %s is available — one click in the top bar fetches it.',
         'Neu: %s': 'New: %s',
@@ -5962,6 +5968,12 @@ TEXTE = {
         'Fassung %s ist installiert — das Fenster startet neu.': 'La version %s est installée — la fenêtre redémarre.',
         '  Anzeige:       %dx%d Pixel · Skalierung %s · Oberfläche %d %%': '  Affichage :    %dx%d pixels · échelle %s · interface %d %%',
         'Bitte die neueste Fassung einmal von Hand laden:': 'Veuillez télécharger une fois la dernière version à la main :',
+        "Die sichere Verbindung ließ sich nicht prüfen.": "La connexion sécurisée n'a pas pu être vérifiée.",
+        "Eine Datei fehlt oder ist nicht mehr vorhanden.": "Un fichier manque ou n'existe plus.",
+        "Es fehlt die Berechtigung zum Schreiben.": "L'autorisation d'écriture manque.",
+        "Der Speicherplatz reicht nicht.": "L'espace disque est insuffisant.",
+        "Die Verbindung hat zu lange gedauert.": "La connexion a pris trop de temps.",
+        "Es besteht keine Verbindung zum Internet.": "Il n'y a pas de connexion Internet.",
         'Das Aktualisieren ist gescheitert: %s': 'La mise à jour a échoué : %s',
         'Ältere Fassungen können den Selbst-Update nicht abschließen — bitte die neue Fassung einmal von Hand installieren (DMG oder ZIP).': 'Les anciennes versions ne peuvent pas terminer la mise à jour automatique — installez la nouvelle version une fois à la main (DMG ou ZIP).',
         'Neue Fassung %s ist verfügbar — ein Klick in der Kopfleiste holt sie.': 'La version %s est disponible — un clic dans la barre la récupère.',
@@ -7560,6 +7572,12 @@ TEXTE = {
         'Update-Prüfung': 'Comprobación de actualización',
         'Fassung %s ist installiert — das Fenster startet neu.': 'La versión %s está instalada: la ventana se reinicia.',
         '  Anzeige:       %dx%d Pixel · Skalierung %s · Oberfläche %d %%': '  Pantalla:      %dx%d píxeles · escala %s · interfaz %d %%',
+        "Die sichere Verbindung ließ sich nicht prüfen.": "No se pudo verificar la conexión segura.",
+        "Eine Datei fehlt oder ist nicht mehr vorhanden.": "Falta un archivo o ya no existe.",
+        "Es fehlt die Berechtigung zum Schreiben.": "Falta el permiso de escritura.",
+        "Der Speicherplatz reicht nicht.": "No hay suficiente espacio libre.",
+        "Die Verbindung hat zu lange gedauert.": "La conexión tardó demasiado.",
+        "Es besteht keine Verbindung zum Internet.": "No hay conexión a Internet.",
         'Bitte die neueste Fassung einmal von Hand laden:': 'Descargue una vez a mano la última versión:',
         'Das Aktualisieren ist gescheitert: %s': 'La actualización ha fallado: %s',
         'Ältere Fassungen können den Selbst-Update nicht abschließen — bitte die neue Fassung einmal von Hand installieren (DMG oder ZIP).': 'Las versiones antiguas pueden no completar la actualización automática — instale la nueva versión una vez a mano (DMG o ZIP).',
@@ -9158,6 +9176,12 @@ TEXTE = {
         '  Patch%d liegt nicht auf der Karte — wird aus der Sicherung angelegt.': '  Patch%d 不在存储卡上 — 将从备份中创建。',
         'Update-Prüfung': '更新检查',
         'Fassung %s ist installiert — das Fenster startet neu.': '版本 %s 已安装——窗口将重新启动。',
+        "Die sichere Verbindung ließ sich nicht prüfen.": "无法验证安全连接。",
+        "Eine Datei fehlt oder ist nicht mehr vorhanden.": "缺少文件或文件已不存在。",
+        "Es fehlt die Berechtigung zum Schreiben.": "缺少写入权限。",
+        "Der Speicherplatz reicht nicht.": "存储空间不足。",
+        "Die Verbindung hat zu lange gedauert.": "连接超时。",
+        "Es besteht keine Verbindung zum Internet.": "没有互联网连接。",
         '  Anzeige:       %dx%d Pixel · Skalierung %s · Oberfläche %d %%': '  显示:          %dx%d 像素 · 缩放 %s · 界面 %d %%',
         'Bitte die neueste Fassung einmal von Hand laden:': '请手动下载一次最新版本：',
         'Das Aktualisieren ist gescheitert: %s': '更新失败：%s',
@@ -15499,7 +15523,9 @@ def aktualisieren(melden=None):
     try:
         return _aktualisieren(melden)
     except Exception as fehler:
-        return False, (T("Das Aktualisieren ist gescheitert: %s") % fehler
+        klar = _klartext(fehler)
+        return False, (T("Das Aktualisieren ist gescheitert: %s") % (klar or fehler)
+                       + ("" if not klar else "\n(" + str(fehler) + ")")
                        + "\n\n" + T("Bitte die neueste Fassung einmal von Hand laden:") + "\n"
                        + "https://github.com/Suilui1/jamman-card-tool/releases/latest")
 
@@ -15620,6 +15646,29 @@ def _laufende_app():
     return app_pfad(__file__)
 
 
+def _klartext(fehler):
+    """Technische Fehler in Sätze, die ein Nutzer versteht (10.12.2026).
+
+    Julius: »wenn man fehler macht sollte das auch kommuniziert werden, der arme
+    DAU«. Die technische Meldung bleibt im zweiten Satz erhalten; der erste sagt,
+    was los ist und was man tun kann.
+    """
+    text = str(fehler)
+    if "CERTIFICATE_VERIFY_FAILED" in text:
+        return T("Die sichere Verbindung ließ sich nicht prüfen.")
+    if isinstance(fehler, FileNotFoundError) or "Errno 2" in text:
+        return T("Eine Datei fehlt oder ist nicht mehr vorhanden.")
+    if isinstance(fehler, PermissionError) or "Errno 13" in text:
+        return T("Es fehlt die Berechtigung zum Schreiben.")
+    if "No space left" in text or "Errno 28" in text:
+        return T("Der Speicherplatz reicht nicht.")
+    if "timed out" in text or "Timeout" in text or "Errno 60" in text:
+        return T("Die Verbindung hat zu lange gedauert.")
+    if "URLError" in text or "getaddrinfo" in text or "Network" in text:
+        return T("Es besteht keine Verbindung zum Internet.")
+    return ""
+
+
 def _bundle_aktualisieren(stand, sag):
     """Neue Fassung herunterladen und im Finder öffnen — für Installationen im App-Bündel.
 
@@ -15667,7 +15716,10 @@ def _bundle_aktualisieren(stand, sag):
             zusatz = "\n\n" + T("Dem Python fehlen die Zertifikate. Auf macOS hilft "
                                  "„Install Certificates.command“ im Python-Ordner, oder: "
                                  "pip install certifi")
-        return False, (T("Das Aktualisieren ist gescheitert: %s") % grund
+        klar = _klartext(fehler)
+        grund_text = klar or grund
+        return False, (T("Das Aktualisieren ist gescheitert: %s") % grund_text
+                       + ("" if not klar else "\n(" + grund + ")")
                        + zusatz
                        + "\n\n" + T("Ältere Fassungen können den Selbst-Update "
                                      "nicht abschließen — bitte die neue Fassung "
@@ -28889,6 +28941,12 @@ TEXTE["it"] = {
     'Aufgerückt: %d Patches': 'Spostati avanti: %d Patch',
     'Aufgerückt: %d Plätze': 'Spostati avanti: %d slot',
     'Aufnahme bearbeiten …': 'Modifica registrazione …',
+    "Die sichere Verbindung ließ sich nicht prüfen.": "Non è stato possibile verificare la connessione sicura.",
+    "Eine Datei fehlt oder ist nicht mehr vorhanden.": "Manca un file o non esiste più.",
+    "Es fehlt die Berechtigung zum Schreiben.": "Manca l'autorizzazione alla scrittura.",
+    "Der Speicherplatz reicht nicht.": "Lo spazio di archiviazione non basta.",
+    "Die Verbindung hat zu lange gedauert.": "La connessione ha impiegato troppo tempo.",
+    "Es besteht keine Verbindung zum Internet.": "Non c'è connessione a Internet.",
     'Aufruf:': 'Comando:',
     'Aufräumen': 'Pulisci',
     'Aufs Pedal schreiben': 'Scrivi sul pedale',
@@ -30041,6 +30099,12 @@ TEXTE["pt"] = {
     'Aufgeräumt:': 'Organizado:',
     'Aufgerückt: %d Patches': 'Avançaram: %d patches',
     'Aufgerückt: %d Plätze': 'Avançaram: %d espaços',
+    "Die sichere Verbindung ließ sich nicht prüfen.": "Não foi possível verificar a conexão segura.",
+    "Eine Datei fehlt oder ist nicht mehr vorhanden.": "Falta um arquivo ou ele não existe mais.",
+    "Es fehlt die Berechtigung zum Schreiben.": "Falta permissão de escrita.",
+    "Der Speicherplatz reicht nicht.": "Não há espaço de armazenamento suficiente.",
+    "Die Verbindung hat zu lange gedauert.": "A conexão demorou demais.",
+    "Es besteht keine Verbindung zum Internet.": "Não há conexão com a Internet.",
     'Aufnahme bearbeiten …': 'Editar gravação …',
     'Aufruf:': 'Uso:',
     'Aufräumen': 'Limpar',
@@ -31192,6 +31256,12 @@ TEXTE["ja"] = {
     'Aufgenommen: %s': '録音: %s',
     'Aufgeräumt:': '整理しました:',
     'Aufgerückt: %d Patches': '移動しました: %d 件のPatch',
+    "Die sichere Verbindung ließ sich nicht prüfen.": "安全な接続を確認できませんでした。",
+    "Eine Datei fehlt oder ist nicht mehr vorhanden.": "ファイルが見つからないか、存在しません。",
+    "Es fehlt die Berechtigung zum Schreiben.": "書き込み権限がありません。",
+    "Der Speicherplatz reicht nicht.": "空き容量が足りません。",
+    "Die Verbindung hat zu lange gedauert.": "接続に時間がかかりすぎました。",
+    "Es besteht keine Verbindung zum Internet.": "インターネット接続がありません。",
     'Aufgerückt: %d Plätze': '移動しました: %d 個のスロット',
     'Aufnahme bearbeiten …': '録音を編集 …',
     'Aufruf:': '使い方:',
