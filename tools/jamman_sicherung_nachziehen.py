@@ -46,21 +46,30 @@ def finde_ziel(ausdruecklich: str | None = None) -> Path | None:
     if ausdruecklich:
         p = Path(ausdruecklich).expanduser()
         return p if p.is_dir() else None
+    # 1. Das Ziel steht im Symlink ~/JamMan-Sicherung — Name und Platte sind frei.
+    link = Path.home() / ORDNER
+    if link.is_symlink():
+        ziel = link.resolve()
+        if ziel.is_dir():
+            return ziel
+    # 2. Ist der Symlink tot: auf den Laufwerken nach dem Ordner suchen (der
+    #    Ordnername ist frei wählbar, Vorgabe ist "JamMan-Sicherung").
     kandidaten: list[Path] = []
-    if sys.platform == "darwin":
-        kandidaten.append(Path("/Volumes/KrausemusiK"))
-    elif sys.platform.startswith("win"):
+    if sys.platform.startswith("win"):
         for buchstabe in string.ascii_uppercase:
             laufwerk = Path(f"{buchstabe}:\\")
             if laufwerk.exists():
                 kandidaten.append(laufwerk / ORDNER)
+    elif sys.platform == "darwin":
+        try:
+            for eintrag in Path("/Volumes").iterdir():
+                kandidaten.append(eintrag / ORDNER)
+        except OSError:
+            pass
     else:
         for basis in ("/media", "/run/media", "/mnt"):
-            kandidaten.append(Path(basis) / "KrausemusiK")
-            kandidaten.append(Path(basis) / ORDNER)
             try:
                 for eintrag in Path(basis).iterdir():
-                    kandidaten.append(eintrag / "KrausemusiK")
                     kandidaten.append(eintrag / ORDNER)
             except OSError:
                 continue
