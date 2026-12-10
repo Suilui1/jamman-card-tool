@@ -1,3 +1,9 @@
+## 3.145.178 — 2026-12-10
+
+- **Die Fenster und Dialoge tragen das JamMan-Symbol.** Bisher zeigte Tk die
+  Python-Rakete — besonders im Update-Dialog auffällig. Das Symbol liegt jetzt
+  im Programmordner und wird beim Start gesetzt.
+
 ## 3.145.177 — 2026-12-10
 
 - **Der Update-Dialog warnt jetzt auch für ältere Fassungen** — und zwar in allen

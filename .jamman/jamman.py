@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.177 (10.12.2026)"
+FASSUNG = "3.145.178 (10.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -15646,6 +15646,48 @@ def _laufende_app():
     return app_pfad(__file__)
 
 
+def _fenster_icon(fenster):
+    """Setzt das JamMan-Symbol auf ein Tk-Fenster (10.12.2026).
+
+    Julius: »das dialogfensterchen ist nicht besonders ansehnlich mit dem python
+    symbol«. Tk zeigt sonst die Python-Rakete. Gesucht wird jamman.png neben dem
+    Skript, eine und zwei Ebenen höher (Bündel und Programmordner).
+    """
+    import tkinter as tk
+    basis = os.path.dirname(os.path.abspath(__file__))
+    for kandidat in (os.path.join(basis, "jamman.png"),
+                     os.path.join(os.path.dirname(basis), "jamman.png"),
+                     os.path.join(os.path.dirname(os.path.dirname(basis)), "jamman.png")):
+        if os.path.exists(kandidat):
+            try:
+                bild = tk.PhotoImage(file=kandidat)
+                fenster.iconphoto(True, bild)
+                fenster._jamman_icon = bild      # Referenz halten (sonst GC)
+                return True
+            except Exception:                    # bewusst: ohne Symbol weiter
+                pass
+    return False
+
+
+# 10.12.2026 (Julius: »vorher prüfen wo im programm python symbolfenster auftauchen
+# und alle ändern«): JEDES Toplevel-Fenster bekommt das JamMan-Symbol — nicht nur
+# das Hauptfenster. Der Ersatz der Klasse wirkt auf alle 20+ Fundstellen.
+import tkinter as tk          # fuer den Toplevel-Ersatz (Modul-Ebene)
+_echtes_toplevel = tk.Toplevel
+
+
+class _ToplevelMitSymbol(_echtes_toplevel):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        try:
+            _fenster_icon(self)
+        except Exception:      # bewusst: ohne Symbol weiter
+            pass
+
+
+tk.Toplevel = _ToplevelMitSymbol
+
+
 def _klartext(fehler):
     """Technische Fehler in Sätze, die ein Nutzer versteht (10.12.2026).
 
@@ -22391,6 +22433,7 @@ def gui(karte):
     _FLAECHEN_CACHE.clear()
     dpi = windows_dpi_vorbereiten()
     fenster = tk.Tk()
+    _fenster_icon(fenster)
     # ERST JETZT die Sperre (9.12.2026): Das Fenster steht, also kann ein
     # gescheiterter Start keine Sperre mehr hinterlassen.
     if not _instanz_sperre():
@@ -22510,7 +22553,8 @@ def gui(karte):
                 fenster.after(300, nachsehen)
                 return
             if not stand["ok"]:
-                messagebox.showinfo(T("Nicht aktualisiert"), stand["text"])
+                messagebox.showinfo(T("Nicht aktualisiert"), stand["text"],
+                                    parent=fenster)
                 return
             if starte_neu(fenster):
                 _status(T("Fassung %s ist installiert — das Fenster startet neu.")

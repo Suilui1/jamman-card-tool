@@ -53,6 +53,8 @@ INNEN="$INHALT/JamMan Card Tool.app/Contents/Resources/programm"
 mkdir -p "$INNEN"
 cp -R "$INHALT/.jamman" "$INNEN/"
 cp "$HIER/JamMan-macOS.command" "$HIER/LICENSE" "$HIER/README.de.md" "$HIER/README.md" "$INNEN/"
+# 10.12.2026: jamman.png ins Bündel — sonst zeigt Tk die Python-Rakete als Fenstersymbol.
+cp "$HIER/jamman.png" "$INNEN/"
 cp -R "$HIER/Hilfe-Help-Aide-Ayuda-帮助" "$INNEN/"
 chmod +x "$INNEN/JamMan-macOS.command"
 # Die losen Dateien neben dem Bündel braucht es im DMG nicht mehr — sonst liegt alles
