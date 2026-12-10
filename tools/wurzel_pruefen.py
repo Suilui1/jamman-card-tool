@@ -4,7 +4,7 @@
 Drei Wege, die überall gelten sollen:
   1. symbolische Verknüpfung  (macOS, Linux, Windows mit Entwicklermodus/Junction)
   2. Finder-Alias             (nur macOS)
-  3. keine Auslagerung / Ziel fehlt → lokaler Pfad bleibt
+  3. keine Auslagerung → der Pfad bleibt; Ziel fehlt → lokaler Ersatz (<pfad>-lokal)
 
 Rückgabe 0 = alles wie erwartet, 1 = Befund. Aufruf: python3 tools/wurzel_pruefen.py
 """
@@ -41,7 +41,7 @@ def main():
 
     faelle = [("Verknüpfung", link, ziel),
               ("ohne Auslagerung", os.path.join(wurzel, "ohne"), os.path.join(wurzel, "ohne")),
-              ("Ziel fehlt", fehlt, fehlt)]
+              ("Ziel fehlt", fehlt, fehlt + "-lokal")]
     befunde = 0
     for name, pfad, soll in faelle:
         ist = j._sicherungswurzel(pfad)
