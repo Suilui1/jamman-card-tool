@@ -311,6 +311,10 @@ jobs:
                 Verknuepfung-macOS.command jamman.ico jamman.icns jamman.png \
                 starte-jamman.vbs pyserial-nachinstallieren.bat verknuepfung-anlegen.ps1 \
                 "Hilfe-Help-Aide-Ayuda-帮助" zipsrc/jamman-card-tool/
+          # 10.12.2026: Das Nachzieh-Skript gehört ins ZIP — es holt lokale
+          # Sicherungen nach, sobald die ausgelagerte Platte wieder da ist.
+          cp tools/jamman_sicherung_nachziehen.py zipsrc/jamman-card-tool/
+          cp notizen/jamman-sicherung-automatik.txt zipsrc/jamman-card-tool/
           rm -rf zipsrc/jamman-card-tool/.jamman/__pycache__ zipsrc/jamman-card-tool/.jamman/*.log
           find zipsrc -name "._*" -delete || true
           (cd zipsrc && zip -qr ../pakete/jamman-card-tool.zip jamman-card-tool -x "*.DS_Store")
