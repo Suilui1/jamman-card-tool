@@ -1,3 +1,11 @@
+## 3.145.176 — 2026-12-10
+
+- **Der Neustart nach dem Aktualisieren klappt auch im App-Bündel.** Beim
+  Ersetzen wird die alte App umbenannt; der Neustart suchte den Starter noch
+  im alten, danach gelöschten Ordner und scheiterte mit einer irreführenden
+  Meldung („Laden gescheitert"). Jetzt startet er aus dem neuen Bündel, und die
+  Meldung sagt, was wirklich geschah.
+
 ## 3.145.175 — 2026-12-10
 
 - **Sicherungen überstehen eine fehlende zweite Platte.** Ist die Platte

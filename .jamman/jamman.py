@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.175 (10.12.2026)"
+FASSUNG = "3.145.176 (10.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -15339,7 +15339,7 @@ def _alte_aufteilung_wegraeumen(wurzel):
             pass
 
 
-def starte_neu(fenster=None, verzoegerung=400):
+def starte_neu(fenster=None, verzoegerung=400, app=None):
     """Nach einer Aktualisierung selbst neu starten.
 
     Anlaß 29.11.2026: Julius — „win10 tool startet nach update nicht selbst". Der erste
@@ -15357,14 +15357,27 @@ def starte_neu(fenster=None, verzoegerung=400):
     Neustart nicht angekommen — das lässt sich dann ohne Raten klären.
     """
     import subprocess as _sp
-    ordner = os.path.dirname(os.path.abspath(sys.argv[0]))
-    try:
-        with open(os.path.join(ordner, "neustart-angefordert.txt"), "w",
-                  encoding="utf-8") as f:
-            f.write("%s · %s · %s\n" % (datetime.now().isoformat(timespec="seconds"),
-                                        sys.platform, sys.executable))
-    except Exception:          # bewusst: Diagnose ist Beiwerk
-        pass
+    # 10.12.2026 (Julius: »saubere updates hat oberste priorität«): Nach dem
+    # Ersetzen ist der ALTE Programmordner umbenannt (.alt) und damit tot —
+    # Popen aus ihm gibt [Errno 2]. Wird das neue Bündel übergeben, startet der
+    # Neustart aus DESSEN Programmordner.
+    if app:
+        ordner = os.path.join(app, "Contents", "Resources", "programm")
+        if not os.path.isdir(ordner):
+            ordner = os.path.dirname(os.path.abspath(sys.argv[0]))
+    else:
+        ordner = os.path.dirname(os.path.abspath(sys.argv[0]))
+    # Diagnose an BEIDE Orte (10.12.2026): Der Starter-Ordner ist nach dem
+    # Ersetzen der neue (app); die laufende Instanz liegt in .jamman. Die Probe
+    # liest den .jamman-Pfad, der Neustart startet aus dem neuen Bündel.
+    for _diagnose in {ordner, os.path.dirname(os.path.abspath(sys.argv[0]))}:
+        try:
+            with open(os.path.join(_diagnose, "neustart-angefordert.txt"), "w",
+                      encoding="utf-8") as f:
+                f.write("%s · %s · %s\n" % (datetime.now().isoformat(timespec="seconds"),
+                                            sys.platform, sys.executable))
+        except Exception:          # bewusst: Diagnose ist Beiwerk
+            pass
 
     # 1) Unter Windows: Hilfsskript, das kurz wartet und dann den Starter aufruft.
     if WINDOWS:
@@ -15633,7 +15646,7 @@ def _bundle_aktualisieren(stand, sag):
         erfolg, _wohin = _app_aus_dmg(ziel, _laufende_app())
         if erfolg:
             sag(0.9, T("Neu starten …"))
-            starte_neu(None, verzoegerung=800)
+            starte_neu(None, verzoegerung=800, app=_wohin)
             return True, (T("Die neue Fassung %s ist installiert — das Werkzeug "
                           "startet neu.") % tag)
         # Rückfallweg: wie bisher im Finder zeigen
@@ -15650,7 +15663,7 @@ def _bundle_aktualisieren(stand, sag):
             zusatz = "\n\n" + T("Dem Python fehlen die Zertifikate. Auf macOS hilft "
                                  "„Install Certificates.command“ im Python-Ordner, oder: "
                                  "pip install certifi")
-        return False, (T("Das Laden der neuen Fassung ist gescheitert: %s") % grund
+        return False, (T("Das Aktualisieren ist gescheitert: %s") % grund
                        + zusatz
                        + "\n\n" + T("So geht es von Hand:") + "\n"
                        + "https://github.com/Suilui1/jamman-card-tool/releases/latest")
