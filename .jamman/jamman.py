@@ -4063,6 +4063,12 @@ def _sicherungswurzel(pfad):
         ziel = os.path.realpath(roh)
         if os.path.isdir(ziel):
             return ziel
+        # 10.12.2026 (Julius: »falls krausemusik nicht gemountet ist soll es einen
+        # fallback geben der sobald krausemusik wieder on ist automatisch dorthin
+        # kopiert«): Ist das Ziel des Symlinks nicht eingebunden, wird LOKAL
+        # gesichert. werkzeuge/jamman_sicherung_nachziehen.py holt die lokalen
+        # Sicherungen nach, sobald KrausemusiK wieder da ist.
+        return roh + "-lokal"
     if sys.platform == "darwin":
         for kandidat in (roh, roh + " Alias"):
             if not os.path.exists(kandidat) or os.path.islink(kandidat):
