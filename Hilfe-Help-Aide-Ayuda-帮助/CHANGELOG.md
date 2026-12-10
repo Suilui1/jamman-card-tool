@@ -1,3 +1,10 @@
+## 3.145.180 — 2026-12-10
+
+- **Die Deinstallation entfernt jetzt den ganzen Programmordner.** Auch Reste,
+  die der Installer nicht kennt — etwa einen Hilfe-Ordner, den ein
+  ZIP-Entpacker unter Windows mit falsch kodiertem Namen angelegt hat —
+  verschwinden. 3.145.179 hatte nur die bekannten Namen eingetragen.
+
 ## 3.145.179 — 2026-12-10
 
 - **Die Deinstallation unter Windows räumt jetzt vollständig auf.** Bisher
