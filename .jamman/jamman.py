@@ -15672,20 +15672,22 @@ def _fenster_icon(fenster):
 # 10.12.2026 (Julius: »vorher prüfen wo im programm python symbolfenster auftauchen
 # und alle ändern«): JEDES Toplevel-Fenster bekommt das JamMan-Symbol — nicht nur
 # das Hauptfenster. Der Ersatz der Klasse wirkt auf alle 20+ Fundstellen.
-import tkinter as tk          # fuer den Toplevel-Ersatz (Modul-Ebene)
-_echtes_toplevel = tk.Toplevel
+try:
+    # Ohne Tk (Server/CI) gibt es keine Fenster — dann entfällt nur das Symbol.
+    import tkinter as tk      # fuer den Toplevel-Ersatz (Modul-Ebene)
+    _echtes_toplevel = tk.Toplevel
 
+    class _ToplevelMitSymbol(_echtes_toplevel):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            try:
+                _fenster_icon(self)
+            except Exception:      # bewusst: ohne Symbol weiter
+                pass
 
-class _ToplevelMitSymbol(_echtes_toplevel):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        try:
-            _fenster_icon(self)
-        except Exception:      # bewusst: ohne Symbol weiter
-            pass
-
-
-tk.Toplevel = _ToplevelMitSymbol
+    tk.Toplevel = _ToplevelMitSymbol
+except Exception:              # bewusst: kein Tk vorhanden
+    pass
 
 
 def _klartext(fehler):
