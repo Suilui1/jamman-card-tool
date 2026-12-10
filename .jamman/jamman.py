@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.176 (10.12.2026)"
+FASSUNG = "3.145.177 (10.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -4272,6 +4272,7 @@ TEXTE = {
         '  Anzeige:       %dx%d Pixel · Skalierung %s · Oberfläche %d %%': '  Display:       %dx%d pixels · scaling %s · interface %d %%',
         'Bitte die neueste Fassung einmal von Hand laden:': 'Please download the newest version once by hand:',
         'Das Aktualisieren ist gescheitert: %s': 'The update failed: %s',
+        'Ältere Fassungen können den Selbst-Update nicht abschließen — bitte die neue Fassung einmal von Hand installieren (DMG oder ZIP).': 'Older versions may not finish the self-update — please install the new version once by hand (DMG or ZIP).',
         'Neue Fassung %s ist verfügbar — ein Klick in der Kopfleiste holt sie.': 'Version %s is available — one click in the top bar fetches it.',
         'Neu: %s': 'New: %s',
         'Nein heißt: das Werkzeug meldet nur, und Sie entscheiden mit einem Klick in der Kopfleiste.': 'No means: the tool only tells you, and you decide with one click in the top bar.',
@@ -5962,6 +5963,7 @@ TEXTE = {
         '  Anzeige:       %dx%d Pixel · Skalierung %s · Oberfläche %d %%': '  Affichage :    %dx%d pixels · échelle %s · interface %d %%',
         'Bitte die neueste Fassung einmal von Hand laden:': 'Veuillez télécharger une fois la dernière version à la main :',
         'Das Aktualisieren ist gescheitert: %s': 'La mise à jour a échoué : %s',
+        'Ältere Fassungen können den Selbst-Update nicht abschließen — bitte die neue Fassung einmal von Hand installieren (DMG oder ZIP).': 'Les anciennes versions ne peuvent pas terminer la mise à jour automatique — installez la nouvelle version une fois à la main (DMG ou ZIP).',
         'Neue Fassung %s ist verfügbar — ein Klick in der Kopfleiste holt sie.': 'La version %s est disponible — un clic dans la barre la récupère.',
         'Neu: %s': 'Nouveau : %s',
         'Nein heißt: das Werkzeug meldet nur, und Sie entscheiden mit einem Klick in der Kopfleiste.': "Non signifie : l'outil vous prévient seulement, et vous décidez d'un clic dans la barre.",
@@ -7560,6 +7562,7 @@ TEXTE = {
         '  Anzeige:       %dx%d Pixel · Skalierung %s · Oberfläche %d %%': '  Pantalla:      %dx%d píxeles · escala %s · interfaz %d %%',
         'Bitte die neueste Fassung einmal von Hand laden:': 'Descargue una vez a mano la última versión:',
         'Das Aktualisieren ist gescheitert: %s': 'La actualización ha fallado: %s',
+        'Ältere Fassungen können den Selbst-Update nicht abschließen — bitte die neue Fassung einmal von Hand installieren (DMG oder ZIP).': 'Las versiones antiguas pueden no completar la actualización automática — instale la nueva versión una vez a mano (DMG o ZIP).',
         'Neue Fassung %s ist verfügbar — ein Klick in der Kopfleiste holt sie.': 'La versión %s está disponible: un clic en la barra la descarga.',
         'Neu: %s': 'Nuevo: %s',
         'Nein heißt: das Werkzeug meldet nur, und Sie entscheiden mit einem Klick in der Kopfleiste.': 'No significa: el programa solo avisa, y usted decide con un clic en la barra.',
@@ -9158,6 +9161,7 @@ TEXTE = {
         '  Anzeige:       %dx%d Pixel · Skalierung %s · Oberfläche %d %%': '  显示:          %dx%d 像素 · 缩放 %s · 界面 %d %%',
         'Bitte die neueste Fassung einmal von Hand laden:': '请手动下载一次最新版本：',
         'Das Aktualisieren ist gescheitert: %s': '更新失败：%s',
+        'Ältere Fassungen können den Selbst-Update nicht abschließen — bitte die neue Fassung einmal von Hand installieren (DMG oder ZIP).': '旧版本可能无法完成自动更新 —— 请手动安装一次新版本（DMG 或 ZIP）。',
         'Neue Fassung %s ist verfügbar — ein Klick in der Kopfleiste holt sie.': '版本 %s 可用——点击顶部栏即可获取。',
         'Neu: %s': '新版本：%s',
         'Nein heißt: das Werkzeug meldet nur, und Sie entscheiden mit einem Klick in der Kopfleiste.': '否：程序只提示，您在顶部栏点击决定。',
@@ -15665,6 +15669,9 @@ def _bundle_aktualisieren(stand, sag):
                                  "pip install certifi")
         return False, (T("Das Aktualisieren ist gescheitert: %s") % grund
                        + zusatz
+                       + "\n\n" + T("Ältere Fassungen können den Selbst-Update "
+                                     "nicht abschließen — bitte die neue Fassung "
+                                     "einmal von Hand installieren (DMG oder ZIP).")
                        + "\n\n" + T("So geht es von Hand:") + "\n"
                        + "https://github.com/Suilui1/jamman-card-tool/releases/latest")
     return True, (T("Die neue Fassung %s liegt in »Downloads« und ist im Finder geöffnet.")
@@ -28914,6 +28921,7 @@ TEXTE["it"] = {
     'Blättern': 'Sfoglia',
     'Browser ließ sich nicht öffnen.': 'Non è stato possibile aprire il browser.',
     'DATEIEN': 'FILE',
+    'Ältere Fassungen können den Selbst-Update nicht abschließen — bitte die neue Fassung einmal von Hand installieren (DMG oder ZIP).': "Le versioni precedenti potrebbero non completare l'aggiornamento automatico — installare la nuova versione una volta a mano (DMG o ZIP).",
     'Darstellung': 'Aspetto',
     'Darunter ist die Sicherung für Rückgängig. Danach lässt sich der letzte Schreibvorgang nicht mehr zurücknehmen. Trotzdem löschen?': "Sotto c'è il backup per l'annullamento. Dopo, l'ultima scrittura non potrà più essere annullata. Eliminare comunque?",
     'Das Aktualisieren ist gescheitert: %s': "L'aggiornamento non è riuscito: %s",
@@ -30066,6 +30074,7 @@ TEXTE["pt"] = {
     'Blättern': 'Folhear',
     'Browser ließ sich nicht öffnen.': 'Não foi possível abrir o navegador.',
     'DATEIEN': 'ARQUIVOS',
+    'Ältere Fassungen können den Selbst-Update nicht abschließen — bitte die neue Fassung einmal von Hand installieren (DMG oder ZIP).': 'Versões antigas podem não concluir a atualização automática — instale a nova versão uma vez manualmente (DMG ou ZIP).',
     'Darstellung': 'Exibição',
     'Darunter ist die Sicherung für Rückgängig. Danach lässt sich der letzte Schreibvorgang nicht mehr zurücknehmen. Trotzdem löschen?': 'Abaixo está o backup para desfazer. Depois disso, a última gravação não pode mais ser desfeita. Apagar mesmo assim?',
     'Das Aktualisieren ist gescheitert: %s': 'A atualização falhou: %s',
@@ -31217,6 +31226,7 @@ TEXTE["ja"] = {
     'Blättern': '閲覧',
     'Browser ließ sich nicht öffnen.': 'ブラウザーを開けませんでした。',
     'DATEIEN': 'ファイル',
+    'Ältere Fassungen können den Selbst-Update nicht abschließen — bitte die neue Fassung einmal von Hand installieren (DMG oder ZIP).': '以前のバージョンでは自動更新を完了できない場合があります — 新しいバージョンを一度手動でインストールしてください（DMG または ZIP）。',
     'Darstellung': '外観',
     'Darunter ist die Sicherung für Rückgängig. Danach lässt sich der letzte Schreibvorgang nicht mehr zurücknehmen. Trotzdem löschen?': 'この下にあるのは元に戻すためのバックアップです。削除すると、最後の書き込みを元に戻せなくなります。それでも削除しますか？',
     'Das Aktualisieren ist gescheitert: %s': '更新に失敗しました: %s',

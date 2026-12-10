@@ -1,3 +1,10 @@
+## 3.145.177 — 2026-12-10
+
+- **Der Update-Dialog warnt jetzt auch für ältere Fassungen** — und zwar in allen
+  acht Sprachen: Wer von einer älteren Fassung kommt, deren Selbst-Update beim
+  Neustart scheitern kann, wird gebeten, die neue Fassung einmal von Hand zu
+  installieren.
+
 ## 3.145.176 — 2026-12-10
 
 - **Der Neustart nach dem Aktualisieren klappt auch im App-Bündel.** Beim
