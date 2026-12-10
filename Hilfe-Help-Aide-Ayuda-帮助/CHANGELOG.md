@@ -1,3 +1,9 @@
+## 3.145.179 — 2026-12-10
+
+- **Die Deinstallation unter Windows räumt jetzt vollständig auf.** Bisher
+  blieben der Hilfe-Ordner und zwei Dateien der Sicherungs-Automatik liegen —
+  und damit der ganze Programmordner. Jetzt verschwindet er restlos.
+
 ## 3.145.178 — 2026-12-10
 
 - **Die Fenster und Dialoge tragen das JamMan-Symbol.** Bisher zeigte Tk die

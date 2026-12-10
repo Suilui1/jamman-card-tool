@@ -1,4 +1,4 @@
-; Inno-Setup-Skript für das JamMan Card Tool (Windows)
+﻿; Inno-Setup-Skript für das JamMan Card Tool (Windows)
 ;
 ; Anlaß 1.12.2026: Julius — »lässt sich auch ein komfortabler jamman installer für mac und
 ; win realisieren«. Bisher gab es nur ein ZIP zum Entpacken; der Nutzer musste selbst
@@ -80,6 +80,11 @@ Type: filesandordirs; Name: "{app}\sicherung-vor-update"
 Type: filesandordirs; Name: "{app}\JamMan Card Tool.app.alt"
 Type: filesandordirs; Name: "{app}\Hilfe"
 Type: filesandordirs; Name: "{app}\Hilfe-Help-Aide-Ayuda-帮助"
+; 10.12.2026: Zwei Dateien der Sicherungs-Automatik legt das Programm
+; neben sich ab; ohne diese Einträge blieben sie (und damit der Ordner)
+; nach der Deinstallation stehen.
+Type: files; Name: "{app}\jamman_sicherung_nachziehen.py"
+Type: files; Name: "{app}\jamman-sicherung-automatik.txt"
 Type: files; Name: "{app}\jamman-start.log"
 Type: files; Name: "{app}\JamMan Card Tool.desktop"
 Type: files; Name: "{app}\jamman.icns"
