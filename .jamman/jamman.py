@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.180 (10.12.2026)"
+FASSUNG = "3.145.181 (10.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -15524,10 +15524,13 @@ def aktualisieren(melden=None):
         return _aktualisieren(melden)
     except Exception as fehler:
         klar = _klartext(fehler)
-        return False, (T("Das Aktualisieren ist gescheitert: %s") % (klar or fehler)
-                       + ("" if not klar else "\n(" + str(fehler) + ")")
-                       + "\n\n" + T("Bitte die neueste Fassung einmal von Hand laden:") + "\n"
-                       + "https://github.com/Suilui1/jamman-card-tool/releases/latest")
+        # 10.12.2026 (Julius: »sollte das nicht sichtbarer sein, wenn DAU nach Lösung
+        # schaut«): Erst der Weg, dann der Grund. Vorher stand die technische Ursache
+        # oben, und wer nur die erste Zeile liest, sah keine Lösung.
+        return False, (T("Bitte die neueste Fassung einmal von Hand laden:") + "\n"
+                       + "https://github.com/Suilui1/jamman-card-tool/releases/latest"
+                       + "\n\n" + T("Das Aktualisieren ist gescheitert: %s") % (klar or fehler)
+                       + ("" if not klar else "\n(" + str(fehler) + ")"))
 
 
 def entpacke_datei(archiv, stamm, name, ziel):
@@ -15762,14 +15765,12 @@ def _bundle_aktualisieren(stand, sag):
                                  "pip install certifi")
         klar = _klartext(fehler)
         grund_text = klar or grund
-        return False, (T("Das Aktualisieren ist gescheitert: %s") % grund_text
+        # 10.12.2026: Erst der Weg, dann der Grund (siehe oben bei _aktualisieren).
+        return False, (T("Bitte die neueste Fassung einmal von Hand laden:") + "\n"
+                       + "https://github.com/Suilui1/jamman-card-tool/releases/latest"
+                       + "\n\n" + T("Das Aktualisieren ist gescheitert: %s") % grund_text
                        + ("" if not klar else "\n(" + grund + ")")
-                       + zusatz
-                       + "\n\n" + T("Ältere Fassungen können den Selbst-Update "
-                                     "nicht abschließen — bitte die neue Fassung "
-                                     "einmal von Hand installieren (DMG oder ZIP).")
-                       + "\n\n" + T("So geht es von Hand:") + "\n"
-                       + "https://github.com/Suilui1/jamman-card-tool/releases/latest")
+                       + zusatz)
     return True, (T("Die neue Fassung %s liegt in »Downloads« und ist im Finder geöffnet.")
                   % tag + "\n\n"
                   + T("Ziehen Sie »JamMan Card Tool« in den Ordner »Programme« und "

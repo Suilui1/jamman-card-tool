@@ -1,3 +1,10 @@
+## 3.145.181 — 2026-12-10
+
+- **Wenn das Aktualisieren scheitert, steht die Lösung oben.** Die Meldung nennt
+  zuerst den Weg — neue Fassung von Hand laden, mit Verweis — und erst danach den
+  Grund im Klartext. Vorher stand die technische Ursache zuerst; wer nur die erste
+  Zeile liest, sah keine Lösung.
+
 ## 3.145.180 — 2026-12-10
 
 - **Die Deinstallation entfernt jetzt den ganzen Programmordner.** Auch Reste,
