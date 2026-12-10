@@ -211,6 +211,13 @@ when extracting). Download once by hand:
 https://github.com/Suilui1/jamman-card-tool/releases/latest — unpack it, put the
 old folder aside. From 3.118 on the tool updates itself again.
 
+**If an update fails:** the window names the reason and links to the download
+page. Older versions cannot always finish the self-update — then download the
+current version once by hand (DMG, PKG or ZIP) and install it over the old one:
+https://github.com/Suilui1/jamman-card-tool/releases/latest
+Your cards are not touched, and the settings in `~/.jamman-werkzeug.cnf` stay
+as they are. Afterwards the tool updates itself again.
+
 ## Starting it
 
 **The shortest way is the shortcut on the desktop:**

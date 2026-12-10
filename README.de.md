@@ -207,6 +207,15 @@ https://github.com/Suilui1/jamman-card-tool/releases/latest — entpacken, den
 alten Ordner beiseite legen. Ab 3.118 aktualisiert sich das Werkzeug wieder
 selbst.
 
+**Wenn das Aktualisieren scheitert:** Das Fenster nennt den Grund und den
+Verweis auf die Downloadseite. Ältere Fassungen können den Selbst-Update nicht
+immer abschließen — dann die aktuelle Fassung einmal von Hand laden (DMG, PKG
+oder ZIP) und über die alte installieren:
+https://github.com/Suilui1/jamman-card-tool/releases/latest
+Karten und Einstellungen bleiben unberührt; die Einstellungen in
+`~/.jamman-werkzeug.cnf` bleiben, wie sie sind. Danach aktualisiert sich das
+Werkzeug wieder selbst.
+
 ## Starten
 
 **Der kürzeste Weg ist die Verknüpfung auf dem Schreibtisch:**
