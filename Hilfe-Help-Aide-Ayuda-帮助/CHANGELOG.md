@@ -1,3 +1,10 @@
+## 3.145.175 — 2026-12-10
+
+- **Sicherungen überstehen eine fehlende zweite Platte.** Ist die Platte
+  KrausemusiK nicht eingebunden, sichert das Werkzeug lokal und zieht die
+  Sicherungen von selbst nach, sobald sie wieder da ist — auf macOS, Linux und
+  Windows. Der Selbsttest prüft den Fall mit.
+
 ## 3.145.174 — 2026-12-09
 
 - **Die Deinstallation läßt keine Programmreste mehr stehen.** Nach dem

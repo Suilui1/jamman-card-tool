@@ -1,0 +1,68 @@
+JamMan-Sicherung automatisch nach KrausemusiK — Einrichtung je System
+=====================================================================
+
+Stand 10.12.2026. Das Werkzeug sichert über ~/JamMan-Sicherung (Symlink) auf
+die Platte KrausemusiK. Ist sie nicht eingebunden, sichert es lokal in
+~/JamMan-Sicherung-lokal. Das Skript jamman_sicherung_nachziehen.py holt die
+lokalen Sicherungen nach, sobald KrausemusiK da ist — byte-genau geprüft,
+lokal erst nach bestandener Prüfung gelöscht.
+
+Das Skript findet die Platte selbst:
+  macOS    /Volumes/KrausemusiK
+  Linux    /media/<benutzer>/KrausemusiK, /run/media/<benutzer>/KrausemusiK,
+           /mnt/KrausemusiK
+  Windows  jeder Laufwerksbuchstabe, auf dem KrausemusiK liegt
+Mit --ziel PFAD läßt sich das Ziel ausdrücklich angeben.
+
+Probe (zeigt nur, was passieren würde):
+  python3 jamman_sicherung_nachziehen.py --probe
+
+macOS — launchd (eingerichtet am 10.12.2026)
+--------------------------------------------
+Datei: ~/Library/LaunchAgents/de.julius-k.jamman-sicherung-nachziehen.plist
+  WatchPaths /Volumes  (läuft beim Einbinden)
+  StartInterval 300    (alle 5 Minuten)
+Laden:   launchctl load ~/Library/LaunchAgents/de.julius-k.jamman-sicherung-nachziehen.plist
+Starten: launchctl start de.julius-k.jamman-sicherung-nachziehen
+Log:     /tmp/jamman-sicherung-nachziehen.log
+Hinweis: Das Skript liegt als Kopie in ~/bin, weil launchd ~/Documents nicht
+lesen darf (macOS-Datenschutz). Bei Änderungen am Repo-Skript die Kopie
+erneuern:  cp werkzeuge/jamman_sicherung_nachziehen.py ~/bin/
+
+Linux — systemd-Timer (empfohlen) oder cron
+-------------------------------------------
+Datei ~/.config/systemd/user/jamman-sicherung-nachziehen.service:
+  [Unit]
+  Description=JamMan-Sicherungen nach KrausemusiK nachziehen
+  [Service]
+  Type=oneshot
+  ExecStart=/usr/bin/python3 %h/bin/jamman_sicherung_nachziehen.py
+
+Datei ~/.config/systemd/user/jamman-sicherung-nachziehen.timer:
+  [Unit]
+  Description=alle 5 Minuten
+  [Timer]
+  OnBootSec=2min
+  OnUnitActiveSec=5min
+  [Install]
+  WantedBy=timers.target
+
+Aktivieren:
+  systemctl --user daemon-reload
+  systemctl --user enable --now jamman-sicherung-nachziehen.timer
+  systemctl --user list-timers | grep jamman
+
+Einfacher mit cron (crontab -e):
+  */5 * * * * /usr/bin/python3 $HOME/bin/jamman_sicherung_nachziehen.py >> /tmp/jamman-sicherung-nachziehen.log 2>&1
+
+Windows — Aufgabenplanung
+-------------------------
+1. Skript nach %USERPROFILE%\bin\jamman_sicherung_nachziehen.py legen.
+2. Eingabeaufforderung (als Benutzer):
+   schtasks /Create /SC MINUTE /MO 5 /TN "JamMan-Sicherung nachziehen" ^
+     /TR "py -3 %USERPROFILE%\bin\jamman_sicherung_nachziehen.py"
+3. Prüfen: schtasks /Query /TN "JamMan-Sicherung nachziehen" /V /FO LIST
+
+Hinweis Windows: Ein Symlink ~\JamMan-Sicherung braucht Admin-Rechte
+(mklink). Ohne Symlink ist ~\JamMan-Sicherung ein normaler Ordner — dann wird
+ohnehin lokal gesichert, und das Nachziehen ist nicht nötig.

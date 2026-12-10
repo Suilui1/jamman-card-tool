@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.174 (09.12.2026)"
+FASSUNG = "3.145.175 (10.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -4068,6 +4068,8 @@ def _sicherungswurzel(pfad):
         # kopiert«): Ist das Ziel des Symlinks nicht eingebunden, wird LOKAL
         # gesichert. werkzeuge/jamman_sicherung_nachziehen.py holt die lokalen
         # Sicherungen nach, sobald KrausemusiK wieder da ist.
+        global SICHERUNG_FALLBACK
+        SICHERUNG_FALLBACK = True
         return roh + "-lokal"
     if sys.platform == "darwin":
         for kandidat in (roh, roh + " Alias"):
@@ -4079,6 +4081,7 @@ def _sicherungswurzel(pfad):
     return roh
 
 
+SICHERUNG_FALLBACK = False
 SICHERUNG_WURZEL = _sicherungswurzel("~/JamMan-Sicherung")
 
 # Englische Befehlsnamen -> deutscher Befehl. Die deutschen Namen bleiben
@@ -5453,6 +5456,7 @@ TEXTE = {
         "Zurückgerechnet: %d Patches. Sicherung davor: %s":
             "Undone: %d patches. Backup before: %s",
         "Vorher wird er gesichert nach: %s": "It is backed up first to: %s",
+        'KrausemusiK fehlt — Sicherung lokal nach %s': "KrausemusiK is missing — saving locally to %s",
         "Wird gelöscht: %s (%s)": "Will be deleted: %s  (%s)",
         "Neuer Patch: Patch%s (Name: %s)": "New patch:  Patch%s  (name: %s)",
         "Patch: %s (%s)": "Patch:        %s  (%s)",
@@ -5596,6 +5600,7 @@ TEXTE = {
         "Getauscht. Sicherung: %s": "    Swapped. Backup: %s",
         "Wird gelöscht: %s (%s)": "    Will be deleted: %s  (%s)",
         "Vorher wird er gesichert nach: %s": "    It is backed up first to: %s",
+        'KrausemusiK fehlt — Sicherung lokal nach %s': "    KrausemusiK is missing — saving locally to %s",
         "Trockenlauf — nichts gelöscht. Mit --schreiben ausführen.": "    Dry run — nothing deleted. Run with --schreiben to write.",
         "Gelöscht. Sicherung: %s": "    Deleted. Backup: %s",
         "Karte auswerfen, in den JamMan stecken — der Patch ist weg.": "    Eject the card, put it into the JamMan — the patch is gone.",
@@ -7036,6 +7041,7 @@ TEXTE = {
         'Zurückgeholt. Der Zustand davor liegt in: %s': "Restauré. L'état précédent se trouve dans : %s",
         'Zurückgerechnet: %d Patches. Sicherung davor: %s': 'Annulé : %d patches. Sauvegarde avant : %s',
         'Vorher wird er gesichert nach: %s': "Il est d'abord sauvegardé dans : %s",
+        'KrausemusiK fehlt — Sicherung lokal nach %s': 'KrausemusiK est absent — sauvegarde locale dans %s',
         'Wird gelöscht: %s  (%s)': 'Sera supprimé : %s  (%s)',
         'Neuer Patch:  Patch%s  (Name: %s)': 'Nouveau patch : Patch%s  (nom : %s)',
         'Patch:        %s  (%s)': 'Patch :        %s  (%s)',
@@ -8633,6 +8639,7 @@ TEXTE = {
         'Zurückgeholt. Der Zustand davor liegt in: %s': 'Restaurado. El estado anterior está en: %s',
         'Zurückgerechnet: %d Patches. Sicherung davor: %s': 'Deshecho: %d patches. Copia anterior: %s',
         'Vorher wird er gesichert nach: %s': 'Antes se copia a: %s',
+        'KrausemusiK fehlt — Sicherung lokal nach %s': 'Falta KrausemusiK — copia local en %s',
         'Wird gelöscht: %s  (%s)': 'Se borrará: %s  (%s)',
         'Neuer Patch:  Patch%s  (Name: %s)': 'Nuevo patch: Patch%s  (nombre: %s)',
         'Patch:        %s  (%s)': 'Patch:        %s  (%s)',
@@ -10229,6 +10236,7 @@ TEXTE = {
         'Zurückgeholt. Der Zustand davor liegt in: %s': '已恢复。之前的状态位于：%s',
         'Zurückgerechnet: %d Patches. Sicherung davor: %s': '已撤销：%d 个音色。之前的备份：%s',
         'Vorher wird er gesichert nach: %s': '此前会先备份到：%s',
+        'KrausemusiK fehlt — Sicherung lokal nach %s': 'KrausemusiK 未挂载 — 本地保存到 %s',
         'Wird gelöscht: %s  (%s)': '将被删除：%s  (%s)',
         'Neuer Patch:  Patch%s  (Name: %s)': '新音色：Patch%s  （名称：%s）',
         'Patch:        %s  (%s)': '音色：        %s  (%s)',
@@ -13614,7 +13622,9 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         os.symlink(os.path.join(_w, "gibt-es-nicht"), _fehlt)
         _faelle = [("Verknüpfung", _link, _ziel),
                    ("ohne Auslagerung", _weg, _weg),
-                   ("Ziel fehlt", _fehlt, _fehlt)]
+                   # 10.12.2026: Ist das Ziel nicht eingebunden, sichert das
+                   # Werkzeug LOKAL (<pfad>-lokal) und zieht später nach.
+                   ("Ziel fehlt", _fehlt, _fehlt + "-lokal")]
         _gut = 0
         for _name, _pfad, _soll in _faelle:
             _ist = _sicherungswurzel(_pfad)
@@ -23641,6 +23651,11 @@ def gui(karte):
         return _status_setzen(T(text) if isinstance(text, str) else text)
 
     status_var.set = _status_uebersetzt
+    # 10.12.2026: Ist die ausgelagerte Platte nicht eingebunden, sichert das
+    # Werkzeug lokal und zieht später nach — das soll in der Statuszeile stehen.
+    if SICHERUNG_FALLBACK:
+        status_var.set(T("KrausemusiK fehlt — Sicherung lokal nach %s")
+                       % os.path.expanduser(SICHERUNG_WURZEL))
 
     def zeit_laeuft():
         """Läuft die Wiedergabe - aus der Zeit gerechnet.
@@ -29422,6 +29437,7 @@ TEXTE["it"] = {
     'Verschoben. Sicherung: %s': 'Spostato. Backup: %s',
     'Vorgabe: neueste 3 und letzte 7 Tage behalten': 'Predefinito: conserva i 3 più recenti e gli ultimi 7 giorni',
     'Vorher wird er gesichert nach: %s': 'Prima viene salvato in: %s',
+    'KrausemusiK fehlt — Sicherung lokal nach %s': 'KrausemusiK manca — salvataggio locale in %s',
     'Vorlage:      %s': 'Modello:      %s',
     'WAV geht auch ohne': 'Il WAV funziona anche senza',
     'WAV-Format': 'Formato WAV',
@@ -30572,6 +30588,7 @@ TEXTE["pt"] = {
     'Verschoben. Sicherung: %s': 'Movido. Backup: %s',
     'Vorgabe: neueste 3 und letzte 7 Tage behalten': 'Padrão: manter os 3 mais recentes e os últimos 7 dias',
     'Vorher wird er gesichert nach: %s': 'Antes, ele é salvo em: %s',
+    'KrausemusiK fehlt — Sicherung lokal nach %s': 'KrausemusiK está ausente — cópia local em %s',
     'Vorlage:      %s': 'Modelo:      %s',
     'WAV geht auch ohne': 'WAV também funciona sem isso',
     'WAV-Format': 'Formato WAV',
@@ -31722,6 +31739,7 @@ TEXTE["ja"] = {
     'Verschoben. Sicherung: %s': '移動しました。バックアップ: %s',
     'Vorgabe: neueste 3 und letzte 7 Tage behalten': '既定: 最新 3 件と過去 7 日分を保持',
     'Vorher wird er gesichert nach: %s': '事前にここへバックアップします: %s',
+    'KrausemusiK fehlt — Sicherung lokal nach %s': 'KrausemusiK が見つかりません — %s にローカル保存します',
     'Vorlage:      %s': 'テンプレート:      %s',
     'WAV geht auch ohne': 'WAVなら不要です',
     'WAV-Format': 'WAV形式',
