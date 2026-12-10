@@ -128,3 +128,15 @@ begin
       Abort;
   end;
 end;
+
+// 10.12.2026: Der Ordner kann Reste enthalten, die der Installer nicht kennt —
+// etwa den Hilfe-Ordner, den ein ZIP-Entpacker unter Windows mit falscher
+// Kodierung angelegt hat (aus »帮助« wurde »σ╕«σè⌐«). Ein Eintrag in
+// [UninstallDelete] trifft solche Namen nie. Darum wird beim Deinstallieren der
+// ganze Programmordner entfernt; die Einstellungen des Nutzers liegen in seinem
+// Profil (~/.jamman-werkzeug.cnf) und bleiben unberührt.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    DelTree(ExpandConstant('{app}'), True, True, True);
+end;
