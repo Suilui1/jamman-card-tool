@@ -27,7 +27,7 @@ Starten: launchctl start de.julius-k.jamman-sicherung-nachziehen
 Log:     /tmp/jamman-sicherung-nachziehen.log
 Hinweis: Das Skript liegt als Kopie in ~/bin, weil launchd ~/Documents nicht
 lesen darf (macOS-Datenschutz). Bei Änderungen am Repo-Skript die Kopie
-erneuern:  cp werkzeuge/jamman_sicherung_nachziehen.py ~/bin/
+erneuern:  cp werkzeuge/jamman_sicherung_nachziehen.py ~/Library/Application Support/DeepSeek/
 
 Linux — systemd-Timer (empfohlen) oder cron
 -------------------------------------------
