@@ -3,31 +3,31 @@ Hash: SHA256
 
 Origin: Text schwärzen Plus
 Label: Text schwärzen Plus
-Date: Thu, 10 Dec 2026 09:46:05 GMT
+Date: Fri, 11 Dec 2026 08:58:03 GMT
 Suite: stable
 Codename: stable
 Architectures: all amd64 arm64
 Components: main
 Description: Paketquelle für Text schwärzen Plus
 MD5Sum:
- 7e71f2945931213af12cefc7cc78ed73 593 Packages
- a2f720b43abcdeeea7422ce8e8186cf3 444 Packages.gz
+ d83d406e8291fb5b5892a3559edb165a 593 Packages
+ ece3a3ae06543b292208f8c520596947 444 Packages.gz
 SHA256:
- 9181a7fd7510b5790d0ce80b8d2c43d50b4bf1b5ff221d020d964767ccfe096e 593 Packages
- 58cc9ec98c5a823ae5a0be244a6133899eb8f0ea7a400af8b030aff4b429b846 444 Packages.gz
+ 3fc6883091fc945796625d28e3146cadd9e4fd0b937f0960b0bfec80d0269054 593 Packages
+ b92cb42f1bbc27b681b0ff204b4b9c51121ca46720ee75a39e287d3661364fa0 444 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCAAdFiEESWRiF8aSZwgTw0bAuG3Mgl7pk68FAmsadN0ACgkQuG3Mgl7p
-k68tgA/9GlOD09kaix/vmxYwlTHmSehZYatqx/yoKCm+eP7A1qVS+DeLts/xCmBI
-wSu0PJsGVzgjIxc38vs2JKBj6Za/sT9+92zWQWPEJbsl3WjreSY+XjvvgsOTKi8W
-cac2ZxN5mQW+lQc9VJ+c/XLLuB01Rq3cWcWhypT2BohZQewdShpwIHsScgBN9+mw
-ojlDrW+nI896HLsqNR0wZTa1of0njgNCkC9oeJ5soWT+AXoIpYTefhjwrXCSjrMy
-Q+rG0x48H4Fr7UdIQPZ88rWzmChLPzQX4KlDdL2N9c5/E2f4/AuAZtvsWU2ipyVE
-0AEnC3RKWZNfxhiu0itFsTsMgeCEtixKepl8sqkIXAPAVvLUZDtEJ7FrtT6z9mdk
-CO67iMaugb6vYIupFplxiKsexuBtWEBCP85sk6jVS1uy5W/Qp1vACedjGUdjTRJa
-m+5aYFB0CBkQy9zdMNzqSbACP/mZ3JpU/5ZLFiUIySNKJBqpTW9XuetHw3TltFdP
-SgW6USDVhAVNzS0+OIDpzg8draFEglD/SVDptJLOVSHuPHB3y5BNhRFDoKqQzIyg
-infJuLg6Y/Jb/6l569ySqPfg0eFYrEJxwIgexgLUVQ7nBFQVsbCJyMYy9bKwR0ER
-Qj4N0ufJmKPGJqX/tcjADB0aIS4m25c8pkBHnGH6TP+01ZKXaHk=
-=HPBy
+iQIzBAEBCAAdFiEESWRiF8aSZwgTw0bAuG3Mgl7pk68FAmsbuxsACgkQuG3Mgl7p
+k6+3+xAA1BugelvhzW4MQigzw94l8EiNeVi8pjHcp60KabgKHKMJgrAhgx92Ml7L
+hNSdJC7WiYuMbOyw/DKS+KLbSt3ZyAk0ky8pIDLkMg3bz9GvTHDXGvo9WFDkYGTO
+KO4oo/IF3MhT7ebjEqbV4hRPensThY98tva8/Ah6cYduFaeRvzKNFm0dtIVKVRh6
+GBmJsySSn0+n4JKjlhPOfm2mxhNV/X/V2233IplhzeOjKiGKIssOc/UEaFHMnxF7
+pMLGm89kx8mzod7EiWv+4pOU4zZzB7jP7+NKQBsbADFPako6eCd8UBzols9oISZJ
+f06R5w4zrURbRrdssvSYo+R9Lq1yeLcyQA43D6bA6tGeGtmUpWJXhizhI9Xn+Kk/
+1/selVftcElZMvYHF7ixZa/RVOLQFD0bp4G7CxL46vAn2be4S7M3UvSR44BKj0HJ
+qC5Ml1C+U/Gr86xnOdp1ehrJWD/SxKZQFt/0vHFGCDEbbJ/xwy1gfuZvN8h3JOEi
+NpvxhjRHZQvpxz+1TEBy6sxy7FrXtII5AQqjiSTekI/mW0hUzN1uIGC4WQYDQi6F
+elzGsv22tWodC6tPzPDxMYWRWRS81Ngiz/bot/GHOckCypucfNam6lPshgVn+Mg2
+7I88ml37Us1ai3ZGNnYyHQ4zp+CnF9cIZGBga6Ojwi4dUwVGOTM=
+=1s+z
 -----END PGP SIGNATURE-----
