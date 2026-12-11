@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.181 (10.12.2026)"
+FASSUNG = "3.145.182 (11.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -14264,6 +14264,31 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                     print(T("[ok] Pfeiltaste bewegt den Cursor")
                           if fenster_merker["pfeil_ok"]
                           else T("[Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)"))
+                # #7 (11.12.2026): Nach dem Schreiben darf die Liste nicht zu früh
+                # gelesen werden — das Pedal führt sie erst kurz danach nach.
+                # Ohne Pedal prüfbar: erst kommt die alte Liste, dann die neue.
+                _zaehler = {"n": 0}
+
+                def _lies_spaet():
+                    _zaehler["n"] += 1
+                    _liste = [("Patch01", "", 0, 0.0, "—", "—", "single")]
+                    if _zaehler["n"] >= 3:
+                        _liste.append(("Patch02", "", 0, 0.0, "—", "—", "single"))
+                    return "/karte", _liste
+
+                _nachfrist = T("Nachfrist nach dem Schreiben: Warten, bis der neue Platz in der Liste steht")
+                _gefunden, _basis = _warte_auf_platz(
+                    _lies_spaet, "Patch02", versuche=5, pause=0,
+                    schlafen=lambda _s: None)
+                _leer, _ = _warte_auf_platz(lambda: ("/karte", []), "Patch02",
+                                            versuche=2, pause=0,
+                                            schlafen=lambda _s: None)
+                if _gefunden and _basis == "/karte" and _leer is None:
+                    print("[ok] " + _nachfrist)
+                else:
+                    print("[FEHL] " + _nachfrist)
+                    befunde.append(_nachfrist)
+
                 if fenster_merker.get("rad_ok") is not None:
                     print(T("[ok] Mausrad wirkt (TouchpadScroll)")
                           if fenster_merker["rad_ok"]
@@ -16183,6 +16208,30 @@ def _pedal_lesen(g, speicher, fortschritt=None):
         if fortschritt and (i % 5 == 0 or i == len(ordner)):
             fortschritt(i, len(ordner), list(ergebnis))
     return basis, ergebnis
+
+
+def _warte_auf_platz(lies, platz, versuche=10, pause=1.0, schlafen=None):
+    """Wartet, bis ein geschriebener Platz in der Liste des Pedals steht (#7).
+
+    Anlaß 11.12.2026 (Thomas, Issue #7): Nach dem Aufspielen auf die SD-Karte
+    meldete das Fenster 73 statt 74 Patches; erst ein Wechsel des Speichers
+    zeigte den neuen. Das Pedal führt seine Ordnerliste offenbar nicht sofort
+    nach. Also nachsehen, bis der Platz da ist — und ehrlich melden, wenn nicht.
+
+    lies() liefert die Liste oder wirft. Rückgabe: (liste, basis) bei Erfolg,
+    sonst (None, None). ``schlafen`` ist für den Selbsttest austauschbar.
+    """
+    warte = schlafen or time.sleep
+    for _versuch in range(versuche):
+        try:
+            basis, liste = lies()
+        except Exception:
+            basis, liste = None, None
+        if liste and any(eintrag[0] == platz for eintrag in liste):
+            return liste, basis
+        if _versuch + 1 < versuche:
+            warte(pause)
+    return None, None
 
 
 def _raeume_auf(wurzel, geschrieben):
@@ -20756,7 +20805,24 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 einstellung_schreiben("usb_unfertig", "")
                 stand["ergebnis"] = T("Fertig: %s (%s)") % (platz, speicher_name)
                 meldungen.put(("text", stand["ergebnis"]))
-                meldungen.put(("neu", None))
+                # NACHPRIST (#7, 11.12.2026, Thomas): Das Pedal führt seine
+                # Ordnerliste erst kurz nach dem Schreiben nach. Ohne Warten las das
+                # Fenster nach dem Aufspielen auf die SD-Karte 73 statt 74 Patches;
+                # erst ein Wechsel des Speichers zeigte den neuen. Deshalb bis zu
+                # zehn Sekunden nachsehen, bis der geschriebene Platz in der Liste
+                # steht — und ausdrücklich melden, wenn nicht.
+                if ziel_speicher and ziel_speicher != wahl.get():
+                    wahl.set(ziel_speicher)
+                frisch, _basis = _warte_auf_platz(
+                    lambda: _pedal_lesen(stand["geraet"], ziel_speicher), platz)
+                if frisch is not None:
+                    stand["patchliste"] = frisch
+                    stand["basis"] = _basis
+                    stand["speicher"] = ziel_speicher
+                    meldungen.put(("liste", frisch))
+                else:
+                    meldungen.put(("text", T("Erst »Liste neu lesen« drücken.")))
+                    meldungen.put(("neu", None))
             except Exception as e:
                 # Angefangenen Platz wieder entfernen (8.12.2026); eine Meldung
                 # für beides, sonst überschreibt die zweite die erste.
@@ -35273,6 +35339,26 @@ TEXTE["pt"].update({
 TEXTE["ja"].update({
     'Diese Fassung kam aus einem Paket (Systeminstallation). Die neue Fassung wird über die Paketverwaltung eingespielt:': 'このバージョンはパッケージ（システムインストール）です。新しいバージョンはパッケージマネージャーで導入します。',
 })
+
+# Späte Übersetzungen (#7, 11.12.2026): Einträge, die zu einer Fassung gehören und
+# deshalb nicht in den großen Katalogen oben stehen — ein Ort statt acht.
+_NACHTRAEGLICH = {
+    "Nachfrist nach dem Schreiben: Warten, bis der neue Platz in der Liste steht": {
+        "en": "Grace period after writing: wait until the new slot appears in the list",
+        "fr": "Délai après l'écriture : attendre que le nouvel emplacement paraisse "
+              "dans la liste",
+        "it": "Attesa dopo la scrittura: aspettare che il nuovo spazio compaia "
+              "nell'elenco",
+        "es": "Espera tras escribir: aguardar a que el nuevo espacio aparezca en la "
+              "lista",
+        "pt": "Espera após gravar: aguardar até o novo espaço aparecer na lista",
+        "ja": "書き込み後の待機：新しいスロットが一覧に現れるまで待つ",
+        "zh": "写入后的等待：等新位置出现在列表中",
+    },
+}
+for _de, _texte in _NACHTRAEGLICH.items():
+    for _sprache, _text in _texte.items():
+        TEXTE.setdefault(_sprache, {})[_de] = _text
 
 if __name__ == "__main__":
     # Liegt das Paket noch flach (Fassung 3.120 oder älter), wird es beim

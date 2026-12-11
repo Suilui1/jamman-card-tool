@@ -1,3 +1,13 @@
+## 3.145.182 — 2026-12-11
+
+- **Die Zahl der Patches stimmt nach dem Aufspielen.** Das Pedal führt seine
+  Ordnerliste erst kurz nach dem Schreiben nach. Das Werkzeug sieht deshalb bis
+  zu zehn Sekunden lang nach, bis der geschriebene Platz in der Liste steht —
+  vorher meldete es »73 von 73 Patches gelesen«, obwohl es 74 waren. Bleibt der
+  Platz aus, steht dort ein Hinweis statt einer zu kleinen Zahl.
+- **Der Selbsttest prüft diesen Warteweg mit**, ohne daß ein Pedal
+  angeschlossen sein muß.
+
 ## 3.145.181 — 2026-12-10
 
 - **Wenn das Aktualisieren scheitert, steht die Lösung oben.** Die Meldung nennt
