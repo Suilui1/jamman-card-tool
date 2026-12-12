@@ -36,7 +36,12 @@ case "$IDENTITAETEN" in
     *)
         codesign --force --deep --timestamp=none -s - "$APP"
         TAT="ad-hoc (Zertifikat nicht gefunden)"
-        echo "  ACHTUNG: Zertifikat »$SIGN_NAME« fehlt - ad-hoc signiert." >&2
+        # KEINE Sonderzeichen direkt hinter der Variablen (12.12.2026, im CI
+        # gemessen): In »$SIGN_NAME« sah die Bash des CI-Rechners das « als Teil
+        # des Namens (»SIGN_NAME<0xC2>: unbound variable«) und schrieb ein
+        # einzelnes 0xC2 in die Ausgabe — daran scheiterte danach die Update-Probe
+        # mit UnicodeDecodeError. Deshalb ${…} mit Klammern und kein »« daneben.
+        echo "  ACHTUNG: Zertifikat ${SIGN_NAME} fehlt - ad-hoc signiert." >&2
         ;;
 esac
 
