@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.192 (12.12.2026)"
+FASSUNG = "3.145.193 (12.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -28399,6 +28399,11 @@ def _instanz_sperre():
     meldet es und beendet sich. Kommandozeilen-Befehle sind NICHT gesperrt.
     """
     global _SPERR_GRIFF
+    if _SPERR_GRIFF is not None:
+        # Dieselbe Instanz baut nur neu (Sprachwechsel, 12.12.2026) — die Sperre
+        # gehört ihr schon; ein zweiter Griff würde sie sich selbst verweigern
+        # und »läuft bereits« melden, danach bliebe das Fenster weg.
+        return True
     pfad = os.path.join(os.path.expanduser("~"), ".jamman-werkzeug.lock")
     try:
         # NICHT mit "w" öffnen (9.12.2026): Das kürzt die Datei bei JEDEM Start und

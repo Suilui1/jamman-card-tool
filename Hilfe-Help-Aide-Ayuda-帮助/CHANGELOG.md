@@ -1,3 +1,10 @@
+## 3.145.193 — 2026-12-12
+
+- **Kein Absturz mehr beim Sprachwechsel.** Das Fenster baut sich beim Wechsel neu;
+  auf dem Mac verweigerte die Instanzsperre dem eigenen Prozeß den zweiten Griff —
+  es erschien »Das Werkzeug läuft bereits« und danach war kein Fenster mehr da.
+  Die Sperre erkennt jetzt den eigenen Neuaufbau. Ein Test hält das fest.
+
 ## 3.145.192 — 2026-12-12
 
 - **Der Knopf heißt jetzt »Schriftgröße …«** — und bietet nur noch drei Stufen:
