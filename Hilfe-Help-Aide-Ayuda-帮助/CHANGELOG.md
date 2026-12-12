@@ -1,3 +1,10 @@
+## 3.145.189 — 2026-12-12
+
+- **Die Schrift ist wieder so groß wie gewohnt.** Die Hülle bringt Tk 8.6 mit;
+  das zeichnet dieselbe Schrift kleiner (Menlo 11: Zeilenhöhe 13 statt 18).
+  Die Schriftgrößen werden dafür ausgeglichen — die Oberfläche sieht aus wie in
+  den Fassungen davor.
+
 ## 3.145.188 — 2026-12-12
 
 - **Kein Fehlerkasten mehr nach einem Update.** Der Selbsttest nach dem

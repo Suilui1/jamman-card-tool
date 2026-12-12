@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.188 (12.12.2026)"
+FASSUNG = "3.145.189 (12.12.2026)"
 
 
 def _selbst_befehl(*argumente):
@@ -1361,6 +1361,16 @@ def schrift(groesse, fest=False, titel=False, wichtig=False):
     # Mindestens 10 Punkte für Knöpfe, 11 für die Listen (7.12.2026). Mit
     # Untergrenze 7 wurde die Liste auf 1280x800 auf 9 Punkte gedrückt.
     groesse = max(11 if wichtig else 10, round(groesse * SKALA))
+    # Tk 8.6 auf macOS zeichnet Punkte kleiner: Menlo 11 hat dort Zeilenhöhe 13,
+    # unter Tk 9.1 sind es 18 (12.12.2026 gemessen). Ohne Ausgleich sähe die
+    # Hülle ein Viertel kleiner aus als die früheren Fassungen.
+    if MAC:
+        try:
+            import tkinter as _tk
+            if float(_tk.TkVersion) < 9.0:
+                groesse = round(groesse * 18 / 13)
+        except Exception:
+            pass
     return (name, groesse, "bold") if fest else (name, groesse)
 
 
