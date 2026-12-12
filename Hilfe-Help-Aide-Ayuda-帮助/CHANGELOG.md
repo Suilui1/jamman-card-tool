@@ -1,9 +1,11 @@
 ## 3.145.189 — 2026-12-12
 
-- **Die Schrift ist wieder so groß wie gewohnt.** Die Hülle bringt Tk 8.6 mit;
-  das zeichnet dieselbe Schrift kleiner (Menlo 11: Zeilenhöhe 13 statt 18).
-  Die Schriftgrößen werden dafür ausgeglichen — die Oberfläche sieht aus wie in
-  den Fassungen davor.
+- **Die Schriftgröße ist einstellbar.** In der Kopfleiste stehen **A−**, **A**
+  und **A+**; die Wahl wird gespeichert und das Fenster startet neu. Fünf Stufen
+  von klein bis riesig. Die Vorgabe entspricht der gewohnten Größe.
+- **Die Hülle zeichnet nicht mehr kleiner.** Tk 8.6 zeichnet dieselbe Schrift
+  kleiner als Tk 9.x (Menlo 11: Zeilenhöhe 13 statt 18); das wird ausgeglichen,
+  damit die Vorgabe aussieht wie in den Fassungen davor.
 
 ## 3.145.188 — 2026-12-12
 

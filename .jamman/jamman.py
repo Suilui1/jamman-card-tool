@@ -88,6 +88,12 @@ WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Ster
 
 FASSUNG = "3.145.189 (12.12.2026)"
 
+# Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
+# einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
+SCHRIFT_FAKTOR = 1.0
+SCHRIFT_STUFEN = [("klein", 0.9), ("normal", 1.0), ("gross", 1.15),
+                  ("sehrgross", 1.3), ("riesig", 1.5)]
+
 
 def _selbst_befehl(*argumente):
     """Befehl, der dieses Programm mit Argumenten startet (12.12.2026).
@@ -1371,6 +1377,10 @@ def schrift(groesse, fest=False, titel=False, wichtig=False):
                 groesse = round(groesse * 18 / 13)
         except Exception:
             pass
+    try:
+        groesse = max(6, round(groesse * SCHRIFT_FAKTOR))
+    except Exception:
+        pass
     return (name, groesse, "bold") if fest else (name, groesse)
 
 
@@ -22678,6 +22688,13 @@ def gui(karte):
             fenster.tk.call("tk", "scaling", dpi / 72.0)
         except Exception:
             pass
+    # Schriftgröße aus den Einstellungen (12.12.2026, einstellbar).
+    global SCHRIFT_FAKTOR
+    try:
+        SCHRIFT_FAKTOR = dict(SCHRIFT_STUFEN).get(
+            einstellung_lesen("schrift_groesse") or "normal", 1.0)
+    except Exception:
+        SCHRIFT_FAKTOR = 1.0
     # Oberfläche an den Bildschirm rechnen (nicht raten): Höhe bei Skala 1,0 ist gemessen.
     global SKALA, HOEHE_MINDEST, HOEHE_BERUEHRUNG
     try:
@@ -23112,6 +23129,24 @@ def gui(karte):
             command=sprache_waehlen).pack(side="right")
     tk.Label(leiste2, text=T("Sprache"), bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="right", padx=(0, 6))
+
+    # SCHRIFTGRÖSSE EINSTELLBAR (12.12.2026, Julius: »mach doch gleich die schrift
+    # grösse einstellbar«). A− / A / A+; die Wahl wird gespeichert, danach startet
+    # das Fenster neu (Tk setzt die Schriftgrößen beim Aufbau).
+    def schrift_aendern(richtung):
+        schluessel = [k for k, _ in SCHRIFT_STUFEN]
+        jetzt = einstellung_lesen("schrift_groesse") or "normal"
+        i = schluessel.index(jetzt) if jetzt in schluessel else 1
+        neu_i = 1 if richtung == 0 else max(0, min(len(schluessel) - 1, i + richtung))
+        if neu_i == i:
+            return
+        einstellung_schreiben("schrift_groesse", schluessel[neu_i])
+        starte_neu(fenster)
+
+    for _text, _richtung in (("A+", 1), ("A", 0), ("A−", -1)):
+        _k = KNOPF(leiste2, text=_text, width=3,
+                   command=lambda r=_richtung: schrift_aendern(r))
+        _k.pack(side="right", padx=(0, 3))
     # Trennlinie: Einstellungen sind keine Aktionen — sie stehen abgesetzt vor „Beenden".
     tk.Frame(leiste2, width=1, bg=FARBE_RAHMEN, height=24).pack(
         side="right", padx=(14, 14))
