@@ -1,3 +1,17 @@
+## 3.145.185 — 2026-12-12
+
+- **Der Name in der Menüleiste ist jetzt »JamMan Card Tool«.** Auf dem Mac stand
+  dort bisher »Python«, weil das Bündel nur ein Startskript war. Das Bündel führt
+  den Code jetzt selbst aus, ist universal2 (Intel und Apple Silicon in einer
+  Datei) und bringt Python mit — für DMG und PKG ist nichts zu installieren.
+  Die Programmdateien bleiben im Bündel, Updates ersetzen sie wie bisher.
+- **Nach jedem Schreiben, Löschen oder Aufrücken stimmt die Liste.** Bisher
+  wartete nur ein Schreibweg; jetzt warten alle, bis das Pedal die Änderung
+  zeigt. Bleibt sie aus, steht ein Hinweis statt einer falschen Zahl.
+- **Der Selbsttest prüft die Nachfrist immer**, auch ohne Fenster und ohne Pedal.
+  Die Meldung nennt außerdem die echte Tk-Version, wenn kein Fenster aufgebaut
+  wurde.
+
 ## 3.145.182 — 2026-12-11
 
 - **Die Zahl der Patches stimmt nach dem Aufspielen.** Das Pedal führt seine
