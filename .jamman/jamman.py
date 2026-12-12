@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.193 (12.12.2026)"
+FASSUNG = "3.145.194 (12.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -23034,50 +23034,12 @@ def gui(karte):
         except Exception:
             _WIEDER_PATCH = None
         sprache_umschalten(code)
-        # Neuaufbau NICHT im Menü-Rückruf: Das Zerstören des Fensters mitten in der
-        # Behandlung und das sofortige Bauen eines neuen Tk-Hauptfensters hat das Programm
-        # einfrieren lassen (29.11.2026, Julius: „freeze beim umschalten"). Erst zurück in
-        # die Hauptschleife, dann neu bauen.
-        def neu_bauen():
-            # AKTUELLE BASIS BEHALTEN (1.12.2026): Julius: »beim umschalten der sprache
-            # vergisst das hauptfenster den import vom internen speicher und nimmt wieder
-            # 2TB info«. Hier stand die beim Start gemerkte Basis; nach einem Import aus dem
-            # Pedal ist das eine andere. Genommen wird jetzt, was das Fenster gerade zeigt.
-            aktuelle = zustand.get("basis") or basis_aktuell
-            # TON ANHALTEN (7.12.2026): Sonst lief die Wiedergabe im alten Fenster
-            # weiter, und niemand konnte sie stoppen.
-            try:
-                alle_toene_stoppen()
-            except Exception:
-                pass
-            # AUSWAHL MERKEN: Nach dem Neuaufbau soll dieselbe Zeile markiert sein,
-            # damit die Wellenform gleich wieder da ist.
-            # Merker steht schon (siehe sprache_waehlen) — hier nur sichern,
-            # falls er leer geblieben ist.
-            global _WIEDER_PATCH
-            if not _WIEDER_PATCH:
-                try:
-                    _WIEDER_PATCH = gewaehlt()
-                except Exception:
-                    pass
-            # Das USB-Fenster blieb bei einem Sprachwechsel in der alten Sprache
-            # stehen (12.12.2026, Julius: »die übersetzung im usb fenster bleibt
-            # teilweise deutsch, nach sprachwechsel in win«). Es wird geschlossen;
-            # das neue Fenster öffnet es bei angeschlossenem Pedal von selbst wieder.
-            _usb_alt = _USB_FENSTER.get("fenster")
-            if _usb_alt is not None:
-                try:
-                    _usb_alt.destroy()
-                except Exception:
-                    pass
-                _USB_FENSTER["fenster"] = None
-            try:
-                fenster.destroy()
-            except Exception:
-                pass
-            gui(aktuelle)
-
-        fenster.after(30, neu_bauen)
+        # NEUSTART statt Neuaufbau im selben Prozeß (12.12.2026, Julius:
+        # »sprachwechsel absturz«): Das Zerstören des Fensters und ein zweites
+        # gui() im selben Prozeß ist auf dem Mac abgestürzt. Die Sprache ist
+        # gespeichert; das Programm startet sauber neu. Die Instanzsperre wartet
+        # beim neuen Start bis zu drei Sekunden auf das alte Fenster.
+        fenster.after(150, lambda: starte_neu(fenster))
 
     # Eigener Knopf zum Beenden, ganz rechts hinter der Sprachwahl
     # (18.11.2026). Beendet das Fenster sauber; das Startskript schließt
@@ -23835,7 +23797,6 @@ def gui(karte):
     # definiert (19.11.2026).
     fenster.after(50, _kuerzel)
 
-    basis_aktuell = basis
 
     # Ordner, die das Pedal nicht liest (29.11.2026 gemessen: Patch200 fehlte auf dem Pedal).
     # Der Hinweis steht dauerhaft unter der Kopfzeile, nicht in der Statuszeile — sonst wäre er
