@@ -1,3 +1,9 @@
+## 3.145.186 — 2026-12-12
+
+- **Das ZIP enthält kein Mac-Bündel mehr.** Dort stand noch das alte Startskript,
+  das in der Menüleiste »Python« zeigt. Für den Mac gibt es DMG und PKG mit dem
+  universal2-Bündel; die Kommandozeile (JamMan-macOS.command) bleibt im ZIP.
+
 ## 3.145.185 — 2026-12-12
 
 - **Der Name in der Menüleiste ist jetzt »JamMan Card Tool«.** Auf dem Mac stand

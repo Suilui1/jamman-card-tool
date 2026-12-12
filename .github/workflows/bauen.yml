@@ -307,8 +307,11 @@ jobs:
           fi
           set -e
           rm -rf zipsrc && mkdir -p zipsrc/jamman-card-tool
+          # 12.12.2026: Das Shell-Bündel kommt NICHT mehr ins ZIP. Es würde in der
+          # Menüleiste »Python« zeigen; für den Mac gibt es DMG und PKG mit der
+          # universal2-Hülle. Die Kommandozeile (JamMan-macOS.command) bleibt.
           cp -R .jamman JamMan-Linux.sh JamMan-Windows.bat JamMan-macOS.command \
-                "JamMan Card Tool.app" "JamMan Card Tool.desktop" LICENSE README.de.md \
+                "JamMan Card Tool.desktop" LICENSE README.de.md \
                 README.md Verknuepfung-Linux.sh Verknuepfung-Windows.bat \
                 Verknuepfung-macOS.command jamman.ico jamman.icns jamman.png \
                 starte-jamman.vbs pyserial-nachinstallieren.bat verknuepfung-anlegen.ps1 \
