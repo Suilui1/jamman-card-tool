@@ -20534,6 +20534,15 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 if "Abgebrochen" in type(e).__name__:
                     meldungen.put(("text", T("Abgebrochen.")))
                     meldungen.put(("aufraeumen", (wurzel, geschrieben)))
+                elif isinstance(e, PermissionError):
+                    # macOS verweigert der ad-hoc signierten App das Schreiben auf
+                    # Wechseldatenträger (12.12.2026, Julius: Ziel war ein Symlink
+                    # auf die externe Platte; »Operation not permitted«).
+                    meldungen.put(("text", T("macOS verweigert den Zugriff auf den "
+                                             "Zielordner.") + " "
+                                   + T("Bitte einen Ordner auf dem Rechner wählen oder "
+                                       "dem Werkzeug den Festplattenvollzugriff "
+                                       "erlauben (Datenschutz & Sicherheit).")))
                 elif ist_verbindungsfehler(e):
                     # Der Anschluß ist tot — vergessen, sonst meint die
                     # Warteschleife, es sei noch verbunden (8.12.2026: »nichts
@@ -35708,6 +35717,20 @@ _SCHRIFT_TEXTE = {
         "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "设置会被保存。之后窗口会重启一次。"
     }
 }
+_SCHRIFT_TEXTE["en"]["macOS verweigert den Zugriff auf den Zielordner."] = "macOS denies access to the target folder."
+_SCHRIFT_TEXTE["en"]["Bitte einen Ordner auf dem Rechner wählen oder dem Werkzeug den Festplattenvollzugriff erlauben (Datenschutz & Sicherheit)."] = "Choose a folder on this Mac, or grant the tool full disk access (Privacy & Security)."
+_SCHRIFT_TEXTE["fr"]["macOS verweigert den Zugriff auf den Zielordner."] = "macOS refuse l'accès au dossier cible."
+_SCHRIFT_TEXTE["fr"]["Bitte einen Ordner auf dem Rechner wählen oder dem Werkzeug den Festplattenvollzugriff erlauben (Datenschutz & Sicherheit)."] = "Choisissez un dossier sur ce Mac ou accordez au programme l'accès complet au disque (Confidentialité et sécurité)."
+_SCHRIFT_TEXTE["es"]["macOS verweigert den Zugriff auf den Zielordner."] = "macOS deniega el acceso a la carpeta de destino."
+_SCHRIFT_TEXTE["es"]["Bitte einen Ordner auf dem Rechner wählen oder dem Werkzeug den Festplattenvollzugriff erlauben (Datenschutz & Sicherheit)."] = "Elige una carpeta en este Mac o concede al programa acceso completo al disco (Privacidad y seguridad)."
+_SCHRIFT_TEXTE["it"]["macOS verweigert den Zugriff auf den Zielordner."] = "macOS nega l'accesso alla cartella di destinazione."
+_SCHRIFT_TEXTE["it"]["Bitte einen Ordner auf dem Rechner wählen oder dem Werkzeug den Festplattenvollzugriff erlauben (Datenschutz & Sicherheit)."] = "Scegli una cartella su questo Mac o concedi al programma l'accesso completo al disco (Privacy e sicurezza)."
+_SCHRIFT_TEXTE["pt"]["macOS verweigert den Zugriff auf den Zielordner."] = "O macOS nega o acesso à pasta de destino."
+_SCHRIFT_TEXTE["pt"]["Bitte einen Ordner auf dem Rechner wählen oder dem Werkzeug den Festplattenvollzugriff erlauben (Datenschutz & Sicherheit)."] = "Escolha uma pasta neste Mac ou conceda ao programa acesso total ao disco (Privacidade e segurança)."
+_SCHRIFT_TEXTE["ja"]["macOS verweigert den Zugriff auf den Zielordner."] = "macOS が保存先フォルダーへのアクセスを拒否しました。"
+_SCHRIFT_TEXTE["ja"]["Bitte einen Ordner auf dem Rechner wählen oder dem Werkzeug den Festplattenvollzugriff erlauben (Datenschutz & Sicherheit)."] = "この Mac のフォルダーを選ぶか、システム設定の「プライバシーとセキュリティ」でフルディスクアクセスを許可してください。"
+_SCHRIFT_TEXTE["zh"]["macOS verweigert den Zugriff auf den Zielordner."] = "macOS 拒绝访问目标文件夹。"
+_SCHRIFT_TEXTE["zh"]["Bitte einen Ordner auf dem Rechner wählen oder dem Werkzeug den Festplattenvollzugriff erlauben (Datenschutz & Sicherheit)."] = "请选择这台 Mac 上的文件夹，或在“隐私与安全性”中允许完全磁盘访问。"
 for _sprache, _eintraege in _SCHRIFT_TEXTE.items():
     TEXTE.setdefault(_sprache, {}).update(_eintraege)
 
