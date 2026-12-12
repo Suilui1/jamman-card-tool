@@ -1,3 +1,13 @@
+## 3.145.188 — 2026-12-12
+
+- **Kein Fehlerkasten mehr nach einem Update.** Der Selbsttest nach dem
+  Aktualisieren startete das Programm mit dem Skriptpfad; in der Hülle landete
+  der Pfad als Befehl in der Kommandozeile (»invalid choice: …/jamman.py«).
+  Jetzt startet das Bündel sich ohne Pfad — und der Starter ignoriert einen
+  mitgegebenen Pfad zur Sicherheit.
+- **Eigene Prüfung dafür:** zwei Tests (mit und ohne Bündel) und die
+  Update-Wege bleiben Pflicht vor jeder Veröffentlichung.
+
 ## 3.145.187 — 2026-12-12
 
 - **Das Update tauscht auch ein altes Bündel gegen die Hülle.** Wer von einer

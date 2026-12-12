@@ -42,5 +42,11 @@ if not os.path.isfile(os.path.join(jam, "jamman.py")):
 
 os.chdir(jam)
 sys.path.insert(0, jam)
-sys.argv = [os.path.join(jam, "jamman.py")] + (sys.argv[1:] or ["gui"])
+# Manche alten Starter (und der Selbsttest nach Update in 3.145.186) geben den
+# Skriptpfad als erstes Argument mit — der gehört nicht in argparse.
+argumente = list(sys.argv[1:])
+if argumente and os.path.abspath(argumente[0]) == os.path.abspath(
+        os.path.join(jam, "jamman.py")):
+    argumente = argumente[1:]
+sys.argv = [os.path.join(jam, "jamman.py")] + (argumente or ["gui"])
 runpy.run_path(os.path.join(jam, "jamman.py"), run_name="__main__")

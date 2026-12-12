@@ -86,7 +86,20 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.187 (12.12.2026)"
+FASSUNG = "3.145.188 (12.12.2026)"
+
+
+def _selbst_befehl(*argumente):
+    """Befehl, der dieses Programm mit Argumenten startet (12.12.2026).
+
+    In der universal2-Hülle ist ``sys.executable`` das Bündel selbst. Dort darf
+    der Skriptpfad NICHT mitgegeben werden — sonst landet er als BEFEHL in
+    argparse (Julius' Fehler beim Start nach einem Update). Ohne Bündel bleibt
+    der alte Weg über den Skriptpfad.
+    """
+    if getattr(sys, "frozen", False):
+        return [sys.executable, *argumente]
+    return [sys.executable, os.path.abspath(__file__), *argumente]
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -13099,8 +13112,7 @@ def _funktionstest_einzeln(sprachen):
         with _tempfile.TemporaryFile() as aus, _tempfile.TemporaryFile() as fehler:
             try:
                 lauf = subprocess.run(
-                    [sys.executable, os.path.abspath(__file__),
-                     "funktionstest", "--sprache", sprache],
+                    _selbst_befehl("funktionstest", "--sprache", sprache),
                     stdout=aus, stderr=fehler, env=umgebung, timeout=180)
             except subprocess.TimeoutExpired:
                 aus.seek(0)
@@ -15559,10 +15571,16 @@ def starte_neu(fenster=None, verzoegerung=400, app=None):
 
     # 3) Letzter Weg: das Programm selbst, aber als eigener Prozeßverbund.
     try:
-        programm = os.path.abspath(sys.argv[0])
-        _sp.Popen([sys.executable, programm, *sys.argv[1:]],
-                  cwd=(ordner if os.path.isdir(ordner) else None),
-                  close_fds=True, start_new_session=True)
+        if getattr(sys, "frozen", False):
+            # Im Bündel ist sys.executable die App selbst — ohne Skriptpfad starten.
+            _sp.Popen([sys.executable],
+                      cwd=(ordner if os.path.isdir(ordner) else None),
+                      close_fds=True, start_new_session=True)
+        else:
+            programm = os.path.abspath(sys.argv[0])
+            _sp.Popen([sys.executable, programm, *sys.argv[1:]],
+                      cwd=(ordner if os.path.isdir(ordner) else None),
+                      close_fds=True, start_new_session=True)
     except Exception:                  # bewusst: Aufrufer zeigt dann den Hinweis
         return False
     if fenster is not None:
@@ -23214,7 +23232,7 @@ def gui(karte):
 
         def arbeit():
             import subprocess
-            befehl = [sys.executable, os.path.abspath(__file__), "funktionstest"]
+            befehl = _selbst_befehl("funktionstest")
             if weg == "einfach":
                 befehl.append("--ohne-audio")
             elif weg == "alle":
@@ -28213,8 +28231,7 @@ def gui(karte):
     # Selbsttest selbst Fenster baut und das im Hauptfaden laufen muss.
     def _selbsttest_nach_update():
         import subprocess as _sp
-        import sys as _sys
-        befehl = [_sys.executable, os.path.abspath(__file__), "funktionstest"]
+        befehl = _selbst_befehl("funktionstest")
         try:
             lauf = _sp.Popen(befehl, stdout=_sp.PIPE, stderr=_sp.STDOUT, text=True)
         except Exception:
