@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.191 (12.12.2026)"
+FASSUNG = "3.145.192 (12.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -20423,6 +20423,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
 
         def arbeit():
             import time as _zeit
+            _protokoll("Arbeit beginnt: %d Plätze, Ziel %s, Gerät %s"
+                       % (len(platzliste), wurzel,
+                          "da" if stand.get("geraet") is not None else "FEHLT"))
             stand["abbruch"] = False
             stand["t0"] = _zeit.time()
             stand["bytes"] = 0
@@ -20528,6 +20531,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 if stand.get("geoeffnet") == wurzel:
                     meldungen.put(("auffrischen", wurzel))
             except Exception as e:
+                _protokoll("FEHLER im Holen: %s: %s" % (type(e).__name__, e))
                 if "Abgebrochen" in type(e).__name__:
                     meldungen.put(("text", T("Abgebrochen.")))
                     meldungen.put(("aufraeumen", (wurzel, geschrieben)))

@@ -1,3 +1,9 @@
+## 3.145.192 — 2026-12-12
+
+- **Fehlersuche beim Holen vom Pedal.** Der Vorgang schreibt jetzt seinen Beginn
+  (Plätze, Ziel, Gerät) und jeden Fehler ins Protokoll `/tmp/jamman-usb.log`.
+  Damit läßt sich ein Abbruch auf dem Mac genau benennen, statt ihn zu erraten.
+
 ## 3.145.191 — 2026-12-12
 
 - **Kein »läuft bereits« mehr nach dem Schriftwechsel.** Nach »Übernehmen« startet
