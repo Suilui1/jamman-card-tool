@@ -3,31 +3,31 @@ Hash: SHA256
 
 Origin: Text schwärzen Plus
 Label: Text schwärzen Plus
-Date: Sat, 12 Dec 2026 19:41:08 GMT
+Date: Sat, 12 Dec 2026 20:00:49 GMT
 Suite: stable
 Codename: stable
 Architectures: all amd64 arm64
 Components: main
 Description: Paketquelle für Text schwärzen Plus
 MD5Sum:
- e7e80a550cf9998f0e78e8a7b6be929f 593 Packages
- 3e7c3a3dedabafaf871ebce35501e5cb 445 Packages.gz
+ cbd7444ab9105361e3d0889d1bcee611 593 Packages
+ 21ba5e5bb180ace5705e9eab030549a3 445 Packages.gz
 SHA256:
- bd73493f77253d2776dcf838c52d8b871e43d9d1124f2166382bcad3625d98cc 593 Packages
- 8963fe025629972d75c2415f3e565ab478042b472aba4ba0664786611d28b9bd 445 Packages.gz
+ 767f2d1e305229b346bf445e6058ceea9d7e35db7c8c1868f8c49ed2e6ae7643 593 Packages
+ f909c7a16c8661df4452c74d1a265f8a57783ec9a9a5d63d9b982245d00c2433 445 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCAAdFiEESWRiF8aSZwgTw0bAuG3Mgl7pk68FAmsdo1QACgkQuG3Mgl7p
-k6/vchAAmxjhocj7IPhxT+wZmiRATjfanvzcL9+0Lptb3C+x70z6f8W+sg/1AIa5
-Mm++awdURZr8aK8VEPsY/7C/ZkXjR1ViKwdjaxOrR15K9eommr0G421O1/z/DVPN
-G/ytR0uXwaGyTFGmn/smjBtR9SNuzrbRjrHqmqtPaHamlwAyIldF+zjjIAkD4hP4
-fzG2V7xnGIDfh6NNxXiZzw/3w/SSlHegaUooK3uOkj/Do9MVVXgMUreMAkN533V1
-pbFkPAH2DacmeGjKgaMWMeiEuH473xE7ZGHYwrQTwOKR85CVXBtzujFbuc+uzA7Y
-4oG1LJD7fDVD7ZVEDtEk20CmXgAcKwM22Fd2Fjc+fcKefOXznjFbf+ByKFNxt+qg
-lgWJnkdJLWccxThtppaQQUpGPwcrdWtYrU0ZwK1VCyz9Kk0CQZjKRdWh58/1exbZ
-vkaQWdbVZvGin4j4G4rE70Q55YDrMnPKLusc0USox65ya+P4iI5l+KUpBxBJ5RSi
-2ej8zxZzyABcyNZSIy1Y11K0V2dVirCjAvvTAaPOjRJgXR0+asI3mBz+z2pHXm0M
-aOBIk1XL0ebtvvcLltACED09A9Rh0RAqHVb+x3wzyBygkM6nz+E4Lt/ENG+BNLaD
-Z6OYH2HBwN+z8pyFuiQSrCycyPGTJFGynba9Vy9uRwb32VfU/Vk=
-=HzYs
+iQIzBAEBCAAdFiEESWRiF8aSZwgTw0bAuG3Mgl7pk68FAmsdp/EACgkQuG3Mgl7p
+k699sBAAq+S2mZnCGw/ZC/bu1V/QgtO81S1p8fx/zS0mWM5yZdBKDvyioCxGe1Wf
+VnpPPUJCxJpT62ZaFos/EzX7RKU2UTFip6JyzA3CtYXFKr1Rk2SeXKb9XgzflqR+
+RI1vBRPr5e/C1XGUYFe5daDEtLcqGyNiBpCo9pQETyYtvvYA947UGTFz63+RD1hu
+yC9lXu/CXCaQpspO7h9YQw2kuEvKzW9OnX9Mzq4cAVPybWxOjedQgmH8S0Ug6VJY
+jurGIp/ylWcTyFxhUHes7/x4htlQ1DCVUJ8chcjHP5azO/Rx4xSglPQNGDndfrUc
+2aIa5ZA0CiJKyImJP7XK4TRy9xJ+77dFlhE+1auK+CWk+tpiT++xkoFMGqZ6g4fN
+A5FhvVZTQnq0SDa4wrWSFCJ2K0zzZaTGLyBiAG/tOUPLMDH23e6so+N3DtTFerJV
+vowjkIZc+lCOk/l/h2Nb430sM2VrVVtdiJa0hvs04U34HAmSeluMcW2xqb3AcGyu
+/qQ6Pf4g1DYSJyWBbK11YHAMbIinCYyWW0oMs/FSkUSneILp4tlYp8BwFcdOpqxW
+Hu/nanUNSJQ+xF3spoeEssMgD1VLbi4yBmDHQIZF5gOePJY1+T6lc+Li9BxHMXnK
+jSJdZua9v5asA9EODM4vLc1nUfZ/HZ8762jZkBslzP0hiGBhVaI=
+=RI57
 -----END PGP SIGNATURE-----
