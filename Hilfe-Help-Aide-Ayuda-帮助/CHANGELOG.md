@@ -1,11 +1,11 @@
 ## 3.145.189 — 2026-12-12
 
-- **Die Schriftgröße ist einstellbar.** In der Kopfleiste stehen **A−**, **A**
-  und **A+**; die Wahl wird gespeichert und das Fenster startet neu. Fünf Stufen
-  von klein bis riesig. Die Vorgabe entspricht der gewohnten Größe.
+- **Die Schriftgröße ist einstellbar.** In der Kopfleiste öffnet **»Schrift …«**
+  ein kleines Fenster mit fünf Stufen (Klein, Normal, Groß, Sehr groß, Riesig)
+  und dem Hinweis, daß das Fenster danach einmal neu startet. Die Wahl wird
+  gespeichert; die Vorgabe entspricht der gewohnten Größe.
 - **Die Hülle zeichnet nicht mehr kleiner.** Tk 8.6 zeichnet dieselbe Schrift
-  kleiner als Tk 9.x (Menlo 11: Zeilenhöhe 13 statt 18); das wird ausgeglichen,
-  damit die Vorgabe aussieht wie in den Fassungen davor.
+  kleiner als Tk 9.x (Menlo 11: Zeilenhöhe 13 statt 18); das wird ausgeglichen.
 
 ## 3.145.188 — 2026-12-12
 

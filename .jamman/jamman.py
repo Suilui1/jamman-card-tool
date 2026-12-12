@@ -10827,6 +10827,91 @@ def uebersetzt_mb(mb):
 _OHNE_ABSTAND = {}
 
 
+
+# Schriftgrößen-Dialog (12.12.2026): Ergänzungen am Ende, damit die großen
+# Tabellen oben lesbar bleiben.
+_SCHRIFT_TEXTE = {
+    "en": {
+        "Schriftgröße": "Font size",
+        "Schrift": "Font",
+        "Klein": "Small",
+        "Normal": "Normal",
+        "Groß": "Large",
+        "Sehr groß": "Very large",
+        "Riesig": "Huge",
+        "Wie groß soll die Schrift im Fenster sein?": "How large should the text in the window be?",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "The setting is saved. The window restarts once afterwards."
+    },
+    "fr": {
+        "Schriftgröße": "Taille de la police",
+        "Schrift": "Police",
+        "Klein": "Petit",
+        "Normal": "Normal",
+        "Groß": "Grand",
+        "Sehr groß": "Très grand",
+        "Riesig": "Énorme",
+        "Wie groß soll die Schrift im Fenster sein?": "Quelle taille doit avoir le texte dans la fenêtre ?",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "Le réglage est enregistré. La fenêtre redémarre une fois."
+    },
+    "es": {
+        "Schriftgröße": "Tamaño de letra",
+        "Schrift": "Letra",
+        "Klein": "Pequeña",
+        "Normal": "Normal",
+        "Groß": "Grande",
+        "Sehr groß": "Muy grande",
+        "Riesig": "Enorme",
+        "Wie groß soll die Schrift im Fenster sein?": "¿Qué tamaño debe tener el texto en la ventana?",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "El ajuste se guarda. La ventana se reinicia una vez."
+    },
+    "it": {
+        "Schriftgröße": "Dimensione carattere",
+        "Schrift": "Carattere",
+        "Klein": "Piccola",
+        "Normal": "Normale",
+        "Groß": "Grande",
+        "Sehr groß": "Molto grande",
+        "Riesig": "Enorme",
+        "Wie groß soll die Schrift im Fenster sein?": "Quanto grande deve essere il testo nella finestra?",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "L'impostazione viene salvata. La finestra si riavvia una volta."
+    },
+    "pt": {
+        "Schriftgröße": "Tamanho da letra",
+        "Schrift": "Letra",
+        "Klein": "Pequena",
+        "Normal": "Normal",
+        "Groß": "Grande",
+        "Sehr groß": "Muito grande",
+        "Riesig": "Enorme",
+        "Wie groß soll die Schrift im Fenster sein?": "Qual o tamanho do texto na janela?",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "A definição é guardada. A janela reinicia uma vez."
+    },
+    "ja": {
+        "Schriftgröße": "文字の大きさ",
+        "Schrift": "文字",
+        "Klein": "小",
+        "Normal": "標準",
+        "Groß": "大",
+        "Sehr groß": "特大",
+        "Riesig": "巨大",
+        "Wie groß soll die Schrift im Fenster sein?": "ウィンドウの文字をどの大きさにしますか？",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "設定を保存します。その後、ウィンドウが一度再起動します。"
+    },
+    "zh": {
+        "Schriftgröße": "字体大小",
+        "Schrift": "字体",
+        "Klein": "小",
+        "Normal": "标准",
+        "Groß": "大",
+        "Sehr groß": "特大",
+        "Riesig": "巨大",
+        "Wie groß soll die Schrift im Fenster sein?": "窗口中的文字应该多大？",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "设置会被保存。之后窗口会重启一次。"
+    }
+}
+for _sprache, _eintraege in _SCHRIFT_TEXTE.items():
+    TEXTE.setdefault(_sprache, {}).update(_eintraege)
+
 def T(text):
     """Übersetzung holen: gewählte Sprache, sonst Englisch, sonst Deutsch.
 
@@ -23131,22 +23216,56 @@ def gui(karte):
              fg=FARBE_LEISE).pack(side="right", padx=(0, 6))
 
     # SCHRIFTGRÖSSE EINSTELLBAR (12.12.2026, Julius: »mach doch gleich die schrift
-    # grösse einstellbar«). A− / A / A+; die Wahl wird gespeichert, danach startet
-    # das Fenster neu (Tk setzt die Schriftgrößen beim Aufbau).
-    def schrift_aendern(richtung):
-        schluessel = [k for k, _ in SCHRIFT_STUFEN]
-        jetzt = einstellung_lesen("schrift_groesse") or "normal"
-        i = schluessel.index(jetzt) if jetzt in schluessel else 1
-        neu_i = 1 if richtung == 0 else max(0, min(len(schluessel) - 1, i + richtung))
-        if neu_i == i:
-            return
-        einstellung_schreiben("schrift_groesse", schluessel[neu_i])
-        starte_neu(fenster)
+    # grösse einstellbar« und »das ganze dau gerecht, vielleicht mit kleinem
+    # hinweisfenster«). Ein Knopf öffnet ein kleines Fenster mit fünf Stufen.
+    def schrift_dialog():
+        import tkinter as tk
+        dlg = tk.Toplevel(fenster)
+        dlg.title(T("Schriftgröße"))
+        dlg.configure(bg=FARBE_HINTERGRUND)
+        dlg.resizable(False, False)
+        tk.Label(dlg, text=T("Wie groß soll die Schrift im Fenster sein?"),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                 font=schrift(13, titel=True), wraplength=420,
+                 justify="left").pack(padx=18, pady=(16, 10), anchor="w")
+        wahl = tk.StringVar(value=einstellung_lesen("schrift_groesse") or "normal")
+        namen = {"klein": "Klein", "normal": "Normal", "gross": "Groß",
+                 "sehrgross": "Sehr groß", "riesig": "Riesig"}
+        rahmen = tk.Frame(dlg, bg=FARBE_HINTERGRUND)
+        rahmen.pack(fill="x", padx=18)
+        for schluessel, _wert in SCHRIFT_STUFEN:
+            tk.Radiobutton(rahmen, text=T(namen[schluessel]), variable=wahl,
+                           value=schluessel, bg=FARBE_HINTERGRUND,
+                           fg=FARBE_SCHRIFT, selectcolor=FARBE_HINTERGRUND,
+                           activebackground=FARBE_HINTERGRUND,
+                           font=schrift(11), anchor="w",
+                           highlightthickness=0).pack(fill="x", pady=1)
+        tk.Label(dlg, text=T("Die Einstellung wird gespeichert. Das Fenster startet "
+                             "danach einmal neu."),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(10),
+                 wraplength=420, justify="left").pack(padx=18, pady=(10, 6), anchor="w")
+        reihe = tk.Frame(dlg, bg=FARBE_HINTERGRUND)
+        reihe.pack(fill="x", padx=18, pady=(4, 16))
 
-    for _text, _richtung in (("A+", 1), ("A", 0), ("A−", -1)):
-        _k = KNOPF(leiste2, text=_text, width=3,
-                   command=lambda r=_richtung: schrift_aendern(r))
-        _k.pack(side="right", padx=(0, 3))
+        def uebernehmen():
+            einstellung_schreiben("schrift_groesse", wahl.get())
+            dlg.destroy()
+            starte_neu(fenster)
+
+        KNOPF(reihe, haupt=True, text=T("Übernehmen"),
+              command=uebernehmen).pack(side="right")
+        KNOPF(reihe, text=T("Abbrechen"),
+              command=dlg.destroy).pack(side="right", padx=(0, 8))
+        try:
+            dlg.transient(fenster)
+            dlg.grab_set()
+            dlg.lift()
+            dlg.focus_force()
+        except Exception:
+            pass
+
+    _k = KNOPF(leiste2, text=T("Schrift") + " …", command=schrift_dialog)
+    _k.pack(side="right", padx=(0, 3))
     # Trennlinie: Einstellungen sind keine Aktionen — sie stehen abgesetzt vor „Beenden".
     tk.Frame(leiste2, width=1, bg=FARBE_RAHMEN, height=24).pack(
         side="right", padx=(14, 14))
