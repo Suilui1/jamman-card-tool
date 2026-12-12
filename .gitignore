@@ -28,3 +28,9 @@ jamman-start.log
 
 # Werkzeug des Prüfers (ruff), keine Projektdatei
 .ruff_cache/
+
+# Gebaute Mac-Pakete (12.12.2026): sie gehören ins Release, nicht ins Repository.
+# Das DMG von 3.145.92 lag hier versehentlich im Repo; jeder Bau hätte 50 MB
+# hinzugefügt. Die Dateien bleiben auf der Platte, nur nicht mehr versioniert.
+bau/*.dmg
+bau/*.pkg

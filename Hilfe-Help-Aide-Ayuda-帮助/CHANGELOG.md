@@ -1,3 +1,10 @@
+## 3.145.195 — 2026-12-12
+
+- **Die Meldungen des USB-Fensters erscheinen in der gewählten Sprache.** Bisher
+  blieben zwei Texte auf Deutsch, auch wenn das Fenster englisch war: »Kein JamMan
+  gefunden« und »Keine Antwort vom Pedal«. Beide sind jetzt in allen acht Sprachen
+  übersetzt.
+
 ## 3.145.194 — 2026-12-12
 
 - **Der Sprachwechsel stürzt nicht mehr ab.** Statt das Fenster im selben Programm neu

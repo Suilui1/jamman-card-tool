@@ -129,6 +129,14 @@ TXT
 
 ln -s /Applications "$INHALT/Programme"
 
+# ---------- SIGNATUR ZULETZT ----------
+# Anlaß 12.12.2026 (Julius: »B«): Bis hierher wurde das Bündel nach dem Hüllenbau
+# noch verändert (Info.plist und Contents/Resources/programm) — eine frühere
+# Signatur wäre damit gebrochen. Deshalb steht hier der letzte Schritt: fest
+# signieren (»JamMan Local Sign«), damit die macOS-Ordnerfreigabe über Updates
+# erhalten bleibt. Ohne Zertifikat wird ad-hoc signiert, mit deutlicher Warnung.
+"$HIER/tools/signiere_buendel.sh" "$INHALT/JamMan Card Tool.app"
+
 mkdir -p "$ZIEL"
 DMG="$ZIEL/JamMan-Card-Tool-macos.dmg"
 rm -f "$DMG"

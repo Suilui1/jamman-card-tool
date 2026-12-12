@@ -149,6 +149,22 @@ with open(pfad, "wb") as f:
     plistlib.dump(daten, f)
 PYPLIST
 
+# ---------- 6b. Feste Signatur ----------
+# Anlaß 12.12.2026 (Julius: »B«): Die ad-hoc-Signatur gibt jedem Bau eine eigene
+# Kennung. macOS bindet die Ordnerfreigabe (Datenschutz & Sicherheit → Dateien &
+# Ordner) an diese Kennung; nach jedem Update fragt es deshalb erneut. Mit einem
+# festen Zertifikat bleibt die Kennung gleich und die Freigabe gilt weiter.
+#
+# Fehlt das Zertifikat (etwa auf dem CI-Rechner), wird wie bisher ad-hoc signiert —
+# der Bau soll daran nicht scheitern, aber es steht deutlich im Protokoll. Ob eine
+# Signatur die Nutzer erreicht, hängt daran, WER das DMG baut: das ausgelieferte
+# Paket kommt aus der CI, und die hat kein Zertifikat.
+# Die Arbeit macht tools/signiere_buendel.sh: es meldet, womit signiert wurde, und
+# prüft die Signatur. Hier wird es vorerst aufgerufen — tools/baue_mac_dmg.sh ruft es
+# nach seinen eigenen Änderungen am Bündel ein ZWEITES Mal auf; das letzte Wort hat
+# die Signatur dort.
+"$HIER/tools/signiere_buendel.sh" "$APP"
+
 # ---------- 7. Nachsehen ----------
 lipo -info "$APP/Contents/MacOS/JamMan Card Tool" | sed 's/^/  /'
 "$APP/Contents/MacOS/JamMan Card Tool" --version 2>/dev/null | head -1 | sed 's/^/  /'
