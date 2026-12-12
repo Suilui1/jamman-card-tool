@@ -260,14 +260,20 @@ jobs:
     # 9.12.2026 (D2d): Kein Bau ohne grüne Update-Probe. Der Job hängt an
     # macos-latest, weil die Probe den App-Bündel-Weg prüft (hdiutil/ditto).
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Update-Probe
+      # Jeder Weg, den die Fassung ändert (Regel 12.12.2026): Hülle→Hülle,
+      # Shell→Shell und der Übergang Shell→Hülle (Migration).
+      - name: Update-Probe (Hülle → Hülle)
+        run: python tools/update_probe.py --huelle
+      - name: Update-Probe (Shell → Shell)
         run: python tools/update_probe.py
+      - name: Update-Probe (Shell → Hülle)
+        run: python tools/update_probe.py --migration
 
   veroeffentlichen:
     name: Paket an die Veröffentlichung hängen

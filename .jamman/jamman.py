@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.186 (12.12.2026)"
+FASSUNG = "3.145.187 (12.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -15426,6 +15426,9 @@ def _alte_aufteilung_wegraeumen(wurzel):
             pass
 
 
+_NEUSTART_ERLEDIGT = False
+
+
 def starte_neu(fenster=None, verzoegerung=400, app=None):
     """Nach einer Aktualisierung selbst neu starten.
 
@@ -15490,6 +15493,26 @@ def starte_neu(fenster=None, verzoegerung=400, app=None):
                     except Exception:      # bewusst: Weg 2/3 folgt
                         pass
                 return True
+
+    # 1a) NEUES BÜNDEL MIT EIGENER STARTDATEI (12.12.2026): Nach dem Austausch einer
+    # alten Shell-Installation liegt dort die Hülle — sie hat keinen
+    # »JamMan-macOS.command«, sondern Contents/MacOS/JamMan Card Tool. Diesen starten;
+    # sonst liefe der Neustart ins Leere (die Probe hat es gezeigt).
+    global _NEUSTART_ERLEDIGT
+    if app:
+        _exe = os.path.join(app, "Contents", "MacOS", "JamMan Card Tool")
+        if os.path.exists(_exe) and os.access(_exe, os.X_OK):
+            try:
+                _sp.Popen([_exe], close_fds=True, start_new_session=True)
+                _NEUSTART_ERLEDIGT = True
+                if fenster is not None:
+                    try:
+                        fenster.after(verzoegerung, fenster.destroy)
+                    except Exception:
+                        pass
+                return True
+            except Exception:
+                pass
 
     # 1b) HÜLLE (12.12.2026): In der universal2-Hülle ist der Starter ein eingefrorenes
     # Bündel. »JamMan-macOS.command« würde den Python des Nutzers starten — und die
@@ -22727,6 +22750,15 @@ def gui(karte):
             if not stand["ok"]:
                 messagebox.showinfo(T("Nicht aktualisiert"), stand["text"],
                                     parent=fenster)
+                return
+            if _NEUSTART_ERLEDIGT:
+                # Das neue Bündel läuft schon (Bündel-Tausch im Updater).
+                try:
+                    fenster.after(200, fenster.destroy)
+                except Exception:
+                    pass
+                _status(T("Fassung %s ist installiert — das Fenster startet neu.")
+                        % eigene_fassung())
                 return
             if starte_neu(fenster):
                 _status(T("Fassung %s ist installiert — das Fenster startet neu.")

@@ -230,6 +230,8 @@ def main() -> int:
                    help="absichtlich falsches Ziel — die Probe muß rot werden")
     a.add_argument("--huelle", action="store_true",
                    help="die PyInstaller-Hülle prüfen statt des Shell-Bündels")
+    a.add_argument("--migration", action="store_true",
+                   help="Übergang altes Shell-Bündel -> Hülle prüfen")
     a.add_argument("--behalten", action="store_true",
                    help="Temp-Ordner nach dem Lauf nicht löschen")
     args = a.parse_args()
@@ -254,7 +256,7 @@ def main() -> int:
         schreibe(home / ".jamman-werkzeug.cnf", "probe_marker=behalten\n")
 
         huelle = None
-        if args.huelle:
+        if args.huelle or args.migration:
             print("0. Hülle bauen (tools/baue_mac_huelle.sh)")
             lauf_huelle = subprocess.run(
                 ["bash", str(WURZEL / "tools" / "baue_mac_huelle.sh"), str(temp / "huelle")],
@@ -268,20 +270,24 @@ def main() -> int:
 
         print("1. Test-Bündel bauen (Fassung %s)" % fassung_in(PROGRAMM))
         alt = baue_app(temp / "alt", fassung_in(PROGRAMM) or "3.145.173",
-                       gegenprobe=args.gegenprobe, huelle=huelle,
-                       probe_marker=args.huelle)
+                       gegenprobe=args.gegenprobe,
+                       huelle=(None if args.migration else huelle),
+                       probe_marker=(args.huelle or args.migration))
         if args.gegenprobe:
             zweite = home / "Applications" / "Test.app"
             shutil.copytree(alt, zweite)
             print("   Gegenprobe: zweite Kopie in %s" % zweite)
 
         print("2. Neue Fassung %s und DMG bauen" % FASSUNG_NEU)
-        baue_app(temp / "neu", FASSUNG_NEU, huelle=huelle, probe_marker=args.huelle)
+        baue_app(temp / "neu", FASSUNG_NEU,
+                 huelle=(huelle if (args.huelle or args.migration) else None),
+                 probe_marker=(args.huelle or args.migration))
         dmg = temp / "release" / "JamMan-Card-Tool-macos.dmg"
         baue_dmg(temp / "neu", dmg)
         zip_datei = temp / "release" / "jamman-card-tool.zip"
         zip_datei.parent.mkdir(parents=True, exist_ok=True)
-        baue_zip(zip_datei, FASSUNG_NEU, probe_marker=args.huelle)
+        baue_zip(zip_datei, FASSUNG_NEU,
+                 probe_marker=(args.huelle or args.migration))
 
         print("3. Lokalen Release-Server starten")
         server = ReleaseServer(dmg, zip_datei)
@@ -300,6 +306,8 @@ def main() -> int:
         else:
             jamman_pfad = programm_alt / ".jamman" / "jamman.py"
             befehl = [sys.executable, str(jamman_pfad), "aktualisieren"]
+            if args.migration:
+                env["JAMMAN_PROBE"] = "1"
         lauf = subprocess.run(befehl, cwd=str(programm_alt),
                               env=env, capture_output=True, text=True, timeout=300)
         print("   Rückgabe %d" % lauf.returncode)
@@ -328,6 +336,10 @@ def main() -> int:
                 break
             time.sleep(0.5)
         sage(erreicht.exists(), "stiller Neustart angekommen")
+        if args.migration:
+            _exe = alt / "Contents" / "MacOS" / "JamMan Card Tool"
+            sage(_exe.exists(),
+                 "Bündel ist jetzt die Hülle (eigene Startdatei, kein Shell-Skript)")
 
         # Einstellungen: die Datei ist unangetastet, der Marker noch da.
         cnf = home / ".jamman-werkzeug.cnf"

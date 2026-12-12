@@ -1,3 +1,12 @@
+## 3.145.187 — 2026-12-12
+
+- **Das Update tauscht auch ein altes Bündel gegen die Hülle.** Wer von einer
+  Fassung mit dem alten Startskript aktualisiert, bekommt das neue Bündel
+  installiert — und es startet jetzt auch von selbst daraus. Vorher lief der
+  Neustart ins Leere, weil die Hülle keinen alten Starter hat.
+- **Die Update-Prüfung deckt alle Wege ab:** Hülle→Hülle, Shell→Shell und
+  Shell→Hülle. Sie läuft vor jeder Veröffentlichung.
+
 ## 3.145.186 — 2026-12-12
 
 - **Das ZIP enthält kein Mac-Bündel mehr.** Dort stand noch das alte Startskript,
