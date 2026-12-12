@@ -91,8 +91,7 @@ FASSUNG = "3.145.192 (12.12.2026)"
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
 SCHRIFT_FAKTOR = 1.0
-SCHRIFT_STUFEN = [("klein", 0.9), ("normal", 1.0), ("gross", 1.15),
-                  ("sehrgross", 1.3), ("riesig", 1.5)]
+SCHRIFT_STUFEN = [("klein", 0.9), ("normal", 1.0), ("gross", 1.15)]
 
 
 def _selbst_befehl(*argumente):
@@ -23052,6 +23051,17 @@ def gui(karte):
                     _WIEDER_PATCH = gewaehlt()
                 except Exception:
                     pass
+            # Das USB-Fenster blieb bei einem Sprachwechsel in der alten Sprache
+            # stehen (12.12.2026, Julius: »die übersetzung im usb fenster bleibt
+            # teilweise deutsch, nach sprachwechsel in win«). Es wird geschlossen;
+            # das neue Fenster öffnet es bei angeschlossenem Pedal von selbst wieder.
+            _usb_alt = _USB_FENSTER.get("fenster")
+            if _usb_alt is not None:
+                try:
+                    _usb_alt.destroy()
+                except Exception:
+                    pass
+                _USB_FENSTER["fenster"] = None
             try:
                 fenster.destroy()
             except Exception:
@@ -23153,8 +23163,7 @@ def gui(karte):
                  font=schrift(13, titel=True), wraplength=420,
                  justify="left").pack(padx=18, pady=(16, 10), anchor="w")
         wahl = tk.StringVar(value=einstellung_lesen("schrift_groesse") or "normal")
-        namen = {"klein": "Klein", "normal": "Normal", "gross": "Groß",
-                 "sehrgross": "Sehr groß", "riesig": "Riesig"}
+        namen = {"klein": "Klein", "normal": "Normal", "gross": "Groß"}
         rahmen = tk.Frame(dlg, bg=FARBE_HINTERGRUND)
         rahmen.pack(fill="x", padx=18)
         for schluessel, _wert in SCHRIFT_STUFEN:
@@ -23188,7 +23197,7 @@ def gui(karte):
         except Exception:
             pass
 
-    _k = KNOPF(leiste2, text=T("Schrift") + " …", command=schrift_dialog)
+    _k = KNOPF(leiste2, text=T("Schriftgröße") + " …", command=schrift_dialog)
     _k.pack(side="right", padx=(0, 3))
     # Trennlinie: Einstellungen sind keine Aktionen — sie stehen abgesetzt vor „Beenden".
     tk.Frame(leiste2, width=1, bg=FARBE_RAHMEN, height=24).pack(

@@ -1,8 +1,13 @@
 ## 3.145.192 — 2026-12-12
 
-- **Fehlersuche beim Holen vom Pedal.** Der Vorgang schreibt jetzt seinen Beginn
+- **Der Knopf heißt jetzt »Schriftgröße …«** — und bietet nur noch drei Stufen:
+  Klein, Normal, Groß. Mehr braucht es nicht; die Knöpfe selbst ändern ihre Größe
+  ohnehin nicht.
+- **Das USB-Fenster wechselt die Sprache mit.** Nach einem Sprachwechsel blieb es
+  in der alten Sprache stehen (auf Windows gesehen); es wird jetzt geschlossen und
+  vom neuen Fenster bei angeschlossenem Pedal von selbst wieder geöffnet.
+- **Fehlersuche beim Holen vom Pedal:** Der Vorgang schreibt seinen Beginn
   (Plätze, Ziel, Gerät) und jeden Fehler ins Protokoll `/tmp/jamman-usb.log`.
-  Damit läßt sich ein Abbruch auf dem Mac genau benennen, statt ihn zu erraten.
 
 ## 3.145.191 — 2026-12-12
 
