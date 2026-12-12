@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.195 (12.12.2026)"
+FASSUNG = "3.145.196 (13.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -16557,6 +16557,148 @@ def sicherung_begrenzen(platz_ordner, behalten=5):
     return entfernt
 
 
+def sicherung_name(geraet):
+    """Name einer datierten Sicherung, z. B. »JamManSoloXT-2026-12-13-0030«.
+
+    Datum im Namen (12.12.2026, Julius: »a«): So entspricht die Ordnung nach
+    Namen der zeitlichen Ordnung, und »die letzten fünf behalten« kann einfach
+    sortieren.
+    """
+    import datetime
+    return "%s-%s" % (geraet, datetime.datetime.now().strftime("%Y-%m-%d-%H%M%S"))
+
+
+# Finder-Auftrag: Ordner »intern« anlegen und die lokale Kopie hineinkopieren.
+# Warum über den Finder: macOS verweigert dem Werkzeug das Schreiben auf
+# Wechseldatenträgern (PermissionError »Operation not permitted«), dem Finder
+# nicht. Kopiert (duplicate) statt verschieben — das Hauptfenster zeigt die
+# lokale Kopie, Verschieben zöge sie ihm unter den Füßen weg.
+_FINDER_KOPIE = r'''
+on run argv
+    set quelle to (POSIX file (item 1 of argv)) as alias
+    set zielWurzel to (POSIX file (item 2 of argv)) as alias
+    set neuerName to (item 3 of argv)
+    tell application "Finder"
+        if not (exists folder "intern" of zielWurzel) then
+            make new folder at zielWurzel with properties {name:"intern"}
+        end if
+        set neuer to duplicate quelle to (folder "intern" of zielWurzel)
+        set name of neuer to neuerName
+    end tell
+    return "ok"
+end run
+'''
+
+
+def _osascript(text, *argumente, frist=120):
+    """Ein AppleScript mit Argumenten ausführen. Gibt (ok, ausgabe) zurück."""
+    import subprocess
+    import tempfile
+    pfad = None
+    try:
+        with tempfile.NamedTemporaryFile("w", suffix=".applescript", delete=False,
+                                         encoding="utf-8") as datei:
+            datei.write(text)
+            pfad = datei.name
+        lauf = subprocess.run(["osascript", pfad] + [str(a) for a in argumente],
+                              capture_output=True, text=True, timeout=frist)
+        if lauf.returncode != 0:
+            return False, (lauf.stderr or lauf.stdout or "").strip()
+        return True, (lauf.stdout or "").strip()
+    except Exception as fehler:       # kein Finder, kein osascript, Zeitüberschreitung
+        return False, "%s: %s" % (type(fehler).__name__, fehler)
+    finally:
+        if pfad:
+            try:
+                os.remove(pfad)
+            except OSError:
+                pass
+
+
+def _finder_kopie(quelle, ziel_wurzel, name):
+    """Die fertige Kopie über den Finder nach <ziel_wurzel>/intern/<name> kopieren."""
+    return _osascript(_FINDER_KOPIE, quelle, ziel_wurzel, name)
+
+
+def _sicherungen_begrenzen(intern, behalten=5, durch_finder=False):
+    """In <intern> nur die letzten fünf Sicherungen behalten.
+
+    Rückgabe: Anzahl der entfernten. Die Namen tragen das Datum, deshalb ist die
+    Reihenfolge nach Namen die zeitliche. Was nicht entfernt werden kann, bleibt
+    stehen und steht im Protokoll — still verschwinden darf nichts.
+    """
+    import shutil
+    try:
+        eintraege = sorted(d for d in os.listdir(intern)
+                           if os.path.isdir(os.path.join(intern, d)))
+    except OSError:
+        return 0
+    weg = 0
+    for name in (eintraege[:-behalten] if len(eintraege) > behalten else []):
+        pfad = os.path.join(intern, name)
+        if durch_finder:
+            ok, _ = _osascript(
+                'on run argv\n'
+                '    tell application "Finder" to delete '
+                '(POSIX file (item 1 of argv) as alias)\n'
+                'end run\n', pfad)
+            if ok:
+                weg += 1
+            continue
+        try:
+            shutil.rmtree(pfad)
+            weg += 1
+        except OSError:
+            pass
+    return weg
+
+
+def sicherung_auf_platte(quelle, geraet, ziel_wurzel=None):
+    """Die fertige Kopie auf die externe Platte sichern (Auftrag A, 12.12.2026).
+
+    Julius: »nach dem holen auf die externe platte sichern«. Ziel ist der Alias
+    ~/JamMan-Sicherung, damit alles an EINER Stelle liegt.
+
+    Zwei Wege, in dieser Reihenfolge:
+      1. eigener Weg (shutil.copytree) — schnell und prüfbar.
+      2. verweigert macOS das Schreiben (PermissionError): über den Finder.
+
+    Danach bleiben die letzten fünf Sicherungen stehen. Rückgabe: (ok, meldung).
+    """
+    import shutil
+    # Bei JEDEM Lauf neu bestimmen, nicht die Konstante von Programmstart nehmen:
+    # Wird die Platte erst nach dem Start eingebunden, zeigt SICHERUNG_WURZEL noch
+    # auf den lokalen Ersatz (»…-lokal«). _sicherungswurzel folgt dem Symlink bzw.
+    # dem Finder-Alias und nimmt den lokalen Ersatz nur, wenn das Ziel fehlt.
+    ziel_wurzel = ziel_wurzel or _sicherungswurzel("~/JamMan-Sicherung")
+    if not ziel_wurzel or not os.path.isdir(ziel_wurzel):
+        return False, T("Sicherung nicht möglich: Zielordner fehlt (%s).") % (
+            ziel_wurzel or "?")
+    intern = os.path.join(ziel_wurzel, "intern")
+    name = sicherung_name(geraet)
+    ziel = os.path.join(intern, name)
+    ueber_finder = False
+    try:
+        os.makedirs(intern, exist_ok=True)
+        shutil.copytree(quelle, ziel)
+    except PermissionError:
+        ueber_finder = True
+    except OSError as fehler:
+        shutil.rmtree(ziel, ignore_errors=True)
+        return False, T("Sicherung auf die externe Platte ist gescheitert: %s") % fehler
+    if ueber_finder:
+        ok, text = _finder_kopie(quelle, ziel_wurzel, name)
+        if not ok:
+            return False, T("Sicherung auf die externe Platte ist gescheitert: %s") % text
+        if not os.path.isdir(ziel):
+            return False, T("Sicherung auf die externe Platte ist gescheitert: %s") % (
+                (text or "?"))
+    weg = _sicherungen_begrenzen(intern, 5, durch_finder=ueber_finder)
+    return True, T("Sicherung auf der externen Platte: %s") % ziel + (
+        " · " + T("%d alte entfernt") % weg if weg else "")
+
+
+
 
 def setlists_anpassen(ordner, zuege, stempel=None):
     """Setlist-Dateien im Ordner auf neue Platznummern umschreiben.
@@ -20529,6 +20671,16 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                     _protokoll("In der Kopie entfernt: " + ", ".join(weg))
                 stand["holen_erneut"] = 0
                 meldungen.put(("text", T("Fertig:") + " %d Patches → %s" % (len(platzliste), wurzel)))
+                # AUFTRAG A (12.12.2026, Julius: »a«): Die fertige Kopie auf die
+                # externe Platte sichern. Nur wenn der Haken im USB-Fenster gesetzt
+                # ist — das Werkzeug schreibt nicht ungefragt auf einen
+                # Wechseldatenträger. Der Weg über den Finder greift, wenn macOS
+                # dem Werkzeug das Schreiben dort verweigert.
+                if MAC and einstellung_lesen("usb_finder_sicherung", "nein") == "ja":
+                    meldungen.put(("text", T("Sichere die Kopie auf die externe Platte …")))
+                    _sich_ok, _sich_text = sicherung_auf_platte(wurzel, geraetename)
+                    _protokoll("Sicherung auf die Platte: %s" % _sich_text)
+                    meldungen.put(("text", _sich_text))
                 if melden:
                     try:
                         melden(T("Kopie geholt: %d Patches.") % len(platzliste))
@@ -22185,6 +22337,28 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                           font=schrift(9), anchor="w", justify="left", wraplength=430)
     ziel_label.pack(side="left", fill="x", expand=True)
 
+    # KÄSTCHEN »NACH DEM HOLEN SICHERN« (12.12.2026, Julius: »a«, Vorgabe AUS).
+    # Nur auf dem Mac: dort ist der Weg über den Finder nötig, wenn macOS dem
+    # Werkzeug das Schreiben auf der externen Platte verweigert. Ohne Haken
+    # schreibt das Werkzeug nichts dorthin (Julius' Wahl bei den zwei Möglichkeiten).
+    if MAC:
+        sicher_var = tk.BooleanVar(
+            value=(einstellung_lesen("usb_finder_sicherung", "nein") == "ja"))
+
+        def sicher_umschalten():
+            try:
+                einstellung_schreiben("usb_finder_sicherung",
+                                      "ja" if sicher_var.get() else "nein")
+            except Exception:
+                pass
+
+        HAKEN(f, text=T("Nach dem Holen auf die externe Platte sichern"),
+              variable=sicher_var, command=sicher_umschalten,
+              bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
+              activebackground=FARBE_HINTERGRUND,
+              activeforeground=FARBE_SCHRIFT,
+              selectcolor=FARBE_HINTERGRUND).pack(anchor="w", padx=14, pady=(0, 8))
+
     # Vorschlag für den Zielordner (3.12.2026, Julius: »erster Fehler nach Pedal intern
     # ins Hauptfenster ziehen« — der Vorschlag zeigte auf ~/Documents/JamMan-Sicherung,
     # also am Finder-Alias vorbei). Jetzt gilt derselbe Ordner wie für die Sicherungen,
@@ -22380,12 +22554,25 @@ def schrift_grundlage(fenster):
         familie = "Segoe UI"
     else:
         familie = "DejaVu Sans"
+    # AUSGLEICH FÜR TK 8.6 (13.12.2026, Julius: »es ist die hüllen darstellung die
+    # kleiner ist, die python darstellung aller elemente war gut«): Tk 9 rechnet auf
+    # diesem Bildschirm mit 96 dpi, Tk 8.6 (die Hülle) mit 72. Dieselbe Punktgröße ist
+    # dort ein Viertel kleiner — gemessen: TkDefaultFont Größe 10 ist unter Tk 9 81 px
+    # breit (»Karte wählen«), unter Tk 8.6 nur 62 px. Weil die Knöpfe ihre Breite aus
+    # dieser Schrift messen und ihre Beschriftung damit zeichnen, war die ganze
+    # Oberfläche der Hülle kleiner. schrift() glich das für die übrigen Texte längst
+    # aus — hier fehlte es.
+    try:
+        import tkinter as _tk
+        _faktor = 1.3 if (MAC and float(_tk.TkVersion) < 9.0) else 1.0
+    except Exception:
+        _faktor = 1.0
     for name, groesse, fett in (("TkDefaultFont", 10, False), ("TkTextFont", 10, False),
                                 ("TkMenuFont", 10, False), ("TkHeadingFont", 14, True),
                                 ("TkTooltipFont", 9, False), ("TkCaptionFont", 9, False)):
         try:
             schrift = tkfont.nametofont(name)
-            schrift.configure(size=groesse, family=familie)
+            schrift.configure(size=max(6, round(groesse * _faktor)), family=familie)
             if fett:
                 schrift.configure(weight="bold")
         except Exception:
@@ -23939,6 +24126,34 @@ def gui(karte):
         zustand["marker"] = None
         liste.yview_moveto(0.0)
 
+    def liste_hinweis(texte):
+        """Hinweise in die Liste setzen, so breit wie sie wirklich ist.
+
+        Anlaß 13.12.2026 (Julius: »die schrift ist im fenster, keine kopie geladen
+        ect. abgeschnitten«): Eine Listbox bricht nicht um — lange Sätze wurden am
+        rechten Rand abgeschnitten. Hier wird die Zeilenlänge aus der gemessenen
+        Listenbreite und der Zeichenbreite der Listenschrift gerechnet; vor dem
+        ersten Zeichnen (Breite 1) gilt ein sicherer Wert.
+        """
+        import textwrap
+        breite = liste.winfo_width()
+        if breite <= 1:
+            breite = 900
+        try:
+            einheit = max(1, int(liste.tk.call(
+                "font", "measure", liste.cget("font"), "0")))
+        except Exception:
+            einheit = 9
+        zeichen = max(24, int((breite - 28) / einheit))
+        zeilen = []
+        for text in texte:
+            if not text:
+                zeilen.append("")
+                continue
+            for teil in (textwrap.wrap(text, zeichen) or [""]):
+                zeilen.append("  " + teil)
+        liste_setzen([{"text": z} for z in zeilen])
+
     def liste_auswahl():
         return tuple(liste.curselection())
 
@@ -24345,17 +24560,17 @@ def gui(karte):
             except Exception:
                 pass
             zustand["alle"] = []
-            liste_setzen([
-                {"text": "  " + T("Keine Kopie geladen — es ist noch kein Ordner "
-                                  "JamManSoloXT offen.")},
-                {"text": ""},
-                {"text": "  " + T("So geht es weiter: „Karte wählen“ drücken und den "
-                                  "Ordner JamManSoloXT aussuchen (die Kopie vom "
-                                  "Pedal), oder die SD-Karte einstecken und „Neu "
-                                  "laden“ drücken.")},
-                {"text": ""},
-                {"text": "  " + T("Kopie = Ordner auf diesem Rechner · Karte = "
-                                  "SD-Karte im Pedal oder im Kartenleser.")},
+            liste_hinweis([
+                T("Keine Kopie geladen — es ist noch kein Ordner "
+                  "JamManSoloXT offen."),
+                "",
+                T("So geht es weiter: „Karte wählen“ drücken und den "
+                  "Ordner JamManSoloXT aussuchen (die Kopie vom "
+                  "Pedal), oder die SD-Karte einstecken und „Neu "
+                  "laden“ drücken."),
+                "",
+                T("Kopie = Ordner auf diesem Rechner · Karte = "
+                  "SD-Karte im Pedal oder im Kartenleser."),
             ])
             fenster.title(T("JamMan Card Tool") + "  ·  " + eigene_fassung() + " — " + T("keine Karte"))
             zeilen_anwenden()
@@ -35710,6 +35925,107 @@ _SCHRIFT_TEXTE["ja"]["Keine Antwort vom Pedal — Kabel, Anschluss oder Pedal pr
 _SCHRIFT_TEXTE["zh"]["Keine Antwort vom Pedal — Kabel, Anschluss oder Pedal prüfen."] = "踏板没有响应——请检查数据线、接口或踏板。"
 for _sprache, _eintraege in _SCHRIFT_TEXTE.items():
     TEXTE.setdefault(_sprache, {}).update(_eintraege)
+
+
+# ---------------------------------------------------------------------------------
+# AUFTRAG A: die Texte der Sicherung auf die externe Platte (13.12.2026).
+# Am Ende eingetragen, statt die großen Kataloge oben auseinanderzunehmen — T()
+# liest sie zur Laufzeit. Vorbild: die Einträge für die Schriftgröße weiter oben.
+for _sprache, _texte in {
+    "en": {
+        "Sicherung nicht möglich: Zielordner fehlt (%s).":
+            "Backup not possible: the target folder is missing (%s).",
+        "Sicherung auf der externen Platte: %s":
+            "Backup on the external drive: %s",
+        "Sicherung auf die externe Platte ist gescheitert: %s":
+            "Backup to the external drive failed: %s",
+        "%d alte entfernt": "%d old ones removed",
+        "Nach dem Holen auf die externe Platte sichern":
+            "Back up to the external drive after fetching",
+        "Sichere die Kopie auf die externe Platte …":
+            "Backing up the copy to the external drive …",
+    },
+    "fr": {
+        "Sicherung nicht möglich: Zielordner fehlt (%s).":
+            "Sauvegarde impossible : le dossier cible manque (%s).",
+        "Sicherung auf der externen Platte: %s":
+            "Sauvegarde sur le disque externe : %s",
+        "Sicherung auf die externe Platte ist gescheitert: %s":
+            "La sauvegarde sur le disque externe a échoué : %s",
+        "%d alte entfernt": "%d anciennes supprimées",
+        "Nach dem Holen auf die externe Platte sichern":
+            "Sauvegarder sur le disque externe après la récupération",
+        "Sichere die Kopie auf die externe Platte …":
+            "Sauvegarde de la copie sur le disque externe …",
+    },
+    "es": {
+        "Sicherung nicht möglich: Zielordner fehlt (%s).":
+            "No se puede hacer la copia: falta la carpeta de destino (%s).",
+        "Sicherung auf der externen Platte: %s":
+            "Copia en el disco externo: %s",
+        "Sicherung auf die externe Platte ist gescheitert: %s":
+            "La copia en el disco externo ha fallado: %s",
+        "%d alte entfernt": "%d antiguas eliminadas",
+        "Nach dem Holen auf die externe Platte sichern":
+            "Copiar al disco externo después de traer los datos",
+        "Sichere die Kopie auf die externe Platte …":
+            "Copiando la copia al disco externo …",
+    },
+    "it": {
+        "Sicherung nicht möglich: Zielordner fehlt (%s).":
+            "Copia non possibile: manca la cartella di destinazione (%s).",
+        "Sicherung auf der externen Platte: %s":
+            "Copia sul disco esterno: %s",
+        "Sicherung auf die externe Platte ist gescheitert: %s":
+            "Copia sul disco esterno non riuscita: %s",
+        "%d alte entfernt": "%d vecchie rimosse",
+        "Nach dem Holen auf die externe Platte sichern":
+            "Copia sul disco esterno dopo il prelievo",
+        "Sichere die Kopie auf die externe Platte …":
+            "Copia sul disco esterno in corso …",
+    },
+    "pt": {
+        "Sicherung nicht möglich: Zielordner fehlt (%s).":
+            "Cópia de segurança impossível: falta a pasta de destino (%s).",
+        "Sicherung auf der externen Platte: %s":
+            "Cópia no disco externo: %s",
+        "Sicherung auf die externe Platte ist gescheitert: %s":
+            "A cópia no disco externo falhou: %s",
+        "%d alte entfernt": "%d antigas removidas",
+        "Nach dem Holen auf die externe Platte sichern":
+            "Copiar para o disco externo depois de buscar",
+        "Sichere die Kopie auf die externe Platte …":
+            "Copiando a cópia para o disco externo …",
+    },
+    "ja": {
+        "Sicherung nicht möglich: Zielordner fehlt (%s).":
+            "バックアップできません：保存先フォルダーがありません（%s）。",
+        "Sicherung auf der externen Platte: %s":
+            "外付けドライブへのバックアップ：%s",
+        "Sicherung auf die externe Platte ist gescheitert: %s":
+            "外付けドライブへのバックアップに失敗しました：%s",
+        "%d alte entfernt": "古いものを %d 件削除",
+        "Nach dem Holen auf die externe Platte sichern":
+            "取得後に外付けドライブへバックアップ",
+        "Sichere die Kopie auf die externe Platte …":
+            "コピーを外付けドライブにバックアップしています…",
+    },
+    "zh": {
+        "Sicherung nicht möglich: Zielordner fehlt (%s).":
+            "无法备份：目标文件夹不存在（%s）。",
+        "Sicherung auf der externen Platte: %s":
+            "外部磁盘上的备份：%s",
+        "Sicherung auf die externe Platte ist gescheitert: %s":
+            "备份到外部磁盘失败：%s",
+        "%d alte entfernt": "已删除 %d 个旧的",
+        "Nach dem Holen auf die externe Platte sichern":
+            "获取后备份到外部磁盘",
+        "Sichere die Kopie auf die externe Platte …":
+            "正在将副本备份到外部磁盘…",
+    },
+}.items():
+    TEXTE.setdefault(_sprache, {}).update(_texte)
+
 
 if __name__ == "__main__":
     # Liegt das Paket noch flach (Fassung 3.120 oder älter), wird es beim

@@ -1,3 +1,20 @@
+## 3.145.196 — 2026-12-13
+
+- **Nach dem Holen sichert das Werkzeug die fertige Kopie auf die externe Platte.**
+  Ein Kästchen im USB-Fenster schaltet es ein: »Nach dem Holen auf die externe Platte
+  sichern«. Die Sicherung liegt unter »intern« im Sicherungsordner, trägt Datum und
+  Uhrzeit im Namen, und die letzten fünf bleiben stehen.
+- **Auf dem Mac geht die Sicherung über den Finder, wenn macOS das Schreiben verweigert.**
+  Dem Werkzeug darf macOS den Zugriff auf Wechseldatenträger verwehren, dem Finder nicht.
+  Kopiert wird, nicht verschoben — die geholte Kopie bleibt, wo sie ist.
+- **Die Oberfläche ist so groß wie in der Fassung mit dem System-Python.** Die
+  Standardschrift war im App-Bündel ein Viertel kleiner, weil dort eine andere
+  Tk-Fassung rechnet; daran hingen alle Knöpfe und ihre Beschriftung. Jetzt sind die
+  Knöpfe maßgleich (gemessen: »Karte wählen« 111 Pixel in beiden).
+- **Lange Hinweise im Fenster werden nicht mehr abgeschnitten.** Sätze wie »Keine Kopie
+  geladen …« endeten mitten im Wort am rechten Rand. Sie brechen jetzt auf die Breite des
+  Fensters um.
+
 ## 3.145.195 — 2026-12-12
 
 - **Die Meldungen des USB-Fensters erscheinen in der gewählten Sprache.** Bisher
