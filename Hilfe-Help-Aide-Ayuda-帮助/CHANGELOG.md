@@ -1,3 +1,12 @@
+## 3.145.194 — 2026-12-12
+
+- **Der Sprachwechsel stürzt nicht mehr ab.** Statt das Fenster im selben Programm neu
+  zu bauen, startet die App kurz sauber neu und kommt in der gewählten Sprache zurück.
+  Auch alle Texte des USB-Fensters sind danach in der neuen Sprache.
+- **Klare Meldung, wenn macOS den Zugriff verweigert.** Darf das Werkzeug nicht in den
+  Zielordner schreiben (etwa auf eine externe Platte), sagt es jetzt, was zu tun ist,
+  statt still abzubrechen.
+
 ## 3.145.193 — 2026-12-12
 
 - **Kein Absturz mehr beim Sprachwechsel.** Das Fenster baut sich beim Wechsel neu;
