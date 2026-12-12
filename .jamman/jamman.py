@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.183 (12.12.2026)"
+FASSUNG = "3.145.184 (12.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -4488,6 +4488,8 @@ TEXTE = {
          'The tool checks itself: it creates a test card, presses every button and runs the file commands.\n\nWindows open and close briefly. The pedal is not touched, nothing on your cards is changed.\n\nTakes a few seconds. Continue?',
         '  [Hinweis] Kein Fenster geprüft (%s): dieses Python hat Tk 8.5 — es lief das Textmenü.':
          '  [note] no window checked (%s): this Python has Tk 8.5 — the text menu ran.',
+        '  [Hinweis] Kein Fenster geprüft (%s): die Oberfläche hat kein Fenster aufgebaut (Tk %s).':
+         '  [note] no window checked (%s): the interface did not build a window (Tk %s).',
         '  Funktionstest des JamMan Card Tool':
          '  JamMan Card Tool self test',
         '  System:  %s':
@@ -6185,6 +6187,8 @@ TEXTE = {
          "L'outil se teste lui-même : il crée une carte de test, appuie sur chaque bouton et exécute les commandes de fichiers.\n\nDes fenêtres s'ouvrent et se ferment brièvement. Le pédalier n'est pas touché, rien n'est modifié sur vos cartes.\n\nQuelques secondes. Continuer ?",
         '  [Hinweis] Kein Fenster geprüft (%s): dieses Python hat Tk 8.5 — es lief das Textmenü.':
          '  [note] aucune fenêtre vérifiée (%s) : ce Python a Tk 8.5 — le menu texte a été utilisé.',
+        '  [Hinweis] Kein Fenster geprüft (%s): die Oberfläche hat kein Fenster aufgebaut (Tk %s).':
+         '  [note] aucune fenêtre vérifiée (%s) : l\'interface n\'a pas ouvert de fenêtre (Tk %s).',
         '  Funktionstest des JamMan Card Tool':
          '  Test de fonctionnement du JamMan Card Tool',
         '  System:  %s':
@@ -7790,6 +7794,8 @@ TEXTE = {
          'La herramienta se prueba a sí misma: crea una tarjeta de prueba, pulsa cada botón y ejecuta los comandos de archivo.\n\nSe abren y cierran ventanas brevemente. El pedal no se toca, no se cambia nada en tus tarjetas.\n\nTarda unos segundos. ¿Continuar?',
         '  [Hinweis] Kein Fenster geprüft (%s): dieses Python hat Tk 8.5 — es lief das Textmenü.':
          '  [nota] no se comprobó ventana (%s): este Python tiene Tk 8.5 — se usó el menú de texto.',
+        '  [Hinweis] Kein Fenster geprüft (%s): die Oberfläche hat kein Fenster aufgebaut (Tk %s).':
+         '  [aviso] no se comprobó ninguna ventana (%s): la interfaz no abrió ninguna ventana (Tk %s).',
         '  Funktionstest des JamMan Card Tool':
          '  Prueba de funcionamiento del JamMan Card Tool',
         '  System:  %s':
@@ -9395,6 +9401,8 @@ TEXTE = {
          '程序会自我检测：创建测试卡、按下每个按钮并执行文件命令。\n\n期间会短暂打开和关闭窗口。踏板不受影响，你的存储卡不会有任何改动。\n\n需要几秒钟。继续吗？',
         '  [Hinweis] Kein Fenster geprüft (%s): dieses Python hat Tk 8.5 — es lief das Textmenü.':
          '  [提示] 未检查窗口（%s）：此 Python 的 Tk 为 8.5 —— 已运行文本菜单。',
+        '  [Hinweis] Kein Fenster geprüft (%s): die Oberfläche hat kein Fenster aufgebaut (Tk %s).':
+         '  [提示] 未检查窗口（%s）：界面未创建窗口（Tk %s）。',
         '  Funktionstest des JamMan Card Tool':
          '  JamMan Card Tool 功能测试',
         '  System:  %s':
@@ -14244,8 +14252,13 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                     print(T("[FEHL] Fenster (%s): %s")
                           % (sprache, "; ".join(sorted(set(fehler_liste))[:3])))
                 else:
-                    print(T("  [Hinweis] Kein Fenster geprüft (%s): dieses Python "
-                            "hat Tk 8.5 — es lief das Textmenü.") % sprache)
+                    if float(tkinter.TkVersion) < 8.6:
+                        print(T("  [Hinweis] Kein Fenster geprüft (%s): dieses Python "
+                                "hat Tk 8.5 — es lief das Textmenü.") % sprache)
+                    else:
+                        print(T("  [Hinweis] Kein Fenster geprüft (%s): die Oberfläche "
+                                "hat kein Fenster aufgebaut (Tk %s).")
+                              % (sprache, tkinter.TkVersion))
             elif fehler_liste:
                 befunde.extend(fehler_liste)
                 print(T("[FEHL] Fenster (%s): %s")
@@ -14264,46 +14277,6 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                     print(T("[ok] Pfeiltaste bewegt den Cursor")
                           if fenster_merker["pfeil_ok"]
                           else T("[Hinweis] Pfeiltaste im Testfenster ohne Wirkung (kein Befund)"))
-                # #7 (11.12.2026): Nach dem Schreiben darf die Liste nicht zu früh
-                # gelesen werden — das Pedal führt sie erst kurz danach nach.
-                # Ohne Pedal prüfbar: erst kommt die alte Liste, dann die neue.
-                _zaehler = {"n": 0}
-
-                def _lies_spaet():
-                    _zaehler["n"] += 1
-                    _liste = [("Patch01", "", 0, 0.0, "—", "—", "single")]
-                    if _zaehler["n"] >= 3:
-                        _liste.append(("Patch02", "", 0, 0.0, "—", "—", "single"))
-                    return "/karte", _liste
-
-                _nachfrist = T("Nachfrist nach dem Schreiben: Warten, bis der neue Platz in der Liste steht")
-                _gefunden, _basis = _warte_auf_platz(
-                    _lies_spaet, "Patch02", versuche=5, pause=0,
-                    schlafen=lambda _s: None)
-                _leer, _ = _warte_auf_platz(lambda: ("/karte", []), "Patch02",
-                                            versuche=2, pause=0,
-                                            schlafen=lambda _s: None)
-                # 12.12.2026: Auch die Bedingungen der übrigen Schreibwege prüfen —
-                # Platz weg (Löschen) und neuer Name da (Aufrücken) — ohne Pedal.
-                _z2 = {"n": 0}
-
-                def _lies_weg():
-                    _z2["n"] += 1
-                    return "/karte", ([("Patch01", "", 0, 0.0, "—", "—", "single")]
-                                      if _z2["n"] < 2 else [])
-                _weg, _ = _warte_auf_liste(
-                    _lies_weg, lambda liste: all(e[0] != "Patch01" for e in liste),
-                    versuche=3, pause=0, schlafen=lambda _s: None)
-                _umbenannt, _ = _warte_auf_liste(
-                    lambda: ("/karte", [("Patch03", "", 0, 0.0, "—", "—", "single")]),
-                    lambda liste: {"Patch03"} <= {e[0] for e in liste},
-                    versuche=2, pause=0, schlafen=lambda _s: None)
-                if (_gefunden and _basis == "/karte" and _leer is None
-                        and _weg is not None and _umbenannt is not None):
-                    print("[ok] " + _nachfrist)
-                else:
-                    print("[FEHL] " + _nachfrist)
-                    befunde.append(_nachfrist)
 
                 if fenster_merker.get("rad_ok") is not None:
                     print(T("[ok] Mausrad wirkt (TouchpadScroll)")
@@ -14967,6 +14940,51 @@ def selbsttest(pfad=None):
             os.remove(_p)
         except OSError:
             pass
+
+    # NACHFRIST (12.12.2026, #7): läuft IMMER, ohne Pedal und ohne Fenster.
+    # Anlaß: Julius fragte »sind die Änderungen im Selbsttest vorhanden« — die
+    # Prüfungen standen nur im Fensterteil, und der übersprang sich hier.
+    print("")
+    _nachfrist = T("Nachfrist nach dem Schreiben: Warten, bis der neue Platz "
+                   "in der Liste steht")
+    try:
+        _l1 = [("Patch01", "", 0, 0.0, "—", "—", "single")]
+        _l2 = [*_l1, ("Patch02", "", 0, 0.0, "—", "—", "single")]
+        _z = {"n": 0}
+
+        def _lies_spaet():
+            _z["n"] += 1
+            return "/karte", (_l1 if _z["n"] < 3 else _l2)
+
+        _da, _basis_n = _warte_auf_liste(
+            _lies_spaet, lambda liste: any(e[0] == "Patch02" for e in liste),
+            versuche=5, pause=0, schlafen=lambda _s: None)
+        _z2 = {"n": 0}
+
+        def _lies_weg():
+            _z2["n"] += 1
+            return "/karte", (_l1 if _z2["n"] < 2 else [])
+
+        _weg, _ = _warte_auf_liste(
+            _lies_weg, lambda liste: all(e[0] != "Patch01" for e in liste),
+            versuche=3, pause=0, schlafen=lambda _s: None)
+        _umbenannt, _ = _warte_auf_liste(
+            lambda: ("/karte", [("Patch03", "", 0, 0.0, "—", "—", "single")]),
+            lambda liste: {"Patch03"} <= {e[0] for e in liste},
+            versuche=2, pause=0, schlafen=lambda _s: None)
+        _nie, _ = _warte_auf_liste(
+            lambda: ("/karte", []),
+            lambda liste: any(e[0] == "Patch09" for e in liste),
+            versuche=2, pause=0, schlafen=lambda _s: None)
+        if (_da and _basis_n == "/karte" and _weg is not None
+                and _umbenannt is not None and _nie is None):
+            print("  [ok] " + _nachfrist)
+        else:
+            print("  [FEHL] " + _nachfrist)
+            _karten_befunde += 1
+    except Exception as _f:
+        print("  [FEHL] " + _nachfrist + ": %s" % _f)
+        _karten_befunde += 1
 
     # Ergebnis und Rückgabewert (4.12.2026): Ein Lauf mit Befund darf NICHT als
     # grün gelten — der Bau-Auftrag und die Dauerprüfung werten den Rückgabewert aus.
@@ -28966,6 +28984,7 @@ TEXTE["it"] = {
     '  [FEHL] Fenster (%s): %s': '  [ERR] Finestra (%s): %s',
     '  [FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '  [ERR] Test finestra (%s): crash, ritorno %s',
     '  [Hinweis] Kein Fenster geprüft (%s): dieses Python hat Tk 8.5 — es lief das Textmenü.': '  [Nota] Nessuna finestra verificata (%s): questo Python ha Tk 8.5 — è stato usato il menu testuale.',
+    '  [Hinweis] Kein Fenster geprüft (%s): die Oberfläche hat kein Fenster aufgebaut (Tk %s).': '  [nota] nessuna finestra verificata (%s): l\'interfaccia non ha aperto una finestra (Tk %s).',
     '  [Hinweis] Ohne Tk kein Fenstertest: %s': '  [Nota] Senza Tk nessun test finestra: %s',
     '  [ok]   Befehl %s': '  [ok]   Comando %s',
     '  [ok]   Befehl %s meldet: %s': '  [ok]   Il comando %s riporta: %s',
@@ -30127,6 +30146,7 @@ TEXTE["pt"] = {
     '  [FEHL] Fenster (%s): %s': '  [ERRO] Janela (%s): %s',
     '  [FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '  [ERRO] Teste da janela (%s): travamento, retorno %s',
     '  [Hinweis] Kein Fenster geprüft (%s): dieses Python hat Tk 8.5 — es lief das Textmenü.': '  [Aviso] Nenhuma janela testada (%s): este Python tem Tk 8.5 — foi usado o menu de texto.',
+    '  [Hinweis] Kein Fenster geprüft (%s): die Oberfläche hat kein Fenster aufgebaut (Tk %s).': '  [aviso] nenhuma janela testada (%s): a interface não abriu nenhuma janela (Tk %s).',
     '  [Hinweis] Ohne Tk kein Fenstertest: %s': '  [Aviso] Sem Tk não há teste de janela: %s',
     '  [ok]   Befehl %s': '  [ok]   Comando %s',
     '  [ok]   Befehl %s meldet: %s': '  [ok]   O comando %s informa: %s',
@@ -31285,6 +31305,7 @@ TEXTE["ja"] = {
     '  [FEHL] Fenster (%s): %s': '  [エラー] ウィンドウ (%s): %s',
     '  [FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '  [エラー] ウィンドウテスト (%s): クラッシュ、戻り値 %s',
     '  [Hinweis] Kein Fenster geprüft (%s): dieses Python hat Tk 8.5 — es lief das Textmenü.': '  [通知] ウィンドウを確認していません (%s): このPythonはTk 8.5 のため、テキストメニューで実行しました。',
+    '  [Hinweis] Kein Fenster geprüft (%s): die Oberfläche hat kein Fenster aufgebaut (Tk %s).': '  [通知] ウィンドウを確認していません (%s): 画面がウィンドウを作成しませんでした (Tk %s)。',
     '  [Hinweis] Ohne Tk kein Fenstertest: %s': '  [通知] Tk がないためウィンドウテストは行いません: %s',
     '  [ok]   Befehl %s': '  [ok]   コマンド %s',
     '  [ok]   Befehl %s meldet: %s': '  [ok]   コマンド %s の結果: %s',
