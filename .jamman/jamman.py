@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.189 (12.12.2026)"
+FASSUNG = "3.145.190 (12.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -10828,89 +10828,6 @@ _OHNE_ABSTAND = {}
 
 
 
-# Schriftgrößen-Dialog (12.12.2026): Ergänzungen am Ende, damit die großen
-# Tabellen oben lesbar bleiben.
-_SCHRIFT_TEXTE = {
-    "en": {
-        "Schriftgröße": "Font size",
-        "Schrift": "Font",
-        "Klein": "Small",
-        "Normal": "Normal",
-        "Groß": "Large",
-        "Sehr groß": "Very large",
-        "Riesig": "Huge",
-        "Wie groß soll die Schrift im Fenster sein?": "How large should the text in the window be?",
-        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "The setting is saved. The window restarts once afterwards."
-    },
-    "fr": {
-        "Schriftgröße": "Taille de la police",
-        "Schrift": "Police",
-        "Klein": "Petit",
-        "Normal": "Normal",
-        "Groß": "Grand",
-        "Sehr groß": "Très grand",
-        "Riesig": "Énorme",
-        "Wie groß soll die Schrift im Fenster sein?": "Quelle taille doit avoir le texte dans la fenêtre ?",
-        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "Le réglage est enregistré. La fenêtre redémarre une fois."
-    },
-    "es": {
-        "Schriftgröße": "Tamaño de letra",
-        "Schrift": "Letra",
-        "Klein": "Pequeña",
-        "Normal": "Normal",
-        "Groß": "Grande",
-        "Sehr groß": "Muy grande",
-        "Riesig": "Enorme",
-        "Wie groß soll die Schrift im Fenster sein?": "¿Qué tamaño debe tener el texto en la ventana?",
-        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "El ajuste se guarda. La ventana se reinicia una vez."
-    },
-    "it": {
-        "Schriftgröße": "Dimensione carattere",
-        "Schrift": "Carattere",
-        "Klein": "Piccola",
-        "Normal": "Normale",
-        "Groß": "Grande",
-        "Sehr groß": "Molto grande",
-        "Riesig": "Enorme",
-        "Wie groß soll die Schrift im Fenster sein?": "Quanto grande deve essere il testo nella finestra?",
-        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "L'impostazione viene salvata. La finestra si riavvia una volta."
-    },
-    "pt": {
-        "Schriftgröße": "Tamanho da letra",
-        "Schrift": "Letra",
-        "Klein": "Pequena",
-        "Normal": "Normal",
-        "Groß": "Grande",
-        "Sehr groß": "Muito grande",
-        "Riesig": "Enorme",
-        "Wie groß soll die Schrift im Fenster sein?": "Qual o tamanho do texto na janela?",
-        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "A definição é guardada. A janela reinicia uma vez."
-    },
-    "ja": {
-        "Schriftgröße": "文字の大きさ",
-        "Schrift": "文字",
-        "Klein": "小",
-        "Normal": "標準",
-        "Groß": "大",
-        "Sehr groß": "特大",
-        "Riesig": "巨大",
-        "Wie groß soll die Schrift im Fenster sein?": "ウィンドウの文字をどの大きさにしますか？",
-        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "設定を保存します。その後、ウィンドウが一度再起動します。"
-    },
-    "zh": {
-        "Schriftgröße": "字体大小",
-        "Schrift": "字体",
-        "Klein": "小",
-        "Normal": "标准",
-        "Groß": "大",
-        "Sehr groß": "特大",
-        "Riesig": "巨大",
-        "Wie groß soll die Schrift im Fenster sein?": "窗口中的文字应该多大？",
-        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "设置会被保存。之后窗口会重启一次。"
-    }
-}
-for _sprache, _eintraege in _SCHRIFT_TEXTE.items():
-    TEXTE.setdefault(_sprache, {}).update(_eintraege)
 
 def T(text):
     """Übersetzung holen: gewählte Sprache, sonst Englisch, sonst Deutsch.
@@ -35678,6 +35595,90 @@ _NACHTRAEGLICH = {
 for _de, _texte in _NACHTRAEGLICH.items():
     for _sprache, _text in _texte.items():
         TEXTE.setdefault(_sprache, {})[_de] = _text
+
+# Schriftgrößen-Dialog (12.12.2026): Ergänzungen am Ende, damit die großen
+# Tabellen oben lesbar bleiben.
+_SCHRIFT_TEXTE = {
+    "en": {
+        "Schriftgröße": "Font size",
+        "Schrift": "Font",
+        "Klein": "Small",
+        "Normal": "Normal",
+        "Groß": "Large",
+        "Sehr groß": "Very large",
+        "Riesig": "Huge",
+        "Wie groß soll die Schrift im Fenster sein?": "How large should the text in the window be?",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "The setting is saved. The window restarts once afterwards."
+    },
+    "fr": {
+        "Schriftgröße": "Taille de la police",
+        "Schrift": "Police",
+        "Klein": "Petit",
+        "Normal": "Normal",
+        "Groß": "Grand",
+        "Sehr groß": "Très grand",
+        "Riesig": "Énorme",
+        "Wie groß soll die Schrift im Fenster sein?": "Quelle taille doit avoir le texte dans la fenêtre ?",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "Le réglage est enregistré. La fenêtre redémarre une fois."
+    },
+    "es": {
+        "Schriftgröße": "Tamaño de letra",
+        "Schrift": "Letra",
+        "Klein": "Pequeña",
+        "Normal": "Normal",
+        "Groß": "Grande",
+        "Sehr groß": "Muy grande",
+        "Riesig": "Enorme",
+        "Wie groß soll die Schrift im Fenster sein?": "¿Qué tamaño debe tener el texto en la ventana?",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "El ajuste se guarda. La ventana se reinicia una vez."
+    },
+    "it": {
+        "Schriftgröße": "Dimensione carattere",
+        "Schrift": "Carattere",
+        "Klein": "Piccola",
+        "Normal": "Normale",
+        "Groß": "Grande",
+        "Sehr groß": "Molto grande",
+        "Riesig": "Enorme",
+        "Wie groß soll die Schrift im Fenster sein?": "Quanto grande deve essere il testo nella finestra?",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "L'impostazione viene salvata. La finestra si riavvia una volta."
+    },
+    "pt": {
+        "Schriftgröße": "Tamanho da letra",
+        "Schrift": "Letra",
+        "Klein": "Pequena",
+        "Normal": "Normal",
+        "Groß": "Grande",
+        "Sehr groß": "Muito grande",
+        "Riesig": "Enorme",
+        "Wie groß soll die Schrift im Fenster sein?": "Qual o tamanho do texto na janela?",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "A definição é guardada. A janela reinicia uma vez."
+    },
+    "ja": {
+        "Schriftgröße": "文字の大きさ",
+        "Schrift": "文字",
+        "Klein": "小",
+        "Normal": "標準",
+        "Groß": "大",
+        "Sehr groß": "特大",
+        "Riesig": "巨大",
+        "Wie groß soll die Schrift im Fenster sein?": "ウィンドウの文字をどの大きさにしますか？",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "設定を保存します。その後、ウィンドウが一度再起動します。"
+    },
+    "zh": {
+        "Schriftgröße": "字体大小",
+        "Schrift": "字体",
+        "Klein": "小",
+        "Normal": "标准",
+        "Groß": "大",
+        "Sehr groß": "特大",
+        "Riesig": "巨大",
+        "Wie groß soll die Schrift im Fenster sein?": "窗口中的文字应该多大？",
+        "Die Einstellung wird gespeichert. Das Fenster startet danach einmal neu.": "设置会被保存。之后窗口会重启一次。"
+    }
+}
+for _sprache, _eintraege in _SCHRIFT_TEXTE.items():
+    TEXTE.setdefault(_sprache, {}).update(_eintraege)
 
 if __name__ == "__main__":
     # Liegt das Paket noch flach (Fassung 3.120 oder älter), wird es beim

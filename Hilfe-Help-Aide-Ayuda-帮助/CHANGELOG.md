@@ -1,3 +1,9 @@
+## 3.145.190 — 2026-12-12
+
+- **Der Schriftgrößen-Dialog ist in allen acht Sprachen übersetzt.** Die Texte
+  dafür wurden zu früh eingetragen und vom späteren italienischen, portugiesischen
+  und japanischen Katalog überschrieben; jetzt stehen sie an der richtigen Stelle.
+
 ## 3.145.189 — 2026-12-12
 
 - **Die Schriftgröße ist einstellbar.** In der Kopfleiste öffnet **»Schrift …«**
