@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.194 (12.12.2026)"
+FASSUNG = "3.145.195 (12.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -20314,7 +20314,16 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
             if text[:1].islower():
                 text = text[:1].upper() + text[1:]
             hinweis = T("Kein JamMan gefunden — Pedal einschalten und Kabel prüfen.")
-            if "Karte" in text or "jamman" in text.lower():
+            # Die Ausnahmen aus greenglass sind deutsche Entwicklertexte. Roh
+            # angezeigt blieben sie in jeder Sprache deutsch (12.12.2026, Julius:
+            # »win usb fenster … kein jamman gefunden, deutsch, in allen sprachen«).
+            _klein = text.lower()
+            if "kein jamman gefunden" in _klein:
+                meldungen.put(("text", hinweis))
+            elif "keine antwort auf nachricht" in _klein:
+                meldungen.put(("text", T("Keine Antwort vom Pedal — Kabel, Anschluss "
+                                         "oder Pedal prüfen.")))
+            elif "Karte" in text or "jamman" in _klein:
                 meldungen.put(("text", text))
             else:
                 meldungen.put(("text", hinweis + " " + text))
@@ -35692,6 +35701,13 @@ _SCHRIFT_TEXTE["ja"]["macOS verweigert den Zugriff auf den Zielordner."] = "macO
 _SCHRIFT_TEXTE["ja"]["Bitte einen Ordner auf dem Rechner wählen oder dem Werkzeug den Festplattenvollzugriff erlauben (Datenschutz & Sicherheit)."] = "この Mac のフォルダーを選ぶか、システム設定の「プライバシーとセキュリティ」でフルディスクアクセスを許可してください。"
 _SCHRIFT_TEXTE["zh"]["macOS verweigert den Zugriff auf den Zielordner."] = "macOS 拒绝访问目标文件夹。"
 _SCHRIFT_TEXTE["zh"]["Bitte einen Ordner auf dem Rechner wählen oder dem Werkzeug den Festplattenvollzugriff erlauben (Datenschutz & Sicherheit)."] = "请选择这台 Mac 上的文件夹，或在“隐私与安全性”中允许完全磁盘访问。"
+_SCHRIFT_TEXTE["en"]["Keine Antwort vom Pedal — Kabel, Anschluss oder Pedal prüfen."] = "No answer from the pedal — check the cable, port or pedal."
+_SCHRIFT_TEXTE["fr"]["Keine Antwort vom Pedal — Kabel, Anschluss oder Pedal prüfen."] = "Pas de réponse de la pédale — vérifiez le câble, le port ou la pédale."
+_SCHRIFT_TEXTE["es"]["Keine Antwort vom Pedal — Kabel, Anschluss oder Pedal prüfen."] = "El pedal no responde — compruebe el cable, el puerto o el pedal."
+_SCHRIFT_TEXTE["it"]["Keine Antwort vom Pedal — Kabel, Anschluss oder Pedal prüfen."] = "Nessuna risposta dal pedale — controlla cavo, porta o pedale."
+_SCHRIFT_TEXTE["pt"]["Keine Antwort vom Pedal — Kabel, Anschluss oder Pedal prüfen."] = "Sem resposta do pedal — verifique o cabo, a porta ou o pedal."
+_SCHRIFT_TEXTE["ja"]["Keine Antwort vom Pedal — Kabel, Anschluss oder Pedal prüfen."] = "ペダルから応答がありません — ケーブル、ポート、ペダルを確認してください。"
+_SCHRIFT_TEXTE["zh"]["Keine Antwort vom Pedal — Kabel, Anschluss oder Pedal prüfen."] = "踏板没有响应——请检查数据线、接口或踏板。"
 for _sprache, _eintraege in _SCHRIFT_TEXTE.items():
     TEXTE.setdefault(_sprache, {}).update(_eintraege)
 
