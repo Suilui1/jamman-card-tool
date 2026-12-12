@@ -1,3 +1,11 @@
+## 3.145.191 — 2026-12-12
+
+- **Kein »läuft bereits« mehr nach dem Schriftwechsel.** Nach »Übernehmen« startet
+  das Fenster neu; die Sperre des alten Fensters war dabei kurz noch belegt. Das
+  neue wartet jetzt bis zu drei Sekunden, statt eine Meldung zu zeigen.
+- **Der Klick »Ganze Kopie ins Hauptfenster holen« wird protokolliert**
+  (/tmp/jamman-usb.log): Platzanzahl, Ziel und der Grund, falls nichts passiert.
+
 ## 3.145.190 — 2026-12-12
 
 - **Der Schriftgrößen-Dialog ist in allen acht Sprachen übersetzt.** Die Texte

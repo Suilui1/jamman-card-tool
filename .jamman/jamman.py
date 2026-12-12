@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.190 (12.12.2026)"
+FASSUNG = "3.145.191 (12.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -20361,7 +20361,10 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         # stopp nicht wirklich stoppen«).
         if not automatisch:
             stand["kein_weiter"] = False
+        _protokoll("Klick: Ganze Kopie — %d Plätze, Ziel %r"
+                   % (len(stand.get("patchliste") or []), stand.get("ziel")))
         if not stand["patchliste"]:
+            _protokoll("Abgebrochen: Liste ist leer")
             _hinweis(f, T("Erst »Liste neu lesen« drücken."))
             return
         mitlaufen_stoppen()
@@ -28392,16 +28395,26 @@ def _instanz_sperre():
         griff = open(pfad, "a+")
     except OSError:
         return True            # ohne Sperrdatei lieber starten als blockieren
-    try:
-        if WINDOWS:
-            import msvcrt
-            msvcrt.locking(griff.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(griff.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except OSError:
-        griff.close()
-        return False
+    # NEUSTART (12.12.2026, Julius: »beim schriftwechsel, meldung«): Nach
+    # »Übernehmen« startet das neue Fenster, während das alte noch abbaut — die
+    # Sperre ist dann kurz belegt. Bis zu drei Sekunden warten, statt sofort
+    # »läuft bereits« zu melden.
+    import time as _zeit
+    _ende = _zeit.time() + 3.0
+    while True:
+        try:
+            if WINDOWS:
+                import msvcrt
+                msvcrt.locking(griff.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(griff.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except OSError:
+            if _zeit.time() >= _ende:
+                griff.close()
+                return False
+            _zeit.sleep(0.25)
     _SPERR_GRIFF = griff          # offen halten: der Griff lebt, solange der Prozeß läuft
     try:
         griff.write(str(os.getpid()))
