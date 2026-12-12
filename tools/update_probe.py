@@ -50,6 +50,17 @@ PROGRAMM = WURZEL / "jamman-card-tool" / ".jamman" / "jamman.py"
 if not PROGRAMM.exists():
     PROGRAMM = WURZEL / ".jamman" / "jamman.py"
 FASSUNG_NEU = "9.9.9"
+
+# Wird bei --huelle an den Anfang von jamman.py gesetzt: Die neue Instanz (nach
+# dem Neustart) schreibt den erreichten Start und beendet sich sofort — sonst
+# öffnete die Probe ein Fenster. Nur bei Aufrufen OHNE »aktualisieren«.
+_PROBE_KOPF = '''import os as _p_os, sys as _p_sys
+if _p_os.environ.get("JAMMAN_PROBE") and "aktualisieren" not in _p_sys.argv:
+    _p_ziel = _p_os.path.dirname(_p_os.path.dirname(_p_os.path.abspath(__file__)))
+    with open(_p_os.path.join(_p_ziel, "neustart-erreicht.txt"), "a", encoding="utf-8") as _p_f:
+        _p_f.write("erreicht %s\\n" % _p_sys.argv)
+    raise SystemExit(0)
+'''
 befunde: list[str] = []
 
 
@@ -75,14 +86,25 @@ def schreibe(pfad: Path, inhalt: str, modus: int | None = None) -> None:
         os.chmod(pfad, modus)
 
 
-def baue_app(ziel: Path, fassung: str, gegenprobe: bool = False) -> Path:
-    """Ein minimales, aber echtes .app-Bündel mit Programm und Starter."""
-    app = ziel / "Test.app"
-    (app / "Contents" / "MacOS").mkdir(parents=True)
-    programm = app / "Contents" / "Resources" / "programm"
-    (programm / ".jamman").mkdir(parents=True)
+def baue_app(ziel: Path, fassung: str, gegenprobe: bool = False,
+             huelle: Path | None = None, probe_marker: bool = False) -> Path:
+    """Ein .app-Bündel mit Programm und Starter.
 
-    schreibe(app / "Contents" / "Info.plist", """<?xml version="1.0" encoding="UTF-8"?>
+    Ohne ``huelle``: das alte Shell-Bündel (Starter ist JamMan-macOS.command).
+    Mit ``huelle``: eine Kopie der PyInstaller-Hülle — dann startet das Bündel
+    sich selbst, und der Neustart läuft über die eingefrorene Startdatei.
+    """
+    app = ziel / "Test.app"
+    programm = app / "Contents" / "Resources" / "programm"
+    if huelle is not None:
+        shutil.copytree(huelle, app)
+        (programm / ".jamman").mkdir(parents=True, exist_ok=True)
+    else:
+        (app / "Contents" / "MacOS").mkdir(parents=True)
+        (programm / ".jamman").mkdir(parents=True)
+
+    if huelle is None:
+        schreibe(app / "Contents" / "Info.plist", """<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>de.julius-k.jamman-probe</string>
@@ -91,16 +113,18 @@ def baue_app(ziel: Path, fassung: str, gegenprobe: bool = False) -> Path:
 <key>CFBundlePackageType</key><string>APPL</string>
 </dict></plist>
 """)
-    schreibe(app / "Contents" / "MacOS" / "Test", """#!/bin/sh
+        schreibe(app / "Contents" / "MacOS" / "Test", """#!/bin/sh
 exec "$(dirname "$0")/../Resources/programm/JamMan-macOS.command"
 """, 0o755)
 
-    # Der Starter schreibt die Erreichung — so ist der stille Neustart meßbar.
-    schreibe(programm / "JamMan-macOS.command", """#!/bin/sh
+        # Der Starter schreibt die Erreichung — so ist der stille Neustart meßbar.
+        schreibe(programm / "JamMan-macOS.command", """#!/bin/sh
 echo "erreicht $(date +%s) pid=$$" >> "$(dirname "$0")/neustart-erreicht.txt"
 """, 0o755)
 
     text = PROGRAMM.read_text(encoding="utf-8")
+    if probe_marker:
+        text = _PROBE_KOPF + text
     text = re.sub(r'FASSUNG\s*=\s*"[^"]*"',
                   'FASSUNG = "%s (09.12.2026)"' % fassung, text, count=1)
     if gegenprobe:
@@ -187,12 +211,15 @@ class ReleaseServer:
         self.httpd.shutdown()
 
 
-def baue_zip(zip_datei: Path, fassung: str) -> None:
+def baue_zip(zip_datei: Path, fassung: str, probe_marker: bool = False) -> None:
     """Ein kleines, gültiges ZIP — nur damit die Asset-Angabe vollständig ist."""
     import zipfile
+    text = PROGRAMM.read_text(encoding="utf-8")
+    if probe_marker:
+        text = _PROBE_KOPF + text
     text = re.sub(r'FASSUNG\s*=\s*"[^"]*"',
                   'FASSUNG = "%s (09.12.2026)"' % fassung,
-                  PROGRAMM.read_text(encoding="utf-8"), count=1)
+                  text, count=1)
     with zipfile.ZipFile(zip_datei, "w") as z:
         z.writestr("jamman-card-tool-%s/.jamman/jamman.py" % fassung, text)
 
@@ -201,6 +228,8 @@ def main() -> int:
     a = argparse.ArgumentParser(description="Update-Probe für das JamMan-Werkzeug")
     a.add_argument("--gegenprobe", action="store_true",
                    help="absichtlich falsches Ziel — die Probe muß rot werden")
+    a.add_argument("--huelle", action="store_true",
+                   help="die PyInstaller-Hülle prüfen statt des Shell-Bündels")
     a.add_argument("--behalten", action="store_true",
                    help="Temp-Ordner nach dem Lauf nicht löschen")
     args = a.parse_args()
@@ -224,21 +253,35 @@ def main() -> int:
         # Einstellung, die das Update überleben MUSS
         schreibe(home / ".jamman-werkzeug.cnf", "probe_marker=behalten\n")
 
+        huelle = None
+        if args.huelle:
+            print("0. Hülle bauen (tools/baue_mac_huelle.sh)")
+            lauf_huelle = subprocess.run(
+                ["bash", str(WURZEL / "tools" / "baue_mac_huelle.sh"), str(temp / "huelle")],
+                capture_output=True, text=True, timeout=1800)
+            if lauf_huelle.returncode != 0:
+                print("   Hülle konnte nicht gebaut werden:")
+                print("   | " + (lauf_huelle.stderr or lauf_huelle.stdout or "").strip()[-400:])
+                return 1
+            huelle = temp / "huelle" / "JamMan Card Tool.app"
+            print("   %s" % huelle)
+
         print("1. Test-Bündel bauen (Fassung %s)" % fassung_in(PROGRAMM))
         alt = baue_app(temp / "alt", fassung_in(PROGRAMM) or "3.145.173",
-                       gegenprobe=args.gegenprobe)
+                       gegenprobe=args.gegenprobe, huelle=huelle,
+                       probe_marker=args.huelle)
         if args.gegenprobe:
             zweite = home / "Applications" / "Test.app"
             shutil.copytree(alt, zweite)
             print("   Gegenprobe: zweite Kopie in %s" % zweite)
 
         print("2. Neue Fassung %s und DMG bauen" % FASSUNG_NEU)
-        baue_app(temp / "neu", FASSUNG_NEU)
+        baue_app(temp / "neu", FASSUNG_NEU, huelle=huelle, probe_marker=args.huelle)
         dmg = temp / "release" / "JamMan-Card-Tool-macos.dmg"
         baue_dmg(temp / "neu", dmg)
         zip_datei = temp / "release" / "jamman-card-tool.zip"
         zip_datei.parent.mkdir(parents=True, exist_ok=True)
-        baue_zip(zip_datei, FASSUNG_NEU)
+        baue_zip(zip_datei, FASSUNG_NEU, probe_marker=args.huelle)
 
         print("3. Lokalen Release-Server starten")
         server = ReleaseServer(dmg, zip_datei)
@@ -250,9 +293,14 @@ def main() -> int:
         env.update({"HOME": str(home), "JAMMAN_UPDATE_QUELLE": basis,
                     "JAMMAN_KEIN_DIALOG": "1"})
         env.pop("JAMMAN_KEIN_UPDATE", None)
-        jamman_pfad = alt / "Contents" / "Resources" / "programm" / ".jamman" / "jamman.py"
-        lauf = subprocess.run([sys.executable, str(jamman_pfad), "aktualisieren"],
-                              cwd=str(alt / "Contents" / "Resources" / "programm"),
+        programm_alt = alt / "Contents" / "Resources" / "programm"
+        if args.huelle:
+            befehl = [str(alt / "Contents" / "MacOS" / "JamMan Card Tool"), "aktualisieren"]
+            env["JAMMAN_PROBE"] = "1"
+        else:
+            jamman_pfad = programm_alt / ".jamman" / "jamman.py"
+            befehl = [sys.executable, str(jamman_pfad), "aktualisieren"]
+        lauf = subprocess.run(befehl, cwd=str(programm_alt),
                               env=env, capture_output=True, text=True, timeout=300)
         print("   Rückgabe %d" % lauf.returncode)
         for zeile in (lauf.stdout or "").strip().splitlines()[-4:]:

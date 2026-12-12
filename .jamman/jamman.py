@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.182 (11.12.2026)"
+FASSUNG = "3.145.183 (12.12.2026)"
 # Zwischenspeicher für gemessene Tempi (7.12.2026): Die Feinmessung dauert auf
 # einem 7:49-Stück rund 30 s. Einmal je Datei reicht — Pfad, Größe und
 # Änderungszeit bilden den Schlüssel.
@@ -14283,7 +14283,23 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                 _leer, _ = _warte_auf_platz(lambda: ("/karte", []), "Patch02",
                                             versuche=2, pause=0,
                                             schlafen=lambda _s: None)
-                if _gefunden and _basis == "/karte" and _leer is None:
+                # 12.12.2026: Auch die Bedingungen der übrigen Schreibwege prüfen —
+                # Platz weg (Löschen) und neuer Name da (Aufrücken) — ohne Pedal.
+                _z2 = {"n": 0}
+
+                def _lies_weg():
+                    _z2["n"] += 1
+                    return "/karte", ([("Patch01", "", 0, 0.0, "—", "—", "single")]
+                                      if _z2["n"] < 2 else [])
+                _weg, _ = _warte_auf_liste(
+                    _lies_weg, lambda liste: all(e[0] != "Patch01" for e in liste),
+                    versuche=3, pause=0, schlafen=lambda _s: None)
+                _umbenannt, _ = _warte_auf_liste(
+                    lambda: ("/karte", [("Patch03", "", 0, 0.0, "—", "—", "single")]),
+                    lambda liste: {"Patch03"} <= {e[0] for e in liste},
+                    versuche=2, pause=0, schlafen=lambda _s: None)
+                if (_gefunden and _basis == "/karte" and _leer is None
+                        and _weg is not None and _umbenannt is not None):
                     print("[ok] " + _nachfrist)
                 else:
                     print("[FEHL] " + _nachfrist)
@@ -15457,6 +15473,25 @@ def starte_neu(fenster=None, verzoegerung=400, app=None):
                         pass
                 return True
 
+    # 1b) HÜLLE (12.12.2026): In der universal2-Hülle ist der Starter ein eingefrorenes
+    # Bündel. »JamMan-macOS.command« würde den Python des Nutzers starten — und die
+    # Menüleiste stünde wieder auf »Python«. Dort startet das Bündel sich selbst;
+    # der Code kommt weiter aus Contents/Resources/programm und ist damit der neue.
+    if getattr(sys, "frozen", False):
+        try:
+            # OHNE die alten Argumente: Sonst startet die neue Instanz z. B.
+            # »aktualisieren« noch einmal (von der Probe am 12.12.2026 gefunden).
+            _sp.Popen([sys.executable], cwd=ordner,
+                      close_fds=True, start_new_session=True)
+            if fenster is not None:
+                try:
+                    fenster.after(verzoegerung, fenster.destroy)
+                except Exception:
+                    pass
+            return True
+        except Exception:
+            pass
+
     # 2) macOS/Linux und Rückfall: den Starter starten (nicht das Python direkt).
     # Auch eine Ebene HÖHER suchen (7.12.2026, Julius' Update-Fehler »[Errno 2] No such
     # file or directory«): In der .app liegt »JamMan-macOS.command« unter
@@ -16210,16 +16245,18 @@ def _pedal_lesen(g, speicher, fortschritt=None):
     return basis, ergebnis
 
 
-def _warte_auf_platz(lies, platz, versuche=10, pause=1.0, schlafen=None):
-    """Wartet, bis ein geschriebener Platz in der Liste des Pedals steht (#7).
+def _warte_auf_liste(lies, bedingung, versuche=10, pause=1.0, schlafen=None):
+    """Wartet, bis die Pedalliste eine erwartete Änderung zeigt (#7, 12.12.2026).
 
-    Anlaß 11.12.2026 (Thomas, Issue #7): Nach dem Aufspielen auf die SD-Karte
-    meldete das Fenster 73 statt 74 Patches; erst ein Wechsel des Speichers
-    zeigte den neuen. Das Pedal führt seine Ordnerliste offenbar nicht sofort
-    nach. Also nachsehen, bis der Platz da ist — und ehrlich melden, wenn nicht.
+    Anlaß: Nach dem Schreiben stand in der Liste 73 statt 74 Patches; erst ein
+    Wechsel des Speichers zeigte den neuen Platz. Am Solo XT gemessen (12.12.):
+    neu geschrieben 0,1–0,2 s, gelöscht 0,1 s — zehn Sekunden sind also reichlich
+    Luft. Bleibt die Änderung aus, wird ehrlich gemeldet statt eine falsche Zahl
+    gezeigt.
 
-    lies() liefert die Liste oder wirft. Rückgabe: (liste, basis) bei Erfolg,
-    sonst (None, None). ``schlafen`` ist für den Selbsttest austauschbar.
+    lies() liefert (basis, liste) oder wirft; bedingung(liste) sagt, ob die
+    erwartete Änderung da ist (Platz vorhanden, Platz weg, neue Namen da).
+    Rückgabe: (liste, basis) bei Erfolg, sonst (None, None).
     """
     warte = schlafen or time.sleep
     for _versuch in range(versuche):
@@ -16227,11 +16264,18 @@ def _warte_auf_platz(lies, platz, versuche=10, pause=1.0, schlafen=None):
             basis, liste = lies()
         except Exception:
             basis, liste = None, None
-        if liste and any(eintrag[0] == platz for eintrag in liste):
+        if liste is not None and bedingung(liste):
             return liste, basis
         if _versuch + 1 < versuche:
             warte(pause)
     return None, None
+
+
+def _warte_auf_platz(lies, platz, versuche=10, pause=1.0, schlafen=None):
+    """Wie _warte_auf_liste, aber für »dieser Platz muß da sein«."""
+    return _warte_auf_liste(
+        lies, lambda liste: any(eintrag[0] == platz for eintrag in liste),
+        versuche=versuche, pause=pause, schlafen=schlafen)
 
 
 def _raeume_auf(wurzel, geschrieben):
@@ -20460,6 +20504,28 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
             return None
         return basis
 
+    def liste_nach_schreiben(bedingung, speicher):
+        """Nach einem Schreibvorgang warten, bis die Pedalliste es zeigt (#7).
+
+        Anlaß 12.12.2026 (Thomas, Issue #7): Nach dem Schreiben einer Audiodatei
+        stand 73 statt 74 in der Liste; erst ein Wechsel des Speichers zeigte den
+        neuen Platz. 3.145.182 hatte die Nachfrist nur im Weg »Einen Patch aufs
+        Pedal schreiben« — hier steht sie für ALLE Schreibwege. Gemessen am
+        Solo XT: 0,1–0,2 s; die zehn Sekunden sind die Sicherheit für langsame
+        Karten, danach steht ein Hinweis statt einer falschen Zahl.
+        """
+        frisch, basis = _warte_auf_liste(
+            lambda: _pedal_lesen(stand["geraet"], speicher), bedingung)
+        if frisch is not None:
+            stand["patchliste"] = frisch
+            stand["basis"] = basis
+            stand["speicher"] = speicher
+            meldungen.put(("liste", frisch))
+            return True
+        meldungen.put(("text", T("Erst »Liste neu lesen« drücken.")))
+        meldungen.put(("neu", None))
+        return False
+
     def unfertiges_pruefen():
         """Nach einem unterbrochenen Schreiben fragen (8.12.2026).
 
@@ -20497,7 +20563,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         # Ergebnis merken, sonst überschreibt das Neuladen die Meldung.
         stand["ergebnis"] = T("Unvollständiger Platz gelöscht: %s") % name
         melde(stand["ergebnis"])
-        meldungen.put(("neu", None))
+        # Nach dem Löschen warten, bis der Platz aus der Liste verschwunden ist.
+        liste_nach_schreiben(lambda liste: all(e[0] != name for e in liste),
+                             wahl.get())
 
     def verbindung_neu():
         """Anschluß schließen und neu aufbauen (hilft nach einem Abbruch)."""
@@ -20937,7 +21005,10 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 if ort and os.path.isdir(ort):
                     meldungen.put(("setlists", (ort, list(zuege))))
                 meldungen.put(("hinweis", T("Aufgerückt: %d Plätze") % len(zuege)))
-                meldungen.put(("neu", None))
+                # Warten, bis ALLE neuen Namen in der Liste stehen (#7).
+                neue = {"Patch%02d" % neu for _, neu in zuege}
+                liste_nach_schreiben(
+                    lambda liste: neue <= {e[0] for e in liste}, wahl.get())
             except Exception as e:
                 meldungen.put(("text", T("Fehler beim Schreiben:") + " " + str(e)))
                 if ist_verbindungsfehler(e) and not stand.get("zu"):
@@ -21202,7 +21273,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 stand["geraet"].loesche(ziel_pfad, ist_ordner=True, rekursiv=True)
                 meldungen.put(("text", T("Gelöscht:") + " " + platz))
                 meldungen.put(("hinweis", T("Gelöscht: %s") % platz))
-                meldungen.put(("neu", None))
+                # Warten, bis der Platz aus der Liste verschwunden ist (#7).
+                liste_nach_schreiben(
+                    lambda liste: all(e[0] != platz for e in liste), wahl.get())
             except Exception as e:
                 meldungen.put(("text", T("Fehler beim Löschen:") + " " + str(e)))
             finally:
@@ -21289,6 +21362,13 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                                T("Fertig: %d Patches geschrieben, %d übersprungen, "
                                  "%d vorher gesichert")
                                % (geschrieben, uebersprungen, gesichert)))
+                # 12.12.2026: Dieser Weg erneuerte die Liste gar nicht (#7).
+                # Jetzt warten, bis der letzte geschriebene Platz auftaucht.
+                if geschrieben:
+                    letzter = patches[-1][1]
+                    liste_nach_schreiben(
+                        lambda liste: any(e[0] == letzter for e in liste),
+                        wahl.get())
             except Exception as e:
                 if "Abgebrochen" in type(e).__name__:
                     meldungen.put(("text", T("Abgebrochen.")))
@@ -21537,7 +21617,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 _patch_schreiben(stand["geraet"], sicherung, ziel_pfad,
                                  stopp=lambda: stand["abbruch"])
                 meldungen.put(("text", T("Fertig:") + " " + ziel_pfad))
-                meldungen.put(("neu", None))
+                # Warten, bis der wiederhergestellte Platz in der Liste steht (#7).
+                liste_nach_schreiben(
+                    lambda liste: any(e[0] == platz for e in liste), wahl.get())
             except Exception as e:
                 meldungen.put(("text", T("Fehler beim Schreiben:") + " " + str(e)))
                 if ist_verbindungsfehler(e) and not stand.get("zu"):
@@ -21707,7 +21789,10 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 stand["ergebnis"] = T("Fertig: %s — %s (%s)") % (
                     platz, name, speicher_name)
                 meldungen.put(("text", stand["ergebnis"]))
-                meldungen.put(("neu", None))
+                # #7 (Thomas): Nach dem Schreiben warten, bis der neue Platz in
+                # der Liste steht — sonst stand dort 73 statt 74 Patches.
+                liste_nach_schreiben(
+                    lambda liste: any(e[0] == platz for e in liste), ziel_speicher)
             except Exception as e:
                 # Angefangenen Platz wieder entfernen (8.12.2026): Sonst blieb
                 # ein halber Patch als toter Platz am Pedal stehen. Die Meldung

@@ -35,8 +35,14 @@ for datei in "$HIER"/.jamman/*.py; do cp "$datei" "$INHALT/.jamman/"; done
 [ -d "$HIER/.jamman/docs" ] && cp -R "$HIER/.jamman/docs" "$INHALT/.jamman/docs"
 cp "$HIER/JamMan-macOS.command" "$HIER/LICENSE" "$HIER/README.de.md" "$HIER/README.md" "$INHALT/"
 cp -R "$HIER/Hilfe-Help-Aide-Ayuda-帮助" "$INHALT/"
-cp -R "$HIER/JamMan Card Tool.app" "$INHALT/"
-chmod +x "$INHALT/JamMan-macOS.command" "$INHALT/JamMan Card Tool.app/Contents/MacOS/start"
+# HÜLLE (12.12.2026): Das Bündel führt den Code selbst aus — nur so steht in der
+# Menüleiste »JamMan Card Tool« statt »Python«. universal2, damit eine Datei auf
+# Intel und Apple Silicon läuft. Der Code liegt weiter in Resources/programm und
+# bleibt damit updatebar. Baurezept: tools/baue_mac_huelle.sh
+"$HIER/tools/baue_mac_huelle.sh" "$ARBEIT/huelle"
+cp -R "$ARBEIT/huelle/JamMan Card Tool.app" "$INHALT/"
+chmod +x "$INHALT/JamMan-macOS.command" \
+         "$INHALT/JamMan Card Tool.app/Contents/MacOS/JamMan Card Tool" 2>/dev/null || true
 
 # FASSUNG IN DAS BÜNDEL SCHREIBEN (8.12.2026): Im Finder stand »1.0«, weil die
 # Info.plist der Vorlage nie fortgeschrieben wurde (offener Punkt 5 seit dem 5.12.).
@@ -173,4 +179,4 @@ pkgbuild --quiet --root "$PKGROOT" --scripts "$SKRIPTE" \
          --version "$FASSUNG" --install-location /Applications "$PKG"
 echo "PKG: $PKG ($(du -h "$PKG" | cut -f1))"
 echo "PKG-Inhalt (Auszug):"
-pkgutil --payload-files "$PKG" | head -6
+pkgutil --payload-files "$PKG" | sed -n "1,6p"

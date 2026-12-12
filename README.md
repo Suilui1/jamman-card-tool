@@ -462,16 +462,16 @@ Or use "Code" → "Download ZIP" on the project page.
 
 ## Requirements
 
-* **Python 3** with tkinter (only for the window; the `menu` command needs no tkinter)
+* **Python 3** with tkinter — only for the ZIP, the command line, Windows and Linux; the macOS DMG and PKG ship with Python (tkinter only for the window; the `menu` command needs no tkinter)
 
 **Runs on Intel and on ARM (Apple Silicon).** The tool is plain Python with no compiled
-parts: the same on an Intel Mac (x86_64) as on an M1 through M4 (arm64). The
-bundled `JamMan Card Tool.app` is just a start script with an icon — there is no
-processor dependency, nothing to choose, no second build.
+parts. The macOS bundle is universal2 (x86_64 and arm64 in one file) and ships with
+Python — nothing to install for the DMG or the PKG, and there is no second build.
+Only the ZIP version and command-line use need Python 3 with Tk 8.6.
 
 | | supported |
 |---|---|
-| macOS | Intel and Apple Silicon, from macOS 10.13 (bundle); Python 3 with Tk 8.6 |
+| macOS | Intel and Apple Silicon, from macOS 10.13; the DMG/PKG ship with Python — the ZIP and the command line need Python 3 with Tk 8.6 |
 | Windows | Windows 10 (22H2, build 19045) and Windows 11 (build 22621, x64) — both verified; Python 3 with Tk 8.6 |
 | Linux | x86_64 and arm64; `python3-tk` |
 
