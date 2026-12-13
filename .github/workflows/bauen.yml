@@ -236,6 +236,17 @@ jobs:
           test -x "/tmp/pkg/Payload/JamMan Card Tool.app/Contents/MacOS/JamMan Card Tool" || { echo "PKG: Startdatei fehlt"; exit 1; }
           test -f "/tmp/pkg/Scripts/postinstall" || { echo "PKG: postinstall fehlt"; exit 1; }
           echo "DMG und PKG in Ordnung"
+      - name: Rauchtest der gebauten App
+        # 13.12.2026: Bis hierher prüfte die CI nur, ob die DATEIEN im Paket liegen.
+        # Ob das gebaute Bündel wirklich startet, sah niemand. Der Läufer hat keinen
+        # Bildschirm und keinen Ton — deshalb der kürzeste Weg (--nur-start: Bündel,
+        # Fassung, --version). Den vollen Lauf mit Selbsttest und Demo-Karte macht
+        # ./pruefen.sh auf dem Mac, wo beides vorhanden ist.
+        run: |
+          set -e
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/dmg-rauch bau/JamMan-Card-Tool-macos.dmg
+          python3 tools/rauchtest_app.py --app "/tmp/dmg-rauch/JamMan Card Tool.app" --nur-start
+          hdiutil detach -quiet /tmp/dmg-rauch
       - uses: actions/upload-artifact@v4
         with:
           name: jamman-macos-pakete

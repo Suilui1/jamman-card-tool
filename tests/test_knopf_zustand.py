@@ -137,6 +137,12 @@ def main():
 
         self.destroy()
 
+    # 13.12.2026: »OHNE KARTE« muß auch ohne Karte gelten. Sonst findet das Werkzeug
+    # die ECHTE Karte des Nutzers, sobald eine eingebunden ist — dann sind die
+    # kartenabhängigen Knöpfe mit Recht frei, und der Test meldet sieben Fehler, die
+    # keine sind (an Julius' Mac mit eingelegter Karte gemessen: Card: /Volumes/JAMMAN).
+    # Ein Rechner ohne Karte liefert hier keine Kandidaten; genau das wird nachgestellt.
+    jamman.karten_kandidaten = lambda: []
     tkinter.Tk.mainloop = fake_mainloop
     try:
         jamman.gui(None)

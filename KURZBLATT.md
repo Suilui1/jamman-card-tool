@@ -47,12 +47,17 @@ python3 werkzeuge/bau_sperre.py --sammeln "<Fehler, wo gesehen>"
 python3 werkzeuge/bau_sperre.py --liste            # Offenes vorlegen
 python3 werkzeuge/bau_sperre.py --freigeben "<sein Wort>"
 werkzeuge/bauen.sh                                  # bricht ohne Freigabe ab
-./pruefen.sh                                        # 19 Abschnitte
+./pruefen.sh                                        # alle Abschnitte, 21b startet die gebaute App
 python3 werkzeuge/texte_pruefen.py                  # Übersetzungen
 python3 werkzeuge/was_muss_neu.py                   # welche Plattform wirklich neu
 ```
 
 **Erst sammeln, dann EIN Bau** — nicht nach jeder Einzelkorrektur bauen.
+
+**Der Rauchtest in Abschnitt 21b** hängt das neueste Paket aus `bau-mac/` ein und
+startet die App darin wirklich (Selbsttest + Demo-Karte). In der CI läuft davon nur
+`--nur-start` (Bündel, Fassung, `--version`) — der Läufer hat keinen Bildschirm und
+keinen Ton. Gebaut wird weiter mit `sh tools/baue_mac_dmg.sh bau-mac`.
 
 **Wenn der macOS-Läufer hängt** (Warteschlange länger als etwa 20 Minuten), nicht
 warten: DMG und PKG lokal bauen (`sh tools/baue_mac_dmg.sh /tmp/macbau`, prüft

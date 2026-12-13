@@ -44,9 +44,12 @@ def main():
     try:
         os.symlink(ziel, link)
         os.symlink(os.path.join(w, "gibt-es-nicht"), fehlt)
+        # 13.12.2026: Ist das Ziel nicht eingebunden, sichert das Werkzeug seit 10.12.
+        # LOKAL (<pfad>-lokal) und zieht später nach. Der Selbsttest in jamman.py und
+        # tools/wurzel_pruefen.py erwarten das längst — hier stand noch der alte Name.
         faelle = [("Verknüpfung", link, ziel),
                   ("ohne Auslagerung", os.path.join(w, "ohne"), os.path.join(w, "ohne")),
-                  ("Ziel fehlt", fehlt, fehlt)]
+                  ("Ziel fehlt", fehlt, fehlt + "-lokal")]
         for name, pfad, soll in faelle:
             ist = j._sicherungswurzel(pfad)
             if os.path.realpath(ist) == os.path.realpath(soll):
@@ -120,7 +123,9 @@ def main():
             print("  [FEHL] Grenze %s: %d statt %d" % (geraet, ist, soll))
             befunde += 1
     # Stereo: 99 Plätze belegt → kein 100. Platz
-    stereo = os.path.join(w2 if False else os.path.join(w, "JamManStereo"))
+    # (13.12.2026: hier stand ein toter Ausdruck »w2 if False else …« — w2 gibt es nicht,
+    # ruff meldete F821. Ersetzt durch das, was wirklich gerechnet wurde.)
+    stereo = os.path.join(w, "JamManStereo")
     for nummer in range(1, 100):
         os.makedirs(os.path.join(stereo, "Patch%02d" % nummer), exist_ok=True)
     try:
