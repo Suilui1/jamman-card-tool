@@ -11,5 +11,5 @@ Description: Speicherkarte des JamMan Solo XT am Rechner verwalten
  Ordnet Patches, prüft WAV-Dateien, sichert die Karte und verwaltet den internen
  Speicher — auch über USB. Ersatz für JamManager XT.
 Filename: pool/jamman-card-tool_3.145.205_all.deb
-Size: 2322444
-SHA256: dc7c973335486b2924990e00acad225cc40673d6a8d8ca1593da750eb750168a
+Size: 2322436
+SHA256: 80b43ad0c4b47b45ecb019454e0eb148f1e5948b9946f20e9c7700958ca65f4b
