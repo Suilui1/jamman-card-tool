@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.202 (13.12.2026)"
+FASSUNG = "3.145.203 (13.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.

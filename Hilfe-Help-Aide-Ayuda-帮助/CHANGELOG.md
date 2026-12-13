@@ -1,3 +1,9 @@
+## 3.145.203 — 2026-12-13
+
+- **Testfassung.** Inhaltlich unverändert; die neue Nummer dient dem Nachweis, daß der
+  Update-Fortschritt aus 3.145.202 sichtbar ist. Wer sie installiert, bekommt dieselbe
+  Fassung mit einer höheren Nummer.
+
 ## 3.145.202 — 2026-12-13
 
 - **Der Update-Hinweis ist jetzt wirklich zu sehen.** Die neue Fassung schreibt ihre Marke
