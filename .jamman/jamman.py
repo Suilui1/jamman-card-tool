@@ -2658,11 +2658,11 @@ class Fortschritt:
         # nur »einen Moment …« ohne jede Zahl.
         tk.Label(f, text=self.titel, bg=FARBE_HINTERGRUND,
                  fg=FARBE_SCHRIFT, font=schrift(11, fest=True), anchor="w",
-                 width=60).pack(padx=16, pady=(14, 2))
+                 width=60, wraplength=520).pack(padx=16, pady=(14, 2))
         self.text = tk.StringVar(value=T("einen Moment …"))
         tk.Label(f, textvariable=self.text, bg=FARBE_HINTERGRUND,
                  fg=FARBE_LEISE, font=schrift(10), anchor="w",
-                 width=60).pack(padx=16, pady=(0, 6))
+                 width=60, wraplength=520).pack(padx=16, pady=(0, 6))
         self.leinwand = tk.Canvas(f, width=self.BREITE, height=self.HOEHE,
                                   bg=FARBE_LISTE, highlightthickness=0)
         self.leinwand.pack(padx=16, pady=(0, 14))
@@ -2671,7 +2671,7 @@ class Fortschritt:
         self.detail = tk.StringVar(value="")
         tk.Label(f, textvariable=self.detail, bg=FARBE_HINTERGRUND,
                  fg=FARBE_LEISE, font=schrift(9), anchor="w",
-                 width=60).pack(padx=16, pady=(4, 0))
+                 width=60, wraplength=520).pack(padx=16, pady=(4, 0))
         self._beginn = _timing.time()
         self._ticken(f)
         if self.stopp is not None:
