@@ -1,3 +1,15 @@
+## 3.145.208 — 2026-12-13
+
+- **Klick und Ton kommen jetzt aus einer Datei.** Der Metronom-Klick lief bisher in
+  einem zweiten Abspielprozeß und setzte dadurch einige Millisekunden vor oder hinter
+  dem Ton ein. Jetzt werden beide vor dem Start gemischt und zusammen abgespielt —
+  der Klick sitzt auf dem Ton. Fehlt ffmpeg, bleibt der bisherige Weg; auf Windows
+  ohne ffplay bleibt der Klick dann aus, die Musik läuft weiter.
+- **Klick an/aus und die Klick-Lautstärke wirken während der Wiedergabe** — die
+  Wiedergabe setzt dafür kurz an derselben Stelle aus.
+- **Nach der Installation die App beenden und neu starten.** Eine laufende Instanz
+  behält den alten Code im Speicher.
+
 ## 3.145.207 — 2026-12-13
 
 - **Auswahlfelder bleiben vollständig:** Der erste Eintrag eines Menüs verschwand, sobald er

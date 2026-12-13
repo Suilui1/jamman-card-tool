@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.207 (13.12.2026)"
+FASSUNG = "3.145.208 (13.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -409,11 +409,15 @@ def abspielen_datei(pfad):
         # aus«): winsound spielt nur EINEN Ton gleichzeitig — der Metronom-Klick
         # verdrängte die Wiedergabe. ffplay läuft als eigener Prozeß, damit gehen
         # Ton und Klick gleichzeitig wie auf dem Mac. winsound bleibt als Rückfall.
-        if shutil.which("ffplay"):
+        # ffplay über werkzeug_pfad suchen (13.12.2026): Wer ffplay.exe neben
+        # das Werkzeug legt (dokumentierte Ablage), fand es vorher nicht, weil
+        # nur der PATH gefragt wurde.
+        ffplay = werkzeug_pfad("ffplay")
+        if ffplay:
             # Ohne Konsolenfenster: ffplay ist ein Konsolenprogramm, sonst blitzt
             # bei jedem Start ein schwarzes Fenster auf (CREATE_NO_WINDOW).
             griff = subprocess.Popen(
-                ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", pfad],
+                [ffplay, "-nodisp", "-autoexit", "-loglevel", "quiet", pfad],
                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000))
             _LAUFENDE_TOENE.append(griff)
@@ -433,12 +437,81 @@ def abspielen_datei(pfad):
                    ["mpv", "--no-video", "--really-quiet", pfad],
                    ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", pfad],
                    ["cvlc", "--play-and-exit", "--intf", "dummy", pfad]):
-        if shutil.which(befehl[0]):
-            griff = subprocess.Popen(befehl, stdout=subprocess.DEVNULL,
+        werkzeug = werkzeug_pfad(befehl[0])
+        if werkzeug:
+            griff = subprocess.Popen([werkzeug, *befehl[1:]], stdout=subprocess.DEVNULL,
                                      stderr=subprocess.DEVNULL)
             _LAUFENDE_TOENE.append(griff)
             return griff
     raise SystemExit(T("Kein Abspielprogramm gefunden (aplay, paplay, mpv oder ffplay)."))
+
+
+def mische_ton_und_klick(ton_pfad, klick_pfad, ziel=None):
+    """Ton und Klick in EINE WAV mischen (A, 13.12.2026).
+
+    Anlaß: Ton und Klick liefen als zwei Abspielprozesse. Gemessen starteten
+    sie nicht gleichzeitig — ohne Vorwärmen lag der Klick 20 ms zu früh, mit
+    Vorwärmen 7–13 ms zu spät. Ein gemeinsamer Prozeß hat diesen Versatz nicht.
+
+    Gemessenes Rezept (13.12.2026): 0 geklemmte Werte, RMS-Änderung
+    0,01–0,23 dB, 1 s für 8 Minuten. `level=false` ist nötig; ohne hebt
+    alimiter den Pegel wieder an (120 Klemmungen).
+
+    Rückgabe: Pfad der gemischten WAV oder None. None heißt: zwei Spieler
+    (ffmpeg fehlt oder das Mischen scheitert) — der Aufrufer spielt dann wie
+    bisher getrennt.
+    """
+    if not ton_pfad or not klick_pfad:
+        return None
+    if not (os.path.isfile(ton_pfad) and os.path.isfile(klick_pfad)):
+        return None
+    ffmpeg = werkzeug_pfad("ffmpeg")
+    if not ffmpeg:
+        return None
+    ziel = ziel or neue_tempdatei("jamman-mix-", ".wav")
+    try:
+        r = subprocess.run(
+            [ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
+             "-i", ton_pfad, "-i", klick_pfad,
+             "-filter_complex",
+             "[0:a][1:a]amix=inputs=2:duration=first:normalize=0,"
+             "alimiter=limit=0.98:level=false[a]",
+             "-map", "[a]", ziel],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180)
+    except Exception:
+        r = None
+    if (r is None or r.returncode != 0 or not os.path.isfile(ziel)
+            or os.path.getsize(ziel) <= 44):
+        try:
+            if os.path.exists(ziel):
+                os.unlink(ziel)
+        except OSError:
+            pass
+        return None
+    return ziel
+
+
+def mische_ton_und_klick_ab(pfad, von, klick_pfad):
+    """Ausschnitt ab `von` mit dem Klick mischen — für den Sprung (A, 13.12.2026)."""
+    von = max(0.0, float(von or 0))
+    quelle, schnitt = pfad, None
+    if von > 0.01:
+        schnitt = neue_tempdatei("jamman-ab-", ".wav")
+        if schneide_bereich(pfad, schnitt, von, wav_info(pfad)[0]):
+            quelle = schnitt
+        else:
+            try:
+                os.unlink(schnitt)
+            except OSError:
+                pass
+            return None
+    mix = mische_ton_und_klick(quelle, klick_pfad)
+    if schnitt:
+        try:
+            os.unlink(schnitt)
+        except OSError:
+            pass
+    return mix
 
 
 # Die drei Klick-Klänge an EINER Stelle (13.12.2026). Vorher standen sie an drei Orten
@@ -14855,6 +14928,29 @@ def selbsttest(pfad=None):
     ff = werkzeug_pfad("ffmpeg")
     print(T("ffmpeg: %s") % (ff if ff else
           "fehlt - MP3/M4A lassen sich nicht umwandeln (nur WAV)"))
+    # Klick und Ton werden mit ffmpeg gemischt (A, 13.12.2026). Hier wird das
+    # wirklich einmal getan — die Zeile meldet also eine Messung, nicht nur das
+    # Vorhandensein von ffmpeg. Ohne ffmpeg laufen zwei Prozesse (nicht fein
+    # ausgerichtet).
+    _mix_ok = False
+    if ff:
+        _k1 = _k2 = _mix = None
+        try:
+            _k1 = klick_spur(0.2, 120, 4, 0.0, 50, "hoch")
+            _k2 = klick_spur(0.2, 120, 4, 0.0, 50, "tief")
+            _mix = mische_ton_und_klick(_k1, _k2)
+            _mix_ok = bool(_mix)
+        except Exception:
+            _mix_ok = False
+        finally:
+            for _p in (_mix, _k1, _k2):
+                try:
+                    if _p:
+                        os.unlink(_p)
+                except OSError:
+                    pass
+    print(T("Klick: mit Feinausrichtung (gemischt)") if _mix_ok
+          else T("Klick: ohne Feinausrichtung (ffmpeg fehlt)"))
     print(T("Schrift: %s") % (schrift(12)[0],))
     print(T("Pythons auf diesem Rechner:"))
     for kandidat in ("/usr/bin/python3", "/usr/local/bin/python3",
@@ -25443,6 +25539,22 @@ def gui(karte):
         ereignis.x = int(max(0, min(breite - 1, x)))
         springe(ereignis)
 
+    def ab_position_neu_starten():
+        """Wiedergabe an der jetzigen Stelle neu aufbauen (Klick an/aus, A).
+
+        Seit A steckt der Klick in der gemischten Datei. Ein- oder Ausschalten
+        während der Wiedergabe kann ihn deshalb nicht aus der laufenden Datei
+        nehmen — die Wiedergabe wird an der jetzigen Stelle neu aufgebaut.
+        """
+        if not zustand.get("t0") or not laeuft():
+            return
+        try:
+            zustand["spring_ziel"] = (zustand.get("start", 0.0)
+                                      + max(0.0, time.time() - zustand["t0"]))
+            springen_ausfuehren()
+        except Exception:
+            pass
+
     def kette_bauen(start_nummer, position=0.0, cue=None, grenze=30 * 60):
         """Datei bauen: ab 'position' im Startpatch, dann (cue) und die Folgenden.
 
@@ -25668,6 +25780,7 @@ def gui(karte):
         zustand["abschnitte"] = []
         griff = temp = None
         start = 0.0             # Zeitbasis: Anfang der Kette bzw. des Ausschnitts
+        gemischt = False
         if weiter_var.get():
             # Auch beim Springen nahtlos weiter: Ausschnitt ab der
             # Klickstelle plus die folgenden Patches in EINER Datei.
@@ -25707,7 +25820,18 @@ def gui(karte):
                         lauf += d
         if griff is None:
             zustand["abschnitte"] = []
-            griff, temp, start = abspielen_ab(wav, ziel)
+            # A (13.12.2026): Auch beim Sprung in der Welle Ton und Klick
+            # mischen — sonst starten dort wieder zwei Prozesse versetzt.
+            spur = metronom_spur_bauen(ziel) if metronom["an"] else None
+            if spur:
+                mix = mische_ton_und_klick_ab(wav, ziel, spur)
+                if mix:
+                    griff = abspielen_datei(mix)
+                    temp = mix
+                    start = ziel
+                    gemischt = True
+            if not gemischt:
+                griff, temp, start = abspielen_ab(wav, ziel)
         zustand["spieler"] = griff
         zustand["temp"] = temp
         zustand["start"] = start
@@ -25720,7 +25844,9 @@ def gui(karte):
         # Klick mitnehmen (7.12.2026, Julius: »beim stoppen und wieder starten in der
         # wellenform ist der klick weg«): Der Sprung startete den Ton ohne Klick-Spur.
         metronom_start_phase()
-        metronom_spur_neu(ziel)
+        metronom["gemischt"] = gemischt
+        if not gemischt:
+            metronom_spur_neu(ziel)
         if knopf_stopp is not None:
             knopf_stopp.config(state="normal")
         status_var.set("spielt: %s ab %s" % (patch_name(alle[nummer]), sekunden(ziel)))
@@ -25803,6 +25929,7 @@ def gui(karte):
         # Patches bauen als jeden Patch einzeln zu starten (das ergab eine
         # hörbare Pause, Rückmeldung vom 10.11.2026).
         zustand["abschnitte"] = []
+        klick_aus = False
         datei, abschnitte = (None, [])
         if weiter_var.get() or zustand.get("vorgemerkt"):
             with _Zeit("Kette bauen (Weiterspielen)"):
@@ -25826,10 +25953,14 @@ def gui(karte):
             # dann auf der Achtel. Die Spur wird vor dem Ton gebaut, damit die
             # Bauzeit nicht zwischen die beiden Starts fällt.
             spur_datei = None
-            # Windows: winsound spielt nur einen Ton gleichzeitig; eine zweite
-            # Spur würde die Aufnahme stoppen. Dort bleibt es beim Einzelklick,
-            # bis die Klicks in die Aufnahme gemischt werden (offen).
+            # Windows: winsound spielt nur einen Ton gleichzeitig. Seit 13.12.2026
+            # wird deshalb gemischt (eine Datei); klappt das nicht, bleibt der
+            # Klick dort aus, damit die Musik weiterspielt.
             if metronom["an"] and not rueck:
+                # A (13.12.2026): Der Klick wird jetzt beim Start gemischt und
+                # danach nicht mehr neu gebaut. Also müssen BPM/Taktart VOR dem
+                # Mischen aus den Feldern kommen — sonst spielte die alte BPM.
+                metronom_werte_lesen()
                 try:
                     # DIAGNOSE (9.12.2026, nur mit JAMMAN_KLICK_LOG=1): meldet bei
                     # jedem Start die Lautstärke, die wirklich in die Klick-Spur
@@ -25847,8 +25978,30 @@ def gui(karte):
                         int(metronom_laut.get()), _klang)
                 except Exception:
                     spur_datei = None
-            zustand["spieler"] = abspielen_datei(probe or w)
-            metronom["spur"] = abspielen_datei(spur_datei) if spur_datei else None
+            # A (13.12.2026): Ton und Klick in EINER Datei abspielen. Zwei
+            # Prozesse starten nicht gleichzeitig — gemessen lag der Klick ohne
+            # Vorwärmen 20 ms zu früh, mit Vorwärmen 7–13 ms zu spät.
+            mix = mische_ton_und_klick(probe or w, spur_datei) if spur_datei else None
+            if mix:
+                zustand["spieler"] = abspielen_datei(mix)
+                zustand["temp"] = mix
+                metronom["spur"] = None
+                metronom["gemischt"] = True
+            else:
+                zustand["spieler"] = abspielen_datei(probe or w)
+                if spur_datei and WINDOWS and not werkzeug_pfad("ffplay"):
+                    # Ohne ffmpeg kein Mischen, ohne ffplay nur EIN Ton über
+                    # winsound: dann lieber Musik ohne Klick (13.12.2026).
+                    # pausiert hält den EINZELklick zurück — sonst würde
+                    # metronom_klick ihn über winsound starten und die Musik
+                    # stoppen. Der Punkt blinkt weiter (vor der Prüfung).
+                    metronom["spur"] = None
+                    metronom["gemischt"] = False
+                    metronom["pausiert"] = True
+                    klick_aus = True
+                else:
+                    metronom["spur"] = abspielen_datei(spur_datei) if spur_datei else None
+                    metronom["gemischt"] = False
             if probe:
                 zustand["temp"] = probe
         zustand["vorgemerkt"] = None
@@ -25862,6 +26015,9 @@ def gui(karte):
         if knopf_stopp is not None:
             knopf_stopp.config(state="normal")
         status_var.set("spielt: %s" % patch_name(alle[n]))
+        if klick_aus:
+            status_var.set(status_var.get() + " · "
+                           + T("Klick: ohne Feinausrichtung (ffmpeg fehlt)"))
         plane_umschalten()
         plane_beobachten(300)
 
@@ -26879,7 +27035,7 @@ def gui(karte):
     metronom = {"an": False, "laeuft": False, "wecker": None, "start": 0.0,
                 "schlag": 0, "bpm": 0.0, "schlaege": 4, "dateien": {},
                 "zaehler": 0, "pausiert": False, "gen": 0,
-                "eins": 0.0, "versatz": 0.0}
+                "eins": 0.0, "versatz": 0.0, "gemischt": False}
     metronom_an = tk.BooleanVar(value=False)
     haken_klick = HAKEN(metronom_leiste, text=T("Metronom-Klick (hörbar)"),
                         variable=metronom_an,
@@ -26985,6 +27141,13 @@ def gui(karte):
         def jetzt():
             metronom["laut_wecker"] = None
             try:
+                if metronom.get("gemischt"):
+                    # A (13.12.2026): Der Klick steckt in der gemischten Datei.
+                    # An der jetzigen Stelle neu aufbauen, damit der Regler wirkt
+                    # (am 9.12.2026 ausdrücklich gewünscht). Der Ton setzt dabei
+                    # kurz aus; ein anderer Weg gäbe es nur mit zwei Prozessen.
+                    ab_position_neu_starten()
+                    return
                 pos = (zustand.get("start", 0.0)
                        + max(0.0, time.time() - zustand.get("t0", time.time())))
                 metronom_spur_neu(pos)
@@ -27484,30 +27647,43 @@ def gui(karte):
         """Die Klick-Spur anhalten (7.12.2026)."""
         spur = metronom.get("spur")
         metronom["spur"] = None
+        metronom["gemischt"] = False
         if spur:
             try:
                 stoppen_ton(spur)
             except Exception:
                 pass
 
-    def metronom_spur_neu(von_pos):
-        """Klick-Spur ab der aktuellen Tonposition neu aufsetzen (7.12.2026).
+    def metronom_werte_lesen():
+        """BPM und Taktart aus den Feldern übernehmen (13.12.2026).
 
-        Für den Tipp und den Tempowechsel während der Wiedergabe: Die Spur
-        beginnt jetzt, ihr erster Klick liegt auf dem nächsten Taktanfang.
+        Anlaß: Der Klick wird seit A beim Start gemischt und danach nicht mehr
+        neu gebaut. Ändert jemand die BPM und startet, muß der neue Wert VOR
+        dem Mischen im Zustand stehen — sonst spielte die alte BPM.
         """
-        metronom_spur_aus()
-        # Ohne laufende Wiedergabe kein Klick (7.12.2026, Julius: »bei tempo finden
-        # geht einfach der klick los«): Der Taktgeber ruft diese Stelle auch im
-        # Stillstand, sobald sich die BPM ändern — »1 finden« schreibt die BPM ins
-        # Feld, und die Klick-Spur lief dann für den ganzen Patch weiter.
-        if (not metronom["an"] or not metronom["bpm"]
-                or zustand.get("abschnitte") or not laeuft()):
-            return
+        try:
+            _bpm = float(metronom_bpm.get().replace(",", "."))
+            if 30 <= _bpm <= 300:
+                metronom["bpm"] = _bpm
+        except (ValueError, AttributeError):
+            pass
+        try:
+            metronom["schlaege"] = max(1, min(16, int(float(
+                metronom_takt.get().replace(",", ".")))))
+        except (ValueError, AttributeError):
+            pass
+
+    def metronom_spur_bauen(von_pos):
+        """Die Klick-Spur ab von_pos bauen — ohne sie zu spielen (13.12.2026).
+
+        Aus metronom_spur_neu herausgelöst, damit ein Sprung in der Wellenform
+        den Klick VOR dem Tonstart mit ihm mischen kann (A).
+        """
+        metronom_werte_lesen()
         try:
             dauer = float(zustand.get("dauer") or 0)
             if dauer <= 0:
-                return
+                return None
             bpm = float(metronom["bpm"])
             period = 60.0 / bpm
             bar = period * max(1, int(metronom["schlaege"]))
@@ -27518,19 +27694,42 @@ def gui(karte):
             _klang = klang_key(metronom_klang.get())
             # MIT DEN GEMESSENEN SCHLÄGEN, wenn vorhanden (7.12.2026, Julius:
             # »der klick soll sich schwankendem material anpassen«) — sonst Raster.
-            _schla = metronom.get("schlag") or []
-            if _schla:
-                pfad = klick_spur_aus_zeiten(
+            # metronom["schlag"] ist während der Wiedergabe eine ZAHL (Zähler)
+            # und nach dem Laden eines Patches eine LISTE (gemessene Schläge).
+            # Nur die Liste gehört hierher — eine Zahl ließe den Aufruf scheitern.
+            _schla = metronom.get("schlag")
+            if isinstance(_schla, list) and _schla:
+                return klick_spur_aus_zeiten(
                     _schla, von_pos, dauer, metronom["schlaege"],
                     int(metronom_laut.get()), _klang)
-            else:
-                pfad = klick_spur(rest, bpm, metronom["schlaege"],
-                                  max(0.0, D - von_pos),
-                                  int(metronom_laut.get()), _klang)
-            if pfad:
-                metronom["spur"] = abspielen_datei(pfad)
+            return klick_spur(rest, bpm, metronom["schlaege"],
+                              max(0.0, D - von_pos),
+                              int(metronom_laut.get()), _klang)
         except Exception:
-            metronom["spur"] = None
+            return None
+
+    def metronom_spur_neu(von_pos):
+        """Klick-Spur ab der aktuellen Tonposition neu aufsetzen (7.12.2026).
+
+        Für den Tipp und den Tempowechsel während der Wiedergabe: Die Spur
+        beginnt jetzt, ihr erster Klick liegt auf dem nächsten Taktanfang.
+        """
+        # A (13.12.2026): Steckt der Klick in der gemischten Datei, darf keine
+        # zweite Spur starten — sie klänge doppelt. Änderungen wirken beim
+        # nächsten Start (Julius' Entscheidung »beim nächsten Start«).
+        if metronom.get("gemischt"):
+            return
+        metronom_spur_aus()
+        # Ohne laufende Wiedergabe kein Klick (7.12.2026, Julius: »bei tempo finden
+        # geht einfach der klick los«): Der Taktgeber ruft diese Stelle auch im
+        # Stillstand, sobald sich die BPM ändern — »1 finden« schreibt die BPM ins
+        # Feld, und die Klick-Spur lief dann für den ganzen Patch weiter.
+        if (not metronom["an"] or not metronom["bpm"]
+                or zustand.get("abschnitte") or not laeuft()):
+            return
+        pfad = metronom_spur_bauen(von_pos)
+        if pfad:
+            metronom["spur"] = abspielen_datei(pfad)
 
     def metronom_klick(schlag):
         """Einen Schlag sichtbar machen — hörbar nur, wenn der Klick an ist."""
@@ -27549,7 +27748,7 @@ def gui(karte):
         except Exception:
             pass
         # Der hörbare Klick kommt aus der Spur (7.12.2026); hier nur blinken.
-        if metronom.get("spur"):
+        if metronom.get("spur") or metronom.get("gemischt"):
             return
         if not metronom["an"] or metronom.get("pausiert"):
             return
@@ -27600,7 +27799,8 @@ def gui(karte):
             bpm_neu = float(metronom_bpm.get().replace(",", "."))
         except ValueError:
             bpm_neu = metronom["bpm"]
-        if 30 <= bpm_neu <= 300 and abs(bpm_neu - metronom["bpm"]) > 0.001:
+        if (30 <= bpm_neu <= 300 and abs(bpm_neu - metronom["bpm"]) > 0.001
+                and not metronom.get("gemischt")):
             metronom["bpm"] = bpm_neu
             metronom["start"] = time.monotonic()
             metronom["schlag"] = 0
@@ -27610,11 +27810,15 @@ def gui(karte):
                 metronom_spur_neu(_pos)
             except Exception:
                 pass
-        try:
-            metronom["schlaege"] = max(1, min(16, int(float(
-                metronom_takt.get().replace(",", ".")))))
-        except ValueError:
-            pass
+        if not metronom.get("gemischt"):
+            # A (13.12.2026): Bei gemischtem Klick bleibt der Blink am alten
+            # Takt, sonst liefe er vom hörbaren Klick weg. Neue Werte gelten
+            # beim nächsten Start.
+            try:
+                metronom["schlaege"] = max(1, min(16, int(float(
+                    metronom_takt.get().replace(",", ".")))))
+            except ValueError:
+                pass
         abstand = 60.0 / max(1.0, metronom["bpm"])
         ziel = (metronom["start"] + metronom.get("versatz", 0.0)
                + metronom["schlag"] * abstand)
@@ -27750,6 +27954,9 @@ def gui(karte):
                 liste.focus_set()
             except Exception:
                 pass
+            # A (13.12.2026): Der Klick steckt in der gemischten Datei. Ausschalten
+            # während der Wiedergabe wird deshalb an der jetzigen Stelle neu gebaut.
+            ab_position_neu_starten()
             return
         n = gewaehlt()
         if not n or not zustand["basis"]:
@@ -27770,6 +27977,9 @@ def gui(karte):
         metronom["an"] = True
         metronom["pausiert"] = False
         metronom_patch_uebernehmen()
+        # Einschalten während der Wiedergabe: an der jetzigen Stelle mit Klick
+        # neu aufbauen (der laufende Ton hat keinen Klick in der Datei).
+        ab_position_neu_starten()
         try:
             liste.focus_set()
         except Exception:
@@ -36164,6 +36374,24 @@ _NACHTRAEGLICH = {
         "pt": "Espera após gravar: aguardar até o novo espaço aparecer na lista",
         "ja": "書き込み後の待機：新しいスロットが一覧に現れるまで待つ",
         "zh": "写入后的等待：等新位置出现在列表中",
+    },
+    "Klick: ohne Feinausrichtung (ffmpeg fehlt)": {
+        "en": "Click: without fine alignment (ffmpeg missing)",
+        "fr": "Clic : sans alignement fin (ffmpeg manque)",
+        "it": "Clic: senza allineamento fine (manca ffmpeg)",
+        "es": "Clic: sin alineación fina (falta ffmpeg)",
+        "pt": "Clique: sem alinhamento fino (falta ffmpeg)",
+        "ja": "クリック：精密な整列なし（ffmpeg がありません）",
+        "zh": "咔嗒声：无精细对齐（缺少 ffmpeg）",
+    },
+    "Klick: mit Feinausrichtung (gemischt)": {
+        "en": "Click: with fine alignment (mixed)",
+        "fr": "Clic : avec alignement fin (mixé)",
+        "it": "Clic: con allineamento fine (mixato)",
+        "es": "Clic: con alineación fina (mezclado)",
+        "pt": "Clique: com alinhamento fino (misturado)",
+        "ja": "クリック：精密な整列あり（ミックス）",
+        "zh": "咔嗒声：有精细对齐（已混合）",
     },
 }
 for _de, _texte in _NACHTRAEGLICH.items():

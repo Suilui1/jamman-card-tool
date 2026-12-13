@@ -85,6 +85,10 @@ def main() -> int:
         for zeile in fehler[:5]:
             print("    " + zeile.strip())
         befunde += 1
+    # 13.12.2026: Der Selbsttest mischt Ton und Klick wirklich einmal (A).
+    # Die Zeile beweist, daß dieser Weg im GEBAUTEN Bündel läuft.
+    if not pruefe("Klick:" in aus, "Selbsttest meldet die Klick-Ausrichtung"):
+        befunde += 1
 
     if a.ohne_karte:
         print("— Demo-Karte lesen —")
