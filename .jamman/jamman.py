@@ -5088,7 +5088,7 @@ TEXTE = {
         'Kopie vom Pedal': 'copy from the pedal',
         'Speicherkarte des JamMan Stereo': 'Memory card of the JamMan Stereo',
         'Im Pedal steckt keine Karte.': 'There is no card in the pedal.',
-        'Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.':
+        'Karte einlegen und dann „Karte wählen“ oder „Neu einlesen“ drücken.':
          'Insert the card, then press “Choose card” or “Reload”.',
         'keine Karte':
          'no card',
@@ -6785,8 +6785,8 @@ TEXTE = {
         'Kopie vom Pedal': 'copie de la pédale',
         'Speicherkarte des JamMan Stereo': 'Carte mémoire du JamMan Stereo',
         'Im Pedal steckt keine Karte.': 'Aucune carte dans la pédale.',
-        'Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.':
-         'Insérez la carte, puis appuyez sur « Choisir la carte » ou « Recharger ».',
+        'Karte einlegen und dann „Karte wählen“ oder „Neu einlesen“ drücken.':
+         'Insérez la carte, puis appuyez sur « Choisir la carte » ou « Relire ».',
         'keine Karte':
          'aucune carte',
         'Dies ist eine Kopie vom Pedal, nicht die Karte selbst. Über „Karte wählen“ die Karte öffnen.':
@@ -7444,7 +7444,7 @@ TEXTE = {
         "Geholt nach:": "Copié vers :",
         "Der Ordner konnte nicht geöffnet werden:": "Le dossier n’a pas pu être ouvert :",
         "Dateimanager": "Gestionnaire de fichiers",
-        "Der Ordner bleibt liegen und lässt sich später über »Karte wählen« öffnen.": "Le dossier reste en place et peut être ouvert plus tard via « Choisir une carte ».",
+        "Der Ordner bleibt liegen und lässt sich später über »Karte wählen« öffnen.": "Le dossier reste en place et peut être ouvert plus tard via « Choisir la carte ».",
         "Später öffnen": "Ouvrir plus tard",
         "Im Hauptfenster öffnen": "Ouvrir dans la fenêtre principale",
         "Später": "Plus tard",
@@ -8394,8 +8394,8 @@ TEXTE = {
         'Kopie vom Pedal': 'copia del pedal',
         'Speicherkarte des JamMan Stereo': 'Tarjeta de memoria del JamMan Stereo',
         'Im Pedal steckt keine Karte.': 'No hay tarjeta en el pedal.',
-        'Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.':
-         'Inserta la tarjeta y pulsa «Elegir tarjeta» o «Recargar».',
+        'Karte einlegen und dann „Karte wählen“ oder „Neu einlesen“ drücken.':
+         'Inserta la tarjeta y pulsa «Elegir tarjeta» o «Volver a leer».',
         'keine Karte':
          'sin tarjeta',
         'Dies ist eine Kopie vom Pedal, nicht die Karte selbst. Über „Karte wählen“ die Karte öffnen.':
@@ -9992,19 +9992,19 @@ TEXTE = {
         'Keine Karte im Rechner gefunden.':
          '在电脑中未找到卡。',
         'Karte im Rechner:  „Karte wählen“ drücken.':
-         '卡在电脑里：按“选择卡”。',
+         '卡在电脑里：按“选择存储卡”。',
         'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.':
          '卡在踏板里：右上角“通过 USB 连接踏板”——在那里可以访问卡和内部存储。',
         'Speicherkarte': '存储卡',
         'Kopie vom Pedal': '来自踏板的副本',
         'Speicherkarte des JamMan Stereo': 'JamMan Stereo 的存储卡',
         'Im Pedal steckt keine Karte.': '踏板中没有卡。',
-        'Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.':
-         '请插入卡，然后按“选择卡”或“重新载入”。',
+        'Karte einlegen und dann „Karte wählen“ oder „Neu einlesen“ drücken.':
+         '请插入卡，然后按“选择存储卡”或“重新读取”。',
         'keine Karte':
          '无卡',
         'Dies ist eine Kopie vom Pedal, nicht die Karte selbst. Über „Karte wählen“ die Karte öffnen.':
-         '这是从踏板取回的副本，不是卡本身。请用“选择卡”打开卡。',
+         '这是从踏板取回的副本，不是卡本身。请用“选择存储卡”打开卡。',
         'JamMan Card Tool': 'JamMan Card Tool',
         'Speicherkarte': '存储卡',
         '(für Rückgängig nötig)':
@@ -14321,6 +14321,29 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         shutil.rmtree(temp, ignore_errors=True)
     except Exception:
         pass
+    # SICHERUNG AUF DIE PLATTE (13.12.2026, Auftrag A): Der Helfer muß aus einer Kopie
+    # eine datierte Sicherung anlegen — ohne Pedal, in einem Temp-Ordner. Er läuft hier
+    # mit, damit die Gesamtprüfung ihn sieht.
+    try:
+        import tempfile as _temp
+        with _temp.TemporaryDirectory(prefix="jamman-sicherung-") as _probe:
+            _quelle = os.path.join(_probe, "JamManSoloXT")
+            os.makedirs(os.path.join(_quelle, "Patch01"))
+            with open(os.path.join(_quelle, "Patch01", "patch.xml"), "w",
+                      encoding="utf-8") as _f:
+                _f.write("<patch/>")
+            _ziel = os.path.join(_probe, "platte")
+            os.makedirs(_ziel)
+            _ok, _text = sicherung_auf_platte(_quelle, "JamManSoloXT", _ziel)
+            _intern = os.path.join(_ziel, "intern")
+            _eintraege = sorted(os.listdir(_intern)) if os.path.isdir(_intern) else []
+            if not _ok or len(_eintraege) != 1:
+                befunde.append("Sicherung auf die Platte: %s"
+                               % (_text or "nichts angelegt"))
+            else:
+                print(T("  [ok]   Sicherung: %s") % _eintraege[0][:44])
+    except Exception as _fehler:
+        befunde.append("Sicherung auf die Platte: %s" % _fehler)
     print()
     if befunde:
         print("%d Befund(e) — bitte mitschicken (stehen auch in %s)."
@@ -16694,7 +16717,10 @@ def sicherung_auf_platte(quelle, geraet, ziel_wurzel=None):
             return False, T("Sicherung auf die externe Platte ist gescheitert: %s") % (
                 (text or "?"))
     weg = _sicherungen_begrenzen(intern, 5, durch_finder=ueber_finder)
-    return True, T("Sicherung auf der externen Platte: %s") % ziel + (
+    # NEUTRAL FORMULIERT (13.12.2026): Ist die externe Platte nicht eingebunden, sichert
+    # _sicherungswurzel auf den lokalen Ersatz »…-lokal«. Dann wäre »Sicherung auf der
+    # externen Platte« eine falsche Aussage — der Pfad darunter zeigt den wahren Ort.
+    return True, T("Sicherung angelegt: %s") % ziel + (
         " · " + T("%d alte entfernt") % weg if weg else "")
 
 
@@ -22447,7 +22473,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         pass
 
     # Erst hier einsammeln — jetzt sind alle Knöpfe und Menüs angelegt
-    # (am 17.11.2026 stand die Stelle zu früh, deshalb blieben „Neu laden“,
+    # (am 17.11.2026 stand die Stelle zu früh, deshalb blieben „Neu einlesen“,
     #  „Ins Hauptfenster holen“ und „Verbindung neu aufbauen“ bedienbar).
     sperrbar.extend(sperrbare_widgets(
         f, ausnahmen=(T("Import abbrechen"), T("Schließen"))))
@@ -24548,7 +24574,7 @@ def gui(karte):
             vorher = _WIEDER_PATCH
         zeilen = []
         zustand["nummern"] = []
-        # „Neu laden“ muss auch dann helfen, wenn der gemerkte Ordner
+        # „Neu einlesen“ muss auch dann helfen, wenn der gemerkte Ordner
         # verschwunden ist — etwa weil die Karte erst nach dem Start
         # eingesteckt wurde (16.11.2026: Knopf wirkte wirkungslos).
         if not zustand["basis"] or not os.path.isdir(zustand["basis"]):
@@ -24566,7 +24592,7 @@ def gui(karte):
                 T("So geht es weiter: „Karte wählen“ drücken und den "
                   "JamMan-Ordner auf der Karte aussuchen (die Kopie vom "
                   "Pedal), oder die SD-Karte einstecken und „Neu "
-                  "laden“ drücken."),
+                  "einlesen“ drücken."),
                 "",
                 T("Kopie = Ordner auf diesem Rechner · Karte = "
                   "SD-Karte im Pedal oder im Kartenleser."),
@@ -29624,7 +29650,7 @@ TEXTE["it"] = {
     'Erst eine Karte öffnen — dann lässt sie sich herausgeben.': 'Prima apri una scheda — poi è possibile espellerla.',
     'Erst einen Patch in der Liste wählen.': "Prima scegli un Patch nell'elenco.",
     'Erst einen Patch wählen.': 'Prima scegli un Patch.',
-    'Erst »Liste neu lesen« drücken.': 'Prima premi «Ricarica».',
+    'Erst »Liste neu lesen« drücken.': 'Prima premi «Rileggi elenco».',
     'Erstes Speicherabbild': 'Prima immagine di memoria',
     'Erstes:': 'Primo:',
     'Es gibt eine neuere Fassung: %s. Sie benutzen %s.': 'Esiste una versione più recente: %s. Stai usando %s.',
@@ -29791,7 +29817,7 @@ TEXTE["it"] = {
     'Karte auswerfen': 'Espelli scheda',
     'Karte auswerfen, in den JamMan stecken — der Patch ist weg.': 'Espelli la scheda, inseriscila nel JamMan — il Patch sparisce.',
     'Karte auswerfen? Danach kann sie abgezogen werden.': 'Espellere la scheda? Poi può essere rimossa.',
-    'Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.': 'Inserisci la scheda e premi «Scegli scheda» oppure «Ricarica».',
+    'Karte einlegen und dann „Karte wählen“ oder „Neu einlesen“ drücken.': 'Inserisci la scheda e premi «Scegli scheda» oppure «Rileggi».',
     'Karte erkannt:': 'Scheda riconosciuta:',
     'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'Scheda nel pedale:    in alto a destra «Pedale via USB» — da lì sono accessibili la scheda e la memoria interna.',
     'Karte im Rechner:  „Karte wählen“ drücken.': 'Scheda nel computer:  premi «Scegli scheda».',
@@ -30950,7 +30976,7 @@ TEXTE["pt"] = {
     'Karte auswerfen': 'Ejetar cartão',
     'Karte auswerfen, in den JamMan stecken — der Patch ist weg.': 'Ejetar o cartão e inseri-lo no JamMan — o patch se perde.',
     'Karte auswerfen? Danach kann sie abgezogen werden.': 'Ejetar o cartão? Depois disso ele pode ser removido.',
-    'Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.': 'Insira o cartão e pressione „Escolher cartão“ ou „Recarregar“.',
+    'Karte einlegen und dann „Karte wählen“ oder „Neu einlesen“ drücken.': 'Insira o cartão e pressione „Escolher cartão“ ou „Reler“.',
     'Karte erkannt:': 'Cartão reconhecido:',
     'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'Cartão no pedal:    no canto superior direito „Pedal via USB“ — ali o cartão e a memória interna ficam acessíveis.',
     'Karte im Rechner:  „Karte wählen“ drücken.': 'Cartão no computador:  pressione „Escolher cartão“.',
@@ -32109,7 +32135,7 @@ TEXTE["ja"] = {
     'Karte auswerfen': 'カードを取り出す',
     'Karte auswerfen, in den JamMan stecken — der Patch ist weg.': 'カードを取り出してJamManに挿すと、Patchは消えます。',
     'Karte auswerfen? Danach kann sie abgezogen werden.': 'カードを取り出しますか？その後、カードを抜けます。',
-    'Karte einlegen und dann „Karte wählen“ oder „Neu laden“ drücken.': 'カードを挿入してから「カードを選択」または「再読み込み」を押してください。',
+    'Karte einlegen und dann „Karte wählen“ oder „Neu einlesen“ drücken.': 'カードを挿入してから「カードを選択」または「読み直す」を押してください。',
     'Karte erkannt:': 'カードを認識しました:',
     'Karte im Pedal:    oben links „Pedal über USB“ — dort sind Karte und interner Speicher erreichbar.': 'ペダル内のカード:    右上の「USB経由のペダル」 — そこでカードと内部メモリにアクセスできます。',
     'Karte im Rechner:  „Karte wählen“ drücken.': 'コンピュータ内のカード:  「カードを選択」を押してください。',
@@ -35418,7 +35444,7 @@ _USB_DAU_TEXTE = {
     "Den Platz gibt es nicht mehr.": {"en": "That slot no longer exists.", "fr": "Cet emplacement n'existe plus.", "it": "Quel posto non esiste più.", "es": "Ese espacio ya no existe.", "pt": "Esse lugar já não existe.", "ja": "その場所はもうありません。", "zh": "该位置已不存在。"},
     "Kein Zugriff auf diesen Platz.": {"en": "No access to this slot.", "fr": "Pas d'accès à cet emplacement.", "it": "Nessun accesso a questo posto.", "es": "Sin acceso a este espacio.", "pt": "Sem acesso a este lugar.", "ja": "この場所にアクセスできません。", "zh": "无法访问该位置。"},
     "Keine Kopie geladen — es ist noch kein JamMan-Ordner offen.": {"en": "No copy loaded — no JamMan folder is open yet.", "fr": "Aucune copie chargée — aucun dossier JamMan n'est ouvert.", "it": "Nessuna copia caricata — nessuna cartella JamMan è aperta.", "es": "No hay copia cargada: todavía no hay ninguna carpeta JamMan abierta.", "pt": "Nenhuma cópia carregada — ainda não há nenhuma pasta JamMan aberta.", "ja": "コピーが読み込まれていません — JamMan フォルダーがまだ開かれていません。", "zh": "尚未载入副本——还没有打开 JamMan 文件夹。"},
-    "So geht es weiter: „Karte wählen“ drücken und den JamMan-Ordner auf der Karte aussuchen (die Kopie vom Pedal), oder die SD-Karte einstecken und „Neu laden“ drücken.": {"en": "To continue: press »Choose card« and pick the JamMan folder (the copy from the pedal), or insert the SD card and press »Reload«.", "fr": "Pour continuer : appuyez sur « Choisir la carte » et sélectionnez le dossier JamMan (la copie de la pédale), ou insérez la carte SD et appuyez sur « Recharger ».", "it": "Per continuare: premi «Scegli scheda» e seleziona la cartella JamMan (la copia della pedaliera), oppure inserisci la scheda SD e premi «Ricarica».", "es": "Para continuar: pulsa «Elegir tarjeta» y elige la carpeta JamMan (la copia del pedal), o inserta la tarjeta SD y pulsa «Recargar».", "pt": "Para continuar: prima «Escolher cartão» e escolha a pasta JamMan (a cópia do pedal), ou insira o cartão SD e prima «Recarregar».", "ja": "次へ: 「カードを選ぶ」を押して JamMan フォルダー（ペダルのコピー）を選ぶか、SD カードを入れて「再読み込み」を押します。", "zh": "继续：按「选择存储卡」并选中 JamMan 文件夹（踏板的副本），或插入 SD 卡后按「重新载入」。"},
+    "So geht es weiter: „Karte wählen“ drücken und den JamMan-Ordner auf der Karte aussuchen (die Kopie vom Pedal), oder die SD-Karte einstecken und „Neu einlesen“ drücken.": {"en": "To continue: press »Choose card« and pick the JamMan folder (the copy from the pedal), or insert the SD card and press »Reload«.", "fr": "Pour continuer : appuyez sur « Choisir la carte » et sélectionnez le dossier JamMan (la copie de la pédale), ou insérez la carte SD et appuyez sur « Relire ».", "it": "Per continuare: premi «Scegli scheda» e seleziona la cartella JamMan (la copia della pedaliera), oppure inserisci la scheda SD e premi «Rileggi».", "es": "Para continuar: pulsa «Elegir tarjeta» y elige la carpeta JamMan (la copia del pedal), o inserta la tarjeta SD y pulsa «Volver a leer».", "pt": "Para continuar: prima «Escolher cartão» e escolha a pasta JamMan (a cópia do pedal), ou insira o cartão SD e prima «Reler».", "ja": "次へ: 「カードを選択」を押して JamMan フォルダー（ペダルのコピー）を選ぶか、SD カードを入れて「読み直す」を押します。", "zh": "继续：按「选择存储卡」并选中 JamMan 文件夹（踏板的副本），或插入 SD 卡后按「重新读取」。"},
     "Kopie = Ordner auf diesem Rechner · Karte = SD-Karte im Pedal oder im Kartenleser.": {"en": "Copy = folder on this computer · Card = SD card in the pedal or in the reader.", "fr": "Copie = dossier sur cet ordinateur · Carte = carte SD dans la pédale ou dans le lecteur.", "it": "Copia = cartella su questo computer · Scheda = scheda SD nella pedaliera o nel lettore.", "es": "Copia = carpeta en este ordenador · Tarjeta = tarjeta SD en el pedal o en el lector.", "pt": "Cópia = pasta neste computador · Cartão = cartão SD no pedal ou no leitor.", "ja": "コピー = このコンピューター上のフォルダー · カード = ペダルまたはカードリーダーの SD カード", "zh": "副本 = 本机上的文件夹 · 存储卡 = 踏板或读卡器中的 SD 卡"},
     "Doppelklick spielt · Esc hält an · Rechtsklick: Menü · Hilfe = alle Befehle": {"en": "Double-click plays · Esc stops · Right-click: menu · Help = all commands", "fr": "Double-clic lit · Échap arrête · Clic droit : menu · Aide = toutes les commandes", "it": "Doppio clic suona · Esc ferma · Clic destro: menu · Aiuto = tutti i comandi", "es": "Doble clic reproduce · Esc detiene · Clic derecho: menú · Ayuda = todos los comandos", "pt": "Duplo clique reproduz · Esc para · Clique direito: menu · Ajuda = todos os comandos", "ja": "ダブルクリックで再生 · Esc で停止 · 右クリック: メニュー · ヘルプ = すべての操作", "zh": "双击播放 · Esc 停止 · 右键：菜单 · 帮助＝全部命令"},
     "loop = Schleife · single = einmal · sofort = stoppt sofort · fade = blendet aus · ohne = ohne Klick": {"en": "loop = repeats · single = plays once · immediately = stops at once · fade = fades out · none = no click", "fr": "boucle = répétition · unique = une seule fois · immédiatement = arrêt immédiat · fondu = disparaît en fondu · aucun = sans clic", "it": "loop = ripete · singolo = una volta · subito = stop immediato · dissolvenza = sfuma · nessuno = senza click", "es": "bucle = se repite · único = una vez · inmediatamente = para en el acto · fundido = se desvanece · ninguno = sin clic", "pt": "loop = repete · single = uma vez · imediato = para logo · fade = esbate · sem = sem clique", "ja": "ループ = 繰り返し · 1回 = 一度だけ · 即時 = すぐ停止 · フェード = 徐々に消える · なし = クリックなし", "zh": "循环 = 重复 · 单次 = 只播一次 · 立即 = 立即停止 · 淡出 = 逐渐消失 · 无 = 无节拍"},
@@ -36022,6 +36048,27 @@ for _sprache, _texte in {
         "Sichere die Kopie auf die externe Platte …":
             "正在将副本备份到外部磁盘…",
     },
+}.items():
+    TEXTE.setdefault(_sprache, {}).update(_texte)
+
+
+# ---------------------------------------------------------------------------------
+# Die Texte der Sicherung auf die Platte (13.12.2026, Auftrag A).
+for _sprache, _texte in {
+    "en": {"Sicherung angelegt: %s": "Backup created: %s",
+           "  [ok]   Sicherung: %s": "  [ok]   Backup: %s"},
+    "fr": {"Sicherung angelegt: %s": "Sauvegarde créée : %s",
+           "  [ok]   Sicherung: %s": "  [ok]   Sauvegarde : %s"},
+    "es": {"Sicherung angelegt: %s": "Copia creada: %s",
+           "  [ok]   Sicherung: %s": "  [ok]   Copia: %s"},
+    "it": {"Sicherung angelegt: %s": "Copia creata: %s",
+           "  [ok]   Sicherung: %s": "  [ok]   Copia: %s"},
+    "pt": {"Sicherung angelegt: %s": "Cópia criada: %s",
+           "  [ok]   Sicherung: %s": "  [ok]   Cópia: %s"},
+    "ja": {"Sicherung angelegt: %s": "バックアップを作成しました：%s",
+           "  [ok]   Sicherung: %s": "  [ok]   バックアップ：%s"},
+    "zh": {"Sicherung angelegt: %s": "已创建备份：%s",
+           "  [ok]   Sicherung: %s": "  [ok]   备份：%s"},
 }.items():
     TEXTE.setdefault(_sprache, {}).update(_texte)
 

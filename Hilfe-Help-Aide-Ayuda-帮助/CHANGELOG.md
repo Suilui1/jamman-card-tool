@@ -1,5 +1,16 @@
 ## 3.145.197 — 2026-12-13
 
+- **Der Selbsttest prüft die Sicherung mit.** Er legt in einem Temp-Ordner eine Kopie an,
+  sichert sie und sieht nach, ob die datierte Sicherung entstanden ist — ohne Pedal.
+- **Die Meldung behauptet nicht mehr »externe Platte«.** Ist die Platte nicht eingebunden,
+  sichert das Werkzeug auf den lokalen Ersatz; dort steht jetzt »Sicherung angelegt« mit dem
+  wirklichen Pfad.
+- **Die Hinweise nennen die Knöpfe so, wie sie heißen — in allen acht Sprachen.**
+  Auf Deutsch stand »Neu laden«, der Knopf heißt aber »Neu einlesen«; auf Italienisch,
+  Portugiesisch, Japanisch, Französisch, Spanisch und Chinesisch zeigten die Hinweise
+  ähnlich daneben. Alle Stellen sind abgeglichen (gemessen über die Beschriftungen des
+  Werkzeugs selbst, nicht aus dem Quelltext geraten).
+
 - **Der Hinweis im Fenster nennt kein Gerät mehr.** Dort stand »Ordner JamManSoloXT
   aussuchen« — beim JamMan Stereo heißt der Ordner aber `JamManStereo`, beim Delay
   `JamManDelay`. Da der Hinweis gerade dann erscheint, wenn noch kein Gerät erkannt
