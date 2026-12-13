@@ -1,3 +1,10 @@
+## 3.145.197 — 2026-12-13
+
+- **Der Hinweis im Fenster nennt kein Gerät mehr.** Dort stand »Ordner JamManSoloXT
+  aussuchen« — beim JamMan Stereo heißt der Ordner aber `JamManStereo`, beim Delay
+  `JamManDelay`. Da der Hinweis gerade dann erscheint, wenn noch kein Gerät erkannt
+  wurde, steht jetzt neutral »JamMan-Ordner auf der Karte«.
+
 ## 3.145.196 — 2026-12-13
 
 - **Nach dem Holen sichert das Werkzeug die fertige Kopie auf die externe Platte.**
