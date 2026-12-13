@@ -3,6 +3,10 @@
 - **Der Update-Hinweis ist jetzt wirklich zu sehen.** Die neue Fassung schreibt ihre Marke
   oft, bevor der Hinweis gezeichnet ist; dann verschwand er im selben Augenblick. Er bleibt
   jetzt mindestens 1,6 Sekunden stehen und kommt für diese Zeit nach vorn.
+- **Der Fortschritt ist beim Aktualisieren zu sehen.** Bisher lief das Laden ohne Anzeige;
+  nur die Statuszeile wurde vorher und nachher gesetzt. Jetzt zeigt ein kleines Fenster
+  »Neue Fassung wird geladen …« mit Balken, Prozent und Restzeit — auf dem Mac und auf
+  Windows, beim Knopf und bei der automatischen Prüfung.
 
 ## 3.145.201 — 2026-12-13
 

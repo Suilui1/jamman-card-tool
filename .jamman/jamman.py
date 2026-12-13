@@ -23218,44 +23218,33 @@ def gui(karte):
             pass
         if not weiter:
             return
-        stand = {"fertig": False, "ok": False, "text": ""}
-
-        def lauf():
-            try:
-                ok, text = aktualisieren()
-            except Exception as fehler:      # nie ohne Meldung enden
-                ok, text = False, T("Unerwarteter Fehler: %s") % fehler
-            stand["ok"] = ok
-            stand["text"] = text
-            stand["fertig"] = True
-
-        def nachsehen():
-            if not stand["fertig"]:
-                fenster.after(300, nachsehen)
-                return
-            if not stand["ok"]:
-                messagebox.showinfo(T("Nicht aktualisiert"), stand["text"],
-                                    parent=fenster)
-                return
-            if _NEUSTART_ERLEDIGT:
-                # Das neue Bündel läuft schon (Bündel-Tausch im Updater). NICHT sofort
-                # schließen (13.12.2026): Der Hinweis bleibt vorn, bis die neue Instanz
-                # sich gemeldet hat — sonst ist der Bildschirm in der Lücke leer.
-                _status(T("Fassung %s ist installiert — das Fenster startet neu.")
-                        % eigene_fassung())
-                _neustart_hinweis(fenster, _NEUSTART_ZIEL)
-                return
-            if starte_neu(fenster):
-                _status(T("Fassung %s ist installiert — das Fenster startet neu.")
-                        % eigene_fassung())
-                return
-            if frage_ja_nein(fenster, T("Aktualisiert"),
-                                   stand["text"] + "\n\n"
-                                   + T("Fenster jetzt schließen?")):
-                fenster.destroy()
-
-        threading.Thread(target=lauf, daemon=True).start()
-        fenster.after(300, nachsehen)
+        try:
+            ok, text = fuehre_im_hintergrund(
+                fenster, T("Neue Fassung wird geladen …"),
+                lambda melden: aktualisieren(melden),
+                starttext=T("GitHub wird gefragt …"))
+        except Exception as fehler:
+            ok, text = False, T("Unerwarteter Fehler: %s") % fehler
+        if not ok:
+            messagebox.showinfo(T("Nicht aktualisiert"), text,
+                                parent=fenster)
+            return
+        if _NEUSTART_ERLEDIGT:
+            # Das neue Bündel läuft schon (Bündel-Tausch im Updater). NICHT sofort
+            # schließen (13.12.2026): Der Hinweis bleibt vorn, bis die neue Instanz
+            # sich gemeldet hat — sonst ist der Bildschirm in der Lücke leer.
+            _status(T("Fassung %s ist installiert — das Fenster startet neu.")
+                    % eigene_fassung())
+            _neustart_hinweis(fenster, _NEUSTART_ZIEL)
+            return
+        if starte_neu(fenster):
+            _status(T("Fassung %s ist installiert — das Fenster startet neu.")
+                    % eigene_fassung())
+            return
+        if frage_ja_nein(fenster, T("Aktualisiert"),
+                               text + "\n\n"
+                               + T("Fenster jetzt schließen?")):
+            fenster.destroy()
 
     def _status(text):
         """Statuszeile setzen — oder, falls es sie noch nicht gibt, die Konsole."""
@@ -23310,28 +23299,20 @@ def gui(karte):
                 zeige_update_hinweis(tag)
                 return
             _status(T("Neue Fassung %s wird geholt …") % tag)
-            stand = {"fertig": False, "ok": False, "text": ""}
-
-            def lauf():
-                try:
-                    stand["ok"], stand["text"] = aktualisieren()
-                except Exception as f:
-                    stand["ok"], stand["text"] = False, str(f)
-                stand["fertig"] = True
-
-            def nachsehen():
-                if not stand["fertig"]:
-                    fenster.after(300, nachsehen)
-                    return
-                _status(stand["text"])
-                if stand["ok"]:
-                    if not starte_neu(fenster):
-                        messagebox.showinfo(
-                            T("Aktualisiert"),
-                            T("Fassung %s ist installiert. Bitte das Fenster "
-                              "schließen und neu starten.") % tag)
-            threading.Thread(target=lauf, daemon=True).start()
-            fenster.after(300, nachsehen)
+            try:
+                ok, text = fuehre_im_hintergrund(
+                    fenster, T("Neue Fassung wird geladen …"),
+                    lambda melden: aktualisieren(melden),
+                    starttext=T("GitHub wird gefragt …"))
+            except Exception as f:
+                ok, text = False, str(f)
+            _status(text)
+            if ok:
+                if not starte_neu(fenster):
+                    messagebox.showinfo(
+                        T("Aktualisiert"),
+                        T("Fassung %s ist installiert. Bitte das Fenster "
+                          "schließen und neu starten.") % tag)
         except Exception:
             pass
 
