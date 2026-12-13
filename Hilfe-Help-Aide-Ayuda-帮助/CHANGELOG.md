@@ -1,3 +1,10 @@
+## 3.145.206 — 2026-12-13
+
+- **JamMan Solo erkannt:** Die Karte des JamMan Solo (Ordner `xml`) wird gelesen; geschrieben
+  wird dort noch nichts, bis das Gerät bestätigt ist.
+- **Taktart-Hinweis nicht mehr abgeschnitten:** »Taktart N übernehmen (unsicher)« paßt jetzt
+  in den Knopf.
+
 ## 3.145.205 — 2026-12-13
 
 - **Das Update meldet nicht mehr fälschlich »nicht gestartet«.** Die neue Fassung schreibt

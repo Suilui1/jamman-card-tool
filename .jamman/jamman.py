@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.205 (13.12.2026)"
+FASSUNG = "3.145.206 (13.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -1291,15 +1291,22 @@ def auswerfen_datentraeger(karte, bestaetigen=None):
         return False, (r2.stderr.strip() or r.stderr.strip() or "unbekannter Fehler")
     return False, "Auswerfen wird auf diesem System nicht unterstützt"
 
-UNTERORDNER = "JamManSoloXT"
+UNTERORDNER = "xml"
 # Ein JamMan legt auf der Karte einen Ordner mit seinem Gerätenamen an.
 # Solo XT und Stereo sind darunter gleich aufgebaut (Patch01 … / PhraseA /
 # patch.xml). Belegt am 12.11.2026: ein Nutzer im Bassic-Forum hat den
 # Stereo erreicht, indem er im Skript „SoloXT" durch „Stereo" ersetzte.
-KARTENORDNER = ("JamManSoloXT", "JamManStereo", "JamManDelay")
+KARTENORDNER = ("JamManSoloXT", "JamManStereo", "JamManDelay", "xml")
 # Unbekanntes Gerät: nur lesen (20.11.2026). Der Ordner wird erkannt,
 # aber geschrieben wird nichts — der Aufbau ist nicht belegt.
 NUR_LESEN = False
+# JamMan Solo (Issue #8, 13.12.2026): Kartenordner "xml", Geraet "JamManSolo".
+# Der Aufbau ist durch das Struktur-ZIP belegt (PatchNN/patch.xml + PhraseA/phrase.xml);
+# geschrieben wird dort noch nicht — erst nach Sicherung und Bestaetigung.
+NUR_LESEN_ORDNER = ("xml",)
+def nur_lesen(ordner):
+    """Nur lesen? Der JamMan-Solo-Ordner wird erkannt, aber nicht beschrieben."""
+    return ordner in NUR_LESEN_ORDNER
 # Delay: Von Plywood1107 vorgeschlagen (Pull Request #3, 20.11.2026).
 # Der Kartenaufbau wird angenommen, nicht bestätigt — erkannt wird der
 # Ordner, geschrieben wird erst nach Sicherung und auf Befehl.
@@ -27086,7 +27093,7 @@ def gui(karte):
                 _marke = (" (" + T("unsicher") + ")") if _zu < 0.010 else ""
                 knopf_takt.config(
                     text=(T("Taktart %d übernehmen") % int(tv)) + _marke,
-                    width=30,
+                    width=34,
                     command=lambda m=int(tv): takt_uebernehmen(m))
                 knopf_takt.pack(side="left", padx=(6, 0), before=takt_status)
                 eins_meldung(takt_status.cget("text") + "  "

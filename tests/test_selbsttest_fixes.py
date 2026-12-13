@@ -112,3 +112,12 @@ def test_neustart_umgeht_die_sperre(monkeypatch):
     assert j._instanz_sperre() is True
 
 
+
+
+def test_kartenordner_jamman_solo():
+    """JamMan Solo (Issue #8): Ordner 'xml' wird erkannt, aber nur gelesen."""
+    j = lade()
+    assert "xml" in j.KARTENORDNER
+    assert j.UNTERORDNER == "xml"
+    assert j.nur_lesen("xml")
+    assert not j.nur_lesen("JamManSoloXT")
