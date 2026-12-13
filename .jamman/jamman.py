@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.200 (13.12.2026)"
+FASSUNG = "3.145.201 (13.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -13575,11 +13575,15 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
     #    geschlossen (der Wächter tut das ohnehin) und die Einträge werden angeklickt,
     #    sofern sie nichts Löschen.
     def rechtsklick():
-        # Auf macOS blockiert ein echtes tk_popup-Menü (NSMenu) den Testlauf —
-        # mit JAMMAN_OHNE_MENUE überspringt die Gesamtprüfung diesen Schritt.
+        # NATIVE MENÜS NICHT ÖFFNEN (13.12.2026, Julius' Bild): Ein echtes
+        # Rechtsklick-Menü läuft über tk_popup und hält auf Windows ein lokales Grab;
+        # der Selbsttest blieb genau dort stehen (offenes Menü, der Prozeß lief weiter).
+        # Geprüft wird deshalb die Bindung, nicht das Öffnen — und der Menüinhalt wird
+        # an anderer Stelle gebaut; ein Klick darauf würde womöglich löschen.
         if os.environ.get("JAMMAN_OHNE_MENUE"):
             return
         geprueft = 0
+        gefunden = 0
         for w in _alle(fenster):
             if geprueft >= 4:
                 break
@@ -13589,16 +13593,18 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
                     or max(w.winfo_height(), w.winfo_reqheight()) < 40):
                 continue                      # Knopf-Flächen überspringen
             geprueft += 1
-            for folge in ("<Button-2>", "<Button-3>"):
+            folgen = (("<Button-2>", "<Button-3>", "<Control-Button-1>") if MAC
+                      else ("<Button-3>",))
+            for folge in folgen:
                 try:
-                    if not w.winfo_exists():
-                        break
-                    w.event_generate(folge, x=30, y=30)
-                    fenster.update()
-                    _time.sleep(0.05)
-                    zahlen["rechtsklicks"] = zahlen.get("rechtsklicks", 0) + 1
+                    if w.bind(folge):
+                        gefunden += 1
                 except Exception as ausnahme:
                     fehler.append("Rechtsklick: %s (übersprungen)" % ausnahme)
+        if gefunden:
+            zahlen["rechtsklicks"] = zahlen.get("rechtsklicks", 0) + gefunden
+        else:
+            fehler.append("Rechtsklick: keine Bindung an Liste oder Leinwand")
 
     schritt("Rechtsklick", rechtsklick)
     # Die eben geöffneten Menüs einmal durchgehen (Einträge anklicken, außer Löschen)

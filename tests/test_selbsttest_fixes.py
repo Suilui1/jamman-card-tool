@@ -69,3 +69,11 @@ def test_werkzeug_pfad_winget_ueber_profil(monkeypatch, tmp_path):
     ffmpeg = ziel / "ffmpeg.exe"
     ffmpeg.write_bytes(b"")
     assert j.werkzeug_pfad("ffmpeg") == str(ffmpeg)
+
+
+def test_rechtsklick_oeffnet_kein_natives_menue():
+    """Der Rechtsklick-Schritt darf kein tk_popup-Menü öffnen (13.12.2026)."""
+    quelle = QUELLE.read_text(encoding="utf-8")
+    abschnitt = quelle.split("def rechtsklick():", 1)[1].split('schritt("Rechtsklick"', 1)[0]
+    assert "event_generate(folge" not in abschnitt
+    assert "w.bind(folge)" in abschnitt

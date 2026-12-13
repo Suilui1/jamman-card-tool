@@ -1,3 +1,9 @@
+## 3.145.201 — 2026-12-13
+
+- **Der Selbsttest bleibt nicht mehr am Rechtsklick-Menü hängen.** Ein echtes
+  Rechtsklick-Menü hält auf Windows ein lokales Grab; der Lauf stand dort still. Der
+  Selbsttest prüft jetzt die Bindung, statt das Menü zu öffnen.
+
 ## 3.145.200 — 2026-12-13
 
 - **Der Selbsttest bleibt nicht mehr stehen.** Brach der Lauf ab oder überschritt er die
