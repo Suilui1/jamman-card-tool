@@ -1,3 +1,10 @@
+## 3.145.211 — 2026-12-14
+
+- **Suche im Datei-Dialog.** Beim Tippen verkleinert sich die Dateiliste des offenen
+  Ordners sofort. Der Knopf »Suchen« durchsucht zusätzlich alle Unterordner nach
+  Dateinamen (Fortschritt, Stop, höchstens 500 Treffer); Doppelklick öffnet einen
+  Treffer direkt. Gesucht wird im Namen, nicht im Inhalt.
+
 ## 3.145.210 — 2026-12-14
 
 - **Die Zeile unten bleibt stehen.** Status und Kurzbefehle werden jetzt als

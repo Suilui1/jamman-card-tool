@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.210 (14.12.2026)"
+FASSUNG = "3.145.211 (14.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -18963,6 +18963,29 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
              font=schrift(9), anchor="w", justify="left",
              wraplength=880).pack(fill="x", padx=12)
 
+    # SUCHE (14.12.2026, Julius: »geht eine suchen funktion«): Tippen filtert
+    # den offenen Ordner sofort; »Suchen« geht zusätzlich alle Unterordner
+    # durch (Hintergrundfaden, Fortschritt, Stop, höchstens 500 Treffer).
+    import queue
+    import threading
+    _suche = {"laeuft": False, "abbruch": False}
+    _meldungen = queue.Queue()
+    such_zeile = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    such_zeile.pack(fill="x", padx=12, pady=(0, 6))
+    tk.Label(such_zeile, text=T("Suchen") + ":", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left")
+    such_var = tk.StringVar(value="")
+    such_feld = FELD(such_zeile, textvariable=such_var, bg=FARBE_LISTE,
+                     fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
+                     relief="flat", font=schrift(11))
+    such_feld.pack(side="left", fill="x", expand=True, padx=(8, 8), ipady=3)
+    knopf_suchen = KNOPF(such_zeile, text=T("Suchen"),
+                         command=lambda: suche_starten())
+    knopf_suchen.pack(side="left")
+    knopf_stop = KNOPF(such_zeile, text=T("Stop"), command=lambda: suche_stop())
+    knopf_stop.pack(side="left", padx=(8, 0))
+    knopf_stop.config(state="disabled")
+
     leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     leiste.pack(fill="x", padx=12, pady=(0, 6))
 
@@ -19037,9 +19060,13 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
                 except Exception:
                     ziel = None
                 if ziel and os.path.isdir(ziel):
-                    datei_liste.insert("end", name)
+                    _text = such_var.get().strip().lower()
+                    if not _text or _text in name.lower():
+                        datei_liste.insert("end", name)
             elif any(name.lower().endswith(e) for e in endungen):
-                datei_liste.insert("end", name)
+                _text = such_var.get().strip().lower()
+                if not _text or _text in name.lower():
+                    datei_liste.insert("end", name)
         fenster.pfad = pfad
 
     def hinein(ereignis=None):
@@ -19132,9 +19159,110 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
     def nach_hause():
         fuellen(os.path.expanduser("~"))
 
-    KNOPF(leiste, text=T("Nach oben"), command=hoch).pack(side="left")
-    KNOPF(leiste, text=T("Benutzerordner"), command=nach_hause).pack(side="left",
-                                                                      padx=(8, 0))
+    def suche_starten():
+        """Rekursiv unter dem offenen Ordner suchen (14.12.2026)."""
+        if _suche["laeuft"]:
+            return
+        text = such_var.get().strip()
+        if not text:
+            fuellen(fenster.pfad)
+            return
+        basis = fenster.pfad
+        klein = text.lower()
+        _suche["laeuft"] = True
+        _suche["abbruch"] = False
+        ordner_liste.delete(0, "end")
+        datei_liste.delete(0, "end")
+        zustand_text.set(T("Suche: %d Ordner, %d Treffer") % (0, 0))
+        such_feld.config(state="disabled")
+        knopf_suchen.config(state="disabled")
+        knopf_stop.config(state="normal")
+        knopf_hoch.config(state="disabled")
+        knopf_hause.config(state="disabled")
+        kopf.config(state="disabled")
+        ordner_liste.config(state="disabled")
+
+        def arbeit():
+            treffer = 0
+            ordner_n = 0
+            try:
+                for wurzel, ordner, dateien in os.walk(basis):
+                    if _suche["abbruch"] or treffer >= 500:
+                        break
+                    ordner_n += 1
+                    ordner[:] = [o for o in ordner if not o.startswith(".")]
+                    if nur_ordner:
+                        for o in list(ordner):
+                            if klein in o.lower():
+                                rel = os.path.relpath(os.path.join(wurzel, o), basis)
+                                _meldungen.put(("treffer", rel + "/"))
+                                treffer += 1
+                                if treffer >= 500:
+                                    break
+                    else:
+                        for name in dateien:
+                            if name.startswith(".") or klein not in name.lower():
+                                continue
+                            if not any(name.lower().endswith(e) for e in endungen):
+                                continue
+                            rel = os.path.relpath(os.path.join(wurzel, name), basis)
+                            _meldungen.put(("treffer", rel))
+                            treffer += 1
+                            if treffer >= 500:
+                                break
+                    if ordner_n % 25 == 0:
+                        _meldungen.put(("stand", (ordner_n, treffer)))
+            finally:
+                _meldungen.put(("fertig", treffer))
+
+        threading.Thread(target=arbeit, daemon=True).start()
+        fenster.after(100, _hole)
+
+    def _hole():
+        try:
+            while True:
+                art, wert = _meldungen.get_nowait()
+                if art == "treffer":
+                    datei_liste.insert("end", wert)
+                elif art == "stand":
+                    zustand_text.set(T("Suche: %d Ordner, %d Treffer") % wert)
+                elif art == "fertig":
+                    _suche["laeuft"] = False
+                    _suche["abbruch"] = False
+                    such_feld.config(state="normal")
+                    knopf_suchen.config(state="normal")
+                    knopf_stop.config(state="disabled")
+                    knopf_hoch.config(state="normal")
+                    knopf_hause.config(state="normal")
+                    kopf.config(state="normal")
+                    ordner_liste.config(state="normal")
+                    zustand_text.set(T("Suche beendet: %d Treffer") % wert)
+                    return
+        except queue.Empty:
+            pass
+        if _suche["laeuft"]:
+            fenster.after(100, _hole)
+
+    def suche_stop():
+        if _suche["laeuft"]:
+            _suche["abbruch"] = True
+
+    def _filter_neu(*_a):
+        if _suche["laeuft"]:
+            return
+        fuellen(fenster.pfad)
+
+    such_var.trace_add("write", _filter_neu)
+
+    # Prüfgriffe (14.12.2026): Damit läßt sich die Suche ohne Maus prüfen.
+    fenster.jamman_suche_starten = suche_starten
+    fenster.jamman_datei_liste = datei_liste
+    fenster.jamman_zustand_text = zustand_text
+
+    knopf_hoch = KNOPF(leiste, text=T("Nach oben"), command=hoch)
+    knopf_hoch.pack(side="left")
+    knopf_hause = KNOPF(leiste, text=T("Benutzerordner"), command=nach_hause)
+    knopf_hause.pack(side="left", padx=(8, 0))
     # BESCHRIFTUNG PASSEND ZUM ZWECK (3.12.2026, Julius: »es fehlt der ok knopf für das
     # ziel«): Beim Wählen eines ORDNERS hieß der Bestätigungsknopf »Öffnen« — das klingt
     # nach »Ordner betreten«, nicht nach »diesen Ordner nehmen«.
@@ -19151,6 +19279,8 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
     datei_liste.bind("<<ListboxSelect>>", markiere)
     datei_liste.bind("<Double-Button-1>", lambda e: oeffnen())
     datei_liste.bind("<Return>", lambda e: oeffnen())
+    # Return im Suchfeld startet die rekursive Suche (14.12.2026).
+    such_feld.bind("<Return>", lambda e: suche_starten())
 
     fuellen(ordner)
 
@@ -36509,6 +36639,24 @@ _NACHTRAEGLICH = {
         "ja": "パッチ %d は空です（録音がありません）。\n\nこの場所に音声ファイルを"
               "読み込みますか？",
         "zh": "片段 %d 是空的（没有录音）。\n\n现在将音频文件导入此位置吗？",
+    },
+    "Suche: %d Ordner, %d Treffer": {
+        "en": "Search: %d folders, %d matches",
+        "fr": "Recherche : %d dossiers, %d résultats",
+        "it": "Ricerca: %d cartelle, %d risultati",
+        "es": "Búsqueda: %d carpetas, %d resultados",
+        "pt": "Pesquisa: %d pastas, %d resultados",
+        "ja": "検索: %d フォルダー、%d 件",
+        "zh": "搜索：%d 个文件夹，%d 个结果",
+    },
+    "Suche beendet: %d Treffer": {
+        "en": "Search finished: %d matches",
+        "fr": "Recherche terminée : %d résultats",
+        "it": "Ricerca terminata: %d risultati",
+        "es": "Búsqueda terminada: %d resultados",
+        "pt": "Pesquisa terminada: %d resultados",
+        "ja": "検索終了: %d 件",
+        "zh": "搜索结束：%d 个结果",
     },
 }
 for _de, _texte in _NACHTRAEGLICH.items():
