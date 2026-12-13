@@ -274,6 +274,10 @@ jobs:
         run: python tools/update_probe.py
       - name: Update-Probe (Shell → Hülle)
         run: python tools/update_probe.py --migration
+      - name: Update-Probe (GUI: Fortschritt, Hinweis, Neustart)
+        # 13.12.2026: Der GUI-Weg (Fortschritt, Hinweis, Marke, Sperre) war
+        # ungeprüft; 202/203 standen genau dort still.
+        run: python tools/update_probe.py --gui
 
   veroeffentlichen:
     name: Paket an die Veröffentlichung hängen

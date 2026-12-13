@@ -24,6 +24,7 @@ Aufruf:
     python3 werkzeuge/update_probe.py
     python3 werkzeuge/update_probe.py --gegenprobe   # absichtlich kaputt → muß rot werden
     python3 werkzeuge/update_probe.py --behalten     # Temp-Ordner nicht löschen
+    python3 werkzeuge/update_probe.py --gui          # echter GUI-Weg: Fortschritt, Hinweis, Neustart
 """
 from __future__ import annotations
 
@@ -224,6 +225,76 @@ def baue_zip(zip_datei: Path, fassung: str, probe_marker: bool = False) -> None:
         z.writestr("jamman-card-tool-%s/.jamman/jamman.py" % fassung, text)
 
 
+def _gui_lauf(temp: Path, alt: Path, home: Path, basis: str) -> int:
+    """Der echte GUI-Weg: Knopf-Weg, Fortschritt, Hinweis, Neustart, Marke.
+
+    Anlaß 13.12.2026: Die Probe prüfte bisher den CLI-Weg und setzte die Marke
+    selbst ein — der GUI-Weg (Fortschritt, Hinweis, Marke, Instanzsperre) blieb
+    ungeprüft. Genau dort standen 202/203 still.
+    """
+    import signal
+    log = temp / "update.log"
+    programm_alt = alt / "Contents" / "Resources" / "programm"
+    exe = alt / "Contents" / "MacOS" / "JamMan Card Tool"
+    env = dict(os.environ)
+    env.update({"HOME": str(home), "JAMMAN_UPDATE_QUELLE": basis,
+                "JAMMAN_UPDATE_TEST": "1", "JAMMAN_UPDATE_LOG": str(log)})
+    for weg in ("JAMMAN_PROBE", "JAMMAN_KEIN_DIALOG"):
+        env.pop(weg, None)
+    print("4. GUI-Update im Test-Bündel (echter Knopf-Weg)")
+    # Nicht auf das Ende des alten Fensters warten: Die Hülle kann als Starter
+    # weiterleben, obwohl die Programm-Instanz fertig ist. Die Ereignis-Spur
+    # entscheidet; den Testprozeß beenden wir danach.
+    prozess = subprocess.Popen([str(exe)], cwd=str(programm_alt), env=env,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    for _ in range(120):
+        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+        if "hinweis_zu" in text and "marke_geschrieben" in text:
+            break
+        time.sleep(0.5)
+    if prozess.poll() is None:
+        prozess.terminate()
+        try:
+            prozess.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            prozess.kill()
+    text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+    zeilen = [z.split("\t") for z in text.splitlines() if z.strip()]
+    ereignisse = [z[1] for z in zeilen if len(z) >= 2]
+    for was in ("gestartet", "fortschritt_auf", "neustart_gestartet",
+                "hinweis_auf", "marke_geschrieben", "sperre_umgangen",
+                "hinweis_zu"):
+        sage(was in ereignisse, "Ereignis: %s" % was)
+    sage("hinweis_timeout" not in ereignisse, "kein »nicht gestartet«")
+    sage(any(len(z) >= 4 and z[1] == "gestartet" and z[3].startswith("9.9.9")
+             for z in zeilen), "neue Fassung 9.9.9 gestartet")
+    t_auf = t_zu = None
+    for z in zeilen:
+        if len(z) < 2:
+            continue
+        try:
+            t = datetime.datetime.fromisoformat(z[0])
+        except ValueError:
+            continue
+        if z[1] == "hinweis_auf":
+            t_auf = t
+        elif z[1] == "hinweis_zu":
+            t_zu = t
+    dauer = (t_zu - t_auf).total_seconds() if (t_auf and t_zu) else -1.0
+    sage(dauer >= 1.5, "Hinweis blieb mindestens 1,5 s", "%.2f s" % dauer)
+    sage(fassung_in(programm_alt / ".jamman" / "jamman.py") == FASSUNG_NEU,
+         "Bündel trägt %s" % FASSUNG_NEU,
+         fassung_in(programm_alt / ".jamman" / "jamman.py"))
+    # Die neue Instanz läuft noch (Testfenster) — beenden.
+    for z in zeilen:
+        if len(z) >= 4 and z[1] == "gestartet" and z[3].startswith("9.9.9"):
+            try:
+                os.kill(int(z[2]), signal.SIGTERM)
+            except (OSError, ValueError):
+                pass
+    return 0 if not befunde else 1
+
+
 def main() -> int:
     a = argparse.ArgumentParser(description="Update-Probe für das JamMan-Werkzeug")
     a.add_argument("--gegenprobe", action="store_true",
@@ -232,6 +303,8 @@ def main() -> int:
                    help="die PyInstaller-Hülle prüfen statt des Shell-Bündels")
     a.add_argument("--migration", action="store_true",
                    help="Übergang altes Shell-Bündel -> Hülle prüfen")
+    a.add_argument("--gui", action="store_true",
+                   help="den echten GUI-Weg prüfen (Fortschritt, Hinweis, Neustart)")
     a.add_argument("--behalten", action="store_true",
                    help="Temp-Ordner nach dem Lauf nicht löschen")
     args = a.parse_args()
@@ -256,7 +329,7 @@ def main() -> int:
         schreibe(home / ".jamman-werkzeug.cnf", "probe_marker=behalten\n")
 
         huelle = None
-        if args.huelle or args.migration:
+        if args.huelle or args.migration or args.gui:
             print("0. Hülle bauen (tools/baue_mac_huelle.sh)")
             lauf_huelle = subprocess.run(
                 ["bash", str(WURZEL / "tools" / "baue_mac_huelle.sh"), str(temp / "huelle")],
@@ -268,11 +341,12 @@ def main() -> int:
             huelle = temp / "huelle" / "JamMan Card Tool.app"
             print("   %s" % huelle)
 
+        probe_marker = (args.huelle or args.migration) and not args.gui
         print("1. Test-Bündel bauen (Fassung %s)" % fassung_in(PROGRAMM))
         alt = baue_app(temp / "alt", fassung_in(PROGRAMM) or "3.145.173",
                        gegenprobe=args.gegenprobe,
                        huelle=(None if args.migration else huelle),
-                       probe_marker=(args.huelle or args.migration))
+                       probe_marker=probe_marker)
         if args.gegenprobe:
             zweite = home / "Applications" / "Test.app"
             shutil.copytree(alt, zweite)
@@ -280,19 +354,22 @@ def main() -> int:
 
         print("2. Neue Fassung %s und DMG bauen" % FASSUNG_NEU)
         baue_app(temp / "neu", FASSUNG_NEU,
-                 huelle=(huelle if (args.huelle or args.migration) else None),
-                 probe_marker=(args.huelle or args.migration))
+                 huelle=(huelle if (args.huelle or args.migration or args.gui) else None),
+                 probe_marker=probe_marker)
         dmg = temp / "release" / "JamMan-Card-Tool-macos.dmg"
         baue_dmg(temp / "neu", dmg)
         zip_datei = temp / "release" / "jamman-card-tool.zip"
         zip_datei.parent.mkdir(parents=True, exist_ok=True)
         baue_zip(zip_datei, FASSUNG_NEU,
-                 probe_marker=(args.huelle or args.migration))
+                 probe_marker=probe_marker)
 
         print("3. Lokalen Release-Server starten")
         server = ReleaseServer(dmg, zip_datei)
         basis = server.start()
         print("   %s" % basis)
+
+        if args.gui:
+            return _gui_lauf(temp, alt, home, basis)
 
         print("4. Echten Update-Befehl ausführen")
         env = dict(os.environ)

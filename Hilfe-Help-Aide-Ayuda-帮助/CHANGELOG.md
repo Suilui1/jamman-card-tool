@@ -1,3 +1,12 @@
+## 3.145.205 — 2026-12-13
+
+- **Das Update meldet nicht mehr fälschlich »nicht gestartet«.** Die neue Fassung schreibt
+  ihre Marke jetzt im Programmordner; der Hinweis findet sie und schließt.
+- **Der alte Prozeß bleibt nach dem Update nicht unsichtbar stehen.** Er beendet sich,
+  sobald die neue Fassung läuft — damit die Instanzsperre frei ist.
+- **Neu: eine Ende-zu-Ende-Prüfung des Update-Wegs** (Test-Bündel, Fortschritt, Hinweis,
+  Marke, Sperre, Neustart), die vor jeder Veröffentlichung läuft.
+
 ## 3.145.204 — 2026-12-13
 
 - **Nach dem Update startet die neue Fassung auf dem Mac wirklich.** Die neue Instanz

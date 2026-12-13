@@ -86,7 +86,23 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.204 (13.12.2026)"
+FASSUNG = "3.145.205 (13.12.2026)"
+
+
+# Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
+# JAMMAN_UPDATE_LOG ein No-op; die Probe setzt die Variable und liest die Spur.
+def _update_log(ereignis):
+    pfad = os.environ.get("JAMMAN_UPDATE_LOG")
+    if not pfad:
+        return
+    try:
+        with open(pfad, "a", encoding="utf-8") as f:
+            f.write("%s\t%s\t%d\t%s\n" % (
+                datetime.now().isoformat(timespec="milliseconds"),
+                ereignis, os.getpid(), FASSUNG))
+    except OSError:
+        pass
+
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -2839,6 +2855,7 @@ def fuehre_im_hintergrund(haupfenster, titel, arbeit, starttext=None):
             if balken is None and _zeit.time() - beginn > VERZOEGERUNG:
                 # Es dauert länger als einen Augenblick — jetzt zeigen.
                 balken = Fortschritt(haupfenster, titel)
+                _update_log("fortschritt_auf")
                 balken.setzen(0.0, starttext or T("einen Moment …"))
             if anteil is not None and balken is not None:
                 balken.ziel = anteil
@@ -2854,6 +2871,7 @@ def fuehre_im_hintergrund(haupfenster, titel, arbeit, starttext=None):
     finally:
         if balken is not None:
             balken.schliessen()
+            _update_log("fortschritt_zu")
     if "fehler" in ergebnis:
         raise ergebnis["fehler"]
     return ergebnis.get("wert")
@@ -15659,6 +15677,7 @@ def starte_neu(fenster=None, verzoegerung=400, app=None):
             except Exception:
                 pass
             try:
+                _update_log("neustart_gestartet")
                 _sp.Popen([_exe], close_fds=True, start_new_session=True)
                 _NEUSTART_ERLEDIGT = True
                 if fenster is not None:
@@ -15994,6 +16013,7 @@ def _neustart_hinweis(fenster, ziel_app=None, frist=20.0):
     if fenster is None:
         return
     h = tk.Toplevel(fenster)
+    _update_log("hinweis_auf")
     h.title(T("JamMan Card Tool — neue Fassung"))
     h.configure(bg=FARBE_HINTERGRUND)
     h.resizable(False, False)
@@ -16054,14 +16074,20 @@ def _neustart_hinweis(fenster, ziel_app=None, frist=20.0):
         verstrich = _zeit.time() - beginn
         if marke and os.path.exists(marke) and verstrich >= mindest:
             zustand["laeuft"] = False
+            _update_log("hinweis_zu")
             for _w in (h, fenster):
                 try:
                     _w.destroy()
                 except Exception:
                     pass
-            return
+            # Der alte Prozeß ist fertig; hart beenden, damit er nicht unsichtbar
+            # weiterläuft und die Instanzsperre hält (13.12.2026, GUI-Probe).
+            # Nur nach einem echten Bündel-Update — in Tests nicht.
+            if _HARTES_ENDE:
+                os._exit(0)
         if _zeit.time() - beginn > frist:
             zustand["laeuft"] = False
+            _update_log("hinweis_timeout")
             try:
                 balken.delete("all")
                 balken.create_rectangle(0, 2, 380, 8, fill=FARBE_KNOPF, outline="")
@@ -16109,8 +16135,9 @@ def _bundle_aktualisieren(stand, sag):
         erfolg, _wohin = _app_aus_dmg(ziel, _laufende_app())
         if erfolg:
             sag(0.9, T("Neu starten …"))
-            global _NEUSTART_ZIEL
+            global _NEUSTART_ZIEL, _HARTES_ENDE
             _NEUSTART_ZIEL = _wohin
+            _HARTES_ENDE = True
             starte_neu(None, verzoegerung=800, app=_wohin)
             return True, (T("Die neue Fassung %s ist installiert — das Werkzeug "
                           "startet neu.") % tag)
@@ -23035,6 +23062,7 @@ def doppelklick_entscheidung(gewaehlt, spielend, laeuft):
 
 def gui(karte):
     """Oberfläche. Der Ton läuft nebenher: kein Warten, Stopp jederzeit."""
+    _update_log("gestartet")
     # Drei Zeilen im Terminal, damit man sieht, dass es läuft und was es sieht
     # (18.11.2026: beim Start aus dem Terminal blieb es sonst völlig still).
     print("  " + T("JamMan Card Tool") + " " + FASSUNG)
@@ -23102,6 +23130,7 @@ def gui(karte):
             # IMMER in den programm-Ordner schreiben — dort liest der Hinweis.
             with open(_err, "w", encoding="utf-8") as _f:
                 _f.write("%s\n" % datetime.now().isoformat(timespec="seconds"))
+            _update_log("marke_geschrieben")
             _NEUSTART_BYPASS = True
             for _p in _quellen:
                 try:
@@ -23209,18 +23238,24 @@ def gui(karte):
         einfriert; der Hauptlauf fragt alle 300 ms nach (tkinter darf nur
         aus dem Hauptlauf angesprochen werden).
         """
-        weiter, autom = frage_ja_nein_mit_haken(
-            fenster, T("Update-Prüfung"),
-            T("Die neueste Fassung wird von GitHub geladen und ersetzt die "
-              "Programmdateien. Ihre Einstellungen und Ihre Karte bleiben "
-              "unberührt. Fortfahren?"),
-            T("beim Start auf Update prüfen"),
-            einstellung_lesen("update_auto") != "nein")
+        _test = os.environ.get("JAMMAN_UPDATE_TEST") == "1"
+        if _test:
+            # Ende-zu-Ende-Probe: ohne Dialoge, aber durch denselben Weg.
+            os.environ.pop("JAMMAN_UPDATE_TEST", None)
+            weiter, autom = True, True
+        else:
+            weiter, autom = frage_ja_nein_mit_haken(
+                fenster, T("Update-Prüfung"),
+                T("Die neueste Fassung wird von GitHub geladen und ersetzt die "
+                  "Programmdateien. Ihre Einstellungen und Ihre Karte bleiben "
+                  "unberührt. Fortfahren?"),
+                T("beim Start auf Update prüfen"),
+                einstellung_lesen("update_auto") != "nein")
         try:
             einstellung_schreiben("update_auto", "ja" if autom else "nein")
             # Zweite Entscheidung, getrennt: sehen und gleich ersetzen sind zwei Dinge.
             # Vorgabe ist NUR MELDEN (Julius, 29.11.2026) — ersetzt wird erst auf Klick.
-            if autom:
+            if autom and not _test:
                 ersetzen = frage_ja_nein(
                     fenster, T("Aktualisieren"),
                     T("Neue Fassungen beim Start gleich einsetzen?") + "\n\n"
@@ -28806,6 +28841,10 @@ def gui(karte):
     except Exception:
         pass
 
+    if os.environ.get("JAMMAN_UPDATE_TEST") == "1":
+        # Ende-zu-Ende-Probe: den echten Knopf-Weg nach dem Aufbau auslösen.
+        fenster.after(800, jetzt_aktualisieren)
+
     fenster.mainloop()
 
 
@@ -28815,6 +28854,9 @@ _SPERR_GRIFF = None
 # NEUSTART NACH UPDATE (13.12.2026): Die alte Instanz hält die Sperre, bis sie die
 # Marke sieht. Die neue Instanz ist der Neustart und darf deshalb starten.
 _NEUSTART_BYPASS = False
+# Nur nach einem ECHTEN Bündel-Update darf der alte Prozeß hart enden
+# (13.12.2026: In Tests würde os._exit den Testlauf töten).
+_HARTES_ENDE = False
 
 
 def _neustart_pfade():
@@ -28825,7 +28867,11 @@ def _neustart_pfade():
     MacOS-Startdatei. Deshalb blieb der Hinweis auf »nicht gestartet«.
     """
     ordner = os.path.dirname(os.path.abspath(sys.argv[0]))
-    if os.path.basename(ordner) == "MacOS":
+    if os.path.basename(ordner) == ".jamman":
+        # jamman.py liegt im Unterordner .jamman; der Hinweis liest im
+        # Programmordner daneben (13.12.2026, aus der GUI-Probe).
+        ordner = os.path.dirname(ordner)
+    elif os.path.basename(ordner) == "MacOS":
         kandidat = os.path.join(os.path.dirname(ordner), "Resources", "programm")
         if os.path.isdir(kandidat):
             ordner = kandidat
@@ -28846,6 +28892,7 @@ def _instanz_sperre():
         # Diese Instanz ist der Neustart nach einem Update; die alte hält die
         # Sperre noch, bis sie die Marke sieht. Nicht abweisen (13.12.2026).
         _NEUSTART_BYPASS = False
+        _update_log("sperre_umgangen")
         return True
     if _SPERR_GRIFF is not None:
         # Dieselbe Instanz baut nur neu (Sprachwechsel, 12.12.2026) — die Sperre

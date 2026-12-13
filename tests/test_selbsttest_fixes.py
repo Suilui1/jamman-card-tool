@@ -94,6 +94,17 @@ def test_neustart_pfade_im_bundle(monkeypatch, tmp_path):
     assert err == str(prog / "neustart-erreicht.txt")
 
 
+def test_neustart_pfade_aus_jamman_ordner(monkeypatch, tmp_path):
+    """jamman.py liegt in .jamman — die Marken gehören eine Ebene höher."""
+    j = lade()
+    prog = tmp_path / "programm"
+    (prog / ".jamman").mkdir(parents=True)
+    monkeypatch.setattr(j.sys, "argv", [str(prog / ".jamman" / "jamman.py")])
+    anf, err = j._neustart_pfade()
+    assert anf == str(prog / "neustart-angefordert.txt")
+    assert err == str(prog / "neustart-erreicht.txt")
+
+
 def test_neustart_umgeht_die_sperre(monkeypatch):
     """Die neue Instanz darf nicht an der Sperre der alten scheitern."""
     j = lade()
