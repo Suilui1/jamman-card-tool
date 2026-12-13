@@ -3,31 +3,31 @@ Hash: SHA256
 
 Origin: Text schwärzen Plus
 Label: Text schwärzen Plus
-Date: Sun, 13 Dec 2026 16:14:14 GMT
+Date: Sun, 13 Dec 2026 16:29:53 GMT
 Suite: stable
 Codename: stable
 Architectures: all amd64 arm64
 Components: main
 Description: Paketquelle für Text schwärzen Plus
 MD5Sum:
- 0769dd35a427ab4c7dd022de9ed82e43 593 Packages
- 2838b15c91673be69536c024e977ad66 444 Packages.gz
+ 3e87979fc05075eff371516f5b268402 593 Packages
+ 97cbeb1cf8e52483fbbb3058c334172d 442 Packages.gz
 SHA256:
- fcf8fcb7e9f00babc81f58197bde90c03febe23342376b9315a1c69f4adbdee3 593 Packages
- 8feb78c2bb2a4e3e123d177b1a5a95d07677116db3d42c281d955d5cb3a50f4f 444 Packages.gz
+ 0fe6a98082ef5da97a8d1edbeb74e2b76763ff202499e4527ac5cccfb86b202e 593 Packages
+ bbb2867bccfa19eb569d4fe453b66484dd1e14f5602139e804ca18b7a2521c95 442 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCAAdFiEESWRiF8aSZwgTw0bAuG3Mgl7pk68FAmsexFYACgkQuG3Mgl7p
-k68hpxAA2XhT2XGkCanowjohbjG4UGbz3kumBdV7dwU+AwBURPiUglx9a1NiCWfE
-HhE1Vzj77CBKl4ajz1drbYO+pDwwp5kH0qWc3X+TkaKNbS/cgtsRGYZs3qDwzSuM
-fn2iiPSCpOS7+Hks3DIFi3S3avA8HaupUEbzIJFbx+xGnBVzJP897ImxL0lO/iFW
-O5agsp89gjowiZWFta9a/9HZJWFR+fEHedg+L2KQD7z5JpUzr7sUeGXnRZRHnNiO
-BXAhjMMwlhpxLKo77NfGhVNa8gOZt2cpzGhg3+IoV8tkYZqmbY/e20w2q7YQiTQS
-j8+ZJ8YQLVgMwitgI5cYY9XHSHbG7j98H0TjdauDTGnjXg5x+oB38e9JpaCij1SB
-eHpN3PBNtjfJv93nUehWi45PIA2QnfpjqIl0Rstv6b5CtaalG199d4LoU6dI6Hpf
-QahnG5r0HPLt8dPNLtq8cG97EK/fPvCMyKsHeBfIISSc6iVvDTYFfE1hY0Riu0iO
-6bgnz0q1kv/HF8osmxQvgMbZqgWR+isGiOUooHvT45d4t/hqQDE7bPuY6JDMhfEv
-WWdpFfOfLHR/jijCXutju4Ot3GjhTLtOfswk8QbcpD9WPSMvuxUyZo5xQldoCOgK
-AdrMuM/7Kh1usFlicKb1JiZafuRJKdjQTSN8FWx+ytTXgjGBMtA=
-=U0WQ
+iQIzBAEBCAAdFiEESWRiF8aSZwgTw0bAuG3Mgl7pk68FAmseyAIACgkQuG3Mgl7p
+k68GhxAAqgZXPehVjUXyOFKmNNeBppr05iGYilt9hnnRTBcBZA88SL7G7Pgj0N6R
+WZf+IHkDYo469Q6jyaQFy69yha5GesuF16+qlfOZjpuJIk9oIlY+8es0oYSJp0NR
++9HzUclTO6inR8Yf/+K5esipgz1Lv63OUOj/J4ywXDc17KAg7LXlAGkbjlFlWVfO
+G0DwGgmhY5bE1w2itdbx5D8FB29YYUW1y1vX6AxopcAunVjoKsrttSmgqnoydJP2
+quQRTmIxboQF/rhaA5naQ0w9R35EcmKLga7Q7J5bviaNY0ceuDt1a7AXwE4kKwh+
+9pwJUJIUFUoXmp4ITMAWnKAMTPwcLUDK/dUfgVWxKKObcmDczK02g3rhMjVhAjyQ
+PkeZtVL0hxxfCHMSnymOlEDIxIAtEPhOgZWgVSCcVDswgptDcKJmw2R9HHSfTNss
+QSF3083jJPhPxfe1R8HwR/+paGE1Mbw79sXmaxIScNHPyLUDhpU8sjn49W+RzpiN
+BxmVmO3VilPUXVS99RSdvKk1RceQCyh2kL94IILf4W3UqIH88GBpoCMnepw2JSXa
+bsthfi8hu7SEvYhsTGFxvXXH4FGclxt3IhUYbRVoS5yFEUB2yctVck59JJmJU17I
+R3AVYD8y3e/gWUmUOqlxGDKv1F9LFGh3cx8H5EmV9zSQ3DJnoAs=
+=A195
 -----END PGP SIGNATURE-----
