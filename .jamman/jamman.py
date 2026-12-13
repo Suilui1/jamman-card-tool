@@ -23222,7 +23222,7 @@ def gui(karte):
             ok, text = fuehre_im_hintergrund(
                 fenster, T("Neue Fassung wird geladen …"),
                 lambda melden: aktualisieren(melden),
-                starttext=T("GitHub wird gefragt …"))
+                starttext=T("einen Moment …"))
         except Exception as fehler:
             ok, text = False, T("Unerwarteter Fehler: %s") % fehler
         if not ok:
@@ -23303,7 +23303,7 @@ def gui(karte):
                 ok, text = fuehre_im_hintergrund(
                     fenster, T("Neue Fassung wird geladen …"),
                     lambda melden: aktualisieren(melden),
-                    starttext=T("GitHub wird gefragt …"))
+                    starttext=T("einen Moment …"))
             except Exception as f:
                 ok, text = False, str(f)
             _status(text)
