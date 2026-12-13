@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.198 (13.12.2026)"
+FASSUNG = "3.145.199 (13.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -13590,6 +13590,53 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
     schritt("Menüs nach Rechtsklick", menues)
 
 
+_TESTORDNER = []
+
+
+def _testordner_aufraeumen():
+    """Alle Testordner dieses Laufs entfernen (13.12.2026: sie blieben liegen)."""
+    import shutil
+    for pfad in list(_TESTORDNER):
+        try:
+            shutil.rmtree(pfad, ignore_errors=True)
+        except Exception:
+            pass
+        try:
+            _TESTORDNER.remove(pfad)
+        except ValueError:
+            pass
+
+
+def _testordner(prefix="jamman-"):
+    """Ein Temp-Ordner für Prüfungen — auf einem Pfad, dem Windows traut.
+
+    Anlaß 13.12.2026 (Windows-Selbsttest, Julius' Bild): »[WinError 448] Der Pfad
+    kann nicht durchlaufen werden, da er einen nicht vertrauenswürdigen
+    Bereitstellungspunkt enthält«. Die Prüfungen legten ihre Testordner in %TEMP%
+    an und probierten dort Verknüpfungen; auf manchen Rechnern liegt Temp auf einer
+    anderen Bereitstellung (Junction oder anderes Laufwerk), und Windows verweigert
+    das. Deshalb zuerst ein Ordner im Benutzerprofil, erst danach %TEMP%.
+    """
+    import tempfile
+    kandidaten = []
+    heim = os.path.expanduser("~")
+    if heim and os.path.isdir(heim) and heim != "~":
+        kandidaten.append(os.path.join(heim, ".jamman-test"))
+    kandidaten.append(None)          # None = systemweite Vorgabe (tempfile)
+    letzter = None
+    for basis in kandidaten:
+        try:
+            if basis:
+                os.makedirs(basis, exist_ok=True)
+            pfad = tempfile.mkdtemp(prefix=prefix, dir=basis)
+            _TESTORDNER.append(pfad)
+            return pfad
+        except OSError as fehler:
+            letzter = fehler
+            continue
+    raise OSError("kein Testordner: %s" % letzter)
+
+
 def funktionstest(sprachen=None, still=False, mit_audio=True):
     """Prüft das Werkzeug auf DIESEM Rechner — ohne Pedal, ohne Netzzugang.
 
@@ -13607,7 +13654,6 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
     """
     import contextlib
     import io
-    import tempfile
     global STILL, SICHERUNG_WURZEL
     STILL = True
 
@@ -13645,7 +13691,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
     # Wegwerfordner, auch für Sicherungen, die die Fensterprüfung auslöst.
     global SICHERUNG_WURZEL
     _echte_wurzel = SICHERUNG_WURZEL
-    SICHERUNG_WURZEL = os.path.join(tempfile.mkdtemp(prefix="jamman-sich-"), "Sicherungen")
+    SICHERUNG_WURZEL = os.path.join(_testordner("jamman-sich-"), "Sicherungen")
     os.makedirs(SICHERUNG_WURZEL, exist_ok=True)
     befunde = []
     print("Funktionstest des JamMan Card Tool")   # Kommandozeile, bleibt deutsch
@@ -13680,8 +13726,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
     #   · Finder-Alias            → nur macOS
     #   · keine Auslagerung / Ziel fehlt → der lokale Pfad bleibt
     try:
-        import tempfile as _tf
-        _w = _tf.mkdtemp(prefix="jamman-wurzel-")
+        _w = _testordner("jamman-wurzel-")
         _ziel = os.path.join(_w, "platte")
         os.makedirs(_ziel)
         _link = os.path.join(_w, "Sicherung")
@@ -13723,8 +13768,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
     # aufbauen (der Aufbau hängt an der Verbindung) — geprüft werden deshalb die
     # Funktionen, auf denen es steht. Der blinde Fleck bleibt ausdrücklich benannt.
     try:
-        import tempfile as _tf
-        _w = _tf.mkdtemp(prefix="jamman-usb-")
+        _w = _testordner("jamman-usb-")
         _zielordner = os.path.join(_w, "platte")
         os.makedirs(_zielordner)
         _link = os.path.join(_w, "Sicherung")
@@ -13783,7 +13827,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         befunde.append("Wellenform-Zoom: %s" % ausnahme)
 
     # 1. Testkarte anlegen
-    temp = tempfile.mkdtemp(prefix="jamman-test-")
+    temp = _testordner("jamman-test-")
     basis = os.path.join(temp, "JamManSoloXT")
     os.makedirs(basis)
     for n in range(1, 5):
@@ -13827,7 +13871,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         ("herausgeben", lambda: _pruefe_herausgabe(basis, temp)),
     ]
     # 1. Testkarte anlegen
-    temp = tempfile.mkdtemp(prefix="jamman-test-")
+    temp = _testordner("jamman-test-")
     basis = os.path.join(temp, "JamManSoloXT")
     os.makedirs(basis)
     for n in range(1, 5):
@@ -14321,12 +14365,14 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         shutil.rmtree(temp, ignore_errors=True)
     except Exception:
         pass
+    _testordner_aufraeumen()
     # SICHERUNG AUF DIE PLATTE (13.12.2026, Auftrag A): Der Helfer muß aus einer Kopie
     # eine datierte Sicherung anlegen — ohne Pedal, in einem Temp-Ordner. Er läuft hier
     # mit, damit die Gesamtprüfung ihn sieht.
     try:
-        import tempfile as _temp
-        with _temp.TemporaryDirectory(prefix="jamman-sicherung-") as _probe:
+        import shutil as _shutil
+        _probe = _testordner("jamman-sicherung-")
+        try:
             _quelle = os.path.join(_probe, "JamManSoloXT")
             os.makedirs(os.path.join(_quelle, "Patch01"))
             with open(os.path.join(_quelle, "Patch01", "patch.xml"), "w",
@@ -14342,6 +14388,8 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                                % (_text or "nichts angelegt"))
             else:
                 print(T("  [ok]   Sicherung: %s") % _eintraege[0][:44])
+        finally:
+            _shutil.rmtree(_probe, ignore_errors=True)
     except Exception as _fehler:
         befunde.append("Sicherung auf die Platte: %s" % _fehler)
     print()
@@ -15483,6 +15531,9 @@ def _alte_aufteilung_wegraeumen(wurzel):
 
 
 _NEUSTART_ERLEDIGT = False
+# Wohin die neue Fassung gestartet wurde (13.12.2026): Der Neustart-Hinweis sieht
+# dort nach der Marke »neustart-erreicht.txt«, bis das neue Fenster steht.
+_NEUSTART_ZIEL = None
 
 
 def starte_neu(fenster=None, verzoegerung=400, app=None):
@@ -15558,6 +15609,16 @@ def starte_neu(fenster=None, verzoegerung=400, app=None):
     if app:
         _exe = os.path.join(app, "Contents", "MacOS", "JamMan Card Tool")
         if os.path.exists(_exe) and os.access(_exe, os.X_OK):
+            # ALTE MARKE WEG (13.12.2026): Die neue Instanz schreibt »neustart-erreicht«,
+            # sobald sie steht. Läge die von einem früheren Update noch da, hielte der
+            # Hinweis sie für die neue und schlösse zu früh.
+            try:
+                _alt = os.path.join(app, "Contents", "Resources", "programm",
+                                    "neustart-erreicht.txt")
+                if os.path.exists(_alt):
+                    os.remove(_alt)
+            except Exception:
+                pass
             try:
                 _sp.Popen([_exe], close_fds=True, start_new_session=True)
                 _NEUSTART_ERLEDIGT = True
@@ -15879,6 +15940,88 @@ def _klartext(fehler):
     return ""
 
 
+def _neustart_hinweis(fenster, ziel_app=None, frist=20.0):
+    """Zeigt »Die neue Fassung ist eingesetzt« und schließt erst, wenn sie läuft.
+
+    Anlaß 13.12.2026 (Julius: »es gibt nur ein delay bis zum start der neuen version,
+    keine optische rückmeldung, könnte DAU erschrecken«): Bisher schloß das Fenster
+    200 ms nach dem Start der neuen Fassung — bis die erschien, war der Bildschirm
+    leer. Jetzt bleibt dieser Hinweis vorn, bis die neue Instanz ihre Marke
+    »neustart-erreicht.txt« geschrieben hat. Kommt sie nicht, sagt der Text, was zu
+    tun ist, statt daß alles verschwindet.
+    """
+    import time as _zeit
+
+    if fenster is None:
+        return
+    h = tk.Toplevel(fenster)
+    h.title(T("JamMan Card Tool — neue Fassung"))
+    h.configure(bg=FARBE_HINTERGRUND)
+    h.resizable(False, False)
+    h.geometry("560x190")
+    try:
+        h.transient(fenster)
+        h.lift()
+    except Exception:
+        pass
+    tk.Label(h, text=T("Die neue Fassung ist eingesetzt."),
+             bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+             font=schrift(13, fest=True)).pack(pady=(26, 6))
+    text = tk.StringVar(value=T("Das Fenster bleibt offen, bis sie gestartet ist — "
+                                "das dauert meist ein bis zwei Sekunden."))
+    tk.Label(h, textvariable=text, bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
+             font=schrift(11), justify="center", wraplength=510).pack()
+    balken = tk.Canvas(h, width=380, height=10, bg=FARBE_HINTERGRUND,
+                       highlightthickness=0)
+    balken.pack(pady=16)
+    zustand = {"x": 0, "laeuft": True}
+
+    def balken_lauf():
+        if not zustand["laeuft"]:
+            return
+        try:
+            balken.delete("all")
+            balken.create_rectangle(0, 2, 380, 8, fill=FARBE_KNOPF, outline="")
+            x = zustand["x"]
+            balken.create_rectangle(x, 2, x + 70, 8, fill=FARBE_SCHRIFT, outline="")
+            zustand["x"] = (x + 14) % 310
+            balken.after(60, balken_lauf)
+        except Exception:
+            return
+
+    balken_lauf()
+    marke = (os.path.join(ziel_app, "Contents", "Resources", "programm",
+                          "neustart-erreicht.txt") if ziel_app else None)
+    beginn = _zeit.time()
+
+    def nachsehen():
+        if marke and os.path.exists(marke):
+            zustand["laeuft"] = False
+            for _w in (h, fenster):
+                try:
+                    _w.destroy()
+                except Exception:
+                    pass
+            return
+        if _zeit.time() - beginn > frist:
+            zustand["laeuft"] = False
+            try:
+                balken.delete("all")
+                balken.create_rectangle(0, 2, 380, 8, fill=FARBE_KNOPF, outline="")
+            except Exception:
+                pass
+            text.set(T("Die neue Fassung ist nicht gestartet. Bitte das Programm "
+                       "noch einmal öffnen — Karten und Einstellungen sind "
+                       "unberührt."))
+            return
+        try:
+            h.after(200, nachsehen)
+        except Exception:
+            pass
+
+    nachsehen()
+
+
 def _bundle_aktualisieren(stand, sag):
     """Neue Fassung herunterladen und im Finder öffnen — für Installationen im App-Bündel.
 
@@ -15909,6 +16052,8 @@ def _bundle_aktualisieren(stand, sag):
         erfolg, _wohin = _app_aus_dmg(ziel, _laufende_app())
         if erfolg:
             sag(0.9, T("Neu starten …"))
+            global _NEUSTART_ZIEL
+            _NEUSTART_ZIEL = _wohin
             starte_neu(None, verzoegerung=800, app=_wohin)
             return True, (T("Die neue Fassung %s ist installiert — das Werkzeug "
                           "startet neu.") % tag)
@@ -23036,13 +23181,12 @@ def gui(karte):
                                     parent=fenster)
                 return
             if _NEUSTART_ERLEDIGT:
-                # Das neue Bündel läuft schon (Bündel-Tausch im Updater).
-                try:
-                    fenster.after(200, fenster.destroy)
-                except Exception:
-                    pass
+                # Das neue Bündel läuft schon (Bündel-Tausch im Updater). NICHT sofort
+                # schließen (13.12.2026): Der Hinweis bleibt vorn, bis die neue Instanz
+                # sich gemeldet hat — sonst ist der Bildschirm in der Lücke leer.
                 _status(T("Fassung %s ist installiert — das Fenster startet neu.")
                         % eigene_fassung())
+                _neustart_hinweis(fenster, _NEUSTART_ZIEL)
                 return
             if starte_neu(fenster):
                 _status(T("Fassung %s ist installiert — das Fenster startet neu.")
@@ -36069,6 +36213,54 @@ for _sprache, _texte in {
            "  [ok]   Sicherung: %s": "  [ok]   バックアップ：%s"},
     "zh": {"Sicherung angelegt: %s": "已创建备份：%s",
            "  [ok]   Sicherung: %s": "  [ok]   备份：%s"},
+}.items():
+    TEXTE.setdefault(_sprache, {}).update(_texte)
+
+
+# Die Texte des Neustart-Hinweises (13.12.2026, 3.145.199).
+for _sprache, _texte in {
+    "en": {"Die neue Fassung ist eingesetzt.": "The new version is in place.",
+           "Das Fenster bleibt offen, bis sie gestartet ist — das dauert meist ein bis zwei Sekunden.":
+               "This window stays open until it has started — usually one or two seconds.",
+           "Die neue Fassung ist nicht gestartet. Bitte das Programm noch einmal öffnen — Karten und Einstellungen sind unberührt.":
+               "The new version did not start. Please open the program again — cards and settings are untouched.",
+           "JamMan Card Tool — neue Fassung": "JamMan Card Tool — new version"},
+    "fr": {"Die neue Fassung ist eingesetzt.": "La nouvelle version est en place.",
+           "Das Fenster bleibt offen, bis sie gestartet ist — das dauert meist ein bis zwei Sekunden.":
+               "Cette fenêtre reste ouverte jusqu'à son démarrage — cela prend généralement une à deux secondes.",
+           "Die neue Fassung ist nicht gestartet. Bitte das Programm noch einmal öffnen — Karten und Einstellungen sind unberührt.":
+               "La nouvelle version n'a pas démarré. Veuillez rouvrir le programme — cartes et réglages sont intacts.",
+           "JamMan Card Tool — neue Fassung": "JamMan Card Tool — nouvelle version"},
+    "es": {"Die neue Fassung ist eingesetzt.": "La nueva versión ya está instalada.",
+           "Das Fenster bleibt offen, bis sie gestartet ist — das dauert meist ein bis zwei Sekunden.":
+               "Esta ventana permanece abierta hasta que se haya iniciado; suele tardar uno o dos segundos.",
+           "Die neue Fassung ist nicht gestartet. Bitte das Programm noch einmal öffnen — Karten und Einstellungen sind unberührt.":
+               "La nueva versión no se ha iniciado. Vuelva a abrir el programa: las tarjetas y los ajustes no se han tocado.",
+           "JamMan Card Tool — neue Fassung": "JamMan Card Tool — nueva versión"},
+    "it": {"Die neue Fassung ist eingesetzt.": "La nuova versione è installata.",
+           "Das Fenster bleibt offen, bis sie gestartet ist — das dauert meist ein bis zwei Sekunden.":
+               "Questa finestra resta aperta finché non è avviata: di solito uno o due secondi.",
+           "Die neue Fassung ist nicht gestartet. Bitte das Programm noch einmal öffnen — Karten und Einstellungen sind unberührt.":
+               "La nuova versione non si è avviata. Riapri il programma: schede e impostazioni sono intatte.",
+           "JamMan Card Tool — neue Fassung": "JamMan Card Tool — nuova versione"},
+    "pt": {"Die neue Fassung ist eingesetzt.": "A nova versão está instalada.",
+           "Das Fenster bleibt offen, bis sie gestartet ist — das dauert meist ein bis zwei Sekunden.":
+               "Esta janela fica aberta até ela iniciar — normalmente um ou dois segundos.",
+           "Die neue Fassung ist nicht gestartet. Bitte das Programm noch einmal öffnen — Karten und Einstellungen sind unberührt.":
+               "A nova versão não iniciou. Abra o programa novamente — cartões e configurações estão intactos.",
+           "JamMan Card Tool — neue Fassung": "JamMan Card Tool — nova versão"},
+    "ja": {"Die neue Fassung ist eingesetzt.": "新しいバージョンを配置しました。",
+           "Das Fenster bleibt offen, bis sie gestartet ist — das dauert meist ein bis zwei Sekunden.":
+               "このウィンドウは、新しいバージョンが起動するまで開いたままです（通常は 1〜2 秒）。",
+           "Die neue Fassung ist nicht gestartet. Bitte das Programm noch einmal öffnen — Karten und Einstellungen sind unberührt.":
+               "新しいバージョンが起動しませんでした。プログラムをもう一度開いてください。カードと設定はそのままです。",
+           "JamMan Card Tool — neue Fassung": "JamMan Card Tool — 新しいバージョン"},
+    "zh": {"Die neue Fassung ist eingesetzt.": "新版本已就位。",
+           "Das Fenster bleibt offen, bis sie gestartet ist — das dauert meist ein bis zwei Sekunden.":
+               "此窗口会保持打开，直到新版本启动——通常需要一两秒。",
+           "Die neue Fassung ist nicht gestartet. Bitte das Programm noch einmal öffnen — Karten und Einstellungen sind unberührt.":
+               "新版本未能启动。请重新打开程序——存储卡和设置均未受影响。",
+           "JamMan Card Tool — neue Fassung": "JamMan Card Tool — 新版本"},
 }.items():
     TEXTE.setdefault(_sprache, {}).update(_texte)
 

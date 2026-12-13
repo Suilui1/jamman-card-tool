@@ -1,3 +1,15 @@
+## 3.145.199 — 2026-12-13
+
+- **Nach dem Update bleibt eine Rückmeldung stehen.** Bisher schloß das Fenster, sobald
+  die neue Fassung gestartet wurde — bis sie erschien, war der Bildschirm leer. Jetzt
+  steht ein Hinweis vorn (»Die neue Fassung ist eingesetzt«), bis die neue Instanz sich
+  gemeldet hat; kommt sie nicht, sagt er, was zu tun ist.
+- **Der Selbsttest legt seine Testordner dort an, wo Windows sie zuläßt.** Auf manchen
+  Rechnern liegt `%TEMP%` auf einer anderen Bereitstellung; Windows verweigerte dort den
+  Zugriff (`WinError 448`), und der Selbsttest meldete Befunde, obwohl das Programm in
+  Ordnung war. Jetzt liegt der Testordner im Benutzerprofil.
+- **Der Selbsttest räumt seine Testordner wieder ab.** Sie blieben bisher liegen.
+
 ## 3.145.198 — 2026-12-13
 
 - **Die Hinweise nennen in allen acht Sprachen die Beschriftung, die wirklich am Knopf
