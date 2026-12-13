@@ -1,3 +1,17 @@
+## 3.145.200 — 2026-12-13
+
+- **Der Selbsttest bleibt nicht mehr stehen.** Brach der Lauf ab oder überschritt er die
+  Zeitgrenze, wartete das Fenster für immer. Jetzt kommt in jedem Fall ein Bericht mit dem
+  Grund; auch der Lauf nach einem Update hat eine Zeitgrenze und beendet sich notfalls.
+- **Die Testkarte wird wieder in der richtigen Länge angelegt.** Der Abschnitt stand
+  doppelt; die neue 3-Sekunden-Karte wurde von der alten 0,14-s-Karte überschrieben.
+- **Windows: WinError 448 gilt als »nicht prüfbar«, nicht als Befund.** Auf Rechnern,
+  denen Windows das Durchlaufen einer Verknüpfung verweigert, meldet der Selbsttest
+  keinen Fehler mehr, sondern eine Grenze der Umgebung.
+- **ffmpeg wird auch mit verkürzter Umgebung gefunden.** Der Weg über das Benutzerprofil
+  (`…\Microsoft\WinGet\Links`) wird jetzt zusätzlich geprüft.
+- **Ein abgebautes Testfenster ist kein Befund mehr.**
+
 ## 3.145.199 — 2026-12-13
 
 - **Nach dem Update bleibt eine Rückmeldung stehen.** Bisher schloß das Fenster, sobald

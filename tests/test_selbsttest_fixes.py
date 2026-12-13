@@ -1,0 +1,71 @@
+"""Die Selbsttest-Fehler vom 13.12.2026 (pytest).
+
+Anlaß: Der Windows-Selbsttest stand still (die Warteschleife fragte für immer
+weiter), legte die Testkarte zweimal an und meldete Umgebungsgrenzen als Befund.
+Diese Tests prüfen die reinen Helfer — ohne Karte, ohne Pedal, ohne Fenster.
+
+Aufruf:  python -m pytest tests/test_selbsttest_fixes.py -q
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+import pathlib
+import sys
+
+QUELLE = pathlib.Path(__file__).resolve().parents[1] / ".jamman" / "jamman.py"
+
+
+def lade():
+    spec = importlib.util.spec_from_file_location("jamman_selbsttest", QUELLE)
+    modul = importlib.util.module_from_spec(spec)
+    sys.modules["jamman_selbsttest"] = modul
+    spec.loader.exec_module(modul)
+    return modul
+
+
+def test_testkarte_nur_einmal():
+    """Der Block »Testkarte anlegen« stand doppelt; die alte 0,14-s-Karte gewann."""
+    quelle = QUELLE.read_text(encoding="utf-8")
+    assert quelle.count("    # 1. Testkarte anlegen") == 1
+    assert "range(6000)" not in quelle
+
+
+def test_untrusted_mount():
+    j = lade()
+
+    class Fehler(OSError):
+        winerror = 448
+
+    assert j._untrusted_mount(Fehler("x")) is True
+    assert j._untrusted_mount(OSError("x")) is False
+
+
+def test_ausfuehren_zeitueberschreitung():
+    """Eine Zeitüberschreitung darf die Warteschleife nicht mehr endlos machen."""
+    j = lade()
+    text = j._selbsttest_ausfuehren(
+        [sys.executable, "-c", "import time; time.sleep(3)"],
+        dict(os.environ), grenze=1)
+    assert "nicht geantwortet" in text
+
+
+def test_ausfuehren_startfehler():
+    j = lade()
+    text = j._selbsttest_ausfuehren(["gibt-es-nicht-xyz"], dict(os.environ))
+    assert "konnte nicht ausgeführt werden" in text
+
+
+def test_werkzeug_pfad_winget_ueber_profil(monkeypatch, tmp_path):
+    """ffmpeg wird auch gefunden, wenn LOCALAPPDATA/PATH fehlen (13.12.2026)."""
+    j = lade()
+    monkeypatch.setattr(j, "WINDOWS", True)
+    monkeypatch.setattr(j.shutil, "which", lambda name: None)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.delenv("LOCALAPPDATA", raising=False)
+    ziel = tmp_path / "AppData" / "Local" / "Microsoft" / "WinGet" / "Links"
+    ziel.mkdir(parents=True)
+    ffmpeg = ziel / "ffmpeg.exe"
+    ffmpeg.write_bytes(b"")
+    assert j.werkzeug_pfad("ffmpeg") == str(ffmpeg)

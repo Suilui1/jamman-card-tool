@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.199 (13.12.2026)"
+FASSUNG = "3.145.200 (13.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -921,9 +921,16 @@ def werkzeug_pfad(name):
     moeglich = [os.path.join(ordner, name + endung),
                 os.path.join(ordner, "ffmpeg", "bin", name + endung)]
     if WINDOWS:
+        _heim = os.path.expanduser("~")
         moeglich += [os.path.join(os.environ.get("LOCALAPPDATA", ""),
-                                  "Microsoft", "WinGet", "Links", name + ".exe"),
-                     "C:\\ffmpeg\\bin\\" + name + ".exe",
+                                  "Microsoft", "WinGet", "Links", name + ".exe")]
+        if _heim and _heim != "~":
+            # 13.12.2026: Der nach einem Update gestartete Prozeß kann eine
+            # verkürzte Umgebung haben (kein LOCALAPPDATA) — dann führt der Weg
+            # über das Benutzerprofil trotzdem zum installierten ffmpeg.
+            moeglich.append(os.path.join(_heim, "AppData", "Local", "Microsoft",
+                                         "WinGet", "Links", name + ".exe"))
+        moeglich += ["C:\\ffmpeg\\bin\\" + name + ".exe",
                      os.path.join(os.environ.get("PROGRAMFILES", "C:\\Program Files"),
                                   "ffmpeg", "bin", name + ".exe")]
     else:
@@ -5848,6 +5855,8 @@ TEXTE = {
         "Später": "Later",
         "Im Dateimanager zeigen": "Show in file manager",
         "[FEHL] Sicherungsordner: %s": "  [FEHL] backup folder: %s",
+        "USB-Hilfen": "USB helpers",
+        "[Hinweis] %s: nicht prüfbar (Windows: nicht vertrauenswürdiger Bereitstellungspunkt)": "  [Hint] %s: cannot be tested (Windows: untrusted mount point)",
         "[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [FEHL] backup folder: Finder alias not resolved",
         "[FEHL] Sicherungsordner (%s): %s statt %s": "  [FEHL] backup folder (%s): %s instead of %s",
         "[ok] Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   backup folder: %d paths checked (%s)",
@@ -7450,6 +7459,8 @@ TEXTE = {
         "Später": "Plus tard",
         "Im Dateimanager zeigen": "Afficher dans le gestionnaire de fichiers",
         "[FEHL] Sicherungsordner: %s": "  [ERREUR] dossier de sauvegarde : %s",
+        "USB-Hilfen": "aides USB",
+        "[Hinweis] %s: nicht prüfbar (Windows: nicht vertrauenswürdiger Bereitstellungspunkt)": "  [Info] %s : non testable (Windows : point de montage non approuvé)",
         "[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [ERREUR] dossier de sauvegarde : alias Finder non résolu",
         "[FEHL] Sicherungsordner (%s): %s statt %s": "  [ERREUR] dossier de sauvegarde (%s) : %s au lieu de %s",
         "[ok] Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   dossier de sauvegarde : %d chemins vérifiés (%s)",
@@ -9057,6 +9068,8 @@ TEXTE = {
         "Später": "Más tarde",
         "Im Dateimanager zeigen": "Mostrar en el gestor de archivos",
         "[FEHL] Sicherungsordner: %s": "  [ERROR] carpeta de seguridad: %s",
+        "USB-Hilfen": "ayudas USB",
+        "[Hinweis] %s: nicht prüfbar (Windows: nicht vertrauenswürdiger Bereitstellungspunkt)": "  [Aviso] %s: no comprobable (Windows: punto de montaje no confiable)",
         "[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [ERROR] carpeta de seguridad: alias del Finder sin resolver",
         "[FEHL] Sicherungsordner (%s): %s statt %s": "  [ERROR] carpeta de seguridad (%s): %s en vez de %s",
         "[ok] Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   carpeta de seguridad: %d caminos comprobados (%s)",
@@ -10663,6 +10676,8 @@ TEXTE = {
         "Später": "稍后",
         "Im Dateimanager zeigen": "在文件管理器中显示",
         "[FEHL] Sicherungsordner: %s": "  [错误] 备份文件夹：%s",
+        "USB-Hilfen": "USB 辅助",
+        "[Hinweis] %s: nicht prüfbar (Windows: nicht vertrauenswürdiger Bereitstellungspunkt)": "  [提示] %s：无法测试（Windows：不受信任的装入点）",
         "[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst": "  [错误] 备份文件夹：Finder 别名未解析",
         "[FEHL] Sicherungsordner (%s): %s statt %s": "  [错误] 备份文件夹（%s）：%s（应为 %s）",
         "[ok] Sicherungsordner: %d Wege geprüft (%s)": "  [ok]   备份文件夹：已检查 %d 种路径（%s）",
@@ -13620,6 +13635,10 @@ def _testordner(prefix="jamman-"):
     import tempfile
     kandidaten = []
     heim = os.path.expanduser("~")
+    if (not heim or heim == "~") and os.environ.get("LOCALAPPDATA"):
+        # 13.12.2026: Der nach einem Update gestartete Prozeß kann ohne
+        # USERPROFILE laufen; LOCALAPPDATA zeigt dann immer noch ins Profil.
+        heim = os.path.dirname(os.environ["LOCALAPPDATA"])
     if heim and os.path.isdir(heim) and heim != "~":
         kandidaten.append(os.path.join(heim, ".jamman-test"))
     kandidaten.append(None)          # None = systemweite Vorgabe (tempfile)
@@ -13635,6 +13654,38 @@ def _testordner(prefix="jamman-"):
             letzter = fehler
             continue
     raise OSError("kein Testordner: %s" % letzter)
+
+
+def _untrusted_mount(fehler):
+    """WinError 448: Windows traut dem Bereitstellungspunkt nicht.
+
+    Anlaß 13.12.2026: Der Selbsttest probiert Verknüpfungen in einem Testordner aus.
+    Auf manchen Rechnern verweigert Windows das Durchlaufen mit »nicht
+    vertrauenswürdiger Bereitstellungspunkt«. Das ist eine Grenze der Umgebung, kein
+    Fehler des Werkzeugs — die Prüfung gilt dann als »nicht prüfbar«, nicht als Befund.
+    """
+    return getattr(fehler, "winerror", None) == 448
+
+
+def _selbsttest_ausfuehren(befehl, umgebung, grenze=300):
+    """Führt den Selbsttest aus und liefert IMMER einen Text.
+
+    Anlaß 13.12.2026: Vorher setzte nur ein erfolgreicher Lauf »fertig«. Eine
+    Zeitüberschreitung oder ein Startfehler tötete den Faden, und die Warteschleife
+    im Fenster fragte für immer weiter — die Knöpfe blieben bedienbar, nur der
+    Selbsttest stand still (Julius). Jetzt kommt in jedem Fall ein Bericht zurück.
+    """
+    import subprocess
+    try:
+        versuch = subprocess.run(befehl, capture_output=True, text=True,
+                                 timeout=grenze, encoding="utf-8",
+                                 errors="replace", env=umgebung)
+        return (versuch.stdout or "") + (versuch.stderr or "")
+    except subprocess.TimeoutExpired:
+        return ("Der Selbsttest hat nach %d Sekunden nicht geantwortet. "
+                "Bitte noch einmal starten." % grenze)
+    except Exception as fehler:
+        return "Der Selbsttest konnte nicht ausgeführt werden: %s" % fehler
 
 
 def funktionstest(sprachen=None, still=False, mit_audio=True):
@@ -13741,13 +13792,22 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                    ("Ziel fehlt", _fehlt, _fehlt + "-lokal")]
         _gut = 0
         for _name, _pfad, _soll in _faelle:
-            _ist = _sicherungswurzel(_pfad)
-            if os.path.realpath(_ist) == os.path.realpath(_soll):
-                _gut += 1
-            else:
-                print(T("[FEHL] Sicherungsordner (%s): %s statt %s")
-                      % (_name, _ist, _soll))
-                befunde.append("Sicherungsordner %s" % _name)
+            try:
+                _ist = _sicherungswurzel(_pfad)
+                if os.path.realpath(_ist) == os.path.realpath(_soll):
+                    _gut += 1
+                else:
+                    print(T("[FEHL] Sicherungsordner (%s): %s statt %s")
+                          % (_name, _ist, _soll))
+                    befunde.append("Sicherungsordner %s" % _name)
+            except OSError as _fehler:
+                if _untrusted_mount(_fehler):
+                    # Umgebungsgrenze, kein Werkzeugfehler (13.12.2026).
+                    print(T("[Hinweis] %s: nicht prüfbar (Windows: "
+                            "nicht vertrauenswürdiger Bereitstellungspunkt)")
+                          % T("Sicherungsordner"))
+                else:
+                    raise
         if sys.platform == "darwin":
             _echt = os.path.expanduser("~/JamMan-Sicherung Alias")
             if os.path.exists(_echt):
@@ -13775,12 +13835,20 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         os.symlink(_zielordner, _link)
         _gut = 0
         # 1. Ziel auflösen (Alias/Verknüpfung)
-        aufgeloest, _hinweis = ziel_aufloesen(_link)
-        if os.path.realpath(aufgeloest) == os.path.realpath(_zielordner):
-            _gut += 1
-        else:
-            print(T("[FEHL] USB: Verknüpfung als Ziel nicht aufgelöst"))
-            befunde.append("USB: Ziel-Verknüpfung")
+        try:
+            aufgeloest, _hinweis = ziel_aufloesen(_link)
+            if os.path.realpath(aufgeloest) == os.path.realpath(_zielordner):
+                _gut += 1
+            else:
+                print(T("[FEHL] USB: Verknüpfung als Ziel nicht aufgelöst"))
+                befunde.append("USB: Ziel-Verknüpfung")
+        except OSError as _fehler:
+            if _untrusted_mount(_fehler):
+                print(T("[Hinweis] %s: nicht prüfbar (Windows: "
+                        "nicht vertrauenswürdiger Bereitstellungspunkt)")
+                      % T("USB-Hilfen"))
+            else:
+                raise
         # 2. Dateimanager: fehlender Pfad darf NICHT öffnen
         if im_dateimanager_zeigen(os.path.join(_w, "gibt-es-nicht")) is False:
             _gut += 1
@@ -13870,48 +13938,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         ("normieren", lambda: befehl_alle_normieren(basis, True)),
         ("herausgeben", lambda: _pruefe_herausgabe(basis, temp)),
     ]
-    # 1. Testkarte anlegen
-    temp = _testordner("jamman-test-")
-    basis = os.path.join(temp, "JamManSoloXT")
-    os.makedirs(basis)
-    for n in range(1, 5):
-        pfad = os.path.join(basis, "Patch%02d" % n, "PhraseA")
-        os.makedirs(pfad)
-        with open(os.path.join(basis, "Patch%02d" % n, "patch.xml"), "w",
-                  encoding="utf-8") as f:
-            # Ende und Rhythmus mitgeben, damit die Liste Wörter zeigt:
-            # ohne sie stand dort „?" und die Sprachprüfung im Fenstertest
-            # hatte nichts zu lesen (19.11.2026).
-            f.write("<JamManPatch><PatchName>Testpatch %d</PatchName>"
-                    "<StopMode>%s</StopMode><RhythmType>%s</RhythmType>"
-                    "</JamManPatch>"
-                    % (n, ["FadeOut", "StopInstantly", "StopAtEndOfLoop"][n % 3],
-                       "Silence" if n % 2 else "StudioKickAndHighHat"))
-        with open(os.path.join(pfad, "phrase.xml"), "w", encoding="utf-8") as f:
-            f.write("<phrase><IsLoop>1</IsLoop><IsReversed>0</IsReversed></phrase>")
-        import struct
-        import wave
-        with wave.open(os.path.join(pfad, "phrase.wav"), "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(44100)
-            w.writeframes(b"".join(struct.pack("<h", 2000 if i % 2 else -2000)
-                                   for i in range(6000)))
-    print("Testkarte: %s" % basis)
-    sicherungen = os.path.join(temp, "sicherungen")
-    os.makedirs(sicherungen)
-    alt_wurzel = SICHERUNG_WURZEL
-    SICHERUNG_WURZEL = sicherungen
 
-    # 2. Dateibefehle
-    probe = [
-        ("liste", lambda: befehl_liste(basis)),
-        ("sichern", lambda: befehl_sichern(basis, os.path.join(temp, "ziel"), True)),
-        ("aendern", lambda: befehl_aendern(basis, 1, True, None, None, "single",
-                                           None, None, 0.5, -2.0, False, True)),
-        ("normieren", lambda: befehl_alle_normieren(basis, True)),
-        ("herausgeben", lambda: _pruefe_herausgabe(basis, temp)),
-    ]
     # LADEZEIT DER WELLENFORM (3.12.2026, Julius: »der audio selbsttest deckt auch die neuen
     # funktionen ab und misst die latenz«). Gemessen wird kalt (Puffer leer) und warm
     # (Puffer gefüllt) — auf dem Datenträger, auf dem der Test läuft. Eine langsame Karte
@@ -14313,7 +14340,13 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                 with contextlib.redirect_stdout(io.StringIO()):
                     gui(basis)
             except Exception as fehler:
-                fehler_liste.append("%s: %s" % (T("Fenster"), fehler))
+                if ("application has been destroyed" in str(fehler)
+                        and fenster_merker.get("w") is not None):
+                    # Abbau-Artefakt: das Fenster wurde im Test geschlossen, eine
+                    # Nachricht lief ins Leere. Kein Werkzeugfehler (13.12.2026).
+                    print("  [Hinweis] Fenster im Test abgebaut — kein Befund.")
+                else:
+                    fehler_liste.append("%s: %s" % (T("Fenster"), fehler))
             finally:
                 tkinter.Tk.mainloop = echtes_mainloop
                 try:
@@ -23665,7 +23698,6 @@ def gui(karte):
         lauf = {"fertig": False, "text": ""}
 
         def arbeit():
-            import subprocess
             befehl = _selbst_befehl("funktionstest")
             if weg == "einfach":
                 befehl.append("--ohne-audio")
@@ -23673,10 +23705,9 @@ def gui(karte):
                 # acht Sprachen, jede mit Ton und voller Bedienprüfung (3.12.2026)
                 befehl.append("--alle-sprachen")
             umgebung = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
-            versuch = subprocess.run(
-                befehl, capture_output=True, text=True, timeout=300,
-                encoding="utf-8", errors="replace", env=umgebung)
-            lauf["text"] = (versuch.stdout or "") + (versuch.stderr or "")
+            # Nie ohne Antwort stehen bleiben (13.12.2026): _selbsttest_ausfuehren
+            # liefert auch bei Zeitüberschreitung oder Startfehler einen Text.
+            lauf["text"] = _selbsttest_ausfuehren(befehl, umgebung)
             lauf["fertig"] = True
 
         threading.Thread(target=arbeit, daemon=True).start()
@@ -28697,8 +28728,20 @@ def gui(karte):
         except Exception:
             return
 
+        import time as _zeit
+        _frist = _zeit.monotonic() + 360
+
         def nachsehen():
             if lauf.poll() is None:
+                if _zeit.monotonic() > _frist:
+                    # Auch hier nie endlos warten (13.12.2026).
+                    try:
+                        lauf.terminate()
+                    except Exception:
+                        pass
+                    bericht_fenster(fenster, "Der Selbsttest hat nach 6 Minuten "
+                                             "nicht geantwortet.")
+                    return
                 fenster.after(500, nachsehen)
                 return
             try:
@@ -29628,6 +29671,8 @@ TEXTE["it"] = {
     'Später': 'Più tardi',
     'Im Dateimanager zeigen': 'Mostra nel gestore file',
     '  [FEHL] Sicherungsordner: %s': '  [ERRORE] cartella di backup: %s',
+    'USB-Hilfen': 'aiuti USB',
+    '[Hinweis] %s: nicht prüfbar (Windows: nicht vertrauenswürdiger Bereitstellungspunkt)': '  [Avviso] %s: non verificabile (Windows: punto di montaggio non attendibile)',
     '  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst': '  [ERRORE] cartella di backup: alias del Finder non risolto',
     '  [FEHL] Sicherungsordner (%s): %s statt %s': '  [ERRORE] cartella di backup (%s): %s invece di %s',
     '  [ok]   Sicherungsordner: %d Wege geprüft (%s)': '  [ok]   cartella di backup: %d percorsi verificati (%s)',
@@ -30790,6 +30835,8 @@ TEXTE["pt"] = {
     'Später': 'Mais tarde',
     'Im Dateimanager zeigen': 'Mostrar no gerenciador de arquivos',
     '  [FEHL] Sicherungsordner: %s': '  [ERRO] pasta de backup: %s',
+    'USB-Hilfen': 'ajudas USB',
+    '[Hinweis] %s: nicht prüfbar (Windows: nicht vertrauenswürdiger Bereitstellungspunkt)': '  [Aviso] %s: não verificável (Windows: ponto de montagem não confiável)',
     '  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst': '  [ERRO] pasta de backup: alias do Finder não resolvido',
     '  [FEHL] Sicherungsordner (%s): %s statt %s': '  [ERRO] pasta de backup (%s): %s em vez de %s',
     '  [ok]   Sicherungsordner: %d Wege geprüft (%s)': '  [ok]   pasta de backup: %d caminhos verificados (%s)',
@@ -31949,6 +31996,8 @@ TEXTE["ja"] = {
     'Später': '後で',
     'Im Dateimanager zeigen': 'ファイルマネージャーで表示',
     '  [FEHL] Sicherungsordner: %s': '  [エラー] バックアップフォルダー：%s',
+    'USB-Hilfen': 'USB ヘルパー',
+    '[Hinweis] %s: nicht prüfbar (Windows: nicht vertrauenswürdiger Bereitstellungspunkt)': '  [ヒント] %s：テストできません（Windows：信頼されていないマウントポイント）',
     '  [FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst': '  [エラー] バックアップフォルダー：Finder エイリアスを解決できません',
     '  [FEHL] Sicherungsordner (%s): %s statt %s': '  [エラー] バックアップフォルダー（%s）：%s（期待 %s）',
     '  [ok]   Sicherungsordner: %d Wege geprüft (%s)': '  [ok]   バックアップフォルダー：%d 通りの経路を確認（%s）',
