@@ -252,6 +252,15 @@ def _gui_lauf(temp: Path, alt: Path, home: Path, basis: str) -> int:
         if "hinweis_zu" in text and "marke_geschrieben" in text:
             break
         time.sleep(0.5)
+    # NACHFRIST (13.12.2026): Die Instanzsperre wird erst nach dem Fensteraufbau
+    # genommen. Wer den Prozeß bei »hinweis_zu« sofort beendet, schneidet
+    # »sperre_umgangen« ab — derselbe Stand war dadurch einmal rot, einmal grün.
+    # Deshalb bis zu 5 s weiterlesen, bis das letzte erwartete Ereignis da ist.
+    for _ in range(20):
+        text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
+        if "sperre_umgangen" in text:
+            break
+        time.sleep(0.25)
     if prozess.poll() is None:
         prozess.terminate()
         try:
