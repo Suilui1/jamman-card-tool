@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.197 (13.12.2026)"
+FASSUNG = "3.145.198 (13.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -4441,7 +4441,7 @@ TEXTE = {
         'Der Bericht ließ sich nicht schreiben: %s':
          'The report could not be written: %s',
         'Nur-Lesen-Modus: unbekanntes Gerät „%s“. Die Karte wird gelesen; geschrieben wird nichts, weil der Aufbau nicht belegt ist. Mit „Bericht erstellen …“ können Sie ihn belegen.':
-         'Read-only mode: unknown device “%s”. The card is read; nothing is written because the layout is not verified. “Report structure …” provides that evidence.',
+         'Read-only mode: unknown device “%s”. The card is read; nothing is written because the layout is not verified. “Create report …” provides that evidence.',
         'Bericht geschrieben: %s':
          'Report written: %s',
         'Enthalten: Ordnernamen und die XML-Dateien, ohne Musik und ohne Ihre Texte (Patch-Namen sind durch … ersetzt). %d XML-Dateien.':
@@ -6140,7 +6140,7 @@ TEXTE = {
         'Der Bericht ließ sich nicht schreiben: %s':
          "Le rapport n'a pas pu être écrit : %s",
         'Nur-Lesen-Modus: unbekanntes Gerät „%s“. Die Karte wird gelesen; geschrieben wird nichts, weil der Aufbau nicht belegt ist. Mit „Bericht erstellen …“ können Sie ihn belegen.':
-         "Mode lecture seule : appareil inconnu « %s ». La carte est lue ; rien n'est écrit car la structure n'est pas vérifiée. « Signaler la structure … » fournit cette preuve.",
+         "Mode lecture seule : appareil inconnu « %s ». La carte est lue ; rien n'est écrit car la structure n'est pas vérifiée. « Créer un rapport … » fournit cette preuve.",
         'Bericht geschrieben: %s':
          'Rapport écrit : %s',
         'Enthalten: Ordnernamen und die XML-Dateien, ohne Musik und ohne Ihre Texte (Patch-Namen sind durch … ersetzt). %d XML-Dateien.':
@@ -7747,7 +7747,7 @@ TEXTE = {
         'Der Bericht ließ sich nicht schreiben: %s':
          'No se pudo escribir el informe: %s',
         'Nur-Lesen-Modus: unbekanntes Gerät „%s“. Die Karte wird gelesen; geschrieben wird nichts, weil der Aufbau nicht belegt ist. Mit „Bericht erstellen …“ können Sie ihn belegen.':
-         'Modo de solo lectura: dispositivo desconocido «%s». La tarjeta se lee; no se escribe nada porque la estructura no está verificada. «Informar de la estructura …» aporta esa prueba.',
+         'Modo de solo lectura: dispositivo desconocido «%s». La tarjeta se lee; no se escribe nada porque la estructura no está verificada. «Crear informe …» aporta esa prueba.',
         'Bericht geschrieben: %s':
          'Informe escrito: %s',
         'Enthalten: Ordnernamen und die XML-Dateien, ohne Musik und ohne Ihre Texte (Patch-Namen sind durch … ersetzt). %d XML-Dateien.':
@@ -9354,7 +9354,7 @@ TEXTE = {
         'Der Bericht ließ sich nicht schreiben: %s':
          '无法写入报告：%s',
         'Nur-Lesen-Modus: unbekanntes Gerät „%s“. Die Karte wird gelesen; geschrieben wird nichts, weil der Aufbau nicht belegt ist. Mit „Bericht erstellen …“ können Sie ihn belegen.':
-         '只读模式：未知设备“%s”。可以读取存储卡，但不会写入，因为结构尚未确认。请用“报告结构 …”提供证据。',
+         '只读模式：未知设备“%s”。可以读取存储卡，但不会写入，因为结构尚未确认。请用“生成报告…”提供证据。',
         'Bericht geschrieben: %s':
          '已写入报告：%s',
         'Enthalten: Ordnernamen und die XML-Dateien, ohne Musik und ohne Ihre Texte (Patch-Namen sind durch … ersetzt). %d XML-Dateien.':
@@ -29912,7 +29912,7 @@ TEXTE["it"] = {
     'Nur im ersten Bild: %d': 'Solo nella prima immagine: %d',
     'Nur im zweiten Bild: %d': 'Solo nella seconda immagine: %d',
     'Nur lesen: das Pedal wird nicht verändert.': 'Solo lettura: il pedale non viene modificato.',
-    'Nur-Lesen-Modus: unbekanntes Gerät „%s“. Die Karte wird gelesen; geschrieben wird nichts, weil der Aufbau nicht belegt ist. Mit „Bericht erstellen …“ können Sie ihn belegen.': 'Modalità sola lettura: dispositivo sconosciuto «%s». La scheda viene letta; non si scrive nulla perché la struttura non è documentata. Con «Crea report …» può documentarla.',
+    'Nur-Lesen-Modus: unbekanntes Gerät „%s“. Die Karte wird gelesen; geschrieben wird nichts, weil der Aufbau nicht belegt ist. Mit „Bericht erstellen …“ können Sie ihn belegen.': 'Modalità sola lettura: dispositivo sconosciuto «%s». La scheda viene letta; non si scrive nulla perché la struttura non è documentata. Con «Crea rapporto …» può documentarla.',
     'Nur-Lesen-Modus: „%s“ ist ein unbekanntes Gerät (%s). Der Kartenaufbau ist nicht belegt, deshalb wird nichts geschrieben. Lesen ist erlaubt (liste). Mit „jamman.py struktur <karte>“ entsteht ein Bericht, den Sie weitergeben können.': 'Modalità sola lettura: «%s» è un dispositivo sconosciuto (%s). La struttura della scheda non è documentata, perciò non viene scritto nulla. La lettura è consentita (liste). Con «jamman.py struktur <karte>» si crea un report che può inoltrare.',
     'OK': 'OK',
     'Oben steht überall „wie Vorlage - dann gibt es nichts zu ändern.': "In alto c'è sempre «come il modello - quindi non c'è nulla da cambiare.",
@@ -32230,7 +32230,7 @@ TEXTE["ja"] = {
     'Nur im ersten Bild: %d': '1枚目のみ: %d',
     'Nur im zweiten Bild: %d': '2枚目のみ: %d',
     'Nur lesen: das Pedal wird nicht verändert.': '読み取りのみ: ペダルは変更されません。',
-    'Nur-Lesen-Modus: unbekanntes Gerät „%s“. Die Karte wird gelesen; geschrieben wird nichts, weil der Aufbau nicht belegt ist. Mit „Bericht erstellen …“ können Sie ihn belegen.': '読み取り専用モード: 不明なデバイス「%s」です。カードは読み取りますが、構成が確認されていないため書き込みは行いません。「レポートを作成…」でその構成を記録できます。',
+    'Nur-Lesen-Modus: unbekanntes Gerät „%s“. Die Karte wird gelesen; geschrieben wird nichts, weil der Aufbau nicht belegt ist. Mit „Bericht erstellen …“ können Sie ihn belegen.': '読み取り専用モード: 不明なデバイス「%s」です。カードは読み取りますが、構成が確認されていないため書き込みは行いません。「レポートを作成 …」でその構成を記録できます。',
     'Nur-Lesen-Modus: „%s“ ist ein unbekanntes Gerät (%s). Der Kartenaufbau ist nicht belegt, deshalb wird nichts geschrieben. Lesen ist erlaubt (liste). Mit „jamman.py struktur <karte>“ entsteht ein Bericht, den Sie weitergeben können.': '読み取り専用モード: 「%s」は不明なデバイスです（%s）。カード構成が確認されていないため、書き込みは行いません。読み取りは許可されています（liste）。「jamman.py struktur <karte>」でレポートが作成され、そのまま共有できます。',
     'OK': 'OK',
     'Oben steht überall „wie Vorlage - dann gibt es nichts zu ändern.': '上部がすべて「テンプレートと同じ」なら、変更する必要はありません。',
@@ -35396,7 +35396,7 @@ _USB_DAU_TEXTE = {
     "An welche Stelle?": {"en": "Where on the card?", "fr": "À quel endroit ?", "it": "In quale posizione?", "es": "¿En qué lugar?", "pt": "Em que lugar?", "ja": "どの位置に？", "zh": "放在哪个位置？"},
     "%d Plätze ohne Tonspur: %s — das Pedal zeigt solche Plätze nicht an": {"en": "%d slots without audio: %s — the pedal does not show such slots", "fr": "%d emplacements sans audio : %s — la pédale n'affiche pas ces emplacements", "it": "%d posti senza audio: %s — la pedaliera non mostra questi posti", "es": "%d espacios sin audio: %s — el pedal no muestra esos espacios", "pt": "%d lugares sem áudio: %s — o pedal não mostra esses lugares", "ja": "%d 個の場所に音声がありません: %s — ペダルはそのような場所を表示しません", "zh": "%d 个位置没有音频：%s——踏板不会显示这些位置"},
     "Das betrifft die geöffnete Karte oder Kopie, nicht das Pedal selbst.": {"en": "This concerns the opened card or copy, not the pedal itself.", "fr": "Cela concerne la carte ou la copie ouverte, pas la pédale elle-même.", "it": "Riguarda la scheda o la copia aperta, non la pedaliera stessa.", "es": "Afecta a la tarjeta o copia abierta, no al pedal.", "pt": "Isto diz respeito ao cartão ou à cópia aberta, não ao pedal.", "ja": "これは開いたカードまたはコピーのことで、ペダル本体ではありません。", "zh": "这涉及打开的存储卡或副本，而不是踏板本身。"},
-    "So beheben: im Fenster »Pedal über USB« den Speicher wählen und »Ganze Kopie ins Hauptfenster holen …« noch einmal drücken — vorhandene Dateien werden übersprungen.": {"en": "To fix: in the »Pedal via USB« window pick the memory and press »Fetch the whole copy into the main window …« again — existing files are skipped.", "fr": "Pour corriger : dans la fenêtre « Pédale via USB », choisissez la mémoire et appuyez de nouveau sur « Charger la copie entière dans la fenêtre principale … » — les fichiers existants sont ignorés.", "it": "Per risolvere: nella finestra «Pedaliera via USB» scegli la memoria e premi di nuovo «Carica l'intera copia nella finestra principale …» — i file esistenti vengono saltati.", "es": "Para corregirlo: en la ventana «Pedal por USB» elige la memoria y pulsa de nuevo «Cargar la copia completa en la ventana principal …» — los archivos existentes se omiten.", "pt": "Para corrigir: na janela «Pedal via USB» escolha a memória e prima novamente «Trazer a cópia inteira para a janela principal …» — os ficheiros existentes são ignorados.", "ja": "解決方法: 「USB 経由のペダル」ウィンドウでメモリーを選び、「コピー全体をメインウィンドウに読み込む…」をもう一度押してください。既存のファイルは省略されます。", "zh": "解决方法：在「通过 USB 的踏板」窗口中选择存储，再按一次「将整个副本载入主窗口…」——已存在的文件会跳过。"},
+    "So beheben: im Fenster »Pedal über USB« den Speicher wählen und »Ganze Kopie ins Hauptfenster holen …« noch einmal drücken — vorhandene Dateien werden übersprungen.": {"en": "To fix: in the »Pedal over USB« window pick the memory and press »Fetch the whole copy into the main window …« again — existing files are skipped.", "fr": "Pour corriger : dans la fenêtre « Pédale par USB », choisissez la mémoire et appuyez de nouveau sur « Charger la copie entière dans la fenêtre principale … » — les fichiers existants sont ignorés.", "it": "Per risolvere: nella finestra «Pedale via USB» scegli la memoria e premi di nuovo «Carica l'intera copia nella finestra principale …» — i file esistenti vengono saltati.", "es": "Para corregirlo: en la ventana «Pedal por USB» elige la memoria y pulsa de nuevo «Cargar la copia completa en la ventana principal …» — los archivos existentes se omiten.", "pt": "Para corrigir: na janela «Pedal via USB» escolha a memória e prima novamente «Trazer a cópia inteira para a janela principal …» — os ficheiros existentes são ignorados.", "ja": "解決方法: 「USB経由のペダル」ウィンドウでメモリーを選び、「コピー全体をメインウィンドウに読み込む…」をもう一度押してください。既存のファイルは省略されます。", "zh": "解决方法：在「通过 USB 连接踏板」窗口中选择存储，再按一次「将整个副本载入主窗口…」——已存在的文件会跳过。"},
     "Aufgespielt.": {"en": "Imported.", "fr": "Importé.", "it": "Importato.", "es": "Importado.", "pt": "Importado.", "ja": "書き込みました。", "zh": "已写入。"},
     "Wandle und schreibe …": {"en": "Converting and writing …", "fr": "Conversion et écriture …", "it": "Conversione e scrittura …", "es": "Convirtiendo y escribiendo …", "pt": "A converter e gravar …", "ja": "変換して書き込み中…", "zh": "正在转换并写入…"},
     "Auf einen bestimmten Platz": {"en": "To a specific slot", "fr": "À un emplacement précis", "it": "In un posto specifico", "es": "A un espacio concreto", "pt": "Para um lugar específico", "ja": "指定した場所へ", "zh": "写入指定位置"},
@@ -35718,7 +35718,7 @@ for _sprache, _texte in {
         "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
             "Volumen del clic del metrónomo — no de la grabación.",
         "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
-            "Vale para el clic del metrónomo. «Guardar tempo» lo escribe en el patch.",
+            "Vale para el clic del metrónomo. «Guardar el tempo» lo escribe en el patch.",
     },
     "pt": {
         "Hinweise beim Überfahren": "Dicas ao passar o mouse",
@@ -35729,7 +35729,7 @@ for _sprache, _texte in {
         "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
             "Volume do clique do metrônomo — não da gravação.",
         "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
-            "Vale para o clique do metrônomo. «Salvar andamento» grava no patch.",
+            "Vale para o clique do metrônomo. «Guardar o tempo» grava no patch.",
     },
     "ja": {
         "Hinweise beim Überfahren": "マウスを重ねると説明",
@@ -35779,7 +35779,7 @@ TEXTE["es"].update({
     'Ändert die Datei. »Lautstärke rückgängig« nimmt es zurück.': 'Modifica el archivo. »Deshacer volumen« lo restaura.',
 })
 TEXTE["zh"].update({
-    'Lautstärke des Metronom-Klicks — nicht der Aufnahme. Wirkt sofort beim Abspielen; hörbar nur mit dem Haken »Metronom-Klick (hörbar)«.': '节拍器咔嗒声的音量 — 不是录音的音量。播放时立即生效；只有勾选「节拍器咔嗒声（可听）」时才听得到。',
+    'Lautstärke des Metronom-Klicks — nicht der Aufnahme. Wirkt sofort beim Abspielen; hörbar nur mit dem Haken »Metronom-Klick (hörbar)«.': '节拍器咔嗒声的音量 — 不是录音的音量。播放时立即生效；只有勾选「节拍器点击（有声）」时才听得到。',
     'Der Klick ist nur beim Anhören zu hören — er landet nicht in der Aufnahme.': '咔嗒声只在试听时能听到 — 不会录入录音。',
     'Gilt nur für loop-Patches.': '仅适用于循环（loop）音色。',
     'Ändert die Datei. »Lautstärke rückgängig« nimmt es zurück.': '会改动文件。「撤销音量」可以恢复。',
@@ -35797,7 +35797,7 @@ TEXTE["pt"].update({
     'Ändert die Datei. »Lautstärke rückgängig« nimmt es zurück.': 'Altera o arquivo. »Desfazer volume« restaura.',
 })
 TEXTE["ja"].update({
-    'Lautstärke des Metronom-Klicks — nicht der Aufnahme. Wirkt sofort beim Abspielen; hörbar nur mit dem Haken »Metronom-Klick (hörbar)«.': 'メトロノームクリックの音量 — 録音の音量ではありません。再生中はすぐに反映されます。聞こえるのは「メトロノームクリック（聞こえる）」にチェックが入っているときだけです。',
+    'Lautstärke des Metronom-Klicks — nicht der Aufnahme. Wirkt sofort beim Abspielen; hörbar nur mit dem Haken »Metronom-Klick (hörbar)«.': 'メトロノームクリックの音量 — 録音の音量ではありません。再生中はすぐに反映されます。聞こえるのは「メトロノームのクリック（音）」にチェックが入っているときだけです。',
     'Der Klick ist nur beim Anhören zu hören — er landet nicht in der Aufnahme.': 'クリックは試聴中にだけ聞こえます — 録音には入りません。',
     'Gilt nur für loop-Patches.': 'ループのパッチにのみ適用されます。',
     'Ändert die Datei. »Lautstärke rückgängig« nimmt es zurück.': 'ファイルを変更します。「音量を元に戻す」で戻せます。',

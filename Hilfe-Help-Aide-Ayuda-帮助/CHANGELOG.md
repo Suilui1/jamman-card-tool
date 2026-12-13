@@ -1,3 +1,11 @@
+## 3.145.198 — 2026-12-13
+
+- **Die Hinweise nennen in allen acht Sprachen die Beschriftung, die wirklich am Knopf
+  steht.** Nachgetragen: »Bericht erstellen …« (das Menü heißt je Sprache anders),
+  »Pedal über USB«, »Tempo speichern« und »Metronom-Klick (hörbar)«. Eine neue Prüfung
+  vergleicht jeden zitierten Namen mit den echten Beschriftungen des Fensters und läuft
+  in der Gesamtprüfung mit.
+
 ## 3.145.197 — 2026-12-13
 
 - **Der Selbsttest prüft die Sicherung mit.** Er legt in einem Temp-Ordner eine Kopie an,
