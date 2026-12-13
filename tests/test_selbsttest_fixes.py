@@ -80,3 +80,24 @@ def test_rechtsklick_oeffnet_kein_natives_menue():
     assert "w.bind(folge)" in abschnitt
 
 
+def test_neustart_pfade_im_bundle(monkeypatch, tmp_path):
+    """Im Bündel müssen die Marken im Programmordner liegen (13.12.2026)."""
+    j = lade()
+    app = tmp_path / "Test.app"
+    prog = app / "Contents" / "Resources" / "programm"
+    prog.mkdir(parents=True)
+    macos = app / "Contents" / "MacOS"
+    macos.mkdir()
+    monkeypatch.setattr(j.sys, "argv", [str(macos / "JamMan Card Tool")])
+    anf, err = j._neustart_pfade()
+    assert anf == str(prog / "neustart-angefordert.txt")
+    assert err == str(prog / "neustart-erreicht.txt")
+
+
+def test_neustart_umgeht_die_sperre(monkeypatch):
+    """Die neue Instanz darf nicht an der Sperre der alten scheitern."""
+    j = lade()
+    monkeypatch.setattr(j, "_NEUSTART_BYPASS", True)
+    assert j._instanz_sperre() is True
+
+

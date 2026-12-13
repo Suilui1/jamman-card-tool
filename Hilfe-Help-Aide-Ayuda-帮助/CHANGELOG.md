@@ -1,3 +1,11 @@
+## 3.145.204 — 2026-12-13
+
+- **Nach dem Update startet die neue Fassung auf dem Mac wirklich.** Die neue Instanz
+  schrieb ihre Marke neben die MacOS-Startdatei statt in den Programmordner, und die
+  Instanzsperre der alten hielt sie auf — der Hinweis blieb auf »nicht gestartet«. Jetzt
+  schreibt die neue Instanz die Marke in den Programmordner und darf als Neustart an der
+  Sperre vorbei.
+
 ## 3.145.203 — 2026-12-13
 
 - **Testfassung.** Inhaltlich unverändert; die neue Nummer dient dem Nachweis, daß der

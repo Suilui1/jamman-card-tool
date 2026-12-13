@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.203 (13.12.2026)"
+FASSUNG = "3.145.204 (13.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -23085,16 +23085,29 @@ def gui(karte):
 
     basis = karte_finden(karte, streng=False)
 
-    global GUI_FENSTER
+    global GUI_FENSTER, _NEUSTART_BYPASS
     # Farbsatz zuerst: die Widgets lesen die Farben beim Bauen.
     # Wurde dieses Fenster durch einen Neustart nach einer Aktualisierung gestartet?
     # Dann eine Marke schreiben — so lässt sich ohne Raten prüfen, ob der Neustart ankam.
     try:
-        _ordner = os.path.dirname(os.path.abspath(sys.argv[0]))
-        if os.path.exists(os.path.join(_ordner, "neustart-angefordert.txt")):
-            with open(os.path.join(_ordner, "neustart-erreicht.txt"), "w",
-                      encoding="utf-8") as _f:
+        _anf, _err = _neustart_pfade()
+        # Auch am MacOS-Ort nachsehen: Ältere Fassungen schrieben die Anforderung dorthin.
+        _weitere = [os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])),
+                                 "neustart-angefordert.txt")]
+        _quellen = []
+        for _p in [_anf, *_weitere]:
+            if _p not in _quellen and os.path.exists(_p):
+                _quellen.append(_p)
+        if _quellen:
+            # IMMER in den programm-Ordner schreiben — dort liest der Hinweis.
+            with open(_err, "w", encoding="utf-8") as _f:
                 _f.write("%s\n" % datetime.now().isoformat(timespec="seconds"))
+            _NEUSTART_BYPASS = True
+            for _p in _quellen:
+                try:
+                    os.remove(_p)
+                except OSError:
+                    pass
     except Exception:          # bewusst: die Marke ist Diagnose, kein Muss
         pass
 
@@ -28799,6 +28812,25 @@ def gui(karte):
 # -------------------------------------------------------------------- Start
 
 _SPERR_GRIFF = None
+# NEUSTART NACH UPDATE (13.12.2026): Die alte Instanz hält die Sperre, bis sie die
+# Marke sieht. Die neue Instanz ist der Neustart und darf deshalb starten.
+_NEUSTART_BYPASS = False
+
+
+def _neustart_pfade():
+    """Marken für den Neustart — im programm-Ordner, den der Hinweis liest.
+
+    Anlaß 13.12.2026 (Julius' Bild): Der Hinweis suchte die Marke in
+    Contents/Resources/programm, die neue Instanz schrieb sie neben die
+    MacOS-Startdatei. Deshalb blieb der Hinweis auf »nicht gestartet«.
+    """
+    ordner = os.path.dirname(os.path.abspath(sys.argv[0]))
+    if os.path.basename(ordner) == "MacOS":
+        kandidat = os.path.join(os.path.dirname(ordner), "Resources", "programm")
+        if os.path.isdir(kandidat):
+            ordner = kandidat
+    return (os.path.join(ordner, "neustart-angefordert.txt"),
+            os.path.join(ordner, "neustart-erreicht.txt"))
 
 
 def _instanz_sperre():
@@ -28809,7 +28841,12 @@ def _instanz_sperre():
     fcntl. Läuft schon eine Instanz, gibt die Funktion False zurück; der Aufrufer
     meldet es und beendet sich. Kommandozeilen-Befehle sind NICHT gesperrt.
     """
-    global _SPERR_GRIFF
+    global _SPERR_GRIFF, _NEUSTART_BYPASS
+    if _NEUSTART_BYPASS:
+        # Diese Instanz ist der Neustart nach einem Update; die alte hält die
+        # Sperre noch, bis sie die Marke sieht. Nicht abweisen (13.12.2026).
+        _NEUSTART_BYPASS = False
+        return True
     if _SPERR_GRIFF is not None:
         # Dieselbe Instanz baut nur neu (Sprachwechsel, 12.12.2026) — die Sperre
         # gehört ihr schon; ein zweiter Griff würde sie sich selbst verweigern
