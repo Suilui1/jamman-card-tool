@@ -1,3 +1,12 @@
+## 3.145.210 — 2026-12-14
+
+- **Die Zeile unten bleibt stehen.** Status und Kurzbefehle werden jetzt als
+  unterer Streifen zuerst gepackt; eine zu kleine Fensterhöhe schneidet sie
+  nicht mehr ab — die Liste wird stattdessen kürzer.
+- **Leerer Platz: Audiodatei holen.** »Patch19 ist leer. Jetzt eine Audiodatei
+  auf diesen Platz legen?« öffnet den bekannten Weg »Datei aufs Pedal« mit
+  Patch19 vorausgewählt.
+
 ## 3.145.209 — 2026-12-14
 
 - **»Alle angleichen« zeigt sofort seinen Fortschritt.** Bisher lief die Meßphase

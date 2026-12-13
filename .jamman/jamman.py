@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.209 (14.12.2026)"
+FASSUNG = "3.145.210 (14.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -23635,6 +23635,12 @@ def gui(karte):
     binde_tab()
     fenster.after(300, binde_tab)      # auch für später erzeugte Elemente
 
+    # UNTERER STREIFEN ZUERST (14.12.2026): Status- und Hilfezeilen werden
+    # zuletzt gefüllt, aber als erstes gepackt. Sonst gibt der Packer bei zu
+    # kleiner Fensterhöhe den früheren Teilen den Platz und schneidet genau
+    # diese Zeilen unten ab (Julius' Bild: Legende halb sichtbar).
+    unten = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    unten.pack(side="bottom", fill="x")
     # Sprachwahl oben rechts. Ein Wechsel öffnet das Fenster neu, damit
     # alle Beschriftungen in der neuen Sprache erscheinen.
     leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
@@ -25971,10 +25977,18 @@ def gui(karte):
         alle = dict((nr, pf) for nr, _, pf in patches(zustand["basis"]))
         w = phrase_wav(alle[n])
         if not w:
-            messagebox.showerror(
-                T("Fehler"),
-                T("Patch%d ist leer (keine Aufnahme). Bitte einen anderen "
-                  "Patch wählen.") % n)
+            if frage_ja_nein(
+                    fenster, T("Hinweis"),
+                    T("Patch%d ist leer (keine Aufnahme).\n\n"
+                      "Jetzt eine Audiodatei auf diesen Platz legen?") % n):
+                # Vorhandener Weg »Datei aufs Pedal«, Platz schon vorausgewählt
+                # (14.12.2026: Julius wollte die WAV holen, nicht nur den Hinweis).
+                try:
+                    einstellung_schreiben("patch_platz", "platz")
+                    einstellung_schreiben("patch_nummer", str(n))
+                except Exception:
+                    pass
+                aufspielen()
             return
         # Nahtloses Weiterspielen: lieber eine einzige Datei aus mehreren
         # Patches bauen als jeden Patch einzeln zu starten (das ergab eine
@@ -28284,7 +28298,7 @@ def gui(karte):
                 pass
         status_var.trace_add("write", _status_in_titel)
     else:
-        tk.Label(fenster, textvariable=status_var, bg=FARBE_HINTERGRUND,
+        tk.Label(unten, textvariable=status_var, bg=FARBE_HINTERGRUND,
                  fg=FARBE_TON).pack(pady=(6, 0))
     # Drei Hinweiszeilen nur auf hohen Bildschirmen (7.12.2026): Bei 1024 px
     # Höhe schoben sie Lautstärke/Klang und »1 finden« unten aus dem Fenster.
@@ -28292,7 +28306,7 @@ def gui(karte):
     # »unten sind die kurzbefehle weg«) — dafür zeigt die Liste eine Zeile weniger.
     _hilfe_zeilen = []
     if KNAPP and fenster.winfo_screenheight() < 1050:
-        _lbl = tk.Label(fenster, text=T("Leertaste spielt/an") + "   ·   "
+        _lbl = tk.Label(unten, text=T("Leertaste spielt/an") + "   ·   "
                         + T("Ziehen scrubbt · ←/→ springt"),
                         bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
                         font=schrift(10))
@@ -28302,12 +28316,12 @@ def gui(karte):
         # Kürzer und mit Erklärung der Fachwörter (8.12.2026, DAU): Vorher
         # standen elf Befehle in drei Zeilen, und »loop/single/fade« war
         # nirgends erklärt.
-        _lbl = tk.Label(fenster, text=T("Doppelklick spielt") + "   ·   "
+        _lbl = tk.Label(unten, text=T("Doppelklick spielt") + "   ·   "
                         + T("Esc hält an") + "   ·   " + T("Rechtsklick: Menü"),
                         bg=FARBE_HINTERGRUND, fg=FARBE_LEISE)
         _lbl.pack(pady=(0, 2))
         _hilfe_zeilen.append(_lbl)
-        _lbl = tk.Label(fenster, text=T("loop = Schleife · single = einmal · "
+        _lbl = tk.Label(unten, text=T("loop = Schleife · single = einmal · "
                                         "sofort = stoppt sofort · fade = blendet aus · "
                                         "ohne = ohne Klick"),
                         bg=FARBE_HINTERGRUND, fg=FARBE_LEISE)
@@ -36481,15 +36495,20 @@ _NACHTRAEGLICH = {
         "ja": "測定中 %d/%d: %s",
         "zh": "测量中 %d/%d：%s",
     },
-    "Patch%d ist leer (keine Aufnahme). Bitte einen anderen Patch wählen.": {
-        "en": "Patch%d is empty (no recording). Please choose another patch.",
-        "fr": "Le patch %d est vide (aucun enregistrement). Veuillez choisir "
-              "un autre patch.",
-        "it": "Il patch %d è vuoto (nessuna registrazione). Scegliere un altro patch.",
-        "es": "El patch %d está vacío (sin grabación). Elija otro patch.",
-        "pt": "O patch %d está vazio (sem gravação). Escolha outro patch.",
-        "ja": "パッチ %d は空です（録音がありません）。別のパッチを選んでください。",
-        "zh": "片段 %d 是空的（没有录音）。请选择另一个片段。",
+    "Patch%d ist leer (keine Aufnahme).\n\nJetzt eine Audiodatei auf diesen Platz legen?": {
+        "en": "Patch%d is empty (no recording).\n\nImport an audio file into this "
+              "slot now?",
+        "fr": "Le patch %d est vide (aucun enregistrement).\n\nImporter maintenant "
+              "un fichier audio dans cet emplacement ?",
+        "it": "Il patch %d è vuoto (nessuna registrazione).\n\nImportare ora un file "
+              "audio in questo spazio?",
+        "es": "El patch %d está vacío (sin grabación).\n\n¿Importar ahora un archivo "
+              "de audio en este espacio?",
+        "pt": "O patch %d está vazio (sem gravação).\n\nImportar agora um ficheiro "
+              "de áudio para este espaço?",
+        "ja": "パッチ %d は空です（録音がありません）。\n\nこの場所に音声ファイルを"
+              "読み込みますか？",
+        "zh": "片段 %d 是空的（没有录音）。\n\n现在将音频文件导入此位置吗？",
     },
 }
 for _de, _texte in _NACHTRAEGLICH.items():
