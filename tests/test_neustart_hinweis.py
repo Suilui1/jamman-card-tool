@@ -65,8 +65,12 @@ def test_hinweis_schliesst_wenn_die_neue_fassung_da_ist(tmp_path):
     fenster = tkinter.Tk()
     fenster.withdraw()
     j._neustart_hinweis(fenster, str(app), frist=5.0)
-    pumpe(fenster, 1.5)
-    assert not noch_da(fenster), "Der Hinweis hätte sich schließen müssen — die Marke lag da."
+    # MINDESTZEIT (13.12.2026): Die neue Fassung schreibt ihre Marke oft, bevor der
+    # Hinweis gezeichnet ist. Er bleibt deshalb mindestens 1,6 s stehen.
+    pumpe(fenster, 0.8)
+    assert noch_da(fenster), "Der Hinweis war zu schnell weg — die Mindestzeit fehlt."
+    pumpe(fenster, 1.6)
+    assert not noch_da(fenster), "Der Hinweis hätte nach der Mindestzeit schließen müssen."
 
 
 def test_hinweis_bleibt_wenn_die_neue_fassung_sich_nicht_meldet(tmp_path):

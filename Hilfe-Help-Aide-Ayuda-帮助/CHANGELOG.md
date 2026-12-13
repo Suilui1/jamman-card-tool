@@ -1,3 +1,9 @@
+## 3.145.202 — 2026-12-13
+
+- **Der Update-Hinweis ist jetzt wirklich zu sehen.** Die neue Fassung schreibt ihre Marke
+  oft, bevor der Hinweis gezeichnet ist; dann verschwand er im selben Augenblick. Er bleibt
+  jetzt mindestens 1,6 Sekunden stehen und kommt für diese Zeit nach vorn.
+
 ## 3.145.201 — 2026-12-13
 
 - **Der Selbsttest bleibt nicht mehr am Rechtsklick-Menü hängen.** Ein echtes

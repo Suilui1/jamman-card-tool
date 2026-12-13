@@ -13,6 +13,7 @@ import os
 import pathlib
 import sys
 
+
 QUELLE = pathlib.Path(__file__).resolve().parents[1] / ".jamman" / "jamman.py"
 
 
@@ -77,3 +78,5 @@ def test_rechtsklick_oeffnet_kein_natives_menue():
     abschnitt = quelle.split("def rechtsklick():", 1)[1].split('schritt("Rechtsklick"', 1)[0]
     assert "event_generate(folge" not in abschnitt
     assert "w.bind(folge)" in abschnitt
+
+

@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.201 (13.12.2026)"
+FASSUNG = "3.145.202 (13.12.2026)"
 
 # Schriftgröße (12.12.2026, Julius: »mach doch gleich die schrift grösse
 # einstellbar«). 1.0 = wie bisher; die Wahl steht in den Einstellungen.
@@ -16001,6 +16001,18 @@ def _neustart_hinweis(fenster, ziel_app=None, frist=20.0):
     try:
         h.transient(fenster)
         h.lift()
+        # SICHERN, DASS ER WIRKLICH ZU SEHEN IST (13.12.2026): Der Hinweis ist ein
+        # Kindfenster; auf dem Mac lag er in einem Fall hinter dem Hauptfenster.
+        # Für seine kurze Lebensdauer kommt er nach vorn.
+        h.attributes("-topmost", True)
+
+        def _topmost_aus():
+            try:
+                h.attributes("-topmost", False)
+            except Exception:
+                pass
+
+        h.after(2000, _topmost_aus)
     except Exception:
         pass
     tk.Label(h, text=T("Die neue Fassung ist eingesetzt."),
@@ -16032,9 +16044,15 @@ def _neustart_hinweis(fenster, ziel_app=None, frist=20.0):
     marke = (os.path.join(ziel_app, "Contents", "Resources", "programm",
                           "neustart-erreicht.txt") if ziel_app else None)
     beginn = _zeit.time()
+    # MINDESTZEIT (13.12.2026): Die neue Instanz schreibt ihre Marke oft, bevor dieser
+    # Hinweis überhaupt gezeichnet ist — dann verschwand er im selben Augenblick und war
+    # nie zu sehen (Julius: »mac update fortschritt fenster war nicht zu sehen«). Er
+    # bleibt mindestens 1,6 s stehen, auch wenn die Marke schon da ist.
+    mindest = 1.6
 
     def nachsehen():
-        if marke and os.path.exists(marke):
+        verstrich = _zeit.time() - beginn
+        if marke and os.path.exists(marke) and verstrich >= mindest:
             zustand["laeuft"] = False
             for _w in (h, fenster):
                 try:
