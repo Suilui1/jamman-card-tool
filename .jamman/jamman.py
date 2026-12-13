@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.206 (13.12.2026)"
+FASSUNG = "3.145.207 (13.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -439,6 +439,30 @@ def abspielen_datei(pfad):
             _LAUFENDE_TOENE.append(griff)
             return griff
     raise SystemExit(T("Kein Abspielprogramm gefunden (aplay, paplay, mpv oder ffplay)."))
+
+
+# Die drei Klick-Klänge an EINER Stelle (13.12.2026). Vorher standen sie an drei Orten
+# getrennt — im Menü, in der Auswertung und im Klick-Erzeuger. Dadurch konnte das Menü
+# etwas anderes anbieten, als der Erzeuger konnte, und der gespeicherte Wert war nicht
+# eindeutig. Schlüssel bleiben deutsch, weil sie in den Einstellungen stehen; die
+# Beschriftung wird übersetzt.
+KLANG_ARTEN = (("betonung", "Betonung (hoch/tief)"), ("hoch", "hoch"), ("tief", "tief"))
+
+
+def klang_key(beschriftung):
+    """Übersetzte Beschriftung → interner Schlüssel (Vorgabe: betonung)."""
+    for schluessel, text in KLANG_ARTEN:
+        if T(text) == beschriftung:
+            return schluessel
+    return "betonung"
+
+
+def klang_beschriftung(schluessel):
+    """Interner Schlüssel → übersetzte Beschriftung (Vorgabe: betonung)."""
+    for k, text in KLANG_ARTEN:
+        if k == schluessel:
+            return T(text)
+    return T("Betonung (hoch/tief)")
 
 
 def klick_spur(dauer, bpm, schlaege, versatz, lautstaerke, klang, rate=44100):
@@ -12274,10 +12298,15 @@ class RundeAuswahl:
         self.variable = variable
         self.command = command
         self.werte = list(werte)
-        # Der Aufrufer gibt oft den aktuellen Wert als erstes Element mit (Anfangswert für
-        # ttk). Hier zeigt das Feld ohnehin die Variable — doppelte Einträge fallen weg.
-        if len(self.werte) > 1 and self.werte[0] == variable.get():
-            self.werte = self.werte[1:]
+        # 13.12.2026: Der Aufrufer gibt oft den aktuellen Wert als erstes Element mit
+        # (Anfangswert für ttk). Er gehört trotzdem INS MENÜ — vorher fiel er weg, und
+        # danach ließ er sich nicht mehr wählen (Julius am Klang-Wähler: »nur tief oder
+        # hoch«). Nur echte Doppel fallen weg, die Reihenfolge bleibt.
+        einmalig = []
+        for wert in self.werte:
+            if wert not in einmalig:
+                einmalig.append(wert)
+        self.werte = einmalig
         self.menue = tk.Menu(master, tearoff=0)
         for wert in self.werte:
             self.menue.add_command(label=wert, command=lambda w=wert: self._waehle(w))
@@ -25810,9 +25839,7 @@ def gui(karte):
                         with open("/tmp/jamman-klick.log", "a", encoding="utf-8") as _f:
                             _f.write("Start: Klick-Lautstärke %s\n"
                                      % int(metronom_laut.get()))
-                    _k = metronom_klang.get()
-                    _klang = ("hoch" if _k == T("hoch") else
-                              "tief" if _k == T("tief") else "betonung")
+                    _klang = klang_key(metronom_klang.get())
                     spur_datei = klick_spur(
                         wav_info(probe or w)[0], metronom["bpm"],
                         metronom["schlaege"],
@@ -26980,10 +27007,19 @@ def gui(karte):
     laut_rechts.pack(side="left")
     tk.Label(laut_rechts, text=T("Klang") + ":",
              bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(side="left")
-    metronom_klang = tk.StringVar(value=T("Betonung (hoch/tief)"))
+    # 13.12.2026: Die Klangwahl wird gemerkt. Wer einmal »tief« wählt, erwartet beim
+    # nächsten Start dasselbe (Julius: »DAU user gerecht«). Gespeichert wird der
+    # deutsche Schlüssel, nicht die übersetzte Beschriftung — sonst wäre die Wahl nach
+    # einem Sprachwechsel verloren.
+    metronom_klang = tk.StringVar(
+        value=klang_beschriftung(einstellung_lesen("metronom_klang") or "betonung"))
     AUSWAHL(laut_rechts, metronom_klang,
-            T("Betonung (hoch/tief)"), T("hoch"), T("tief")).pack(
-        side="left", padx=(4, 0))
+            *[T(text) for _, text in KLANG_ARTEN]).pack(side="left", padx=(4, 0))
+
+    def _klang_merken(*_):
+        einstellung_schreiben("metronom_klang", klang_key(metronom_klang.get()))
+
+    metronom_klang.trace_add("write", _klang_merken)
 
     # --- Die 1 finden (7.12.2026) -----------------------------------------
     # Julius: »Die 1 automatisch finden«. Das Tempo wird gemessen; die Eins
@@ -27479,9 +27515,7 @@ def gui(karte):
             if von_pos - 0.05 > D:
                 D += math.ceil((von_pos - D) / bar) * bar
             rest = max(0.1, dauer - von_pos)
-            _k = metronom_klang.get()
-            _klang = ("hoch" if _k == T("hoch") else
-                      "tief" if _k == T("tief") else "betonung")
+            _klang = klang_key(metronom_klang.get())
             # MIT DEN GEMESSENEN SCHLÄGEN, wenn vorhanden (7.12.2026, Julius:
             # »der klick soll sich schwankendem material anpassen«) — sonst Raster.
             _schla = metronom.get("schlag") or []
@@ -27501,9 +27535,10 @@ def gui(karte):
     def metronom_klick(schlag):
         """Einen Schlag sichtbar machen — hörbar nur, wenn der Klick an ist."""
         metronom["zaehler"] = int(metronom.get("zaehler") or 0) + 1
-        if metronom_klang.get() == T("hoch"):
+        _art = klang_key(metronom_klang.get())
+        if _art == "hoch":
             frequenz = 1568
-        elif metronom_klang.get() == T("tief"):
+        elif _art == "tief":
             frequenz = 784
         else:
             frequenz = 1568 if schlag % max(1, metronom["schlaege"]) == 0 else 784

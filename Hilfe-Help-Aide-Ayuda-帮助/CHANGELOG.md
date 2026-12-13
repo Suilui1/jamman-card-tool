@@ -1,3 +1,11 @@
+## 3.145.207 — 2026-12-13
+
+- **Auswahlfelder bleiben vollständig:** Der erste Eintrag eines Menüs verschwand, sobald er
+  der aktuelle Wert war — beim Klang, bei der Sortierung und bei den Aufspiel-Dialogen
+  (Ende, Rhythmus, Wiedergabe). Jetzt bleibt jede Möglichkeit wählbar.
+- **Die Klangwahl des Metronoms bleibt erhalten:** einmal gewählt, steht sie beim nächsten
+  Start noch so.
+
 ## 3.145.206 — 2026-12-13
 
 - **JamMan Solo erkannt:** Die Karte des JamMan Solo (Ordner `xml`) wird gelesen; geschrieben
