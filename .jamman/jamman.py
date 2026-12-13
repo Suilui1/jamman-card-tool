@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.208 (13.12.2026)"
+FASSUNG = "3.145.209 (14.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -730,21 +730,41 @@ def fade_ausblenden(pfad, sekunden):
     return True
 
 
+try:
+    import audioop as _audioop
+except ImportError:          # audioop fehlt ab Python 3.13 — dann der alte Weg
+    _audioop = None
+
+
 def pegel_info(pfad):
-    """Spitzen- und Effektivpegel einer WAV-Datei in dBFS."""
-    import array
+    """Spitzen- und Effektivpegel einer WAV-Datei in dBFS.
+
+    Mit audioop (C) geht das in Bruchteilen einer Sekunde; ohne audioop
+    bleibt der reine Python-Weg. Anlaß (14.12.2026): »Alle angleichen«
+    stand bei einer 7:48-Datei 2,31 s still, bevor irgendein Balken erschien.
+    """
     import math
     import wave as _wave
     with _wave.open(pfad, "rb") as w:
         rahmen = w.readframes(w.getnframes())
-    a = array.array("h"); a.frombytes(rahmen)
-    if not len(a):
+    if not rahmen:
         return None, None
-    spitze = max(abs(x) for x in a)
-    summe = 0
-    for x in a:
-        summe += x * x
-    rms = math.sqrt(summe / len(a))
+    if _audioop is not None:
+        spitze = _audioop.max(rahmen, 2)
+        rms = _audioop.rms(rahmen, 2)
+    else:
+        import array
+        a = array.array("h"); a.frombytes(rahmen)
+        if not len(a):
+            return None, None
+        spitze = 0
+        summe = 0
+        for x in a:
+            ax = -x if x < 0 else x
+            if ax > spitze:
+                spitze = ax
+            summe += x * x
+        rms = math.sqrt(summe / len(a))
     def db(wert):
         return 20 * math.log10(wert / 32768.0) if wert > 0 else -999.0
     return db(spitze), db(rms)
@@ -760,7 +780,6 @@ def pegel_anpassen(pfad, db=None, ziel_spitze_db=None, begrenzen=True,
     alles über 0 dBFS abgeschnitten - das hört man als Kratzen.
     Gibt ein Wörterbuch mit vorher, nachher, geklippt, begrenzt zurück.
     """
-    import array
     import math
     import wave as _wave
     with _wave.open(pfad, "rb") as w:
@@ -768,10 +787,18 @@ def pegel_anpassen(pfad, db=None, ziel_spitze_db=None, begrenzen=True,
         rahmen = w.readframes(w.getnframes())
     if breite != 2:
         return None
-    a = array.array("h"); a.frombytes(rahmen)
-    if not len(a):
-        return None
-    alt_spitze = max(abs(x) for x in a)
+    # Schnellweg nur mit Begrenzung: audioop.mul sättigt, zählt aber keine
+    # geklemmten Werte. Bei begrenzen=True ist die Spitze vorher gedeckelt,
+    # also bleibt nichts zu zählen (14.12.2026).
+    schnell = _audioop is not None and begrenzen
+    if schnell:
+        alt_spitze = _audioop.max(rahmen, 2)
+    else:
+        import array
+        a = array.array("h"); a.frombytes(rahmen)
+        if not len(a):
+            return None
+        alt_spitze = max(abs(x) for x in a)
     if alt_spitze == 0:
         return None
     if ziel_spitze_db is not None:
@@ -780,10 +807,13 @@ def pegel_anpassen(pfad, db=None, ziel_spitze_db=None, begrenzen=True,
     elif ziel_rms_db is not None:
         # Auf gleiche Lautheit (Effektivwert) normieren - das entspricht
         # eher dem, was man als gleich laut hört, als die Spitze.
-        summe = 0
-        for x in a:
-            summe += x * x
-        rms = math.sqrt(summe / len(a))
+        if schnell:
+            rms = _audioop.rms(rahmen, 2)
+        else:
+            summe = 0
+            for x in a:
+                summe += x * x
+            rms = math.sqrt(summe / len(a))
         if rms == 0:
             return None
         ziel = 32768.0 * (10 ** (ziel_rms_db / 20.0))
@@ -797,18 +827,26 @@ def pegel_anpassen(pfad, db=None, ziel_spitze_db=None, begrenzen=True,
         if alt_spitze * faktor > grenze:
             faktor = grenze / alt_spitze
             begrenzt = True
-    geklippt = 0
-    for i in range(len(a)):
-        wert = int(a[i] * faktor)
-        if wert > 32767:
-            wert = 32767; geklippt += 1
-        elif wert < -32768:
-            wert = -32768; geklippt += 1
-        a[i] = wert
-    with _wave.open(pfad, "wb") as w:
-        w.setnchannels(kanaele); w.setsampwidth(breite); w.setframerate(rate)
-        w.writeframes(a.tobytes())
-    neu_spitze = max(abs(x) for x in a)
+    if schnell:
+        neu_rahmen = _audioop.mul(rahmen, 2, faktor)
+        neu_spitze = _audioop.max(neu_rahmen, 2)
+        with _wave.open(pfad, "wb") as w:
+            w.setnchannels(kanaele); w.setsampwidth(breite); w.setframerate(rate)
+            w.writeframes(neu_rahmen)
+        geklippt = 0
+    else:
+        geklippt = 0
+        for i in range(len(a)):
+            wert = int(a[i] * faktor)
+            if wert > 32767:
+                wert = 32767; geklippt += 1
+            elif wert < -32768:
+                wert = -32768; geklippt += 1
+            a[i] = wert
+        with _wave.open(pfad, "wb") as w:
+            w.setnchannels(kanaele); w.setsampwidth(breite); w.setframerate(rate)
+            w.writeframes(a.tobytes())
+        neu_spitze = max(abs(x) for x in a)
     vorher = 20 * math.log10(alt_spitze / 32768.0)
     nachher = 20 * math.log10(neu_spitze / 32768.0) if neu_spitze else -999
     return {"vorher": vorher, "nachher": nachher,
@@ -11175,7 +11213,14 @@ def befehl_alle_normieren(basis, schreiben, ziel_rms_db=-18.0, grenze_db=-1.0,
     # änderte — bei 35 Patches sind das 1,3 GB Sicherung für nichts.
     zu_tun = []
     schon_gut = 0
-    for nummer, name, pfad in alle:
+    gesamt = len(alle)
+    for i, (nummer, name, pfad) in enumerate(alle, 1):
+        if fortschritt:
+            try:
+                fortschritt(0.0, T("messe %d/%d: %s")
+                            % (i, gesamt, patch_name(pfad)[:24]))
+            except Exception:
+                pass
         w = phrase_wav(pfad)
         if not w:
             continue
@@ -11198,7 +11243,10 @@ def befehl_alle_normieren(basis, schreiben, ziel_rms_db=-18.0, grenze_db=-1.0,
         return 0, schon_gut
     alle = zu_tun
 
-    ziel = sicher_ablegen(basis, [pf for _, _, pf in alle], "vor_normieren", wurzel)
+    if fortschritt:
+        fortschritt(0.0, T("Sicherung anlegen"))
+    ziel = sicher_ablegen(basis, [pf for _, _, pf in alle], "vor_normieren", wurzel,
+                          melden=fortschritt)
     print(T("Sicherung: %s") % ziel)
     print()
     geaendert = 0
@@ -25923,7 +25971,10 @@ def gui(karte):
         alle = dict((nr, pf) for nr, _, pf in patches(zustand["basis"]))
         w = phrase_wav(alle[n])
         if not w:
-            messagebox.showerror(T("Fehler"), "Patch%d hat keine WAV." % n)
+            messagebox.showerror(
+                T("Fehler"),
+                T("Patch%d ist leer (keine Aufnahme). Bitte einen anderen "
+                  "Patch wählen.") % n)
             return
         # Nahtloses Weiterspielen: lieber eine einzige Datei aus mehreren
         # Patches bauen als jeden Patch einzeln zu starten (das ergab eine
@@ -26498,6 +26549,10 @@ def gui(karte):
                 "Fortfahren?"):
             return
         balken = Fortschritt(fenster, T("Alle angleichen"))
+        # SOFORT zeigen (14.12.2026): Vorher entstand das Fenster erst beim
+        # ersten Schreibschritt — die Meßphase davor lief unsichtbar, und der
+        # Rechner zeigte nur den Beachball.
+        balken.setzen(0.0, T("einen Moment …"))
         def melde(anteil, text=""):
             if isinstance(anteil, str):
                 status_var.set(anteil)
@@ -28235,22 +28290,29 @@ def gui(karte):
     # Höhe schoben sie Lautstärke/Klang und »1 finden« unten aus dem Fenster.
     # Kurzbefehle gehören auch auf den knappen Bildschirm (7.12.2026, Julius:
     # »unten sind die kurzbefehle weg«) — dafür zeigt die Liste eine Zeile weniger.
+    _hilfe_zeilen = []
     if KNAPP and fenster.winfo_screenheight() < 1050:
-        tk.Label(fenster, text=T("Leertaste spielt/an") + "   ·   "
-                 + T("Ziehen scrubbt · ←/→ springt"),
-                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
-                 font=schrift(10)).pack(pady=(2, 0))
+        _lbl = tk.Label(fenster, text=T("Leertaste spielt/an") + "   ·   "
+                        + T("Ziehen scrubbt · ←/→ springt"),
+                        bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
+                        font=schrift(10))
+        _lbl.pack(pady=(2, 0))
+        _hilfe_zeilen.append(_lbl)
     if fenster.winfo_screenheight() >= 1050:
         # Kürzer und mit Erklärung der Fachwörter (8.12.2026, DAU): Vorher
         # standen elf Befehle in drei Zeilen, und »loop/single/fade« war
         # nirgends erklärt.
-        tk.Label(fenster, text=T("Doppelklick spielt") + "   ·   "
-                 + T("Esc hält an") + "   ·   " + T("Rechtsklick: Menü"),
-                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(pady=(0, 2))
-        tk.Label(fenster, text=T("loop = Schleife · single = einmal · "
-                                 "sofort = stoppt sofort · fade = blendet aus · "
-                                 "ohne = ohne Klick"),
-                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(pady=(0, 10))
+        _lbl = tk.Label(fenster, text=T("Doppelklick spielt") + "   ·   "
+                        + T("Esc hält an") + "   ·   " + T("Rechtsklick: Menü"),
+                        bg=FARBE_HINTERGRUND, fg=FARBE_LEISE)
+        _lbl.pack(pady=(0, 2))
+        _hilfe_zeilen.append(_lbl)
+        _lbl = tk.Label(fenster, text=T("loop = Schleife · single = einmal · "
+                                        "sofort = stoppt sofort · fade = blendet aus · "
+                                        "ohne = ohne Klick"),
+                        bg=FARBE_HINTERGRUND, fg=FARBE_LEISE)
+        _lbl.pack(pady=(0, 10))
+        _hilfe_zeilen.append(_lbl)
 
     # Gespeicherte Fenstergröße darf den Inhalt nicht abschneiden (7.12.2026):
     # Nach dem Aufbau auf die nötige Höhe wachsen, höchstens bis zum Bildschirm.
@@ -28266,15 +28328,32 @@ def gui(karte):
             # Gemessen 7.12.2026: Titelleiste 30, Arbeitsfläche des Schirms 768
             # (Taskleiste blendet sich aus). Tk meldet 800 — der Unterschied wird
             # hier abgezogen.
-            rand = 40 if MAC else 110
+            # 80 statt 40 (14.12.2026): Auf macOS kommen Menüleiste und
+            # Titelleiste zur Inhaltshöhe; mit 40 lag die letzte Zeile auf
+            # einem 1080er Bildschirm unter dem Rand.
+            rand = 80 if MAC else 110
             max_h = max(480, fenster.winfo_screenheight() - rand)
             max_w = max(1100, fenster.winfo_screenwidth())
+            # Optionale Hilfezeilen weglassen, wenn der Platz nicht reicht
+            # (14.12.2026: auf 1080 px wurde die Legende unten abgeschnitten).
+            while _hilfe_zeilen and req_h > max_h:
+                _hilfe_zeilen.pop().pack_forget()
+                req_h = fenster.winfo_reqheight()
             neu_w = min(max_w, max(cur_w, req_w))
             # Am Inhalt ausrichten: ein größeres altes Fenster (720) ragte sonst
             # mit Rahmen und Titelleiste unter den Bildschirmrand (7.12.2026).
             neu_h = min(max_h, max(480, req_h))
-            if neu_w != cur_w or neu_h != cur_h:
-                fenster.geometry("%dx%d" % (neu_w, neu_h))
+            # Fenster nach oben holen, wenn es sonst unten aus dem Bild liefe.
+            # 70 px bleiben für das Dock frei (14.12.2026: auf 1080 px lag die
+            # letzte Hilfezeile sonst unter dem Dock).
+            x, y = fenster.winfo_x(), fenster.winfo_y()
+            titel = 28 if MAC else 30
+            unten_frei = 70 if MAC else 40
+            if y + neu_h + titel > fenster.winfo_screenheight() - unten_frei:
+                y = max(25 if MAC else 0,
+                        fenster.winfo_screenheight() - unten_frei - neu_h - titel)
+            if neu_w != cur_w or neu_h != cur_h or y != fenster.winfo_y():
+                fenster.geometry("%dx%d+%d+%d" % (neu_w, neu_h, x, y))
             # Nicht unter den Inhalt schrumpfen lassen: sonst fallen die
             # Kurzbefehle unten heraus (7.12.2026).
             fenster.minsize(max(1000, req_w), min(max_h, req_h))
@@ -36392,6 +36471,25 @@ _NACHTRAEGLICH = {
         "pt": "Clique: com alinhamento fino (misturado)",
         "ja": "クリック：精密な整列あり（ミックス）",
         "zh": "咔嗒声：有精细对齐（已混合）",
+    },
+    "messe %d/%d: %s": {
+        "en": "measuring %d/%d: %s",
+        "fr": "mesure %d/%d : %s",
+        "it": "misura %d/%d: %s",
+        "es": "midiendo %d/%d: %s",
+        "pt": "medindo %d/%d: %s",
+        "ja": "測定中 %d/%d: %s",
+        "zh": "测量中 %d/%d：%s",
+    },
+    "Patch%d ist leer (keine Aufnahme). Bitte einen anderen Patch wählen.": {
+        "en": "Patch%d is empty (no recording). Please choose another patch.",
+        "fr": "Le patch %d est vide (aucun enregistrement). Veuillez choisir "
+              "un autre patch.",
+        "it": "Il patch %d è vuoto (nessuna registrazione). Scegliere un altro patch.",
+        "es": "El patch %d está vacío (sin grabación). Elija otro patch.",
+        "pt": "O patch %d está vazio (sem gravação). Escolha outro patch.",
+        "ja": "パッチ %d は空です（録音がありません）。別のパッチを選んでください。",
+        "zh": "片段 %d 是空的（没有录音）。请选择另一个片段。",
     },
 }
 for _de, _texte in _NACHTRAEGLICH.items():

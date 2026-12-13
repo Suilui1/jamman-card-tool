@@ -1,3 +1,15 @@
+## 3.145.209 — 2026-12-14
+
+- **»Alle angleichen« zeigt sofort seinen Fortschritt.** Bisher lief die Meßphase
+  (jede WAV wird gelesen) unsichtbar, bevor der Balken erschien — der Rechner zeigte
+  nur den Beachball. Jetzt erscheint das Fenster sofort und meldet »messe 3/21: …«;
+  auch die Sicherung läuft im selben Fenster. Auf dem Mac rechnet dabei eine
+  C-Funktion (audioop); ohne sie bleibt der bisherige Weg.
+- **Die Hilfezeilen unten werden nicht mehr abgeschnitten.** Reicht die Fensterhöhe
+  nicht, entfällt die Legende (»loop = …«), statt halb unter dem Rand zu stehen.
+- **Klarer Satz bei einem leeren Platz:** »Patch19 ist leer (keine Aufnahme).
+  Bitte einen anderen Patch wählen.« statt »Patch hat keine WAV«.
+
 ## 3.145.208 — 2026-12-13
 
 - **Klick und Ton kommen jetzt aus einer Datei.** Der Metronom-Klick lief bisher in
