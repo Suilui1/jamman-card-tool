@@ -11,9 +11,13 @@ from __future__ import annotations
 import importlib.util
 import sys
 import time
-import tkinter
-import tkinter.font  # noqa: F401  (vor dem Modul laden, sonst fehlt die Schrift)
 from pathlib import Path
+
+import pytest
+
+# Der Debian-Bau führt die Einzeltests OHNE Tk aus (13.12.2026: »ModuleNotFoundError:
+# No module named 'tkinter'«, der ganze Bau wurde rot). Ohne Tk gibt es nichts zu prüfen.
+tkinter = pytest.importorskip("tkinter")
 
 WURZEL = Path(__file__).resolve().parents[1]
 QUELLE = WURZEL / ".jamman" / "jamman.py"
