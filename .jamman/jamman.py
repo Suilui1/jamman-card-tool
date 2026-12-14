@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.212 (14.12.2026)"
+FASSUNG = "3.145.213 (14.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -3788,7 +3788,7 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
                       wiedergabe=None, fade=None, gain=None, normieren=False,
                       begrenzen=True, trotzdem=False, kuerzen=False,
                       laenge=None, am_ende=None, bpm=None, schlaege=None,
-                      platz=None, stopp=None):
+                      platz=None, stopp=None, melden=None):
     wav = os.path.abspath(os.path.expanduser(wav))
     if not os.path.exists(wav):
         raise SystemExit(T("Fehler: '%s' gibt es nicht.") % wav)
@@ -3861,26 +3861,49 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
     print(T("Vorlage: %s") % (os.path.basename(vorlage) if vorlage else "KEINE — Abbruch"))
     if not vorlage:
         raise SystemExit(T("Fehler: kein vollständiger Patch als Vorlage gefunden."))
-    if os.path.exists(zielpfad):
-        if nummer is None:
-            raise SystemExit(T("Fehler: '%s' liegt schon vor.") % zielpfad)
-        # Sicherung, dann ersetzen (wie im USB-Fenster)
-        sicherung = os.path.join(SICHERUNG_WURZEL, "vor-ueberschreiben",
-                                 "Patch%02d" % nummer,
-                                 datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
-        os.makedirs(sicherung, exist_ok=True)
-        shutil.copytree(zielpfad, sicherung, dirs_exist_ok=True)
-        shutil.rmtree(zielpfad)
-        print(T("Alter Platz gesichert: %s") % sicherung)
+    # VORLAGE VOR DEM LÖSCHEN LESEN (14.12.2026): Ist der Zielplatz die Vorlage,
+    # war phrase.xml nach dem rmtree weg — der Schreibvorgang brach ab, und der
+    # Platz blieb leer. Beide Texte stehen jetzt vorher im Speicher.
+    phrase_text = lies_text(os.path.join(vorlage, "PhraseA", "phrase.xml"),
+                            encoding="utf-8")
+    text = lies_text(os.path.join(vorlage, "patch.xml"), encoding="utf-8")
+
+    def sag(nachricht, anteil=None):
+        if melden is None:
+            return
+        try:
+            melden(nachricht, anteil)
+        except TypeError:
+            melden(nachricht)
+
+    if os.path.exists(zielpfad) and nummer is None:
+        raise SystemExit(T("Fehler: '%s' liegt schon vor.") % zielpfad)
     if not schreiben:
         print(T("Trockenlauf — nichts geschrieben. Mit --schreiben ausführen."))
         return
 
     _halt()
-    os.makedirs(os.path.join(zielpfad, "PhraseA"))
+    # SICHERN (14.12.2026): zuerst den alten Platz kopieren — sichtbar VOR dem
+    # Schreiben. Der alte Platz bleibt bis zum Tausch unverändert stehen.
+    if os.path.exists(zielpfad):
+        sag(T("Sichere den alten Platz …") + " " + zielnummer, 0.10)
+        sicherung = os.path.join(SICHERUNG_WURZEL, "vor-ueberschreiben",
+                                 "Patch%02d" % nummer,
+                                 datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
+        os.makedirs(sicherung, exist_ok=True)
+        shutil.copytree(zielpfad, sicherung, dirs_exist_ok=True)
+        print(T("Alter Platz gesichert: %s") % sicherung)
+        sag(T("Sichere den alten Platz …") + " " + zielnummer, 0.25)
+    # ATOMAR (14.12.2026): Erst in einen Temp-Ordner bauen. Der alte Platz
+    # bleibt unberührt, bis der neue vollständig ist.
+    temp = zielpfad + ".neu"
+    if os.path.exists(temp):
+        shutil.rmtree(temp, ignore_errors=True)
+    os.makedirs(os.path.join(temp, "PhraseA"))
+    sag(T("Wandle und schreibe …"), 0.30)
 
     # 1) WAV ablegen — bei Bedarf vorher umwandeln
-    ziel_wav = os.path.join(zielpfad, "PhraseA", "phrase.wav")
+    ziel_wav = os.path.join(temp, "PhraseA", "phrase.wav")
     if passt:
         shutil.copy2(wav, ziel_wav)
     else:
@@ -3929,9 +3952,8 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
         else:
             print(T("Hinweis: Pegel ließ sich nicht ändern (kein 16-Bit-WAV?)."))
 
-    # 2) phrase.xml aus der Vorlage übernehmen, IsLoop bei Bedarf setzen
-    quelle_phrase = os.path.join(vorlage, "PhraseA", "phrase.xml")
-    phrase_text = lies_text(quelle_phrase, encoding="utf-8")
+    sag(T("Wandle und schreibe …"), 0.70)
+    # 2) phrase.xml aus der Vorlage übernehmen (Text steht schon im Speicher)
     if wiedergabe and wiedergabe in WIEDERGABE:
         phrase_text, vorhanden = setze_wert(phrase_text, "IsLoop", WIEDERGABE[wiedergabe])
         if not vorhanden:
@@ -3942,11 +3964,9 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
         phrase_text = phrase_mit_tempo(phrase_text, bpm, schlaege)
         print(T("Tempo: %.2f BPM (bestätigt)") % float(bpm))
     phrase_text = phrase_mit_neuer_kennung(phrase_text)
-    schreibe_text(os.path.join(zielpfad, "PhraseA", "phrase.xml"), phrase_text)
+    schreibe_text(os.path.join(temp, "PhraseA", "phrase.xml"), phrase_text)
 
     # 3) patch.xml aus der Vorlage, Name und Kennung neu
-    quelle_xml = os.path.join(vorlage, "patch.xml")
-    text = lies_text(quelle_xml, encoding="utf-8")
     text = re.sub(r"<PatchName>.*?</PatchName>",
                   "<PatchName>%s</PatchName>" % name.replace("&", "&amp;").replace("<", "&lt;"),
                   text, count=1, flags=re.DOTALL)
@@ -3962,7 +3982,29 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
             print(T("Hinweis: Die Vorlage hatte kein Feld RhythmType - es wurde ergänzt."))
         # SettingsVersion gehoert zum Rhythmus (0 bei Silence, 1 beim Klick)
         text, _ = setze_wert(text, "SettingsVersion", version)
-    schreibe_text(os.path.join(zielpfad, "patch.xml"), text)
+    sag(T("Wandle und schreibe …"), 0.85)
+    schreibe_text(os.path.join(temp, "patch.xml"), text)
+
+    # SICHERN UND ATOMAR TAUSCHEN (14.12.2026): Der alte Platz wird kopiert,
+    # dann umbenannt; erst danach tritt der neue an seine Stelle. Schlägt
+    # etwas fehl, wird der alte zurückgeholt — kein leerer Platz.
+    alt = zielpfad + ".alt"
+    if os.path.exists(alt):
+        shutil.rmtree(alt, ignore_errors=True)
+    try:
+        if os.path.exists(zielpfad):
+            os.replace(zielpfad, alt)
+        os.replace(temp, zielpfad)
+    except BaseException:
+        if os.path.exists(alt) and not os.path.exists(zielpfad):
+            try:
+                os.replace(alt, zielpfad)
+            except OSError:
+                pass
+        shutil.rmtree(temp, ignore_errors=True)
+        raise
+    if os.path.exists(alt):
+        shutil.rmtree(alt, ignore_errors=True)
 
     saeubere_karte(basis)
     print(T("Fertig: %s angelegt.") % zielpfad)
@@ -26285,6 +26327,7 @@ def gui(karte):
         import threading
 
         meldungen = queue.Queue()
+        schritte = queue.Queue()
         flag = {"ab": False}
         try:
             balken = Fortschritt(fenster, T("Aufspielen"),
@@ -26295,6 +26338,11 @@ def gui(karte):
         lauf = {"wert": 0.05, "richtung": 1}
         ergebnis = {"pfad": None}
 
+        def melden(text, anteil=None):
+            # Aus dem Arbeitsfaden NUR in die Warteschlange legen; Tk wird im
+            # Hauptfaden bedient (14.12.2026).
+            schritte.put((text, anteil))
+
         def arbeit():
             try:
                 ergebnis["pfad"] = befehl_aufspielen(
@@ -26303,7 +26351,7 @@ def gui(karte):
                                   begrenzen_var.get(), kuerzen=kuerzen,
                                   am_ende=(platz == "ende"), bpm=neu_bpm,
                                   schlaege=neu_schlaege, platz=nummer,
-                                  stopp=lambda: flag["ab"])
+                                  stopp=lambda: flag["ab"], melden=melden)
                 meldungen.put(None)
             except BaseException as fehler:          # auch SystemExit
                 meldungen.put(fehler)
@@ -26311,6 +26359,15 @@ def gui(karte):
         threading.Thread(target=arbeit, daemon=True).start()
 
         def pruefen():
+            try:
+                while True:
+                    text, anteil = schritte.get_nowait()
+                    if anteil is not None:
+                        lauf["wert"] = max(lauf["wert"], min(0.98, float(anteil)))
+                    if balken is not None:
+                        balken.setzen(lauf["wert"], text)
+            except queue.Empty:
+                pass
             try:
                 fehler = meldungen.get_nowait()
             except queue.Empty:

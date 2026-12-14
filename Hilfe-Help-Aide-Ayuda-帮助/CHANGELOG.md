@@ -1,3 +1,13 @@
+## 3.145.213 — 2026-12-14
+
+- **Überschreiben ist jetzt sicher.** Der neue Patch entsteht in einem
+  Temp-Ordner; der alte Platz bleibt stehen, bis der neue vollständig ist.
+  Schlägt etwas fehl, bleibt der alte Patch unversehrt (Sicherung zusätzlich).
+- **Kein leerer Platz mehr beim Überschreiben.** Die Vorlage (phrase.xml,
+  patch.xml) wird gelesen, bevor der alte Platz weicht.
+- **Der Balken zeigt die Schritte:** »Sichere den alten Platz … Patch50«,
+  »Wandle und schreibe …«, dann fertig.
+
 ## 3.145.212 — 2026-12-14
 
 - **Keine unsinnige Platz-Vorgabe mehr.** Das Feld »Auf einen bestimmten Platz«
