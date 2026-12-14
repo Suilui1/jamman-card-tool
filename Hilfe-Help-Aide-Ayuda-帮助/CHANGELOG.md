@@ -1,3 +1,15 @@
+## 3.145.220 — 2026-12-15
+
+- **JamMan Solo: Die Karte wird jetzt auch beschrieben.** Der Solo speichert und
+  spielt seine Loops mono (44,1 kHz, 16 Bit, 1 Kanal). Der Card Tool hat sie bisher
+  auf Stereo gebracht — die Dateien erschienen auf dem Pedal, wurden aber nicht
+  abgespielt. Der Solo-Schreibweg in Karte und USB arbeitet jetzt mono; Stereo,
+  Solo XT und HD bleiben stereo. Stereo-Dateien, die schon auf der Solo-Karte
+  liegen, müssen durch Mono-Dateien ersetzt werden.
+
+- **Die Wellenform spielt nach dem Loslassen weiter.** Nach dem Ziehen oder
+  Klicken der Position in einem Loop läuft die Wiedergabe jetzt von dort weiter.
+
 ## 3.145.219 — 2026-12-14
 
 - **Die Kurzbefehle stehen auf jedem Bildschirm vollständig.** Bisher zeigte

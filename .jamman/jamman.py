@@ -85,8 +85,9 @@ WIEDERGABE = {"loop": "1", "single": "0",
 MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
+SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.219 (14.12.2026)"
+FASSUNG = "3.145.220 (15.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -1261,18 +1262,19 @@ def kuerze_wav(pfad, sekunden, blende=0.012):
     return True
 
 
-def wandle_nach_44k(quelle, ziel):
-    """Auf 44,1 kHz, 16 Bit, Stereo bringen. Reihenfolge:
+def wandle_nach_44k(quelle, ziel, ziel_kanaele=2):
+    """Auf 44,1 kHz, 16 Bit und 1 oder 2 Kanäle bringen. Reihenfolge:
     afconvert (nur Mac) -> ffmpeg -> reines Python über das wave-Modul."""
     if MAC:
         r = subprocess.run(["afconvert", "-f", "WAVE", "-d", "LEI16@44100",
-                            "-c", "2", quelle, ziel], capture_output=True, text=True)
+                            "-c", str(ziel_kanaele), quelle, ziel],
+                           capture_output=True, text=True)
         if r.returncode == 0 and os.path.exists(ziel):
             return True
     ffmpeg = werkzeug_pfad("ffmpeg")
     if ffmpeg:
         r = subprocess.run([ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
-                            "-i", quelle, "-ar", "44100", "-ac", "2",
+                            "-i", quelle, "-ar", "44100", "-ac", str(ziel_kanaele),
                             "-c:a", "pcm_s16le", ziel], capture_output=True, text=True)
         if r.returncode == 0 and os.path.exists(ziel):
             return True
@@ -1280,18 +1282,24 @@ def wandle_nach_44k(quelle, ziel):
     try:
         import wave as _wave
         with _wave.open(quelle, "rb") as q:
-            kanaele, breite, rate = q.getnchannels(), q.getsampwidth(), q.getframerate()
+            quell_kanaele, breite, rate = q.getnchannels(), q.getsampwidth(), q.getframerate()
             rahmen = q.readframes(q.getnframes())
         if rate != 44100 or breite != 2:
             return False          # ohne Bibliothek nicht sauber möglich
-        if kanaele == 1:
-            import audioop
-            rahmen = audioop.tostereo(rahmen, 2, 1, 1)
-        elif kanaele > 2:
-            import audioop
-            rahmen = audioop.tomono(rahmen, 2, 0.5, 0.5)
+        if ziel_kanaele == 1:
+            if quell_kanaele != 1:
+                import audioop
+                rahmen = audioop.tomono(rahmen, 2, 0.5, 0.5)
+        else:
+            if quell_kanaele == 1:
+                import audioop
+                rahmen = audioop.tostereo(rahmen, 2, 1, 1)
+            elif quell_kanaele > 2:
+                import audioop
+                rahmen = audioop.tomono(rahmen, 2, 0.5, 0.5)
+                rahmen = audioop.tostereo(rahmen, 2, 1, 1)
         with _wave.open(ziel, "wb") as z:
-            z.setnchannels(2); z.setsampwidth(2); z.setframerate(44100)
+            z.setnchannels(ziel_kanaele); z.setsampwidth(2); z.setframerate(44100)
             z.writeframes(rahmen)
         return True
     except Exception:
@@ -1435,13 +1443,19 @@ KARTENORDNER = ("JamManSoloXT", "JamManStereo", "JamManDelay", "xml")
 # Unbekanntes Gerät: nur lesen (20.11.2026). Der Ordner wird erkannt,
 # aber geschrieben wird nichts — der Aufbau ist nicht belegt.
 NUR_LESEN = False
-# JamMan Solo (Issue #8, 13.12.2026): Kartenordner "xml", Geraet "JamManSolo".
-# Der Aufbau ist durch das Struktur-ZIP belegt (PatchNN/patch.xml + PhraseA/phrase.xml);
-# geschrieben wird dort noch nicht — erst nach Sicherung und Bestaetigung.
-NUR_LESEN_ORDNER = ("xml",)
+# JamMan Solo (Issue #8): Kartenordner "xml", Geraet "JamManSolo".
+# Der Aufbau ist durch das Struktur-ZIP belegt. Bill hat am 15.12.2026 bestaetigt:
+# phrase.wav ist 44,1 kHz/16 Bit/1 Kanal (mono). Die Karte wird jetzt beschrieben.
+NUR_LESEN_ORDNER = ()
 def nur_lesen(ordner):
-    """Nur lesen? Der JamMan-Solo-Ordner wird erkannt, aber nicht beschrieben."""
+    """Nur lesen? Unbekannte Ordner werden nicht beschrieben."""
     return ordner in NUR_LESEN_ORDNER
+def zielformat(basis=None):
+    """Zielformat der Karte: JamMan Solo (xml) mono, alle anderen stereo."""
+    name = os.path.basename(os.path.normpath(str(basis))).lower() if basis else ""
+    if name not in [k.lower() for k in KARTENORDNER]:
+        name = str(UNTERORDNER or "").lower()
+    return SOLO_WOLL if name == "xml" else WOLL
 # Delay: Von Plywood1107 vorgeschlagen (Pull Request #3, 20.11.2026).
 # Der Kartenaufbau wird angenommen, nicht bestätigt — erkannt wird der
 # Ordner, geschrieben wird erst nach Sicherung und auf Befehl.
@@ -2605,7 +2619,7 @@ def befehl_liste(basis):
         if w:
             dauer, rate, kanaele, bits = wav_info(w)
             format_text = T("%d Hz / %d Bit / %d K") % (rate, bits, kanaele)
-            ok = (rate, bits, kanaele) == WOLL
+            ok = (rate, bits, kanaele) == zielformat(basis)
             print(T("%-10s %-34s %8s %s%s%s") % (
                 name, patch_name(pfad)[:34], sekunden(dauer), format_text,
                 "" if ok else T("← abweichend"),
@@ -3821,7 +3835,8 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
                 "    --trotzdem           unverändert schreiben (zum Ausprobieren)")
                 % (dauer / 60.0, MAX_LOOP_SEKUNDEN // 60))
 
-    passt = (rate, kanaele, bits) == WOLL
+    format_ziel = zielformat(basis)
+    passt = (rate, kanaele, bits) == format_ziel
     name = name or os.path.splitext(os.path.basename(wav))[0]
     if am_ende is None:
         am_ende = einstellung_lesen("patch_platz", "erste-freie") == "ende"
@@ -3912,7 +3927,12 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
     if passt:
         shutil.copy2(wav, ziel_wav)
     else:
-        if not wandle_nach_44k(wav, ziel_wav):
+        if not wandle_nach_44k(wav, ziel_wav, format_ziel[2]):
+            if format_ziel[2] == 1:
+                raise SystemExit(
+                    T("Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n"
+                    "  nötig sind 44100 Hz und 1 Kanal. Bitte vorher umwandeln oder\n"
+                    "  ffmpeg installieren.") % (rate, kanaele))
             raise SystemExit(
                 T("Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n"
                 "  nötig sind 44100 Hz und 2 Kanäle. Bitte vorher umwandeln oder\n"
@@ -22722,16 +22742,21 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 meldungen.put(("text", T("Wandle die Datei …")))
                 temp = tempfile.mkdtemp()
                 wav = os.path.join(temp, "phrase.wav")
-                if not wandle_nach_44k(quelle, wav):
+                if not wandle_nach_44k(quelle, wav, zielformat()[2]):
                     if ffmpeg_fehlt():
                         # Der eigentliche Grund: ffmpeg fehlt (17.11.2026
                         # meldete das Fenster nur „Umwandeln fehlgeschlagen").
                         meldungen.put(("text", T("Zum Umwandeln fehlt ffmpeg.")))
                         meldungen.put(("anleitung", ffmpeg_anleitung()))
                     else:
-                        meldungen.put(("text", T("Umwandeln fehlgeschlagen — die "
-                                                 "Datei muss 44,1 kHz, 16 Bit, "
-                                                 "Stereo werden.")))
+                        if zielformat()[2] == 1:
+                            meldungen.put(("text", T("Umwandeln fehlgeschlagen — die "
+                                                     "Datei muss 44,1 kHz, 16 Bit, "
+                                                     "Mono werden.")))
+                        else:
+                            meldungen.put(("text", T("Umwandeln fehlgeschlagen — die "
+                                                     "Datei muss 44,1 kHz, 16 Bit, "
+                                                     "Stereo werden.")))
                     return
                 try:
                     dauer_fertig = wav_info(wav)[0]
@@ -28939,6 +28964,7 @@ def gui(karte):
 
     leinwand.bind("<Button-1>", welle_setzen)          # Einzelklick: Cursor setzen, anhalten
     leinwand.bind("<B1-Motion>", welle_setzen)         # Ziehen: Cursor folgt dem Zeiger
+    leinwand.bind("<ButtonRelease-1>", welle_loslassen)   # Loslassen: dort weiterspielen
     leinwand.bind("<Double-Button-1>", welle_doppelklick)   # Doppelklick: ab hier spielen
     def umplan_welle(e=None):
         if zustand.get("t_welle"):
@@ -37325,6 +37351,55 @@ for _sprache, _texte in {
            "JamMan Card Tool — neue Fassung": "JamMan Card Tool — 新版本"},
 }.items():
     TEXTE.setdefault(_sprache, {}).update(_texte)
+
+
+# JamMan Solo (Issue #8, 15.12.2026): Mono-Meldungen für den Schreibweg.
+_TEXTE_SOLO = {
+    "en": {
+        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 1 Kanal. Bitte vorher umwandeln oder\n  ffmpeg installieren.":
+         "Error while converting. The file has %d Hz / %d channel(s);\n  44100 Hz and 1 channel are needed. Please convert first or\n  install ffmpeg.",
+        "Umwandeln fehlgeschlagen — die Datei muss 44,1 kHz, 16 Bit, Mono werden.":
+         "Conversion failed — the file has to become 44.1 kHz, 16 bit, mono.",
+    },
+    "fr": {
+        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 1 Kanal. Bitte vorher umwandeln oder\n  ffmpeg installieren.":
+         "Erreur lors de la conversion. Le fichier a %d Hz / %d canal(aux) ;\n  44100 Hz et 1 canal sont nécessaires. Le convertir d'abord ou\n  installer ffmpeg.",
+        "Umwandeln fehlgeschlagen — die Datei muss 44,1 kHz, 16 Bit, Mono werden.":
+         "Échec de la conversion — le fichier doit devenir 44,1 kHz, 16 bits, mono.",
+    },
+    "es": {
+        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 1 Kanal. Bitte vorher umwandeln oder\n  ffmpeg installieren.":
+         "Error al convertir. El archivo tiene %d Hz / %d canal(es);\n  se necesitan 44100 Hz y 1 canal. Convertirlo antes o\n  instalar ffmpeg.",
+        "Umwandeln fehlgeschlagen — die Datei muss 44,1 kHz, 16 Bit, Mono werden.":
+         "Error al convertir — el archivo debe ser 44,1 kHz, 16 bits, mono.",
+    },
+    "zh": {
+        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 1 Kanal. Bitte vorher umwandeln oder\n  ffmpeg installieren.":
+         "转换时出错。文件是 %d Hz / %d 声道；\n  需要 44100 Hz 和 1 声道。请先转换，或\n  安装 ffmpeg。",
+        "Umwandeln fehlgeschlagen — die Datei muss 44,1 kHz, 16 Bit, Mono werden.":
+         "转换失败 — 文件必须变成 44.1 kHz、16 位、单声道。",
+    },
+    "it": {
+        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 1 Kanal. Bitte vorher umwandeln oder\n  ffmpeg installieren.":
+         "Errore durante la conversione. Il file ha %d Hz / %d canale/canali;\n  servono 44100 Hz e 1 canale. Convertilo prima oppure\n  installa ffmpeg.",
+        "Umwandeln fehlgeschlagen — die Datei muss 44,1 kHz, 16 Bit, Mono werden.":
+         "Conversione non riuscita — il file deve diventare 44,1 kHz, 16 bit, mono.",
+    },
+    "pt": {
+        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 1 Kanal. Bitte vorher umwandeln oder\n  ffmpeg installieren.":
+         "Erro ao converter. O arquivo tem %d Hz / %d canal/canais;\n  são necessários 44100 Hz e 1 canal. Converta antes ou\n  instale o ffmpeg.",
+        "Umwandeln fehlgeschlagen — die Datei muss 44,1 kHz, 16 Bit, Mono werden.":
+         "Falha na conversão — o arquivo precisa ficar em 44,1 kHz, 16 bits, mono.",
+    },
+    "ja": {
+        "Fehler beim Umwandeln. Die Datei hat %d Hz / %d Kanal/Kanäle;\n  nötig sind 44100 Hz und 1 Kanal. Bitte vorher umwandeln oder\n  ffmpeg installieren.":
+         "変換中のエラーです。ファイルは %d Hz / %d チャンネルです。\n  44100 Hz と 1 チャンネルが必要です。事前に変換するか、\n  ffmpeg をインストールしてください。",
+        "Umwandeln fehlgeschlagen — die Datei muss 44,1 kHz, 16 Bit, Mono werden.":
+         "変換に失敗しました — ファイルを 44,1 kHz、16 Bit、モノラルにする必要があります。",
+    },
+}
+for _sprache, _eintraege in _TEXTE_SOLO.items():
+    TEXTE[_sprache].update(_eintraege)
 
 
 if __name__ == "__main__":

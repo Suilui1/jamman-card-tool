@@ -115,9 +115,31 @@ def test_neustart_umgeht_die_sperre(monkeypatch):
 
 
 def test_kartenordner_jamman_solo():
-    """JamMan Solo (Issue #8): Ordner 'xml' wird erkannt, aber nur gelesen."""
+    """JamMan Solo (Issue #8): Ordner 'xml' wird erkannt und beschrieben."""
     j = lade()
     assert "xml" in j.KARTENORDNER
     assert j.UNTERORDNER == "xml"
-    assert j.nur_lesen("xml")
+    assert not j.nur_lesen("xml")
     assert not j.nur_lesen("JamManSoloXT")
+
+
+def test_solo_zielformat_ist_mono():
+    j = lade()
+    assert j.zielformat("xml") == (44100, 16, 1)
+    assert j.zielformat("JamManSoloXT") == (44100, 16, 2)
+    assert j.zielformat("JamManStereo") == (44100, 16, 2)
+
+
+def test_wandle_nach_mono(tmp_path):
+    """Aus einem Stereo-WAV wird für den Solo ein Mono-WAV."""
+    import struct
+    import wave
+    j = lade()
+    quelle = tmp_path / "stereo.wav"
+    with wave.open(str(quelle), "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
+        w.writeframes(struct.pack("<hh", 12000, -12000) * 200)
+    ziel = tmp_path / "mono.wav"
+    assert j.wandle_nach_44k(str(quelle), str(ziel), 1)
+    _dauer, rate, kanaele, bits = j.wav_info(str(ziel))
+    assert (rate, kanaele, bits) == (44100, 1, 16)
