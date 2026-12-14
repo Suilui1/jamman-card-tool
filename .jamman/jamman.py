@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.214 (14.12.2026)"
+FASSUNG = "3.145.215 (14.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -20840,6 +20840,49 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                     b = balken_holen()
                     if b is not None:
                         b.setzen(anteil, text)
+                elif art == "kopie_uebernehmen":
+                    # Nach dem Schreiben ins Pedal auch die Kopie im
+                    # Hauptfenster ersetzen (14.12.2026). Atomar: erst .neu,
+                    # dann tauschen; der alte Platz bleibt bei einem Fehler.
+                    wav, px, phr, platz, speicher = inhalt
+                    _zust = PRUEF_ZUSTAND.get("zustand") or {}
+                    basis = _zust.get("basis")
+                    if basis and ist_kopie(basis) and (
+                            ("/intern/" in basis) == (speicher == "intern")):
+                        if _frage_ja(
+                                f, T("Kopie aktualisieren"),
+                                T("Auch in der Kopie auf dem Rechner ersetzen?")):
+                            try:
+                                ziel = os.path.join(basis, platz)
+                                neu = ziel + ".neu"
+                                shutil.rmtree(neu, ignore_errors=True)
+                                os.makedirs(os.path.join(neu, "PhraseA"),
+                                            exist_ok=True)
+                                shutil.copy2(wav, os.path.join(
+                                    neu, "PhraseA", "phrase.wav"))
+                                schreibe_text(os.path.join(neu, "patch.xml"), px)
+                                schreibe_text(os.path.join(
+                                    neu, "PhraseA", "phrase.xml"), phr)
+                                alt = ziel + ".alt"
+                                shutil.rmtree(alt, ignore_errors=True)
+                                if os.path.exists(ziel):
+                                    os.replace(ziel, alt)
+                                try:
+                                    os.replace(neu, ziel)
+                                except Exception:
+                                    if (os.path.exists(alt)
+                                            and not os.path.exists(ziel)):
+                                        os.replace(alt, ziel)
+                                    raise
+                                shutil.rmtree(alt, ignore_errors=True)
+                                lade = PRUEF_ZUSTAND.get("neu_laden")
+                                if callable(lade):
+                                    lade()
+                                meldungen.put(("text", T("Fertig:") + " " + platz
+                                               + " · " + T("Kopie aktualisiert")))
+                            except Exception as e:
+                                meldungen.put(("text", T("Fehler beim Schreiben:")
+                                               + " " + str(e)))
                 elif art == "setlists":
                     ort, zuege_fertig = inhalt
                     try:
@@ -22699,10 +22742,11 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 _patch_xml, _kennung = _neuer_patch_xml(geraetename, name)
                 _schreibe_und_pruefe(stand["geraet"], ziel_pfad + "/patch.xml",
                                      _patch_xml, stopp=lambda: stand["abbruch"])
+                _phrase_xml = _neue_phrase_xml(kennung=_kennung,
+                                               geraetename=geraetename)
                 _schreibe_und_pruefe(
                     stand["geraet"], ziel_pfad + "/PhraseA/phrase.xml",
-                    _neue_phrase_xml(kennung=_kennung, geraetename=geraetename),
-                    stopp=lambda: stand["abbruch"])
+                    _phrase_xml, stopp=lambda: stand["abbruch"])
                 with open(wav, "rb") as fp:
                     daten = fp.read()
                 _schreibe_und_pruefe(
@@ -22719,6 +22763,11 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 # der Liste steht — sonst stand dort 73 statt 74 Patches.
                 liste_nach_schreiben(
                     lambda liste: any(e[0] == platz for e in liste), ziel_speicher)
+                # KOPIE IM HAUPTFENSTER AKTUALISIEREN (14.12.2026): Pedal und
+                # Kopie sind getrennte Ordner. Der Hauptfaden fragt und schreibt.
+                meldungen.put(("kopie_uebernehmen",
+                               (wav, _patch_xml, _phrase_xml, platz,
+                                ziel_speicher)))
             except Exception as e:
                 # SICHERHEITSNETZ (14.12.2026): Der alte Platz wird nicht mehr
                 # vorher gelöscht. Bricht das Schreiben ab, wird die Sicherung
@@ -24145,6 +24194,12 @@ def gui(karte):
                                 stoppen()
                             except Exception:
                                 pass
+                        # NICHT VERGESSEN (14.12.2026): Beim nächsten Öffnen wieder
+                        # fragen und den Zustand sichtbar machen. Vorher blieb die
+                        # Kopie stumm und niemand wußte, warum.
+                        PRUEF_ZUSTAND["karte_gemeldet"] = None
+                        status_var.set(T("Kopie unvollständig — Aufnahmen fehlen; "
+                                         "im USB-Fenster nachholen."))
                 else:
                     messagebox.showwarning(
                         T("Karte prüfen"),
@@ -26235,6 +26290,21 @@ def gui(karte):
         alle = dict((nr, pf) for nr, _, pf in patches(zustand["basis"]))
         w = phrase_wav(alle[n])
         if not w:
+            # KOPIE OHNE AUFNAHME (14.12.2026): Nicht »Platz leer« — die
+            # Beschreibung ist da, der Ton fehlt (Stufe B des Kopierens wurde
+            # mit »Später« angehalten). Jetzt vom Pedal holen anbieten.
+            _basis = zustand.get("basis")
+            _beschreibung_da = os.path.exists(
+                os.path.join(alle[n], "PhraseA", "phrase.xml"))
+            if _basis and ist_kopie(_basis) and _beschreibung_da:
+                if frage_ja_nein(
+                        fenster, T("Kopie unvollständig"),
+                        T("Die Aufnahme fehlt in dieser Kopie. Jetzt vom Pedal holen?")):
+                    usb_fenster(
+                        fenster, holen=True,
+                        speicher=("intern" if "/intern/" in _basis else "sd"),
+                        melden=lambda text: status_var.set(text))
+                return
             if frage_ja_nein(
                     fenster, T("Hinweis"),
                     T("Patch%d ist leer (keine Aufnahme).\n\n"
@@ -29127,6 +29197,7 @@ def gui(karte):
     fenster.jamman_knopf_zustand = knopf_zustand
     fenster.jamman_liste = liste
     PRUEF_ZUSTAND["zustand"] = zustand
+    PRUEF_ZUSTAND["neu_laden"] = neu_laden
     PRUEF_ZUSTAND["liste"] = liste
     PRUEF_ZUSTAND["spalten_neu"] = spalten_neu
     PRUEF_ZUSTAND["fenster"] = fenster
@@ -36830,6 +36901,53 @@ _NACHTRAEGLICH = {
         "ja": "書き込みエラー: %s — 元の場所を復元できませんでした。"
               "バックアップをコンピューターに残してください。",
         "zh": "写入错误：%s — 无法恢复原位置。请将备份保留在电脑上。",
+    },
+    "Die Aufnahme fehlt in dieser Kopie. Jetzt vom Pedal holen?": {
+        "en": "The recording is missing from this copy. Fetch it from the pedal now?",
+        "fr": "L'enregistrement manque dans cette copie. Le récupérer maintenant "
+              "depuis la pédale ?",
+        "it": "La registrazione manca in questa copia. Scaricarla ora dal pedale?",
+        "es": "La grabación falta en esta copia. ¿Traerla ahora del pedal?",
+        "pt": "A gravação falta nesta cópia. Buscá-la agora do pedal?",
+        "ja": "このコピーに録音がありません。今ペダルから取得しますか？",
+        "zh": "此副本缺少录音。现在从踏板获取吗？",
+    },
+    "Kopie unvollständig — Aufnahmen fehlen; im USB-Fenster nachholen.": {
+        "en": "Copy incomplete — recordings are missing; fetch them in the USB window.",
+        "fr": "Copie incomplète — des enregistrements manquent ; à récupérer dans "
+              "la fenêtre USB.",
+        "it": "Copia incompleta — mancano registrazioni; scaricarle nella finestra USB.",
+        "es": "Copia incompleta — faltan grabaciones; tráelas en la ventana USB.",
+        "pt": "Cópia incompleta — faltam gravações; buscá-las na janela USB.",
+        "ja": "コピーが不完全です — 録音がありません。USB ウィンドウで取得してください。",
+        "zh": "副本不完整 — 缺少录音；请在 USB 窗口中获取。",
+    },
+    "Kopie aktualisieren": {
+        "en": "Update copy",
+        "fr": "Mettre à jour la copie",
+        "it": "Aggiorna copia",
+        "es": "Actualizar copia",
+        "pt": "Atualizar cópia",
+        "ja": "コピーを更新",
+        "zh": "更新副本",
+    },
+    "Auch in der Kopie auf dem Rechner ersetzen?": {
+        "en": "Also replace it in the copy on the computer?",
+        "fr": "Remplacer aussi dans la copie sur l'ordinateur ?",
+        "it": "Sostituire anche nella copia sul computer?",
+        "es": "¿Reemplazar también en la copia del ordenador?",
+        "pt": "Substituir também na cópia no computador?",
+        "ja": "コンピューター上のコピーも置き換えますか？",
+        "zh": "也替换电脑上的副本吗？",
+    },
+    "Kopie aktualisiert": {
+        "en": "Copy updated",
+        "fr": "Copie mise à jour",
+        "it": "Copia aggiornata",
+        "es": "Copia actualizada",
+        "pt": "Cópia atualizada",
+        "ja": "コピーを更新しました",
+        "zh": "副本已更新",
     },
 }
 for _de, _texte in _NACHTRAEGLICH.items():

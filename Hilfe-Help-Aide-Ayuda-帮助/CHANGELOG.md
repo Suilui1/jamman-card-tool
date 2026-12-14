@@ -1,3 +1,14 @@
+## 3.145.215 — 2026-12-14
+
+- **»Platz ist leer« heißt jetzt, was wirklich fehlt.** Hat eine Kopie die
+  Beschreibung, aber keine Aufnahme, fragt das Werkzeug: »Die Aufnahme fehlt in
+  dieser Kopie. Jetzt vom Pedal holen?« — statt eines leeren Platzes.
+- **»Später« wird nicht vergessen.** Wer beim Kopieren »Später« wählt, sieht den
+  Zustand (»Kopie unvollständig — Aufnahmen fehlen«), und die Frage kommt beim
+  nächsten Öffnen wieder.
+- **Nach dem Schreiben ins Pedal** bietet das Werkzeug an, den Patch auch in der
+  Kopie auf dem Rechner zu ersetzen.
+
 ## 3.145.214 — 2026-12-14
 
 - **USB: kein leerer Platz mehr.** Beim Schreiben ins Pedal wird der alte Platz
