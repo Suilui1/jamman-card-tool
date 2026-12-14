@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.216 (14.12.2026)"
+FASSUNG = "3.145.217 (14.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -24142,6 +24142,28 @@ def gui(karte):
     if SPENDEN_LINK:
         KNOPF(aktionen, text=T("Spenden"), command=spenden).pack(
             side="right", padx=(0, 12))
+    def _kopie_ohne_ton(basis):
+        """Text der fehlenden Aufnahmen einer Kopie — ohne den Karten-Satz.
+
+        14.12.2026: Die Kartenprüfung sagt »das Pedal zeigt solche Plätze nicht
+        an«. Bei einer Kopie ist das falsch: das Pedal hat die Aufnahmen, nur die
+        Kopie fehlt. Dieser Text sagt es richtig.
+        """
+        fehlen = []
+        try:
+            for nr, _n, p in patches(basis):
+                if phrase_wav(p) is None:
+                    fehlen.append(nr)
+        except Exception:
+            return None
+        if not fehlen:
+            return None
+        namen = ", ".join("Patch%02d" % nr for nr in fehlen[:12])
+        if len(fehlen) > 12:
+            namen += " …"
+        return T("%d Plätze ohne Aufnahme: %s — im Pedal vorhanden") % (
+            len(fehlen), namen)
+
     def oeffne_karte_pfad(pfad):
         """Öffnet einen geholten Ordner im Hauptfenster (3.12.2026).
 
@@ -24181,10 +24203,16 @@ def gui(karte):
                     # Nicht erklären, sondern anbieten (8.12.2026, Julius:
                     # »gibt es eine bessere lösung für dau, die das problem
                     # sofort behebt«): ein Knopf holt die fehlenden Dateien.
+                    # KOPIE-EIGENER TEXT (14.12.2026): »das Pedal zeigt solche
+                    # Plätze nicht an« ist bei einer Kopie falsch — das Pedal hat
+                    # die Aufnahmen, nur die Kopie fehlt.
+                    _detail = _kopie_ohne_ton(zustand["basis"])
+                    _details = ("· " + _detail if _detail
+                                else "\n".join("· " + b for b in _befunde))
                     antwort = frage_wege(
                         fenster, T("Kopie unvollständig"),
                         T("In dieser Kopie fehlt bei manchen Plätzen der Ton:") + "\n"
-                        + "\n".join("· " + b for b in _befunde) + "\n\n"
+                        + _details + "\n\n"
                         + T("Soll ich die fehlenden Dateien jetzt vom Pedal holen?"),
                         [T("Jetzt ergänzen"), T("Später")])
                     if antwort == 0:
@@ -24764,9 +24792,15 @@ def gui(karte):
                             if stufe == "warnung"]
     except Exception:
         _kartenwarnungen = []
+    _ist_kopie = ist_kopie(basis)
+    if _ist_kopie:
+        _detail = _kopie_ohne_ton(basis)
+        if _detail:
+            _kartenwarnungen = [_detail]
     if _kartenwarnungen:
-        print(T("Achtung: die Karte weicht ab — %s")
-              % " · ".join(_kartenwarnungen[:3]))
+        _warn_kopf = (T("Achtung: die Kopie weicht ab — %s") if _ist_kopie
+                      else T("Achtung: die Karte weicht ab — %s"))
+        print(_warn_kopf % " · ".join(_kartenwarnungen[:3]))
     _uebersehen = pedal_uebersieht(basis)
     if _uebersehen or _kartenwarnungen:
         _namen = ", ".join(n for n, _ in _uebersehen[:4])
@@ -34956,6 +34990,19 @@ _NEU_512 = {
         "fr": "  Attention : la carte diffère — %s", "it": "  Attenzione: la scheda differisce — %s",
         "ja": "  注意: カードが異なります — %s", "pt": "  Atenção: o cartão difere — %s",
         "zh": "  注意：存储卡不同 — %s"},
+    "Achtung: die Kopie weicht ab — %s": {
+        "en": "  Note: the copy differs — %s", "es": "  Atención: la copia difiere — %s",
+        "fr": "  Attention : la copie diffère — %s", "it": "  Attenzione: la copia differisce — %s",
+        "ja": "  注意: コピーが異なります — %s", "pt": "  Atenção: a cópia difere — %s",
+        "zh": "  注意：副本不同 — %s"},
+    "%d Plätze ohne Aufnahme: %s — im Pedal vorhanden": {
+        "en": "%d slots without recording: %s — present on the pedal",
+        "es": "%d espacios sin grabación: %s — presentes en el pedal",
+        "fr": "%d emplacements sans enregistrement : %s — présents sur la pédale",
+        "it": "%d posti senza registrazione: %s — presenti sul pedale",
+        "ja": "%d 個の場所に録音がありません: %s — ペダルにはあります",
+        "pt": "%d lugares sem gravação: %s — presentes no pedal",
+        "zh": "%d 个位置没有录音：%s——踏板上存在"},
     'Karte prüfen': {
         'en': 'Check card',
         'es': 'Comprobar tarjeta',

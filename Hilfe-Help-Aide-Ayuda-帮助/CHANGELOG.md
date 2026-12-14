@@ -1,3 +1,10 @@
+## 3.145.217 — 2026-12-14
+
+- **Die Kopie sagt jetzt, was wirklich fehlt.** Fehlt in einer Kopie eine
+  Aufnahme, stand dort »das Pedal zeigt solche Plätze nicht an« — falsch: das
+  Pedal hat sie. Jetzt steht »2 Plätze ohne Aufnahme: Patch14, Patch20 — im
+  Pedal vorhanden«, und die Frage bietet »Jetzt ergänzen« an.
+
 ## 3.145.216 — 2026-12-14
 
 - **Der Aufnahme-Fortschritt springt nicht mehr.** Jede Meldung nennt den
