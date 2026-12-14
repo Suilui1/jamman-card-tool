@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.215 (14.12.2026)"
+FASSUNG = "3.145.216 (14.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -21338,7 +21338,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                                 _rest = " · " + T("noch %.1f min") % (_noch / 60.0)
                         meldungen.put(("import_anteil", (
                             _fertig / float(len(platzliste)),
-                            T("Hole Aufnahme %d von %d — %s · %.1f von %.1f MB")
+                            T("Hole Aufnahme %d von %d — %s · %.0f von %.0f MB")
                             % (_i, len(platzliste), _platz, gelesen / 1048576.0,
                                gesamt_bytes / 1048576.0) + _rest)))
                     vorher = stand["bytes"]
@@ -21361,8 +21361,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                     _vergangen = max(0.1, _zeit2.time() - _import_start)
                     meldungen.put(("import_anteil", (
                         i / float(len(platzliste)),
-                        T("Hole Aufnahme %d von %d — %.1f MB · %.2f MB/s")
-                        % (i, len(platzliste), stand["bytes"] / 1048576.0,
+                        T("Hole Aufnahme %d von %d — %s · %.0f MB · %.1f MB/s")
+                        % (i, len(platzliste), platz,
+                           stand["bytes"] / 1048576.0,
                            (stand["bytes"] / 1048576.0) / _vergangen))))
                 # Löschungen am Pedal nachziehen (7.12.2026, siehe kopie_abgleichen)
                 try:
@@ -24159,6 +24160,12 @@ def gui(karte):
                 pass
         zustand["basis"] = karte_pruefen(pfad)
         neu_laden()
+        # NACH DEM AUFFRISCHEN NEU ANPASSEN (14.12.2026): Sonst blieb der untere
+        # Bereich (Lautstärke) angeschnitten; erst Ziehen löste das Layout aus.
+        try:
+            fenster.after(80, _groesse_anpassen)
+        except Exception:
+            pass
         # Kartenprüfung (5.12.2026, Issue #5): nur messbare Abweichungen als Warnung,
         # und nur einmal je Datenträger — sonst nervt es.
         try:
@@ -35872,6 +35879,22 @@ _NEU_512 = {
         "ja": "録音 %d / %d を取得 — %.1f MB · %.2f MB/s",
         "pt": "Buscando gravação %d de %d — %.1f MB · %.2f MB/s",
         "zh": "正在获取录音 %d / %d — %.1f MB · %.2f MB/s"},
+    "Hole Aufnahme %d von %d — %s · %.0f von %.0f MB": {
+        "en": "Fetching recording %d of %d — %s · %.0f of %.0f MB",
+        "es": "Trayendo grabación %d de %d — %s · %.0f de %.0f MB",
+        "fr": "Chargement de l'enregistrement %d sur %d — %s · %.0f sur %.0f Mo",
+        "it": "Scaricando la registrazione %d di %d — %s · %.0f di %.0f MB",
+        "ja": "録音 %d / %d を取得 — %s · %.0f / %.0f MB",
+        "pt": "Buscando gravação %d de %d — %s · %.0f de %.0f MB",
+        "zh": "正在获取录音 %d / %d — %s · %.0f / %.0f MB"},
+    "Hole Aufnahme %d von %d — %s · %.0f MB · %.1f MB/s": {
+        "en": "Fetching recording %d of %d — %s · %.0f MB · %.1f MB/s",
+        "es": "Trayendo grabación %d de %d — %s · %.0f MB · %.1f MB/s",
+        "fr": "Chargement de l'enregistrement %d sur %d — %s · %.0f Mo · %.1f Mo/s",
+        "it": "Scaricando la registrazione %d di %d — %s · %.0f MB · %.1f MB/s",
+        "ja": "録音 %d / %d を取得 — %s · %.0f MB · %.1f MB/s",
+        "pt": "Buscando gravação %d de %d — %s · %.0f MB · %.1f MB/s",
+        "zh": "正在获取录音 %d / %d — %s · %.0f MB · %.1f MB/s"},
     "noch %.1f s": {
         "en": "about %.1f s left", "es": "quedan unos %.1f s",
         "fr": "environ %.1f s restantes", "it": "circa %.1f s rimasti",

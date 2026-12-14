@@ -1,3 +1,12 @@
+## 3.145.216 — 2026-12-14
+
+- **Der Aufnahme-Fortschritt springt nicht mehr.** Jede Meldung nennt den
+  Patch-Namen; die Größe steht in ganzen MB (»7 von 62 MB«) statt mit
+  Nachkommastelle.
+- **Das Fenster bleibt nach dem Import vollständig.** Nach dem Öffnen oder
+  Auffrischen der Kopie wird die Größe neu angepasst — der untere Bereich
+  (Lautstärke) wird nicht mehr abgeschnitten.
+
 ## 3.145.215 — 2026-12-14
 
 - **»Platz ist leer« heißt jetzt, was wirklich fehlt.** Hat eine Kopie die
