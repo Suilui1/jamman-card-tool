@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.217 (14.12.2026)"
+FASSUNG = "3.145.218 (14.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -1483,6 +1483,11 @@ SKALA_GRUND = 362
 # dem Mac (gemessen 7.12.2026: Skala 0,72 → 723 statt der gerechneten 679). Die
 # Gerade stammt aus macOS-Messungen; der Zuschlag macht sie für Windows ehrlich.
 SKALA_ZUSATZ = 40 if WINDOWS else 0
+# FESTE GRUNDGRÖSSE (14.12.2026, aus acht Sprachen gemessen): größter Bedarf war
+# 1028 × 968 (portugiesisch/französisch). Damit sind die Fenster wieder in jeder
+# Sprache gleich groß; mehr Inhalt (etwa der Kopie-Hinweis) darf weiter wachsen.
+FENSTER_BREITE = 1028
+FENSTER_HOEHE = 968
 
 
 def hoehe_bei_skala(skala, steigung=SKALA_STEIGUNG, grund=SKALA_GRUND):
@@ -13016,11 +13021,15 @@ def fenster_an_bildschirm(fenster) -> None:
     1021 × 857 in allen Sprachen, damit beim Umschalten nichts springt. Gemessen waren
     vorher: deutsch 857 Punkte hoch, englisch/chinesisch/japanisch 843, französisch
     21 Punkte breiter (1021 statt 1000). 1021 ist der größte gemessene Bedarf.
+    Am 14.12.2026 nach der neuen Inhaltshöhe erneut gemessen: 1028 × 968
+    (portugiesisch/französisch); auf Schirmen unter 1050 Punkten bleibt 857.
     """
     try:
         fenster.update_idletasks()
-        breite = max(1180 if SKALA < 0.95 else 1021, fenster.winfo_reqwidth())
-        hoehe = max(857, fenster.winfo_reqheight())
+        _grund_h = FENSTER_HOEHE if fenster.winfo_screenheight() >= 1050 else 857
+        breite = max(1180 if SKALA < 0.95 else FENSTER_BREITE,
+                     fenster.winfo_reqwidth())
+        hoehe = max(_grund_h, fenster.winfo_reqheight())
         sbreite = fenster.winfo_screenwidth()
         shoehe = fenster.winfo_screenheight()
         rand = 32 if SKALA < 0.95 else 80   # knapper Bildschirm: nur die Titelzeile (7.12.2026)
@@ -21346,6 +21355,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                         (i - 1) / float(len(platzliste)),
                         T("Hole Aufnahme %d von %d — %s")
                         % (i, len(platzliste), platz))))
+                    _patch_start = _zeit2.time()
                     _protokoll("Ton %d/%d: %s" % (i, len(platzliste), platz))
                     try:
                         _patch_holen(stand["geraet"], stand["basis"] + platz,
@@ -21357,14 +21367,19 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                         _protokoll("FEHLER Ton %s: %s: %s"
                                    % (platz, type(_fehler).__name__, _fehler))
                         raise
-                    stand["bytes"] = vorher + _ordnergroesse(os.path.join(wurzel, platz))
-                    _vergangen = max(0.1, _zeit2.time() - _import_start)
+                    _patch_bytes = _ordnergroesse(os.path.join(wurzel, platz))
+                    stand["bytes"] = vorher + _patch_bytes
+                    _patch_dauer = max(0.1, _zeit2.time() - _patch_start)
+                    _patch_mb = _patch_bytes / 1048576.0
+                    # DATEIGROESSE STATT SUMME (14.12.2026, Julius): Die laufende
+                    # Meldung zeigt die Datei (»7 von 62 MB«); die Abschlussmeldung
+                    # zeigte die Summe aller bisher geholten Dateien, dadurch sprang
+                    # die Zahl am Ende. Jetzt nennt sie dieselbe Datei und deren Tempo.
                     meldungen.put(("import_anteil", (
                         i / float(len(platzliste)),
                         T("Hole Aufnahme %d von %d — %s · %.0f MB · %.1f MB/s")
-                        % (i, len(platzliste), platz,
-                           stand["bytes"] / 1048576.0,
-                           (stand["bytes"] / 1048576.0) / _vergangen))))
+                        % (i, len(platzliste), platz, _patch_mb,
+                           _patch_mb / _patch_dauer))))
                 # Löschungen am Pedal nachziehen (7.12.2026, siehe kopie_abgleichen)
                 try:
                     weg = kopie_abgleichen(wurzel, set(platzliste))
@@ -28733,10 +28748,14 @@ def gui(karte):
             while _hilfe_zeilen and req_h > max_h:
                 _hilfe_zeilen.pop().pack_forget()
                 req_h = fenster.winfo_reqheight()
-            neu_w = min(max_w, max(cur_w, req_w))
+            _grund_h = (FENSTER_HOEHE
+                        if fenster.winfo_screenheight() >= 1050 else 857)
+            neu_w = min(max_w, max(FENSTER_BREITE, cur_w, req_w))
             # Am Inhalt ausrichten: ein größeres altes Fenster (720) ragte sonst
             # mit Rahmen und Titelleiste unter den Bildschirmrand (7.12.2026).
-            neu_h = min(max_h, max(480, req_h))
+            # Mit fester Grundhöhe (14.12.2026): sonst hat jede Sprache eine andere
+            # Fensterhöhe (910–968) und beim Umschalten springt das Fenster.
+            neu_h = min(max_h, max(480, _grund_h, req_h))
             # Fenster nach oben holen, wenn es sonst unten aus dem Bild liefe.
             # 70 px bleiben für das Dock frei (14.12.2026: auf 1080 px lag die
             # letzte Hilfezeile sonst unter dem Dock).

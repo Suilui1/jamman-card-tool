@@ -1,3 +1,10 @@
+## 3.145.218 — 2026-12-14
+
+- **Die Zahl am Ende des Aufnahme-Fortschritts springt nicht mehr.** Die
+  Abschlußmeldung nennt jetzt die Dateigröße (»62 MB«) wie die laufende
+  Meldung (»7 von 62 MB«) — nicht mehr die Summe aller bisher geholten
+  Aufnahmen.
+
 ## 3.145.217 — 2026-12-14
 
 - **Die Kopie sagt jetzt, was wirklich fehlt.** Fehlt in einer Kopie eine
