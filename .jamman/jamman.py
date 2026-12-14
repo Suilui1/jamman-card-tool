@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.213 (14.12.2026)"
+FASSUNG = "3.145.214 (14.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -19896,8 +19896,10 @@ def passender_platz(datei, ziel, fest_platz=None):
         return None
     try:
         for nr, ordner, pfad in patches(ziel):
-            if stamm in (str(ordner).strip().lower(),
-                         str(patch_name(pfad)).strip().lower()):
+            _namen = (str(ordner).strip().lower(),
+                      str(patch_name(pfad)).strip().lower())
+            # TEILWORT (14.12.2026): »DaDaDa« soll »DaDaDa-Lang« treffen.
+            if any(n and (stamm in n or n in stamm) for n in _namen):
                 return nr
     except Exception:
         return None
@@ -22627,6 +22629,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         def arbeit():
             import tempfile
             angefangen = False
+            sicherung = None
             try:
                 if vorhanden:
                     platz_ordner = os.path.join(
@@ -22635,7 +22638,12 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                     sicherung = os.path.join(
                         platz_ordner, datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
                     meldungen.put(("text", T("Sichere den alten Platz …")))
-                    _patch_holen(stand["geraet"], ziel_pfad, sicherung)
+                    _patch_holen(
+                        stand["geraet"], ziel_pfad, sicherung,
+                        melden=lambda gelesen, gesamt: meldungen.put(
+                            ("text", "%s %.1f / %.1f MB" % (
+                                T("Sichere den alten Platz …"),
+                                gelesen / 1048576.0, gesamt / 1048576.0))))
                     sicherung_begrenzen(platz_ordner)
                     letzte_sicherung_setzen(sicherung, platz, wahl.get())
                 # Länge prüfen, BEVOR Minuten über USB geschrieben werden:
@@ -22683,7 +22691,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 einstellung_schreiben("usb_unfertig", ziel_pfad)
                 meldungen.put(("text", T("Schreibe aufs Pedal …")))
                 angefangen = True
-                stand["geraet"].loesche(ziel_pfad, ist_ordner=True, rekursiv=True) if vorhanden else None
+                # NICHT MEHR LÖSCHEN (14.12.2026): Über die alten Dateien
+                # schreiben; bei einem Fehler wird die Sicherung zurückgeholt.
+                # Vorher war der Platz nach einem Abbruch leer.
                 stand["geraet"].erstelle_ordner(ziel_pfad)
                 stand["geraet"].erstelle_ordner(ziel_pfad + "/PhraseA")
                 _patch_xml, _kennung = _neuer_patch_xml(geraetename, name)
@@ -22710,12 +22720,23 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 liste_nach_schreiben(
                     lambda liste: any(e[0] == platz for e in liste), ziel_speicher)
             except Exception as e:
-                # Angefangenen Platz wieder entfernen (8.12.2026): Sonst blieb
-                # ein halber Patch als toter Platz am Pedal stehen. Die Meldung
-                # nennt beides in EINEM Satz — zwei Meldungen hintereinander
-                # überschreiben sich in der Kopfzeile (am Pedal gesehen).
+                # SICHERHEITSNETZ (14.12.2026): Der alte Platz wird nicht mehr
+                # vorher gelöscht. Bricht das Schreiben ab, wird die Sicherung
+                # zurückgeschrieben — kein leerer Platz.
                 entfernt = False
-                if angefangen:
+                wiederhergestellt = False
+                if (angefangen and vorhanden and sicherung
+                        and os.path.isdir(sicherung)):
+                    try:
+                        meldungen.put(("text", T("Stelle wieder her:") + " " + platz))
+                        stand["geraet"].erstelle_ordner(ziel_pfad)
+                        _patch_schreiben(stand["geraet"], sicherung, ziel_pfad,
+                                         stopp=lambda: stand["abbruch"])
+                        wiederhergestellt = True
+                        einstellung_schreiben("usb_unfertig", "")
+                    except Exception:
+                        wiederhergestellt = False
+                elif angefangen:
                     try:
                         stand["geraet"].loesche(ziel_pfad, ist_ordner=True,
                                                 rekursiv=True)
@@ -22724,13 +22745,26 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                     except Exception:
                         pass
                 if "Abgebrochen" in type(e).__name__:
-                    meldungen.put(("text", T("Abgebrochen — der angefangene Platz "
-                                             "wurde entfernt.") if entfernt
-                                   else T("Abgebrochen.")))
+                    if wiederhergestellt:
+                        meldungen.put(("text", T("Abgebrochen — der alte Platz "
+                                                 "wurde wiederhergestellt.")))
+                    else:
+                        meldungen.put(("text", T("Abgebrochen — der angefangene Platz "
+                                                 "wurde entfernt.") if entfernt
+                                       else T("Abgebrochen.")))
+                elif wiederhergestellt:
+                    meldungen.put(("text", T("Fehler beim Schreiben: %s — der alte "
+                                             "Platz wurde wiederhergestellt.")
+                                   % fehler_text(e)))
                 elif entfernt:
                     meldungen.put(("text", T("Fehler beim Schreiben: %s — der "
                                              "angefangene Platz wurde entfernt.")
                                    % fehler_text(e)))
+                elif angefangen and vorhanden:
+                    meldungen.put(("text", T("Fehler beim Schreiben: %s — der alte "
+                                             "Platz konnte nicht wiederhergestellt "
+                                             "werden. Bitte die Sicherung auf dem "
+                                             "Rechner behalten.") % fehler_text(e)))
                 elif angefangen:
                     # Verbindung weg: Dann läßt sich auch nicht aufräumen. Das
                     # muß dastehen, sonst sucht der Nutzer den toten Platz nicht.
@@ -36762,6 +36796,40 @@ _NACHTRAEGLICH = {
         "pt": "Pesquisa terminada: %d resultados",
         "ja": "検索終了: %d 件",
         "zh": "搜索结束：%d 个结果",
+    },
+    "Abgebrochen — der alte Platz wurde wiederhergestellt.": {
+        "en": "Cancelled — the old slot was restored.",
+        "fr": "Annulé — l'ancien emplacement a été restauré.",
+        "it": "Annullato — il vecchio spazio è stato ripristinato.",
+        "es": "Cancelado — el espacio anterior se ha restaurado.",
+        "pt": "Cancelado — o espaço anterior foi restaurado.",
+        "ja": "中止 — 元の場所を復元しました。",
+        "zh": "已取消 — 原位置已恢复。",
+    },
+    "Fehler beim Schreiben: %s — der alte Platz wurde wiederhergestellt.": {
+        "en": "Error while writing: %s — the old slot was restored.",
+        "fr": "Erreur d'écriture : %s — l'ancien emplacement a été restauré.",
+        "it": "Errore di scrittura: %s — il vecchio spazio è stato ripristinato.",
+        "es": "Error al escribir: %s — el espacio anterior se ha restaurado.",
+        "pt": "Erro ao escrever: %s — o espaço anterior foi restaurado.",
+        "ja": "書き込みエラー: %s — 元の場所を復元しました。",
+        "zh": "写入错误：%s — 原位置已恢复。",
+    },
+    "Fehler beim Schreiben: %s — der alte Platz konnte nicht wiederhergestellt "
+    "werden. Bitte die Sicherung auf dem Rechner behalten.": {
+        "en": "Error while writing: %s — the old slot could not be restored. "
+              "Please keep the backup on the computer.",
+        "fr": "Erreur d'écriture : %s — l'ancien emplacement n'a pas pu être "
+              "restauré. Conservez la sauvegarde sur l'ordinateur.",
+        "it": "Errore di scrittura: %s — il vecchio spazio non è stato "
+              "ripristinato. Conservare la copia sul computer.",
+        "es": "Error al escribir: %s — no se pudo restaurar el espacio anterior. "
+              "Conserve la copia en el ordenador.",
+        "pt": "Erro ao escrever: %s — não foi possível restaurar o espaço "
+              "anterior. Guarde a cópia no computador.",
+        "ja": "書き込みエラー: %s — 元の場所を復元できませんでした。"
+              "バックアップをコンピューターに残してください。",
+        "zh": "写入错误：%s — 无法恢复原位置。请将备份保留在电脑上。",
     },
 }
 for _de, _texte in _NACHTRAEGLICH.items():

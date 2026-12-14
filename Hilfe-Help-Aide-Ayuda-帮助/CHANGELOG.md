@@ -1,3 +1,13 @@
+## 3.145.214 — 2026-12-14
+
+- **USB: kein leerer Platz mehr.** Beim Schreiben ins Pedal wird der alte Platz
+  nicht mehr vorher gelöscht; die neuen Dateien überschreiben ihn. Bricht etwas
+  ab, wird die Sicherung automatisch zurückgeschrieben.
+- **Die Sicherung zeigt Fortschritt:** »Sichere den alten Platz … 12,3 / 45,6 MB«
+  sofort, statt nur eines Textes ohne Bewegung.
+- **Namenstreffer als Teilwort:** »DaDaDa« schlägt »DaDaDa-Lang« (Patch50) schon
+  beim ersten Versuch vor.
+
 ## 3.145.213 — 2026-12-14
 
 - **Überschreiben ist jetzt sicher.** Der neue Patch entsteht in einem
