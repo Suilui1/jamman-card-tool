@@ -1,3 +1,12 @@
+## 3.145.212 — 2026-12-14
+
+- **Keine unsinnige Platz-Vorgabe mehr.** Das Feld »Auf einen bestimmten Platz«
+  zeigte immer den ersten freien Platz (auf dieser Karte 21), obwohl »Ganz ans
+  Ende« gewählt war. Jetzt bleibt es leer, bis man den Platz selbst wählt.
+- **Der Dateiname trifft einen Patch-Namen:** Beim Aufspielen von
+  »DaDaDa-Lang.wav« wird Patch50 »DaDaDa-Lang« vorgeschlagen (mit Sicherung,
+  falls der Platz belegt ist). Sonst bleibt es bei »Ganz ans Ende«.
+
 ## 3.145.211 — 2026-12-14
 
 - **Suche im Datei-Dialog.** Beim Tippen verkleinert sich die Dateiliste des offenen

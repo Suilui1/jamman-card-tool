@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.211 (14.12.2026)"
+FASSUNG = "3.145.212 (14.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -19832,7 +19832,38 @@ def frage_ja_nein_mit_haken(haupfenster, titel, text, haken_text, haken_wert):
     return antwort["ja"], bool(var.get())
 
 
-def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende", ziel=None):
+def passender_platz(datei, ziel, fest_platz=None):
+    """Welchen Platz soll der Aufspielen-Dialog vorschlagen? (14.12.2026)
+
+    fest_platz: aus dem leeren Platz im Hauptfenster — dann gilt genau der.
+    Sonst wird der Dateiname gegen die vorhandenen Patch-Namen verglichen
+    (»DaDaDa-Lang.wav« -> Patch50 »DaDaDa-Lang«). Kein Treffer -> None;
+    der Dialog zeigt dann keine Zahl, solange »Auf einen bestimmten Platz«
+    nicht gewählt ist. Anlaß: Der erste freie Platz (21) stand als Vorgabe
+    im Feld, obwohl »Ganz ans Ende« gewählt war — das wirkte unsinnig.
+    """
+    if fest_platz is not None:
+        try:
+            return int(fest_platz)
+        except (TypeError, ValueError):
+            return None
+    if not ziel:
+        return None
+    stamm = os.path.splitext(os.path.basename(datei))[0].strip().lower()
+    if not stamm:
+        return None
+    try:
+        for nr, ordner, pfad in patches(ziel):
+            if stamm in (str(ordner).strip().lower(),
+                         str(patch_name(pfad)).strip().lower()):
+                return nr
+    except Exception:
+        return None
+    return None
+
+
+def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende", ziel=None,
+                     fest_platz=None):
     """EIN Fenster fürs Aufspielen (6.12.2026, Thomas' Kritik).
 
     Vorher: Datei wählen → »Fortfahren?« → »Wohin?« → »Tempo aus der Länge?«.
@@ -19914,18 +19945,39 @@ def frage_aufs_pedal(eltern, datei, sekunden, vorgabe="ende", ziel=None):
     # Patch wird vorher gesichert.
     platz_nummer = tk.StringVar(value="")
     _gemerkte_nummer = str(einstellung_lesen("patch_nummer", "") or "").strip()
-    if wahl.get() == "platz" and _gemerkte_nummer.isdigit():
+    # Namenstreffer hat Vorrang (14.12.2026): Der Dateiname paßt zu einem
+    # vorhandenen Patch (»DaDaDa-Lang.wav« -> Patch50).
+    _treffer = passender_platz(datei, ziel, fest_platz)
+    if _treffer is not None:
+        wahl.set("platz")
+        platz_nummer.set(str(_treffer))
+    elif wahl.get() == "platz" and _gemerkte_nummer.isdigit():
         platz_nummer.set(str(int(_gemerkte_nummer)))
-    elif ziel:
-        _belegt = {nr for nr, _n, _p in patches(ziel)}
-        for _k in range(1, 201):
-            if _k not in _belegt:
-                platz_nummer.set(str(_k))
-                break
+    # SONST LEER: Der erste freie Platz wird erst eingesetzt, wenn der Nutzer
+    # »Auf einen bestimmten Platz« wählt. Vorher stand hier immer 21 und sah
+    # wie eine Vorgabe aus (Julius: »unsinnige vorgabe patch 21«).
+    fenster.jamman_wahl = wahl
+    fenster.jamman_platz_nummer = platz_nummer
+
+    def platz_gewaehlt():
+        """Erst beim Auswählen von »Platz« einen freien Platz einsetzen."""
+        if platz_nummer.get().strip():
+            return
+        if ziel:
+            try:
+                _belegt = {nr for nr, _n, _p in patches(ziel)}
+                for _k in range(1, 201):
+                    if _k not in _belegt:
+                        platz_nummer.set(str(_k))
+                        break
+            except Exception:
+                pass
+
     zeile_platz = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     zeile_platz.pack(fill="x", padx=18, pady=2)
     tk.Radiobutton(zeile_platz, text=T("Auf einen bestimmten Platz"),
-                   variable=wahl, value="platz", bg=FARBE_HINTERGRUND,
+                   variable=wahl, value="platz", command=platz_gewaehlt,
+                   bg=FARBE_HINTERGRUND,
                    fg=FARBE_SCHRIFT, activebackground=FARBE_HINTERGRUND,
                    activeforeground=FARBE_SCHRIFT, selectcolor=FARBE_HINTERGRUND,
                    font=schrift(11), anchor="w").pack(side="left")
@@ -26111,14 +26163,9 @@ def gui(karte):
                     fenster, T("Hinweis"),
                     T("Patch%d ist leer (keine Aufnahme).\n\n"
                       "Jetzt eine Audiodatei auf diesen Platz legen?") % n):
-                # Vorhandener Weg »Datei aufs Pedal«, Platz schon vorausgewählt
+                # Vorhandener Weg »Datei aufs Pedal«, Platz fest vorgegeben
                 # (14.12.2026: Julius wollte die WAV holen, nicht nur den Hinweis).
-                try:
-                    einstellung_schreiben("patch_platz", "platz")
-                    einstellung_schreiben("patch_nummer", str(n))
-                except Exception:
-                    pass
-                aufspielen()
+                aufspielen(platz=n)
             return
         # Nahtloses Weiterspielen: lieber eine einzige Datei aus mehreren
         # Patches bauen als jeden Patch einzeln zu starten (das ergab eine
@@ -26325,7 +26372,8 @@ def gui(karte):
 
         fenster.after(120, pruefen)
 
-    def aufspielen():
+    def aufspielen(platz=None):
+        """Datei aufs Pedal/Karte legen. platz: fester Zielplatz (leerer Patch)."""
         if not zustand["basis"]:
             # Ohne Kartenlaufwerk derselbe Weg über USB (8.12.2026, Julius:
             # »datei aufs pedal muss die gleiche funktion haben wie audio aufs
@@ -26404,7 +26452,7 @@ def gui(karte):
             # Tempo und ein Hauptknopf. Die gemerkte Wahl ist vorausgewählt.
             _wahl = frage_aufs_pedal(fenster, datei, dauer_datei,
                                      einstellung_lesen("patch_platz", "ende"),
-                                     ziel=zustand.get("basis"))
+                                     ziel=zustand.get("basis"), fest_platz=platz)
             if _wahl is None:
                 return
             platz, platz_merken, neu_bpm, neu_schlaege, nummer, _ziel = _wahl
