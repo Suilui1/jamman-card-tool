@@ -1,3 +1,11 @@
+## 3.145.219 — 2026-12-14
+
+- **Die Kurzbefehle stehen auf jedem Bildschirm vollständig.** Bisher zeigte
+  ein knapper Bildschirm (unter 1050 Punkten Höhe) nur eine kurze Zeile; jetzt
+  stehen überall dieselben zwei Zeilen — auf knappen Bildschirmen eine Stufe
+  kleiner, damit die Patch-Liste ihre drei Zeilen behält. Unten bleibt Luft,
+  damit der maximierte Windows-Rahmen nichts anschneidet.
+
 ## 3.145.218 — 2026-12-14
 
 - **Die Zahl am Ende des Aufnahme-Fortschritts springt nicht mehr.** Die

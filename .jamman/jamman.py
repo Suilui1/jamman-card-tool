@@ -86,7 +86,7 @@ MAX_LOOP_SEKUNDEN = 600
 
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 
-FASSUNG = "3.145.218 (14.12.2026)"
+FASSUNG = "3.145.219 (14.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -28694,34 +28694,32 @@ def gui(karte):
         status_var.trace_add("write", _status_in_titel)
     else:
         tk.Label(unten, textvariable=status_var, bg=FARBE_HINTERGRUND,
-                 fg=FARBE_TON).pack(pady=(6, 0))
-    # Drei Hinweiszeilen nur auf hohen Bildschirmen (7.12.2026): Bei 1024 px
-    # Höhe schoben sie Lautstärke/Klang und »1 finden« unten aus dem Fenster.
-    # Kurzbefehle gehören auch auf den knappen Bildschirm (7.12.2026, Julius:
-    # »unten sind die kurzbefehle weg«) — dafür zeigt die Liste eine Zeile weniger.
+                 fg=FARBE_TON).pack(
+                     pady=(0 if fenster.winfo_screenheight() < 1050 else 6, 0))
+    # ZWEI VOLLSTÄNDIGE ZEILEN AUF JEDEM BILDSCHIRM (14.12.2026, Julius: »die
+    # kurzbefehle sind doch unvollständig«): Vorher bekamen knappe Bildschirme nur
+    # eine kurze Zeile. Auf ihnen eine Stufe kleiner (Variante B), damit die Liste
+    # ihre drei Zeilen behält; unten 8 Punkte Luft, damit der maximierte
+    # Windows-Rahmen (8 Punkte unter der Taskleiste) nichts anschneidet.
     _hilfe_zeilen = []
-    if KNAPP and fenster.winfo_screenheight() < 1050:
-        _lbl = tk.Label(unten, text=T("Leertaste spielt/an") + "   ·   "
-                        + T("Ziehen scrubbt · ←/→ springt"),
-                        bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
-                        font=schrift(10))
-        _lbl.pack(pady=(2, 0))
-        _hilfe_zeilen.append(_lbl)
-    if fenster.winfo_screenheight() >= 1050:
-        # Kürzer und mit Erklärung der Fachwörter (8.12.2026, DAU): Vorher
-        # standen elf Befehle in drei Zeilen, und »loop/single/fade« war
-        # nirgends erklärt.
-        _lbl = tk.Label(unten, text=T("Doppelklick spielt") + "   ·   "
-                        + T("Esc hält an") + "   ·   " + T("Rechtsklick: Menü"),
-                        bg=FARBE_HINTERGRUND, fg=FARBE_LEISE)
-        _lbl.pack(pady=(0, 2))
-        _hilfe_zeilen.append(_lbl)
-        _lbl = tk.Label(unten, text=T("loop = Schleife · single = einmal · "
-                                        "sofort = stoppt sofort · fade = blendet aus · "
-                                        "ohne = ohne Klick"),
-                        bg=FARBE_HINTERGRUND, fg=FARBE_LEISE)
-        _lbl.pack(pady=(0, 10))
-        _hilfe_zeilen.append(_lbl)
+    _knapp_h = fenster.winfo_screenheight() < 1050
+    _hilfe_font = schrift(8) if _knapp_h else None
+
+    def _hilfe(text, pady):
+        if _hilfe_font is not None:
+            lbl = tk.Label(unten, text=text, bg=FARBE_HINTERGRUND,
+                           fg=FARBE_LEISE, font=_hilfe_font)
+        else:
+            lbl = tk.Label(unten, text=text, bg=FARBE_HINTERGRUND,
+                           fg=FARBE_LEISE)
+        lbl.pack(pady=pady)
+        _hilfe_zeilen.append(lbl)
+
+    _hilfe(T("Doppelklick spielt") + "   ·   " + T("Esc hält an")
+           + "   ·   " + T("Rechtsklick: Menü"), (2, 0))
+    _hilfe(T("loop = Schleife · single = einmal · sofort = stoppt sofort · "
+             "fade = blendet aus · ohne = ohne Klick"),
+           (0, 2 if _knapp_h else 10))
 
     # Gespeicherte Fenstergröße darf den Inhalt nicht abschneiden (7.12.2026):
     # Nach dem Aufbau auf die nötige Höhe wachsen, höchstens bis zum Bildschirm.
@@ -28740,13 +28738,24 @@ def gui(karte):
             # 80 statt 40 (14.12.2026): Auf macOS kommen Menüleiste und
             # Titelleiste zur Inhaltshöhe; mit 40 lag die letzte Zeile auf
             # einem 1080er Bildschirm unter dem Rand.
-            rand = 80 if MAC else 110
+            rand = 80 if MAC else 78
             max_h = max(480, fenster.winfo_screenheight() - rand)
             max_w = max(1100, fenster.winfo_screenwidth())
-            # Optionale Hilfezeilen weglassen, wenn der Platz nicht reicht
-            # (14.12.2026: auf 1080 px wurde die Legende unten abgeschnitten).
-            while _hilfe_zeilen and req_h > max_h:
-                _hilfe_zeilen.pop().pack_forget()
+            # Platz für die zwei Kurzbefehl-Zeilen: die LISTE wird kürzer, nicht
+            # die Hilfe (14.12.2026, Julius: »die kurzbefehle sind doch
+            # unvollständig«). Mindestens drei Zeilen bleiben.
+            _reihen = 8
+            try:
+                _reihen = int(liste.cget("height"))
+            except Exception:
+                pass
+            while req_h > max_h and _reihen > 3:
+                _reihen -= 1
+                try:
+                    liste.configure(height=_reihen)
+                except Exception:
+                    break
+                fenster.update_idletasks()
                 req_h = fenster.winfo_reqheight()
             _grund_h = (FENSTER_HOEHE
                         if fenster.winfo_screenheight() >= 1050 else 857)
