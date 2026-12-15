@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.221 (15.12.2026)"
+FASSUNG = "3.145.222 (15.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -14149,7 +14149,20 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         else:
             print(T("[FEHL] USB: Kopie nicht erkannt"))
             befunde.append("USB: Kopie erkennen")
-        print(T("[ok] USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie)") % _gut)
+        # 4. Wiedergabe im USB-Fenster: nur IsLoop ändern, IsReversed bleibt.
+        _wg = (b'<?xml version="1.0"?><JamManPhrase><IsLoop>1</IsLoop>'
+               b'<IsReversed>1</IsReversed><ID>Pruef</ID></JamManPhrase>')
+        _wg_single = _wiedergabe_setzen(_wg, "single")
+        _wg_loop = _wiedergabe_setzen(_wg, "loop")
+        if (b"<IsLoop>0</IsLoop>" in _wg_single
+                and b"<IsReversed>1</IsReversed>" in _wg_single
+                and b"<ID>Pruef</ID>" in _wg_single
+                and b"<IsLoop>1</IsLoop>" in _wg_loop):
+            _gut += 1
+        else:
+            raise RuntimeError(T("Wiedergabe im phrase.xml nicht richtig gesetzt"))
+        print(T("[ok] USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie, "
+                "Wiedergabe)") % _gut)
         # Blinder Fleck: bewußt hier genannt
         print(T("[Hinweis] Das USB-Fenster selbst prüft nur ein Mensch mit Pedal."))
     except Exception as _fehler:
@@ -18307,6 +18320,32 @@ def _neue_phrase_xml(kennung=None, geraetename="", origin=None):
     return "".join(teile).encode("utf-8")
 
 
+# Wiedergabe (loop/single) — nur die eine Zeile in PhraseA/phrase.xml ändern.
+# Anlaß 15.12.2026 (Bill in Issue #8): Im USB-Fenster ist die Wiedergabe zu
+# sehen, war aber nicht zu ändern. Rückwärts (IsReversed) bleibt unangetastet.
+_WIEDERGABE_SICHERUNG = ".nur-wiedergabe"
+
+
+def _wiedergabe_setzen(phrase_xml, wert):
+    """Setzt <IsLoop> auf loop (1) oder single (0); alles andere bleibt gleich."""
+    if wert not in ("loop", "single"):
+        raise ValueError("Wiedergabe muß loop oder single sein: %r" % (wert,))
+    text = (phrase_xml.decode("utf-8") if isinstance(phrase_xml, (bytes, bytearray))
+            else str(phrase_xml))
+    ziffer = "1" if wert == "loop" else "0"
+    if re.search(r"<IsLoop>.*?</IsLoop>", text, flags=re.DOTALL):
+        text = re.sub(r"<IsLoop>.*?</IsLoop>", "<IsLoop>%s</IsLoop>" % ziffer,
+                      text, count=1, flags=re.DOTALL)
+    elif "</JamManPhrase>" in text:
+        text = re.sub(r"</JamManPhrase>",
+                      "    <IsLoop>%s</IsLoop>\n</JamManPhrase>" % ziffer,
+                      text, count=1)
+    else:
+        raise ValueError(
+            "phrase.xml enthält kein <IsLoop> und keinen Abschluß </JamManPhrase>")
+    return text.encode("utf-8")
+
+
 # Mögliche Werte der Pedal-Einstellungen. Sie stammen aus dem Protokoll-
 # dokument von RenanDiaz/jamman-manager (docs/usb-protocol.md) und von dem,
 # was das Pedal selbst zurückmeldet. Unbekannte Werte werden zusätzlich
@@ -20698,8 +20737,14 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
 
     liste_rahmen = tk.Frame(f, bg=FARBE_HINTERGRUND)
     liste_rahmen.pack(fill="both", expand=True, padx=14, pady=(2, 6))
+    # Auf einem 800er Schirm (Intel-Mac, Windows) muß der neue Wiedergabe-
+    # Kasten unter der Liste noch ins Fenster passen (15.12.2026 gemessen).
+    try:
+        _listen_hoehe = 14 if f.winfo_screenheight() >= 900 else 12
+    except Exception:
+        _listen_hoehe = 12
     liste = tk.Listbox(liste_rahmen, bg=FARBE_LISTE, fg=FARBE_SCHRIFT, selectbackground=FARBE_AUSWAHL, selectforeground=FARBE_AUSWAHL_SCHRIFT,
-                       height=14, font=schrift(10, wichtig=True), selectmode="extended",
+                       height=_listen_hoehe, font=schrift(10, wichtig=True), selectmode="extended",
                        exportselection=False)
     liste.pack(side="left", fill="both", expand=True)
     rollbalken = tk.Scrollbar(liste_rahmen, command=liste.yview)
@@ -20737,6 +20782,98 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
              "zu": False, "nach": None}
     meldungen = queue.Queue()
     stand["import_balken"] = None
+
+    # ---- Wiedergabe (loop/single) direkt am gewählten Patch -----------------
+    # Bill (Issue #8): Die Spalte »Wiedergabe« war im USB-Fenster nur zu sehen.
+    # Der kurze Weg schreibt nur <IsLoop> in PhraseA/phrase.xml; alles Weitere
+    # (Name, Ende, Tempo …) bleibt wie gehabt im Hauptfenster.
+    wg_rahmen = tk.Frame(f, bg=FARBE_KARTE, highlightbackground=FARBE_RAHMEN,
+                         highlightthickness=1)
+    wg_rahmen.pack(fill="x", padx=14, pady=(4, 6))
+    wg_kopf = tk.Label(wg_rahmen, text=T("Wiedergabe"), bg=FARBE_KARTE,
+                       fg=FARBE_SCHRIFT, font=schrift(11, fest=True),
+                       anchor="w", justify="left")
+    wg_kopf.pack(anchor="w", padx=12, pady=(10, 2))
+    wg_zeile = tk.Frame(wg_rahmen, bg=FARBE_KARTE)
+    wg_zeile.pack(fill="x", padx=12, pady=(2, 0))
+    wg_var = tk.StringVar(value="loop")
+    wg_optionen = []
+    for _wg_text, _wg_wert in ((T("Wiederholen (loop)"), "loop"),
+                               (T("Einmal (single)"), "single")):
+        _wg_rb = tk.Radiobutton(
+            wg_zeile, text=_wg_text, value=_wg_wert, variable=wg_var,
+            bg=FARBE_KARTE, fg=FARBE_SCHRIFT, selectcolor=FARBE_LISTE,
+            activebackground=FARBE_KARTE, activeforeground=FARBE_SCHRIFT,
+            command=lambda: wg_knopf_anpassen())
+        _wg_rb.pack(side="left", padx=(0, 14))
+        wg_optionen.append(_wg_rb)
+    wg_knopf = KNOPF(wg_zeile, text=T("In den Patch schreiben"), haupt=True,
+                     command=lambda: wiedergabe_schreiben())
+    wg_knopf.pack(side="right")
+    wg_tipp = tk.Label(wg_rahmen,
+                       text=T("Erst einen Patch in der Liste wählen."),
+                       bg=FARBE_KARTE, fg=FARBE_SCHRIFT, font=schrift(10),
+                       anchor="w", justify="left", wraplength=700)
+    wg_tipp.pack(anchor="w", padx=12, pady=(4, 2))
+    tk.Label(wg_rahmen,
+             text=T("Vorher wird gesichert; die Aufnahme bleibt unverändert."),
+             bg=FARBE_KARTE, fg=FARBE_LEISE, font=schrift(9),
+             anchor="w", justify="left", wraplength=700).pack(
+                 anchor="w", padx=12, pady=(0, 10))
+
+    def wg_gewaehlt():
+        """Der eine markierte Patch der Liste — oder None."""
+        auswahl = liste.curselection()
+        if len(auswahl) != 1:
+            return None
+        index = auswahl[0]
+        eintraege = stand.get("patchliste") or []
+        if index < 0 or index >= len(eintraege):
+            return None
+        eintrag = eintraege[index]
+        if not eintrag or len(eintrag) <= 6:
+            return None
+        return eintrag
+
+    def wg_knopf_anpassen():
+        eintrag = wg_gewaehlt()
+        bereit = (eintrag is not None
+                  and eintrag[6] in ("loop", "single")
+                  and wg_var.get() in ("loop", "single")
+                  and wg_var.get() != eintrag[6]
+                  and not stand.get("laeuft"))
+        wg_knopf.config(state="normal" if bereit else "disabled")
+
+    def wiedergabe_aktualisieren(*_ereignis):
+        auswahl = liste.curselection()
+        eintrag = wg_gewaehlt()
+        gueltig = False
+        if len(auswahl) == 0:
+            wg_kopf.config(text=T("Wiedergabe"))
+            wg_tipp.config(text=T("Erst einen Patch in der Liste wählen."))
+        elif len(auswahl) > 1:
+            wg_kopf.config(text=T("Wiedergabe"))
+            wg_tipp.config(text=T("Bitte genau einen Patch wählen."))
+        elif eintrag is None:
+            wg_kopf.config(text=T("Wiedergabe"))
+            wg_tipp.config(text=T("Wiedergabe unbekannt."))
+        else:
+            wg_kopf.config(text=T("Wiedergabe von %s · %s") % (
+                eintrag[0], (eintrag[1] or T("(ohne Namen)"))[:28]))
+            if eintrag[6] in ("loop", "single"):
+                wg_var.set(eintrag[6])
+                wg_tipp.config(text=T(
+                    "Nur die Wiedergabe ändern (loop/single) — alles Weitere im Hauptfenster."))
+                gueltig = True
+            else:
+                wg_tipp.config(text=T("Wiedergabe unbekannt."))
+        for _wg_rb in wg_optionen:
+            _wg_rb.config(state="normal" if gueltig and not stand.get("laeuft")
+                          else "disabled")
+        wg_knopf_anpassen()
+
+    liste.bind("<<ListboxSelect>>", wiedergabe_aktualisieren, add="+")
+    wiedergabe_aktualisieren()
 
     def stop_alles():
         """Laufenden Import von außen stoppen (8.12.2026)."""
@@ -20851,6 +20988,19 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
             liste.insert("end", "%-8s · %-28s · %8s · %-6s · %s" %
                          (platz, (name or T("(ohne Namen)"))[:28],
                           dauer_txt, stop, loop))
+        # Nach dem eigenen Umschalten den Patch wieder markieren, damit der
+        # neue Wert direkt im Kasten darunter steht (15.12.2026).
+        _merken = stand.pop("wiedergabe_merken", None)
+        if _merken:
+            for _i, _eintrag in enumerate(patchliste):
+                if _eintrag and _eintrag[0] == _merken:
+                    try:
+                        liste.selection_set(_i)
+                        liste.see(_i)
+                    except Exception:
+                        pass
+                    break
+        wiedergabe_aktualisieren()
         # Neutral wie das Hauptfenster (Solo XT und Solo HD nutzen denselben
         # Ordner; der Gerätename hilft hier nicht weiter).
         # Ein gerade geschriebenes Ergebnis stehen lassen (8.12.2026): Vorher
@@ -21134,6 +21284,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                     sperren(False)
                     stand["laeuft"] = False
                     _USB_FENSTER["laeuft"] = False
+                    wiedergabe_aktualisieren()
                     # Nach einem unterbrochenen Schreiben fragen — bei jedem
                     # Neuladen, solange der Merker steht (8.12.2026: sonst kam
                     # die Frage nach dem Wiedereinstecken nie).
@@ -22617,6 +22768,8 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         if not (sicherung and platz and os.path.isdir(sicherung)):
             messagebox.showinfo(T("Hinweis"), T("Es gibt nichts rückgängig zu machen."))
             return
+        nur_wiedergabe = os.path.exists(
+            os.path.join(sicherung, _WIEDERGABE_SICHERUNG))
         basis = schreibziel_basis()
         if not basis:
             messagebox.showinfo(T("Hinweis"),
@@ -22640,14 +22793,28 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
             try:
                 ziel_pfad = basis + platz
                 meldungen.put(("text", T("Stelle wieder her:") + " " + platz))
-                try:
-                    stand["geraet"].loesche(ziel_pfad, ist_ordner=True, rekursiv=True)
-                except Exception:
-                    pass
-                stand["geraet"].erstelle_ordner(ziel_pfad)
-                _patch_schreiben(stand["geraet"], sicherung, ziel_pfad,
-                                 stopp=lambda: stand["abbruch"])
-                meldungen.put(("text", T("Fertig:") + " " + ziel_pfad))
+                if nur_wiedergabe:
+                    # Der Kurzweg »Wiedergabe ändern« hat nur PhraseA/phrase.xml
+                    # gesichert. Dann darf die Rückholung den Patch nicht
+                    # ersetzen, sondern nur diese eine Datei zurückschreiben.
+                    quelle = os.path.join(sicherung, "PhraseA", "phrase.xml")
+                    with open(quelle, "rb") as fp:
+                        daten = fp.read()
+                    _schreibe_und_pruefe(
+                        stand["geraet"], ziel_pfad + "/PhraseA/phrase.xml", daten,
+                        stopp=lambda: stand["abbruch"])
+                    stand["wiedergabe_merken"] = platz
+                else:
+                    try:
+                        stand["geraet"].loesche(ziel_pfad, ist_ordner=True,
+                                                rekursiv=True)
+                    except Exception:
+                        pass
+                    stand["geraet"].erstelle_ordner(ziel_pfad)
+                    _patch_schreiben(stand["geraet"], sicherung, ziel_pfad,
+                                     stopp=lambda: stand["abbruch"])
+                stand["ergebnis"] = T("Fertig:") + " " + platz
+                meldungen.put(("text", stand["ergebnis"]))
                 # Warten, bis der wiederhergestellte Platz in der Liste steht (#7).
                 liste_nach_schreiben(
                     lambda liste: any(e[0] == platz for e in liste), wahl.get())
@@ -22967,6 +23134,117 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
             einblendung_zu()
             melde(T("Wird abgebrochen …"))
 
+    def wiedergabe_schreiben():
+        """Ändert nur <IsLoop> des gewählten Patches direkt im Pedal.
+
+        Anlaß 15.12.2026 (Bill in Issue #8): Die Wiedergabe war im USB-Fenster
+        nur zu sehen. Der kurze Weg schreibt nur die eine Zeile in
+        PhraseA/phrase.xml; Name, Ende, Tempo und alles Weitere bleiben im
+        Hauptfenster. Vorher wird phrase.xml gesichert; die Sicherung wird über
+        »Letzten Schreibvorgang zurückholen« auch wieder eingespielt.
+        """
+        if laeuft_noch():
+            return
+        eintrag = wg_gewaehlt()
+        if eintrag is None:
+            messagebox.showinfo(T("Hinweis"),
+                                T("Erst einen Patch in der Liste wählen."))
+            return
+        geraet = stand.get("geraet")
+        if geraet is None:
+            messagebox.showinfo(T("Hinweis"),
+                                T("Erst »Liste neu lesen« drücken."))
+            return
+        basis = schreibziel_basis()
+        if not basis:
+            messagebox.showinfo(
+                T("Hinweis"),
+                T("Der gewählte Speicher ist noch nicht gelesen — bitte erst "
+                  "»Liste neu lesen« drücken."))
+            return
+        platz, name = eintrag[0], eintrag[1]
+        alt_wert = eintrag[6]
+        neu_wert = wg_var.get()
+        if alt_wert not in ("loop", "single") or neu_wert not in ("loop", "single"):
+            messagebox.showinfo(T("Hinweis"), T("Wiedergabe unbekannt."))
+            return
+        if alt_wert == neu_wert:
+            return
+        if not _frage_ja(
+                f, T("Wiedergabe"),
+                T("Patch %s: Wiedergabe von %s auf %s ändern?\n\n"
+                  "Vorher wird gesichert. Fortfahren?")
+                % (platz, T(alt_wert), T(neu_wert))):
+            return
+        mitlaufen_stoppen()
+        ziel_speicher = wahl.get()
+        ziel_pfad = basis + platz
+        phrase_pfad = ziel_pfad + "/PhraseA/phrase.xml"
+
+        def arbeit():
+            alt_daten = None
+            angefangen = False
+            try:
+                alt_daten = geraet.lies_datei(phrase_pfad)
+                platz_ordner = os.path.join(
+                    stand.get("ziel") or os.path.expanduser("~"),
+                    "vor-ueberschreiben", platz)
+                sicherung = os.path.join(
+                    platz_ordner, datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
+                os.makedirs(os.path.join(sicherung, "PhraseA"), exist_ok=True)
+                sicherungs_datei = os.path.join(
+                    sicherung, "PhraseA", "phrase.xml")
+                with open(sicherungs_datei + ".part", "wb") as fp:
+                    fp.write(alt_daten)
+                os.replace(sicherungs_datei + ".part", sicherungs_datei)
+                with open(os.path.join(sicherung, _WIEDERGABE_SICHERUNG), "w",
+                          encoding="utf-8") as fp:
+                    fp.write("nur PhraseA/phrase.xml\n")
+                sicherung_begrenzen(platz_ordner)
+                neu_daten = _wiedergabe_setzen(alt_daten, neu_wert)
+                angefangen = True
+                _schreibe_und_pruefe(geraet, phrase_pfad, neu_daten,
+                                     stopp=lambda: stand["abbruch"])
+                letzte_sicherung_setzen(sicherung, platz, ziel_speicher)
+                stand["ergebnis"] = T("Fertig: %s — %s (%s)") % (
+                    platz, name, T(neu_wert))
+                meldungen.put(("text", stand["ergebnis"]))
+                stand["wiedergabe_merken"] = platz
+                if not liste_nach_schreiben(
+                        lambda liste_a: any(
+                            e[0] == platz and len(e) > 6 and e[6] == neu_wert
+                            for e in liste_a),
+                        ziel_speicher):
+                    stand.pop("wiedergabe_merken", None)
+            except Exception as fehler:
+                if angefangen and alt_daten is not None:
+                    try:
+                        meldungen.put(("text", T("Stelle wieder her:") + " " + platz))
+                        _schreibe_und_pruefe(
+                            geraet, phrase_pfad, alt_daten,
+                            stopp=lambda: stand["abbruch"])
+                        meldungen.put(("text", T(
+                            "Fehler beim Schreiben: %s — der alte Platz wurde "
+                            "wiederhergestellt.") % fehler_text(fehler)))
+                    except Exception:
+                        meldungen.put(("text", T(
+                            "Fehler beim Schreiben: %s — der alte Platz konnte "
+                            "nicht wiederhergestellt werden. Bitte die Sicherung "
+                            "auf dem Rechner behalten.") % fehler_text(fehler)))
+                else:
+                    meldungen.put(("text", T("Fehler beim Schreiben:") + " "
+                                   + str(fehler)))
+                if ist_verbindungsfehler(fehler) and not stand.get("zu"):
+                    stand["geraet"] = None
+                    meldungen.put(("neu_verbinden", None))
+            finally:
+                stand["abbruch"] = False
+                meldungen.put(("fertig", None))
+
+        stand["laeuft"] = True
+        sperren(True)
+        threading.Thread(target=arbeit, daemon=True).start()
+
     # Bedienung: wenige Knöpfe, der Rest in aufklappbaren Menüs. Am 16.11.2026
     # waren es 15 Knöpfe in drei Reihen — technisch in Ordnung, aber niemand
     # findet dort etwas.
@@ -23268,6 +23546,8 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
     #  „Ins Hauptfenster holen“ und „Verbindung neu aufbauen“ bedienbar).
     sperrbar.extend(sperrbare_widgets(
         f, ausnahmen=(T("Import abbrechen"), T("Schließen"))))
+    sperrbar.extend(wg_optionen)
+    sperrbar.append(wg_knopf)
     sperrbar.extend(menues)
     f.after(150, abholen)
 
@@ -36578,6 +36858,17 @@ _USB_DAU_TEXTE = {
     "Esc hält an": {"en": "Esc stops", "fr": "Échap arrête", "it": "Esc ferma", "es": "Esc detiene", "pt": "Esc para", "ja": "Esc で停止", "zh": "Esc 停止"},
     "Rechtsklick: Menü": {"en": "Right-click: menu", "fr": "Clic droit : menu", "it": "Clic destro: menu", "es": "Clic derecho: menú", "pt": "Clique direito: menu", "ja": "右クリック: メニュー", "zh": "右键：菜单"},
     "Loop: Eins bei %.2f s (Vorspiel).": {"en": "Loop: downbeat at %.2f s (intro).", "fr": "Boucle : premier temps à %.2f s (intro).", "it": "Loop: primo tempo a %.2f s (intro).", "es": "Bucle: primer tiempo en %.2f s (intro).", "pt": "Loop: primeiro tempo em %.2f s (intro).", "ja": "ループ: 1 拍目は %.2f 秒（前奏）。", "zh": "循环：第一拍在 %.2f 秒（前奏）。"},
+    "Wiedergabe von %s · %s": {"en": "Playback of %s · %s", "fr": "Lecture de %s · %s", "it": "Riproduzione di %s · %s", "es": "Reproducción de %s · %s", "pt": "Reprodução de %s · %s", "ja": "再生: %s · %s", "zh": "播放：%s · %s"},
+    "Wiederholen (loop)": {"en": "Repeat (loop)", "fr": "Répéter (loop)", "it": "Ripeti (loop)", "es": "Repetir (loop)", "pt": "Repetir (loop)", "ja": "繰り返す (loop)", "zh": "循环播放 (loop)"},
+    "Einmal (single)": {"en": "Once (single)", "fr": "Une fois (single)", "it": "Una volta (single)", "es": "Una vez (single)", "pt": "Uma vez (single)", "ja": "1回再生 (single)", "zh": "单次播放 (single)"},
+    "In den Patch schreiben": {"en": "Write to the patch", "fr": "Écrire dans le patch", "it": "Scrivi nel patch", "es": "Escribir en el patch", "pt": "Gravar no patch", "ja": "パッチに書き込む", "zh": "写入音色"},
+    "Nur die Wiedergabe ändern (loop/single) — alles Weitere im Hauptfenster.": {"en": "Change only the playback (loop/single) — everything else in the main window.", "fr": "Modifier seulement la lecture (loop/single) — tout le reste dans la fenêtre principale.", "it": "Cambia solo la riproduzione (loop/single) — tutto il resto nella finestra principale.", "es": "Cambiar solo la reproducción (loop/single) — todo lo demás en la ventana principal.", "pt": "Alterar apenas a reprodução (loop/single) — o resto na janela principal.", "ja": "再生方法（loop/single）だけを変更 — その他はメインウィンドウで。", "zh": "只更改播放方式（loop/single）——其余请在主窗口中设置。"},
+    "Vorher wird gesichert; die Aufnahme bleibt unverändert.": {"en": "A backup is made first; the recording remains unchanged.", "fr": "Une sauvegarde est faite avant ; l'enregistrement reste inchangé.", "it": "Prima viene eseguito il backup; la registrazione resta invariata.", "es": "Se guardará una copia antes; la grabación permanece sin cambios.", "pt": "Será guardada uma cópia antes; a gravação permanece inalterada.", "ja": "先に保存します。録音は変更されません。", "zh": "会先备份；录音保持不变。"},
+    "Bitte genau einen Patch wählen.": {"en": "Please select exactly one patch.", "fr": "Veuillez choisir exactement un patch.", "it": "Scegli esattamente un patch.", "es": "Elige exactamente un patch.", "pt": "Escolha exatamente um patch.", "ja": "パッチを 1 つだけ選んでください。", "zh": "请只选择一个音色。"},
+    "Wiedergabe unbekannt.": {"en": "Playback unknown.", "fr": "Lecture inconnue.", "it": "Riproduzione sconosciuta.", "es": "Reproducción desconocida.", "pt": "Reprodução desconhecida.", "ja": "再生方法が不明です。", "zh": "播放方式未知。"},
+    "Patch %s: Wiedergabe von %s auf %s ändern?\n\nVorher wird gesichert. Fortfahren?": {"en": "Patch %s: change playback from %s to %s?\n\nA backup is made first. Continue?", "fr": "Patch %s : changer la lecture de %s en %s ?\n\nUne sauvegarde est faite avant. Continuer ?", "it": "Patch %s: cambiare la riproduzione da %s a %s?\n\nPrima viene eseguito il backup. Continuare?", "es": "Patch %s: ¿cambiar la reproducción de %s a %s?\n\nSe guardará una copia antes. ¿Continuar?", "pt": "Patch %s: alterar a reprodução de %s para %s?\n\nSerá guardada uma cópia antes. Continuar?", "ja": "Patch %s：再生を %s から %s に変更しますか？\n\n先に保存します。続けますか？", "zh": "Patch %s：将播放方式从 %s 改为 %s？\n\n会先备份。继续吗？"},
+    "[ok] USB-Hilfen: %d Prüfungen (Ziel, Dateimanager, Kopie, Wiedergabe)": {"en": "  [ok]   USB helpers: %d checks (target, file manager, copy, playback)", "fr": "  [ok]   aides USB : %d vérifications (cible, gestionnaire de fichiers, copie, lecture)", "it": "  [ok]   aiuti USB: %d verifiche (destinazione, gestore file, copia, riproduzione)", "es": "  [ok]   ayudas USB: %d comprobaciones (destino, gestor de archivos, copia, reproducción)", "pt": "  [ok]   ajudas USB: %d verificações (destino, gerenciador de arquivos, cópia, reprodução)", "ja": "  [ok]   USB 補助：%d 件の確認（保存先、ファイルマネージャー、コピー、再生）", "zh": "  [ok]   USB 辅助：%d 项检查（目标、文件管理器、副本、播放）"},
+    "Wiedergabe im phrase.xml nicht richtig gesetzt": {"en": "Playback not set correctly in phrase.xml.", "fr": "La lecture n'est pas réglée correctement dans phrase.xml.", "it": "Riproduzione non impostata correttamente in phrase.xml.", "es": "Reproducción no establecida correctamente en phrase.xml.", "pt": "Reprodução não definida corretamente em phrase.xml.", "ja": "phrase.xml の再生方法が正しく設定されていません。", "zh": "phrase.xml 中的播放方式未正确设置。"},
 }
 for _de, _je in _USB_DAU_TEXTE.items():
     for _sprache, _text in _je.items():

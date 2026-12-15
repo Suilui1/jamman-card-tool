@@ -1,3 +1,15 @@
+## 3.145.222 — 2026-12-15
+
+- **Wiedergabe (loop/single) direkt im USB-Fenster ändern.** Im Fenster
+  »Pedal über USB« steht unter der Patchliste jetzt ein Kasten für den
+  gewählten Patch: **Wiederholen (loop)** oder **Einmal (single)** wählen und
+  mit **In den Patch schreiben** übernehmen. Geändert wird nur diese eine
+  Einstellung; Name, Ende, Tempo und alles Weitere bleiben wie gehabt im
+  Hauptfenster. Vorher wird die Einstellung gesichert; der letzte
+  Schreibvorgang läßt sich mit »Letzten Schreibvorgang zurückholen« wieder
+  einspielen. Der Selbsttest prüft, daß nur `IsLoop` geändert wird und
+  `IsReversed` unverändert bleibt.
+
 ## 3.145.221 — 2026-12-15
 
 - **Die Umwandlung klappt jetzt auch ohne ffmpeg.** Der Ersatzweg der Umwandlung

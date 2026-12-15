@@ -148,6 +148,9 @@ USB); wer keinen zur Hand hat, kommt ohne ihn weiter. Der Knopf **„Pedal über
 **internen Speicher** und die **SD-Karte** des Pedals:
 
 * Patches mit Namen auflisten, zwischen internem Speicher und Karte wechseln
+* die **Wiedergabe** des gewählten Patches direkt ändern: **Wiederholen (loop)**
+  oder **Einmal (single)**, mit **»In den Patch schreiben«** — nur diese
+  Einstellung, mit Sicherung; alles Weitere bleibt im Hauptfenster
 * alles ins Hauptfenster holen (erst die Beschreibungen, dann die Töne)
 * einen ganzen Patch-Ordner aufs Pedal schreiben, Platz für Platz
 * einen ganzen **geholten Ordner auf einmal** zurückschreiben

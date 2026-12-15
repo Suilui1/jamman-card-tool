@@ -230,3 +230,29 @@ def test_pedal_ohne_anschluss_meldet_false(monkeypatch):
 
     monkeypatch.setattr(j, "_greenglass", lambda: Modul)
     assert j.pedal_ueber_usb_da() is False
+
+
+# --- Wiedergabe direkt im USB-Fenster ändern (15.12.2026) -------------------
+
+def test_wiedergabe_setzen_aendert_nur_isloop():
+    xml = (b'<?xml version="1.0"?><JamManPhrase><IsLoop>1</IsLoop>'
+           b'<IsReversed>1</IsReversed><ID>probe</ID></JamManPhrase>')
+    neu = j._wiedergabe_setzen(xml, "single")
+    assert b"<IsLoop>0</IsLoop>" in neu
+    assert b"<IsReversed>1</IsReversed>" in neu
+    assert b"<ID>probe</ID>" in neu
+    assert b"<IsLoop>1</IsLoop>" not in neu
+
+
+def test_wiedergabe_setzen_nachtraeglich_einfuegen():
+    xml = b'<JamManPhrase><IsReversed>1</IsReversed></JamManPhrase>'
+    neu = j._wiedergabe_setzen(xml, "loop")
+    assert b"<IsLoop>1</IsLoop>" in neu
+    assert b"<IsReversed>1</IsReversed>" in neu
+
+
+def test_wiedergabe_setzen_lehnt_unbekannten_wert_ab():
+    import pytest
+    with pytest.raises(ValueError):
+        j._wiedergabe_setzen(b"<JamManPhrase><IsLoop>1</IsLoop></JamManPhrase>",
+                             "vielleicht")

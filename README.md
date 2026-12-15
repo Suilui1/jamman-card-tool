@@ -159,6 +159,9 @@ without one, the tool gets you there anyway. Button **"Pedal über USB"** opens 
 **internal memory** and its **SD card**:
 
 * list the patches with their names, switch between internal memory and card
+* change the **playback** of the selected patch directly: **Repeat (loop)** or
+  **Once (single)**, with **»Write to the patch«** — only this setting, with a
+  backup; everything else stays in the main window
 * fetch everything into the main window (descriptions first, audio after)
 * write a whole patch folder onto the pedal, slot by slot
 * write a whole **fetched folder back at once** ("Schreiben ▾ → Ganzen
