@@ -130,11 +130,18 @@ def test_solo_zielformat_ist_mono():
     assert j.zielformat("JamManStereo") == (44100, 16, 2)
 
 
-def test_wandle_nach_mono(tmp_path):
-    """Aus einem Stereo-WAV wird für den Solo ein Mono-WAV."""
+def _erzwinge_rueckfall(j, monkeypatch):
+    """Der reine Python-Weg muß wirklich laufen (ohne afconvert/ffmpeg)."""
+    monkeypatch.setattr(j, "MAC", False)
+    monkeypatch.setattr(j, "werkzeug_pfad", lambda name: None)
+
+
+def test_wandle_nach_mono(tmp_path, monkeypatch):
+    """Aus einem Stereo-WAV wird für den Solo ein Mono-WAV — über den Rückfallweg."""
     import struct
     import wave
     j = lade()
+    _erzwinge_rueckfall(j, monkeypatch)
     quelle = tmp_path / "stereo.wav"
     with wave.open(str(quelle), "wb") as w:
         w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
@@ -143,3 +150,33 @@ def test_wandle_nach_mono(tmp_path):
     assert j.wandle_nach_44k(str(quelle), str(ziel), 1)
     _dauer, rate, kanaele, bits = j.wav_info(str(ziel))
     assert (rate, kanaele, bits) == (44100, 1, 16)
+    with wave.open(str(ziel), "rb") as w:
+        assert w.readframes(w.getnframes()) == struct.pack("<h", 0) * 200
+
+
+def test_wandle_nach_stereo_und_mehrkanal(tmp_path, monkeypatch):
+    """Mono -> Stereo verdoppelt; mehr als 2 Kanäle werden gemittelt."""
+    import struct
+    import wave
+    j = lade()
+    _erzwinge_rueckfall(j, monkeypatch)
+
+    mono = tmp_path / "mono.wav"
+    with wave.open(str(mono), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
+        w.writeframes(struct.pack("<h", 1234) * 200)
+    stereo = tmp_path / "stereo.wav"
+    assert j.wandle_nach_44k(str(mono), str(stereo), 2)
+    with wave.open(str(stereo), "rb") as w:
+        assert w.getnchannels() == 2
+        assert w.readframes(w.getnframes()) == struct.pack("<hh", 1234, 1234) * 200
+
+    vier = tmp_path / "vier.wav"
+    with wave.open(str(vier), "wb") as w:
+        w.setnchannels(4); w.setsampwidth(2); w.setframerate(44100)
+        w.writeframes(struct.pack("<hhhh", 1000, 2000, 3000, 4000) * 100)
+    eins = tmp_path / "eins.wav"
+    assert j.wandle_nach_44k(str(vier), str(eins), 1)
+    with wave.open(str(eins), "rb") as w:
+        assert w.getnchannels() == 1
+        assert w.readframes(w.getnframes()) == struct.pack("<h", 2500) * 100

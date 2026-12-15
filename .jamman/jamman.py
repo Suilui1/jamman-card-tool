@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.220 (15.12.2026)"
+FASSUNG = "3.145.221 (15.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -1262,6 +1262,49 @@ def kuerze_wav(pfad, sekunden, blende=0.012):
     return True
 
 
+def _wandle_rahmen(rahmen, quell_kanaele, ziel_kanaele):
+    """16-Bit-Rahmen auf 1 oder 2 Kanäle bringen — reines Python, ohne audioop.
+
+    Anlaß 15.12.2026: Der Rückfallweg in `wandle_nach_44k` benutzte `audioop`;
+    das Modul fehlt ab Python 3.13. Auf dem Debian-Bau ohne ffmpeg schlug
+    deshalb `test_wandle_nach_mono` fehl und die Veröffentlichung 3.145.220
+    blieb unvollständig. Jetzt: Stereo -> Mono = Mittelwert beider Kanäle,
+    Mono -> Stereo = Verdopplung, mehr als 2 Kanäle = Mittelwert aller Kanäle
+    (für Stereo danach verdoppelt)."""
+    import array
+    if ziel_kanaele not in (1, 2) or quell_kanaele < 1:
+        return rahmen
+    if quell_kanaele == ziel_kanaele:
+        return rahmen
+    werte = array.array("h")
+    werte.frombytes(rahmen)
+    if sys.byteorder != "little":
+        werte.byteswap()
+    anzahl = len(werte) // quell_kanaele
+    if anzahl <= 0:
+        return rahmen
+    if quell_kanaele == 1:
+        mono = werte[:anzahl]
+    elif quell_kanaele == 2:
+        links = werte[0:2 * anzahl:2]
+        rechts = werte[1:2 * anzahl:2]
+        mono = array.array("h", ((a + b) // 2 for a, b in zip(links, rechts)))
+    else:
+        spuren = [werte[k:anzahl * quell_kanaele:quell_kanaele]
+                  for k in range(quell_kanaele)]
+        mono = array.array("h", (sum(je_kanal) // quell_kanaele
+                                 for je_kanal in zip(*spuren)))
+    if ziel_kanaele == 1:
+        neu = mono
+    else:
+        neu = array.array("h", [0] * (len(mono) * 2))
+        neu[0::2] = mono
+        neu[1::2] = mono
+    if sys.byteorder != "little":
+        neu.byteswap()
+    return neu.tobytes()
+
+
 def wandle_nach_44k(quelle, ziel, ziel_kanaele=2):
     """Auf 44,1 kHz, 16 Bit und 1 oder 2 Kanäle bringen. Reihenfolge:
     afconvert (nur Mac) -> ffmpeg -> reines Python über das wave-Modul."""
@@ -1286,18 +1329,9 @@ def wandle_nach_44k(quelle, ziel, ziel_kanaele=2):
             rahmen = q.readframes(q.getnframes())
         if rate != 44100 or breite != 2:
             return False          # ohne Bibliothek nicht sauber möglich
-        if ziel_kanaele == 1:
-            if quell_kanaele != 1:
-                import audioop
-                rahmen = audioop.tomono(rahmen, 2, 0.5, 0.5)
-        else:
-            if quell_kanaele == 1:
-                import audioop
-                rahmen = audioop.tostereo(rahmen, 2, 1, 1)
-            elif quell_kanaele > 2:
-                import audioop
-                rahmen = audioop.tomono(rahmen, 2, 0.5, 0.5)
-                rahmen = audioop.tostereo(rahmen, 2, 1, 1)
+        if ziel_kanaele not in (1, 2):
+            return False
+        rahmen = _wandle_rahmen(rahmen, quell_kanaele, ziel_kanaele)
         with _wave.open(ziel, "wb") as z:
             z.setnchannels(ziel_kanaele); z.setsampwidth(2); z.setframerate(44100)
             z.writeframes(rahmen)

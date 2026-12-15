@@ -1,3 +1,11 @@
+## 3.145.221 — 2026-12-15
+
+- **Die Umwandlung klappt jetzt auch ohne ffmpeg.** Der Ersatzweg der Umwandlung
+  (reines Python, ohne afconvert und ffmpeg) benutzte ein Modul, das in neueren
+  Python-Fassungen fehlt. Auf Linux ohne ffmpeg schlug das Umrechnen einer
+  WAV-Datei deshalb fehl. Stereo zu Mono, Mono zu Stereo und mehr als zwei
+  Kanäle werden jetzt in reinem Python umgerechnet.
+
 ## 3.145.220 — 2026-12-15
 
 - **JamMan Solo: Die Karte wird jetzt auch beschrieben.** Der Solo speichert und

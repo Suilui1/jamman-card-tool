@@ -57,7 +57,11 @@ python3 werkzeuge/was_muss_neu.py                   # welche Plattform wirklich 
 **Der Rauchtest in Abschnitt 21b** hängt das neueste Paket aus `bau-mac/` ein und
 startet die App darin wirklich (Selbsttest + Demo-Karte). In der CI läuft davon nur
 `--nur-start` (Bündel, Fassung, `--version`) — der Läufer hat keinen Bildschirm und
-keinen Ton. Gebaut wird weiter mit `sh tools/baue_mac_dmg.sh bau-mac`.
+keinen Ton. Gebaut wird aus dem **Arbeitsordner** heraus: `sh jamman-card-tool/tools/baue_mac_dmg.sh bau-mac`
+schreibt `bau-mac/` im Arbeitsordner. Genau diesen Ordner lesen Abschnitt 21b und
+`werkzeuge/veroeffentliche_fassung.py` (MAC_PAKETE_DIR). Ein Bau nach
+`jamman-card-tool/bau-mac` zählt dort nicht — am 15.12.2026 meldete der Rauchtest
+deshalb noch 3.145.219, obwohl 3.145.221 gebaut war.
 
 **Wenn der macOS-Läufer hängt** (Warteschlange länger als etwa 20 Minuten), nicht
 warten: DMG und PKG lokal bauen (`sh tools/baue_mac_dmg.sh /tmp/macbau`, prüft
