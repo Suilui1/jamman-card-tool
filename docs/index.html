@@ -58,7 +58,7 @@
 <h1>JamMan Solo XT, Stereo und Delay am Mac, PC oder Linux verwalten</h1>
 <figure><img src="fenster-deutsch.png" alt="Das Fenster des Werkzeugs" style="max-width:100%"><figcaption>Das Fenster des Werkzeugs</figcaption></figure>
 
-<p class="lead">Current: <strong>3.145.222</strong> — new: <strong>change playback directly in the USB window.</strong> Select a patch, choose <strong>Repeat (loop)</strong> or <strong>Once (single)</strong> below the list and press <strong>»Write to the patch«</strong> — with a backup; name, stop mode, tempo and everything else stay in the main window. From 3.145.221: <strong>JamMan Solo: the card can now be written.</strong> The Solo records and plays mono (44.1 kHz / 16 bit / 1 channel); the tool now writes the files as mono. Stereo, Solo XT and HD stay stereo. <strong>The waveform</strong> resumes after releasing the mouse; <strong>conversion</strong> works without ffmpeg. From 3.145.219: <strong>shortcuts complete on every screen</strong> — one step smaller on small screens, the list keeps three rows. From 3.145.218: the <strong>closing progress line</strong> no longer jumps — it names the same file as the running display, not the sum of all recordings. The <strong>window</strong> has the same size in every language again. From 3.145.217: a <strong>copy without recordings</strong> now says what is missing (»2 slots without a recording — present on the pedal«). From 3.145.216: the recording progress names the patch and does not jump; the window stays complete after the import. From 3.145.215: »Later« is not forgotten; after writing to the pedal the tool offers the copy. From 3.145.214: the old slot on the pedal is no longer deleted first. From 3.145.213: <strong>overwriting</strong> is atomic — the old template survives an error. From 3.145.211/212: <strong>search in the file dialog</strong> and slot presets. From 3.145.208/209: <strong>mixing</strong> as the default and <strong>»Match all levels«</strong> with an immediate progress bar.</p>
+<p class="lead">Current: <strong>3.145.223</strong> — new: <strong>The Windows setup now ships with Python.</strong> The tool therefore runs on Windows machines without an installed Python; the application itself is unchanged. From 3.145.222: <strong>change playback directly in the USB window.</strong> Select a patch, choose <strong>Repeat (loop)</strong> or <strong>Once (single)</strong> below the list and press <strong>»Write to the patch«</strong> — with a backup; name, stop mode, tempo and everything else stay in the main window. From 3.145.221: <strong>JamMan Solo: the card can now be written.</strong> The Solo records and plays mono (44.1 kHz / 16 bit / 1 channel); the tool now writes the files as mono. Stereo, Solo XT and HD stay stereo. <strong>The waveform</strong> resumes after releasing the mouse; <strong>conversion</strong> works without ffmpeg. From 3.145.219: <strong>shortcuts complete on every screen</strong> — one step smaller on small screens, the list keeps three rows. From 3.145.218: the <strong>closing progress line</strong> no longer jumps — it names the same file as the running display, not the sum of all recordings. The <strong>window</strong> has the same size in every language again. From 3.145.217: a <strong>copy without recordings</strong> now says what is missing (»2 slots without a recording — present on the pedal«). From 3.145.216: the recording progress names the patch and does not jump; the window stays complete after the import. From 3.145.215: »Later« is not forgotten; after writing to the pedal the tool offers the copy. From 3.145.214: the old slot on the pedal is no longer deleted first. From 3.145.213: <strong>overwriting</strong> is atomic — the old template survives an error. From 3.145.211/212: <strong>search in the file dialog</strong> and slot presets. From 3.145.208/209: <strong>mixing</strong> as the default and <strong>»Match all levels«</strong> with an immediate progress bar.</p>
 <p class="hinweis"><strong>Wenn das Aktualisieren scheitert:</strong> die neue Fassung einmal <a href="https://github.com/Suilui1/jamman-card-tool/releases/latest">von Hand laden</a> und über die alte installieren — Karten und Einstellungen bleiben unberührt. Normalerweise genügt im Werkzeug <strong>„Neue Fassung holen"</strong> und ein Neustart.</p>
 
 <p class="lead">Auch Karten des <strong>JamMan Stereo</strong> und des
@@ -124,17 +124,20 @@ WAV-Datei mit XML daneben; das ist lesbar, aber von Hand mühsam.</p>
 <p><strong>Python 3.8 oder neuer</strong> genügt — gemessen am Quelltext, nicht
 geschätzt. Ältere Windows-Fassungen als 10 sind ungetestet: Windows 8.1 und 7
 bräuchten Python 3.8, weil es die letzte Fassung ist, die dort läuft.</p>
-<p>Nötig ist nur <strong>Python 3 mit tkinter</strong>. Für MP3 und M4A zusätzlich
+<p>Für ZIP, Kommandozeile und Linux ist <strong>Python 3 mit tkinter</strong> nötig; das
+Windows-Setup bringt Python mit. Für MP3 und M4A zusätzlich
 <code>ffmpeg</code>. Keine weiteren Pakete.</p>
 <ul class="links">
   <li><a href="https://www.python.org/downloads/macos/">Python für macOS</a> —
   die Fassung von python.org bringt Tk 8.6 mit. Apples eigenes Python hat Tk 8.5,
   damit bleibt das Fenster leer.</li>
   <li><a href="https://www.python.org/downloads/windows/">Python für Windows</a> —
-  im Installer „Add python.exe to PATH" anhaken.</li>
+  nur für ZIP und Kommandozeile (das Setup bringt Python mit); im Installer
+  „Add python.exe to PATH" anhaken.</li>
   <li><strong>Windows und USB:</strong> das Werkzeug spricht das Pedal über die serielle
   Schnittstelle; dafür braucht Python das Paket <code>pyserial</code>. Fehlt es, meldet das
-  Werkzeug „kein Pedal gefunden", obwohl Windows den Anschluß als COM3 kennt. Im Paket liegt
+  Werkzeug „kein Pedal gefunden", obwohl Windows den Anschluß als COM3 kennt. Das Windows-Setup
+  bringt es mit; im ZIP liegt
   <a href="pyserial-nachinstallieren.bat"><code>pyserial-nachinstallieren.bat</code></a> —
   doppelklicken, fertig.</li>
   <li>Linux: <code>sudo apt install python3-tk</code> (Ubuntu/Debian, tkinter ist
