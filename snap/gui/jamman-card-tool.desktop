@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=JamMan Card Tool
+Comment=Speicherkarte des JamMan Solo XT verwalten
+Exec=jamman-card-tool
+Icon=${SNAP}/meta/gui/jamman-card-tool.png
+Terminal=false
+Categories=AudioVideo;Audio;
+Keywords=JamMan;Looper;Speicherkarte;memory card;

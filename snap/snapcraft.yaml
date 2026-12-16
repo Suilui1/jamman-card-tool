@@ -1,0 +1,78 @@
+name: jamman-card-tool
+title: JamMan Card Tool
+base: core24
+version: '3.145.222'
+icon: snap/gui/jamman-card-tool.png
+
+summary: Speicherkarte des JamMan Solo XT am Rechner verwalten
+description: |
+  Verwaltet die Speicherkarte und den internen Speicher des JamMan Solo XT,
+  Stereo und Delay: Patches anordnen, WAV-Dateien prüfen, Namen ändern,
+  Sicherungen anlegen und über USB mit dem Pedal arbeiten.
+  Die Arbeit am Gerät bleibt auf dem Rechner; es wird nichts hochgeladen.
+
+license: MIT
+website: https://www.julius-k.de/tool/
+contact: https://www.julius-k.de/tool/
+source-code: https://github.com/Suilui1/jamman-card-tool
+issues: https://github.com/Suilui1/jamman-card-tool/issues
+
+grade: stable
+confinement: strict
+
+apps:
+  jamman-card-tool:
+    command: bin/jamman-card-tool
+    plugs:
+      - home
+      - x11
+      - wayland
+      - desktop
+      - desktop-legacy
+      - audio-playback
+      - removable-media
+      - serial-port
+      - udisks2
+
+parts:
+  jamman:
+    plugin: nil
+    source: .jamman
+    build-packages:
+      - patch
+    override-build: |
+      patch -p1 < "$SNAPCRAFT_PROJECT_DIR/snap/patches/0001-store-updates.patch"
+      install -d "$SNAPCRAFT_PART_INSTALL/lib/jamman-card-tool/.jamman"
+      cp -a *.py "$SNAPCRAFT_PART_INSTALL/lib/jamman-card-tool/.jamman/"
+      if [ -d docs ]; then
+        cp -a docs "$SNAPCRAFT_PART_INSTALL/lib/jamman-card-tool/.jamman/"
+      fi
+    stage-packages:
+      - python3
+      - python3-tk
+      - python3-serial
+      - ffmpeg
+      - libglib2.0-bin
+      - udisks2
+      - util-linux
+      - fonts-dejavu-core
+      - fontconfig-config
+      - xdg-utils
+
+  help:
+    plugin: nil
+    source: "Hilfe-Help-Aide-Ayuda-帮助"
+    override-build: |
+      install -d "$SNAPCRAFT_PART_INSTALL/lib/jamman-card-tool"
+      install -d "$SNAPCRAFT_PART_INSTALL/lib/jamman-card-tool/Hilfe-Help-Aide-Ayuda-帮助"
+      cp -a . "$SNAPCRAFT_PART_INSTALL/lib/jamman-card-tool/Hilfe-Help-Aide-Ayuda-帮助/"
+
+  launcher:
+    plugin: nil
+    source: snap/local
+    override-build: |
+      install -Dm755 jamman-card-tool "$SNAPCRAFT_PART_INSTALL/bin/jamman-card-tool"
+      install -d "$SNAPCRAFT_PART_INSTALL/lib/jamman-card-tool"
+      install -Dm644 "$SNAPCRAFT_PROJECT_DIR/README.de.md" "$SNAPCRAFT_PART_INSTALL/lib/jamman-card-tool/README.de.md"
+      install -Dm644 "$SNAPCRAFT_PROJECT_DIR/README.md" "$SNAPCRAFT_PART_INSTALL/lib/jamman-card-tool/README.md"
+      install -Dm644 "$SNAPCRAFT_PROJECT_DIR/LICENSE" "$SNAPCRAFT_PART_INSTALL/lib/jamman-card-tool/LICENSE"

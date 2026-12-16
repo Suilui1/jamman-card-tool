@@ -1,0 +1,30 @@
+--- a/jamman.py
++++ b/jamman.py
+@@ -24080,6 +24080,8 @@
+         einfriert; der Hauptlauf fragt alle 300 ms nach (tkinter darf nur
+         aus dem Hauptlauf angesprochen werden).
+         """
++        if os.environ.get("SNAP") or os.environ.get("FLATPAK_ID"):
++            return
+         _test = os.environ.get("JAMMAN_UPDATE_TEST") == "1"
+         if _test:
+             # Ende-zu-Ende-Probe: ohne Dialoge, aber durch denselben Weg.
+@@ -24213,6 +24215,8 @@
+         tkinter darf nur aus dem Hauptlauf angesprochen werden. Der
+         Hauptlauf fragt stattdessen alle 300 ms nach.
+         """
++        if os.environ.get("SNAP") or os.environ.get("FLATPAK_ID"):
++            return
+         # KEIN Netz im Selbsttest (1.12.2026): Seit die Selbstaktualisierung Vorgabe ist,
+         # lud der Funktionstest im Bau eine neue Fassung und hing danach. Ein Test darf
+         # nicht das Programm ändern, das er prüft.
+@@ -24689,7 +24693,8 @@
+     KNOPF(aktionen, text=T("Hilfe"),
+               command=hilfe_oeffnen).pack(side="right", padx=(0, 12))
+ 
+-    KNOPF(aktionen, text=T("Neue Fassung holen"),
++    if not (os.environ.get("SNAP") or os.environ.get("FLATPAK_ID")):
++        KNOPF(aktionen, text=T("Neue Fassung holen"),
+               command=jetzt_aktualisieren).pack(side="right", padx=(0, 12))
+ 
+     KNOPF(aktionen, haupt=True, text=T("Pedal über USB"),
