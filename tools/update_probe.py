@@ -262,11 +262,11 @@ def _gui_lauf(temp: Path, alt: Path, home: Path, basis: str) -> int:
             break
         time.sleep(0.25)
     if prozess.poll() is None:
-        prozess.terminate()
-        try:
-            prozess.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            prozess.kill()
+        # SIGTERM landet in TkMacOSXSignalHandler. Auf macOS 27.3 kollidiert
+        # der Abbau im Signalhandler mit AppKit (os_unfair_lock recursively).
+        # Test-Bündel und Test-HOME sind temporär; deshalb hart beenden.
+        prozess.kill()
+        prozess.wait(timeout=5)
     text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
     zeilen = [z.split("\t") for z in text.splitlines() if z.strip()]
     ereignisse = [z[1] for z in zeilen if len(z) >= 2]
@@ -298,7 +298,8 @@ def _gui_lauf(temp: Path, alt: Path, home: Path, basis: str) -> int:
     for z in zeilen:
         if len(z) >= 4 and z[1] == "gestartet" and z[3].startswith("9.9.9"):
             try:
-                os.kill(int(z[2]), signal.SIGTERM)
+                # Siehe oben: SIGTERM erzeugt im Test-Bündel einen Tk-Absturzbericht.
+                os.kill(int(z[2]), signal.SIGKILL)
             except (OSError, ValueError):
                 pass
     return 0 if not befunde else 1
