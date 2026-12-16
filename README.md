@@ -189,8 +189,9 @@ its last five backups (`vor-ueberschreiben/<slot>/<stamp>`). Files longer than
 is about 1.3 MB/s — an 8-minute loop takes around a minute. For the card in
 a card reader, use the reader instead; it is many times faster.
 
-On Windows, USB needs `pyserial` (`pip install pyserial`); macOS and Linux
-need nothing extra. On Ubuntu, USB access to the internal memory was
+On Windows, USB in the ZIP and on the command line needs `pyserial`
+(`pip install pyserial`); the Windows setup includes it. macOS and Linux need
+nothing extra. On Ubuntu, USB access to the internal memory was
 confirmed on 17 Nov 2026.
 
 **Linux: `dialout` group — and reboot afterwards.** If the pedal is not
@@ -202,9 +203,10 @@ worked. If `groups` does not list `dialout`, the session is still the old one.
 Windows 10 (22H2, build 19045) shows the pedal as "USB Serial Device (COMx)" —
 confirmed on 17 Nov 2026. **Reading and writing over USB were tested on Windows on
 23 Nov 2026:** one second of silence written to a free slot, seen in the list (0:01) and
-deleted again. This needs `pyserial` (`pip install pyserial`); without it the tool reports
-"no pedal found" even though Windows knows the port.
-**The package contains `pyserial-nachinstallieren.bat` for this:** double-click it, it
+deleted again. This needs `pyserial` (`pip install pyserial`) in the ZIP and on the
+command line; the Windows setup includes it. Without it the tool reports "no pedal
+found" even though Windows knows the port.
+**The ZIP contains `pyserial-nachinstallieren.bat` for this:** double-click it, it
 installs `pyserial`, says "done" and waits for a key press. Online copy:
 <https://www.julius-k.de/tool/pyserial-nachinstallieren.bat>.
 
@@ -262,8 +264,9 @@ permission prompt); that is what the setting is for: iTerm → Settings →
 Profiles → General → "When the session ends: Close" — on by default for the
 "Default" profile, so the window closes on its own.
 
-**Windows:** `JamMan-Windows.bat` (no console window) or `JamMan-Windows-Konsole.bat` if
-you want messages to stay visible.
+**Windows:** in the installed program, click the shortcut on the desktop or in the
+Start menu. In the ZIP, double-click `JamMan-Windows.bat` (no console window) or
+`JamMan-Windows-Konsole.bat` if you want messages to stay visible.
 
 **macOS:** double-click `JamMan-macOS.command`. If macOS says it “could not be
 executed because you do not have the necessary access privileges”, the execute
@@ -465,7 +468,9 @@ Or use "Code" → "Download ZIP" on the project page.
 
 ## Requirements
 
-* **Python 3** with tkinter — only for the ZIP, the command line, Windows and Linux; the macOS DMG and PKG ship with Python (tkinter only for the window; the `menu` command needs no tkinter)
+* **Python 3** with tkinter — only for the ZIP, the command line and Linux; the Windows
+  setup and the macOS DMG/PKG ship with Python (tkinter only for the window; the `menu`
+  command needs no tkinter)
 
 **Runs on Intel and on ARM (Apple Silicon).** The tool is plain Python with no compiled
 parts. The macOS bundle is universal2 (x86_64 and arm64 in one file) and ships with
@@ -475,7 +480,7 @@ Only the ZIP version and command-line use need Python 3 with Tk 8.6.
 | | supported |
 |---|---|
 | macOS | Intel and Apple Silicon, from macOS 10.13; the DMG/PKG ship with Python — the ZIP and the command line need Python 3 with Tk 8.6 |
-| Windows | Windows 10 (22H2, build 19045) and Windows 11 (build 22621, x64) — both verified; Python 3 with Tk 8.6 |
+| Windows | Windows 10 (22H2, build 19045) and Windows 11 (build 22621, x64) — both verified; the setup ships with Python — the ZIP and command line need Python 3 with Tk 8.6 |
 | Linux | x86_64 and arm64; `python3-tk` |
 
 **Python 3.8 or newer is enough** — measured with `vermin` over the source (22 Nov
@@ -489,14 +494,14 @@ what was verified is a system without vendor support. **Older Windows versions a
 untested:** Windows 8.1 and Windows 7 would need Python 3.8, the last one that runs there. On very old systems the path length
 (260 characters) and the console character set can get in the way.
 
-**If something is missing, the tool says so:** without Python the Windows starter
-shows the download address; without Tk the tool falls back to the text menu
+**If something is missing, the tool says so:** without Python (in the ZIP) the Windows
+starter shows the download address; without Tk the tool falls back to the text menu
 instead of staying silent.
 
 | System | Python | Start |
 |---|---|---|
 | macOS | `xcode-select --install`, or Python from [python.org](https://www.python.org/downloads/) | `JamMan-macOS.command` |
-| Windows | Python from [python.org](https://www.python.org/downloads/) ("Add python.exe to PATH") | `JamMan-Windows.bat` |
+| Windows | The setup ships with Python; the ZIP and command line need Python from [python.org](https://www.python.org/downloads/) ("Add python.exe to PATH") | `JamMan Card Tool.exe` (setup) or `JamMan-Windows.bat` (ZIP) |
 | Linux | `sudo apt install python3-tk` | `./JamMan-Linux.sh` |
 
 **Updating:** the button "Update" in the window fetches the latest version from GitHub, verifies it and replaces the program files. The old files go to `sicherung-vor-<old version>/` first; the settings in `~/.jamman-werkzeug.cnf` are not touched. From the command line: `jamman.py aktualisieren`.

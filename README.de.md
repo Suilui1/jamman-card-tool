@@ -183,8 +183,9 @@ in einem Leser, nimm den Leser: er ist um ein Vielfaches schneller.
 
 
 **Automatisch:** Das Werkzeug sieht einmal am Tag bei GitHub nach und installiert eine neuere Fassung selbst. Abschalten mit dem Häkchen „Update beim Start" — dann fragt es wie früher nach.
-Unter Windows braucht USB zusätzlich `pyserial` (`pip install pyserial`);
-macOS und Linux brauchen nichts weiter. Unter Ubuntu ist der Zugriff auf
+Unter Windows braucht USB im ZIP und auf der Kommandozeile zusätzlich `pyserial`
+(`pip install pyserial`); das Windows-Setup bringt es mit. macOS und Linux brauchen
+nichts weiter. Unter Ubuntu ist der Zugriff auf
 den internen Speicher über USB am 17.11.2026 bestätigt.
 
 **Linux: Gruppe `dialout` — und danach wirklich neu starten.** Fehlt der
@@ -198,8 +199,9 @@ Windows 10 (22H2, Build 19045) erkennt das Pedal als „USB-Seriell-Gerät (COMx
 am 17.11.2026 bestätigt. **Lesen und Schreiben über USB sind am 23.11.2026 auch unter
 Windows geprüft worden:** eine Sekunde Stille auf einen freien Platz gespielt, in der Liste
 gesehen (0:01) und wieder gelöscht. Nötig ist dafür `pyserial` (`pip install pyserial`);
-ohne das Paket meldet das Werkzeug „kein Pedal gefunden", obwohl Windows den Anschluß kennt.
-**Im Paket liegt dafür `pyserial-nachinstallieren.bat`:** doppelklicken, es installiert
+im Windows-Setup ist es dabei, im ZIP und auf der Kommandozeile nicht. Ohne das Paket
+meldet das Werkzeug „kein Pedal gefunden", obwohl Windows den Anschluß kennt.
+**Im ZIP liegt dafür `pyserial-nachinstallieren.bat`:** doppelklicken, es installiert
 `pyserial`, sagt „Fertig" und wartet auf einen Tastendruck. Wer es lieber im Netz hat:
 <https://www.julius-k.de/tool/pyserial-nachinstallieren.bat>.
 
@@ -263,8 +265,9 @@ steuern); dort macht es die Einstellung: iTerm → Settings → Profiles →
 General → „When the session ends: Close" — beim Profil „Default" ist das ab
 Werk eingeschaltet, dann geht das Fenster von selbst.
 
-**Windows:** `JamMan-Windows.bat` doppelklicken (ohne Konsolenfenster) oder
-`JamMan-Windows-Konsole.bat`, wenn Meldungen sichtbar bleiben sollen.
+**Windows:** Im installierten Programm die Verknüpfung auf dem Schreibtisch oder im
+Startmenü anklicken. Im ZIP `JamMan-Windows.bat` doppelklicken (ohne Konsolenfenster)
+oder `JamMan-Windows-Konsole.bat`, wenn Meldungen sichtbar bleiben sollen.
 
 **macOS:** `JamMan-macOS.command` doppelklicken. Meldet macOS „konnte nicht
 ausgeführt werden, da du nicht über die notwendigen Zugriffsrechte verfügst",
@@ -471,7 +474,9 @@ Oder auf der Projektseite "Code" → "Download ZIP".
 
 ## Voraussetzungen
 
-* **Python 3** mit tkinter — nur für ZIP, Kommandozeile, Windows und Linux; DMG und PKG für macOS bringen Python mit (tkinter nur für das Fenster; `menu` braucht es nicht)
+* **Python 3** mit tkinter — nur für ZIP, Kommandozeile und Linux; das Windows-Setup
+  und DMG/PKG für macOS bringen Python mit (tkinter nur für das Fenster; `menu` braucht
+  es nicht)
 
 **Läuft auf Intel und auf ARM (Apple Silicon).** Das Werkzeug ist reines Python, ohne
 übersetzte Teile. Das macOS-Bündel ist universal2 (x86_64 und arm64 in einer Datei)
@@ -482,7 +487,7 @@ brauchen Python 3 mit Tk 8.6.
 | | unterstützt |
 |---|---|
 | macOS | Intel und Apple Silicon, ab macOS 10.13; DMG/PKG bringen Python mit — ZIP und Kommandozeile brauchen Python 3 mit Tk 8.6 |
-| Windows | Windows 10 (22H2, Build 19045) und Windows 11 (Build 22621, x64) — beide geprüft; Python 3 mit Tk 8.6 |
+| Windows | Windows 10 (22H2, Build 19045) und Windows 11 (Build 22621, x64) — beide geprüft; das Setup bringt Python mit — ZIP und Kommandozeile brauchen Python 3 mit Tk 8.6 |
 | Linux | x86_64 und arm64; `python3-tk` |
 
 **Python 3.8 oder neuer** genügt — das ist gemessen (`vermin` über den Quelltext,
@@ -498,14 +503,14 @@ Windows 7 bräuchten Python 3.8, weil es die letzte Fassung ist, die dort läuft
 Auf sehr alten Systemen können die Pfadlänge (260 Zeichen) und der Zeichensatz der
 Konsole stören.
 
-**Wenn etwas fehlt, sagt das Werkzeug es:** fehlt Python, zeigt der Starter unter
-Windows die Adresse zum Herunterladen; fehlt Tk, weicht das Werkzeug auf das
+**Wenn etwas fehlt, sagt das Werkzeug es:** fehlt Python (im ZIP), zeigt der Starter
+unter Windows die Adresse zum Herunterladen; fehlt Tk, weicht das Werkzeug auf das
 Textmenü aus, statt still zu bleiben.
 
 | System | Python | Start |
 |---|---|---|
 | macOS | `xcode-select --install` oder Python von [python.org](https://www.python.org/downloads/) | `JamMan-macOS.command` |
-| Windows | Python von [python.org](https://www.python.org/downloads/) („Add python.exe to PATH") | `JamMan-Windows.bat` |
+| Windows | Das Setup bringt Python mit; ZIP und Kommandozeile brauchen Python von [python.org](https://www.python.org/downloads/) („Add python.exe to PATH") | `JamMan Card Tool.exe` (Setup) oder `JamMan-Windows.bat` (ZIP) |
 | Linux | `sudo apt install python3-tk` | `./JamMan-Linux.sh` |
 
 Für den Ton nimmt es, was da ist: `afplay` (macOS), `winsound` (Windows),

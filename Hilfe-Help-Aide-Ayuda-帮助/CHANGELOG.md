@@ -1,3 +1,15 @@
+## 3.145.223 — 2026-12-16
+
+- **Windows: Das Setup bringt Python jetzt mit.** Bisher setzte es Python 3 mit
+  tkinter und pyserial auf dem Rechner voraus; fehlte etwas, zeigte der Installer
+  einen Dialog. Jetzt enthält das Setup eine eigene Python-Hülle; das Werkzeug
+  läuft auch auf Windows-Rechnern ohne installiertes Python. Die ZIP und die
+  Kommandozeile brauchen weiterhin Python.
+- **Stiller Lauf (auch für Winget):** Der Installer läuft ohne Rückfrage durch; der
+  Python-Dialog ist entfernt. Die Verknüpfungen zeigen auf die neue Hülle.
+- Die Bedienung ist unverändert; die anderen Systeme bekommen die Fassung nur der
+  Einheitlichkeit halber.
+
 ## 3.145.222 — 2026-12-15
 
 - **Wiedergabe (loop/single) direkt im USB-Fenster ändern.** Im Fenster

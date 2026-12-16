@@ -9,6 +9,13 @@ rem     runtime found". Ausserdem braucht die Konsole python.exe, das Fenster
 rem     pythonw.exe - beides wird getrennt gesucht.
 setlocal enabledelayedexpansion
 cd /d "%~dp0"
+rem 16.12.2026: Die Huelle (JamMan Card Tool.exe) bringt Python, Tk und pyserial mit.
+rem Alte Verknuepfungen zeigen noch auf diese Datei - ohne Argumente startet sie
+rem deshalb die Huelle, auch auf Rechnern ohne Python.
+if "%~1"=="" if exist "%~dp0JamMan Card Tool.exe" (
+    start "" "%~dp0JamMan Card Tool.exe"
+    exit /b
+)
 set "PY="
 set "PYW="
 

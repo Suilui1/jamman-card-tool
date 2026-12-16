@@ -49,6 +49,11 @@ PrivilegesRequired=lowest
 ; Startmenü unter C:\ProgramData. Ein Doppelklick ist davon nicht betroffen
 ; (Manifest asInvoker), ein Selbstupdate aus dem Programm heraus aber schon.
 ; Ohne diese Zeile bleibt jeder Lauf im Benutzerprofil.
+; Die Hülle ist eine PyInstaller-EXE; der Restart Manager kann sie nicht immer
+; schließen. Der Installer beendet sie deshalb selbst (PrepareToInstall), der
+; Deinstaller ebenso ([UninstallRun]).
+CloseApplications=no
+RestartApplications=no
 
 [Languages]
 Name: "german"; MessagesFile: "compiler:Languages\German.isl"
@@ -59,8 +64,10 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 ; Programmdateien — der Ordner ..\paket\ wird vom Bau-Ablauf gefüllt.
-; Ein .exe gibt es (noch) nicht: das Werkzeug ist Python und startet über die
-; Verknüpfung auf starte-jamman.vbs (ohne Konsolenfenster).
+; Die Hülle (JamMan Card Tool.exe + _internal) bringt Python, Tk und pyserial
+; mit; .jamman daneben bleibt der austauschbare Programmcode.
+Source: "..\paket\JamMan Card Tool.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\paket\_internal\*"; DestDir: "{app}\_internal"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\paket\JamMan-Windows.bat"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\paket\starte-jamman.vbs"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\paket\jamman.ico"; DestDir: "{app}"; Flags: ignoreversion
@@ -97,36 +104,34 @@ Type: files; Name: "{app}\Verknuepfung-Windows.bat"
 Type: dirifempty; Name: "{app}"
 
 [Icons]
-; Verknüpfung auf die .vbs: startet ohne schwarzes Konsolenfenster (22.11.2026).
-Name: "{group}\JamMan Card Tool"; Filename: "{app}\starte-jamman.vbs"; WorkingDir: "{app}"; IconFilename: "{app}\jamman.ico"
+; Die Hülle ist eine Fenster-EXE (keine Konsole). Alte Verknüpfungen auf die .vbs
+; funktionieren weiter, weil JamMan-Windows.bat die Hülle zuerst startet.
+Name: "{group}\JamMan Card Tool"; Filename: "{app}\JamMan Card Tool.exe"; WorkingDir: "{app}"; IconFilename: "{app}\jamman.ico"
 Name: "{group}\Deinstallieren"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\JamMan Card Tool"; Filename: "{app}\starte-jamman.vbs"; WorkingDir: "{app}"; IconFilename: "{app}\jamman.ico"; Tasks: desktopicon
+Name: "{autodesktop}\JamMan Card Tool"; Filename: "{app}\JamMan Card Tool.exe"; WorkingDir: "{app}"; IconFilename: "{app}\jamman.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\starte-jamman.vbs"; Description: "{cm:LaunchProgram,JamMan Card Tool}"; Flags: nowait postinstall skipifsilent shellexec
+Filename: "{app}\JamMan Card Tool.exe"; Description: "{cm:LaunchProgram,JamMan Card Tool}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "taskkill.exe"; Parameters: "/F /IM ""JamMan Card Tool.exe"""; Flags: runhidden; RunOnceId: "BeendeApp"
 
 [Code]
-// Python 3 prüfen: Das Werkzeug braucht Python mit tkinter. Fehlt es, sagt der Installer
-// es beim Start deutlich — statt daß später ein Fenster kurz aufblitzt und wieder zugeht.
-function PythonFehlt(): Boolean;
+// Die Hülle ist eine PyInstaller-EXE. Der Restart Manager schließt solche Programme
+// nicht zuverlässig; deshalb beendet der Installer sie vor dem Ersetzen selbst.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Ergebnis: Integer;
 begin
-  Result := not (
-    Exec('python.exe', '-c "import tkinter"', '', SW_HIDE, ewWaitUntilTerminated, Ergebnis) and (Ergebnis = 0)
-  );
-end;
-
-procedure InitializeWizard();
-begin
-  if PythonFehlt() then
-  begin
-    if MsgBox('Auf diesem Rechner wurde kein Python 3 mit tkinter gefunden.' + #13#10#13#10 +
-              'Das JamMan Card Tool braucht Python. Auf python.org gibt es den Installer;' + #13#10 +
-              'achte dort auf »Add python.exe to PATH«.' + #13#10#13#10 +
-              'Trotzdem fortfahren?', mbConfirmation, MB_YESNO) = IDNO then
-      Abort;
-  end;
+  Exec('taskkill.exe', '/F /T /IM "JamMan Card Tool.exe"', '', SW_HIDE,
+       ewWaitUntilTerminated, Ergebnis);
+  Sleep(1200);
+  if Exec('cmd.exe', '/c tasklist /FI "IMAGENAME eq JamMan Card Tool.exe" | find /I "JamMan Card Tool"',
+          '', SW_HIDE, ewWaitUntilTerminated, Ergebnis) and (Ergebnis = 0) then
+    Result := 'Das Programm »JamMan Card Tool« läuft noch und läßt sich nicht beenden. ' +
+              'Bitte schließen Sie es von Hand (Fenster schließen) und starten Sie das Setup erneut.'
+  else
+    Result := '';
 end;
 
 // 10.12.2026: Der Ordner kann Reste enthalten, die der Installer nicht kennt —

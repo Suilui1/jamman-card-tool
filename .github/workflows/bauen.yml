@@ -140,6 +140,10 @@ jobs:
         # suilui1.github.io/jamman-card-tool/ bereits die Werkzeugseite aus »docs/« aus.
         # Ein anderer Pages-Zweig würde sie abschalten. Die Paketquelle liegt deshalb
         # daneben in »docs/apt/« — erreichbar unter …/jamman-card-tool/apt/.
+        # Die Paketquelle gehört zur VERÖFFENTLICHUNG. Bei einem Testbau per
+        # workflow_dispatch darf sie nicht schon auf die unveröffentlichte Fassung
+        # zeigen (die .deb läge sonst vor dem Release unter einer 404-Adresse).
+        if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -163,6 +167,9 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
       - name: Paketdateien sammeln
         shell: bash
         run: |
@@ -177,6 +184,40 @@ jobs:
         run: |
           python -m pip install --quiet --disable-pip-version-check --no-input tk 2>$null
           python tools/wurzel_pruefen.py
+      - name: Windows-Hülle bauen (PyInstaller)
+        shell: bash
+        run: |
+          set -e
+          python -m pip install --quiet --disable-pip-version-check pyinstaller pyserial certifi
+          ARGS="$RUNNER_TEMP/pyinstaller-args.txt"
+          python - "$ARGS" <<'PY'
+          import importlib, sys
+          verboten = {"antigravity", "this", "__hello__", "__phello__", "idlelib",
+                      "turtledemo", "test", "lib2to3", "ensurepip", "venv", "distutils",
+                      "pydoc_data", "tkinter.tix"}
+          args = []
+          for n in sorted(sys.stdlib_module_names):
+              if n.startswith("_") or n in verboten:
+                  continue
+              try:
+                  m = importlib.import_module(n)
+              except Exception:
+                  continue
+              args.append(("--collect-submodules " if hasattr(m, "__path__")
+                           else "--hidden-import ") + n)
+          open(sys.argv[1], "w", encoding="utf-8").write("\n".join(args))
+          PY
+          python -m PyInstaller --noconfirm --onedir --windowed \
+            --name "JamMan Card Tool" --icon jamman.ico \
+            --hidden-import serial --collect-submodules serial \
+            --hidden-import certifi --collect-data certifi \
+            $(tr '\n' ' ' < "$ARGS") tools/windows_huelle_start.py
+          if [ ! -f "dist/JamMan Card Tool/JamMan Card Tool.exe" ]; then
+            echo "FEHLER: Hülle wurde nicht gebaut" >&2
+            exit 1
+          fi
+          cp -R "dist/JamMan Card Tool/"* paket/
+          echo "Hülle im Paket: $(du -sh paket | cut -f1)"
       - name: Inno Setup holen
         shell: powershell
         run: |
