@@ -205,13 +205,13 @@ jobs:
                   continue
               args.append(("--collect-submodules " if hasattr(m, "__path__")
                            else "--hidden-import ") + n)
-          open(sys.argv[1], "w", encoding="utf-8").write("\n".join(args))
+          open(sys.argv[1], "w", encoding="utf-8", newline="\n").write("\n".join(args))
           PY
           python -m PyInstaller --noconfirm --onedir --windowed \
             --name "JamMan Card Tool" --icon jamman.ico \
             --hidden-import serial --collect-submodules serial \
             --hidden-import certifi --collect-data certifi \
-            $(tr '\n' ' ' < "$ARGS") tools/windows_huelle_start.py
+            $(tr '\r\n' '  ' < "$ARGS") tools/windows_huelle_start.py
           if [ ! -f "dist/JamMan Card Tool/JamMan Card Tool.exe" ]; then
             echo "FEHLER: Hülle wurde nicht gebaut" >&2
             exit 1
