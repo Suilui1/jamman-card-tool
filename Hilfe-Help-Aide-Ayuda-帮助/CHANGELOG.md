@@ -1,3 +1,13 @@
+## 3.145.224 — 2026-12-17
+
+- **Die Hilfe ist auf dem neuesten Stand.** Die Anleitung im Werkzeug nennt die
+  bestätigten Stände für Solo XT, Stereo, Delay und den originalen JamMan Solo;
+  beim Solo HD stehen die zwei untersuchten Geräte und der Thomann-Bestand, der
+  Gerätestand bleibt offen. Die drei freigegebenen Nutzerstimmen stehen in
+  „Was Nutzer sagen“; der Abschnitt zum Teilen langer Aufnahmen heißt jetzt
+  „Der 10-Minuten-Trick“.
+- Das Programm selbst ist unverändert.
+
 ## 3.145.223 — 2026-12-16
 
 - **Windows: Das Setup bringt Python jetzt mit.** Bisher setzte es Python 3 mit
