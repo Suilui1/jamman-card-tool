@@ -5,7 +5,13 @@ name: prüfen
 
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   linter:
@@ -109,6 +115,11 @@ jobs:
 
   update-probe:
     name: Update-Probe (echter Lauf im Test-Bündel)
+    # workflow_dispatch wird nur vom Paketquellen-PR nach einem Tag-Build
+    # gestartet; dort zählen die drei Pflichtchecks. Der Tag-Build selbst
+    # prüft die Update-Probe außerdem. So hängt dieser kurze PR-Lauf nicht an
+    # einem macOS-Runner.
+    if: github.event_name != 'workflow_dispatch'
     # 9.12.2026 (D2d): Der Update-Weg wird bei JEDER Änderung gegangen — nicht erst
     # beim Veröffentlichen. Die Probe baut ein Test-Bündel und eine Test-DMG und ruft
     # den echten Befehl `jamman.py aktualisieren` auf. Die Gegenprobe dreht das Ziel

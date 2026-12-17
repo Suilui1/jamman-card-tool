@@ -103,6 +103,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
+      pull-requests: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -135,7 +137,7 @@ jobs:
           gpg --batch --yes --digest-algo SHA256 --default-key "$FPR" \
               --armor --detach-sign --output Release.gpg Release
           gpg --verify InRelease
-      - name: In den Ordner »docs/apt« schieben
+      - name: In den Ordner »docs/apt« schieben und per Pull Request nach main
         # NICHT in einen eigenen Zweig: Dieses Repository liefert unter
         # suilui1.github.io/jamman-card-tool/ bereits die Werkzeugseite aus »docs/« aus.
         # Ein anderer Pages-Zweig würde sie abschalten. Die Paketquelle liegt deshalb
@@ -146,8 +148,9 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ZWEIG: apt-quelle-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          set -e
+          set -euo pipefail
           git config user.name "Bau-Automat"
           git config user.email "bau@julius-k.de"
           rm -rf docs/apt
@@ -156,11 +159,36 @@ jobs:
           git add docs/apt
           git diff --cached --quiet && { echo "keine Änderung"; exit 0; }
           git commit -q -m "Paketquelle: ${{ github.ref_name }}"
-          for i in 1 2 3; do
-            git push origin HEAD:main && exit 0
-            echo "Zweiter Versuch nach Abweichung"; git pull --rebase -q origin main || true
+          # main ist geschützt: Änderung auf eigenen Zweig, dann PR.
+          git switch -c "$ZWEIG"
+          git push origin "HEAD:refs/heads/$ZWEIG"
+          gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$ZWEIG" \
+            --title "Paketquelle: ${{ github.ref_name }}" \
+            --body "Automatischer Nachtrag der apt-Paketquelle zu ${{ github.ref_name }}."
+          # GITHUB_TOKEN-PR-Events lösen keine neuen Workflows aus. Deshalb die
+          # drei Pflichtchecks ausdrücklich per workflow_dispatch starten.
+          gh workflow run pruefen.yml --repo "$GITHUB_REPOSITORY" --ref "$ZWEIG"
+          LAUF=""
+          for i in $(seq 1 30); do
+            LAUF=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pruefen.yml \
+              --branch "$ZWEIG" --event workflow_dispatch --limit 1 \
+              --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$LAUF" ] && break
+            sleep 5
           done
-          exit 1
+          if [ -z "$LAUF" ]; then
+            echo "::error:: Kein Prüflauf für $ZWEIG erschienen"
+            exit 1
+          fi
+          gh run watch "$LAUF" --repo "$GITHUB_REPOSITORY" \
+            --exit-status --interval 15
+          PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$ZWEIG" \
+            --state open --json number --jq '.[0].number // empty')
+          if [ -z "$PR" ]; then
+            echo "::error:: Kein offener PR für $ZWEIG"
+            exit 1
+          fi
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
 
   windows:
     name: Windows-Installer
