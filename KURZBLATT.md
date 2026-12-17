@@ -95,6 +95,14 @@ Zeitlimits abgebrochenen Job (`cancelled`/`timed_out`, z. B. Update-Probe nach
 starten. Bei `failure` eines Tests oder Linters wird nicht wiederholt: Ursache
 ansehen, melden, beheben.
 
+**main ist geschützt (17.12.2026).** Seit dem Abend läuft jede Änderung über
+Cutoff. Jede Änderung braucht einen Pull Request (0 fremde Freigaben, Solo-Repo)
+und drei grüne Pflichtchecks: „Selbsttest (Tk unter xvfb)“,
+„Selbsttest (Windows)“, „Linter (ruff)“. Der Branch muss aktuell sein; Force-Push
+und Löschen sind gesperrt, auch für Administratoren. Folge: Der bisherige
+Direkt-Push in `veroeffentliche_fassung.py` (Schritt 4) ist blockiert und muss vor
+dem nächsten Release auf den PR-Weg umgestellt werden.
+
 Quellprüfung ohne Bau:
 
 ```
