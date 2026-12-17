@@ -3,12 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JamMan Solo XT am Mac, PC oder Linux verwalten — Ersatz für JamManager XT</title>
+<title>JamMan Solo XT, Solo HD, Solo, Stereo und Delay am Rechner verwalten — Ersatz für JamManager XT</title>
 <link rel="canonical" href="https://www.julius-k.de/tool/">
 <link rel="alternate" hreflang="de" href="https://www.julius-k.de/tool/">
 <link rel="alternate" hreflang="en" href="https://www.julius-k.de/tool/en/">
 <link rel="alternate" hreflang="x-default" href="https://www.julius-k.de/tool/">
-<meta name="description" content="Ersatz für JamManager XT: Speicherkarte des DigiTech JamMan Solo XT, Stereo und Delay am Mac, PC oder Linux verwalten. Kostenlos, acht Sprachen.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="JamMan Card Tool">
+<meta property="og:locale" content="de_DE">
+<meta property="og:url" content="https://www.julius-k.de/tool/">
+<meta property="og:title" content="JamMan Solo XT, Solo HD, Solo, Stereo und Delay am Rechner verwalten — Ersatz für JamManager XT">
+<meta property="og:description" content="Speicherkarte und interner Speicher der DigiTech JamMan-Pedale: Solo XT, Solo HD, Solo, Stereo und Delay — am Mac, PC oder Linux. Kostenlos, ohne Anmeldung, acht Sprachen.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="JamMan Solo XT, Solo HD, Solo, Stereo und Delay am Rechner verwalten — Ersatz für JamManager XT">
+<meta name="twitter:description" content="Speicherkarte und interner Speicher der DigiTech JamMan-Pedale: Solo XT, Solo HD, Solo, Stereo und Delay — am Mac, PC oder Linux. Kostenlos, acht Sprachen.">
+<meta name="description" content="Speicherkarte und interner Speicher der DigiTech JamMan-Pedale: Solo XT, Solo HD, Solo, Stereo und Delay — am Mac, PC oder Linux. Kostenlos, ohne Anmeldung, Ersatz für JamManager XT — acht Sprachen.">
 <meta name="keywords" content="JamManager XT Ersatz, JamManager XT Alternative Mac, JamMan Solo XT Software Mac, JamMan Speicherkarte verwalten, JamMan Patches umbenennen, DigiTech JamMan, Looper verwalten, macOS, Windows, Linux">
 <style>
   :root { color-scheme: dark; }
@@ -55,35 +64,67 @@
 
 <p class="sprachen"><strong>Deutsch</strong> · <a href="https://www.julius-k.de/tool/en/">English</a></p>
 
-<h1>JamMan Solo XT, Stereo und Delay am Mac, PC oder Linux verwalten</h1>
-<figure><img src="fenster-deutsch.png" alt="Das Fenster des Werkzeugs" style="max-width:100%"><figcaption>Das Fenster des Werkzeugs</figcaption></figure>
+<h1>JamMan Solo XT, Solo HD, Solo, Stereo und Delay am Mac, PC oder Linux verwalten</h1>
+<figure><img src="fenster-deutsch.png" alt="Das Fenster: Patches mit Dauer, Stoppart, Wiedergabe und Rhythmus, darunter die Wellenform" style="max-width:100%"><figcaption>Das Fenster: Patches mit Dauer, Stoppart, Wiedergabe und Rhythmus, darunter die Wellenform</figcaption></figure>
 
-<p class="lead">Current: <strong>3.145.223</strong> — new: <strong>The Windows setup now ships with Python.</strong> The tool therefore runs on Windows machines without an installed Python; the application itself is unchanged. From 3.145.222: <strong>change playback directly in the USB window.</strong> Select a patch, choose <strong>Repeat (loop)</strong> or <strong>Once (single)</strong> below the list and press <strong>»Write to the patch«</strong> — with a backup; name, stop mode, tempo and everything else stay in the main window. From 3.145.221: <strong>JamMan Solo: the card can now be written.</strong> The Solo records and plays mono (44.1 kHz / 16 bit / 1 channel); the tool now writes the files as mono. Stereo, Solo XT and HD stay stereo. <strong>The waveform</strong> resumes after releasing the mouse; <strong>conversion</strong> works without ffmpeg. From 3.145.219: <strong>shortcuts complete on every screen</strong> — one step smaller on small screens, the list keeps three rows. From 3.145.218: the <strong>closing progress line</strong> no longer jumps — it names the same file as the running display, not the sum of all recordings. The <strong>window</strong> has the same size in every language again. From 3.145.217: a <strong>copy without recordings</strong> now says what is missing (»2 slots without a recording — present on the pedal«). From 3.145.216: the recording progress names the patch and does not jump; the window stays complete after the import. From 3.145.215: »Later« is not forgotten; after writing to the pedal the tool offers the copy. From 3.145.214: the old slot on the pedal is no longer deleted first. From 3.145.213: <strong>overwriting</strong> is atomic — the old template survives an error. From 3.145.211/212: <strong>search in the file dialog</strong> and slot presets. From 3.145.208/209: <strong>mixing</strong> as the default and <strong>»Match all levels«</strong> with an immediate progress bar.</p>
-<p class="hinweis"><strong>Wenn das Aktualisieren scheitert:</strong> die neue Fassung einmal <a href="https://github.com/Suilui1/jamman-card-tool/releases/latest">von Hand laden</a> und über die alte installieren — Karten und Einstellungen bleiben unberührt. Normalerweise genügt im Werkzeug <strong>„Neue Fassung holen"</strong> und ein Neustart.</p>
+<p class="lead">Aktuell: <strong>3.145.223</strong> — neu darin: <strong>Das Windows-Setup bringt Python mit.</strong> Das Werkzeug läuft damit auch auf Windows-Rechnern ohne installiertes Python; die Anwendung selbst ist unverändert. Aus 3.145.222: <strong>Wiedergabe direkt im USB-Fenster ändern.</strong> Für den gewählten Patch unter der Liste <strong>Wiederholen (loop)</strong> oder <strong>Einmal (single)</strong> wählen und mit <strong>»In den Patch schreiben«</strong> übernehmen — mit Sicherung; Name, Ende, Tempo und alles Weitere bleiben im Hauptfenster. Aus 3.145.221: <strong>JamMan Solo: Die Karte lässt sich jetzt beschreiben.</strong> Der Solo speichert und spielt mono (44,1 kHz / 16 Bit / 1 Kanal); das Werkzeug schreibt die Dateien jetzt mono. Stereo, Solo XT und HD bleiben stereo. <strong>Die Wellenform</strong> spielt nach dem Loslassen weiter; die <strong>Umwandlung</strong> klappt auch ohne ffmpeg. Aus 3.145.219: <strong>Kurzbefehle auf jedem Bildschirm vollständig</strong> — auf knappen Bildschirmen eine Stufe kleiner, die Liste behält drei Zeilen. Aus 3.145.218: Die <strong>Abschlußmeldung beim Holen von Aufnahmen</strong> springt nicht mehr — sie nennt dieselbe Datei wie die laufende Anzeige, nicht mehr die Summe aller Aufnahmen. Das <strong>Fenster</strong> ist wieder in jeder Sprache gleich groß. Aus 3.145.217: Eine <strong>Kopie ohne Aufnahmen</strong> sagt jetzt, was fehlt (»2 Plätze ohne Aufnahme — im Pedal vorhanden«). Aus 3.145.216: Der Aufnahme-Fortschritt nennt den Patch und springt nicht; das Fenster bleibt nach dem Import vollständig. Aus 3.145.215: »Später« wird nicht vergessen; nach dem Schreiben ins Pedal bietet das Werkzeug die Kopie an. Aus 3.145.214: Beim Schreiben ins Pedal wird der alte Platz nicht mehr vorher gelöscht. Aus 3.145.213: <strong>Überschreiben</strong> ist atomar — die alte Vorlage bleibt bei einem Fehler. Aus 3.145.211/212: <strong>Suche im Datei-Dialog</strong> und Platz-Vorgabe. Aus 3.145.208/209: <strong>Mischen</strong> als Voreinstellung und <strong>»Alle angleichen«</strong> mit sofortigem Balken.</p>
+<p class="lead">Erkannt werden auch das <strong>JamMan Stereo</strong>, der
+<strong>JamMan Delay</strong>, der originale <strong>JamMan Solo</strong> und der
+<strong>JamMan Solo HD</strong>. An echten Pedalen bestätigt sind Solo XT, Stereo,
+Delay und der originale Solo: Beim Delay schließt das die Audiodatei
+<code>phrase.wav</code> ein (Issue #2, 23.11.2026), beim Solo das Schreiben über USB
+und Loop/Single (Issue #8, 15.12.2026); beim Stereo sind die Korrekturen aus
+Issue #6 und #7 vom Melder bestätigt.</p>
+<p class="lead">Der originale <strong>JamMan Solo</strong> speichert mono
+(44,1 kHz / 16 Bit / 1 Kanal). Seit 3.145.221 schreibt das Werkzeug die Dateien
+für den Solo mono, für die übrigen Modelle stereo. Der <strong>Solo HD</strong>
+nutzt wie der Solo XT den Ordner <code>JamManSoloXT</code>; Lesen und Schreiben
+sind belegt. Zwei eigene Geräte melden sich als Solo XT mit Firmware 5632 und
+tragen die XT-Werksloops; Thomann hat den gesamten Bestand als baugleich
+bezeichnet. Der Gerätestand bleibt offen, bis DigiTech antwortet.</p>
+<p class="lead">Ein <strong>unbekanntes JamMan-Gerät</strong> wird nicht mehr
+abgewiesen: Das Werkzeug öffnet es im <strong>Nur-Lesen-Modus</strong> — ansehen
+ja, schreiben nein — und schreibt auf Wunsch einen <strong>Strukturbericht</strong>
+(Ordnernamen und XML, ohne Musik und ohne Ihre Texte), den der Besitzer
+weitergeben kann. So kann auch ein Gerät belegt werden, das hier noch niemand
+gesehen hat.</p>
+<p class="hinweis"><strong>Erster Start auf macOS:</strong> Das Bündel ist nicht signiert, macOS hält es deshalb einmal an („Entwickler kann nicht verifiziert werden"). Dann mit der <strong>rechten</strong> Maustaste anklicken → <strong>Öffnen</strong> → noch einmal <strong>Öffnen</strong>. Danach startet es wie jedes andere Programm.</p>
+<p class="hinweis"><strong>Intel und ARM (Apple Silicon):</strong> eine Datei für beide — das macOS-Bündel ist universal2 und bringt Python mit. Für DMG und PKG ist nichts zu installieren; nur die ZIP-Fassung und der Aufruf von der Kommandozeile brauchen Python 3 mit Tk 8.6. Das Windows-Setup bringt Python mit; ZIP, Kommandozeile und Linux (x86_64, arm64) brauchen Python 3 mit Tk 8.6.</p>
+<p class="hinweis"><strong>Vom alten Stand heraus aktualisieren:</strong> im Werkzeug <strong>„Aktualisieren"</strong> drücken und danach neu starten. Das Paket liegt dafür <strong>flach</strong>, damit die alte Suchroutine es findet, und <strong>räumt sich beim ersten Start selbst auf</strong>.
+<strong>Wenn das Aktualisieren scheitert</strong> (die Meldung nennt den Grund): die neue Fassung einmal <a href="https://github.com/Suilui1/jamman-card-tool/releases/latest">von Hand laden</a> und über die alte installieren. Karten und Einstellungen bleiben unberührt.</p>
 
-<p class="lead">Auch Karten des <strong>JamMan Stereo</strong> und des
-<strong>JamMan Delay</strong> werden erkannt: gleicher Aufbau, nur der
-Geräteordner heißt anders. An echten Pedalen bestätigt (Stereo November 2026 unter
-Kubuntu, Delay am 20.11.2026 anhand der XML-Dateien eines Besitzers) — vor dem
-ersten Schreiben trotzdem die Karte kopieren.</p>
-<p class="lead">Ein <strong>unbekanntes JamMan-Gerät</strong> wird nicht abgewiesen,
-sondern im <strong>Nur-Lesen-Modus</strong> geöffnet, mit einem
-<strong>Strukturbericht</strong> auf Wunsch (Ordnernamen und XML, ohne Musik und
-ohne Ihre Texte).</p>
+<p class="hinweis"><strong>Firmware: was das heißt.</strong> Im Pedal steckt ein
+kleines QNX-System; die Firmware sind acht Dateien darin (Bedienoberfläche,
+Loop-Engine, USB-Treiber, Bibliotheken). Das Werkzeug holt sie vom neueren Pedal
+und schreibt sie auf das ältere — mit Sicherung vorher und Größenprüfung nach
+jeder Datei. <strong>Ein Abbruch mittendrin kann das Pedal unbrauchbar machen;</strong>
+der einzige Weg zurück ist die Sicherung auf dem Rechner. Ausführlich steht das
+in der <code>README.de.md</code> im Paket. Am 18.11.2026 wurde ein Solo XT so von
+5376 auf 5632 gebracht (Anzeige „1.06").</p>
 
-<p class="hinweis"><strong>Zwei Wege:</strong> die microSD aus dem Pedal nehmen
-und in einen Kartenleser stecken — oder das Pedal per USB-Kabel anschließen. Über USB
-sind auch der interne Speicher und das Schreiben möglich; es fließen dort etwa
-1,3 MB/s, der Kartenleser ist also schneller. Der USB-Weg braucht kein Laufwerk:
+<p class="hinweis"><strong>Zwei Wege:</strong> die microSD aus dem Pedal nehmen und in
+einen Kartenleser stecken — oder das Pedal per USB-Kabel anschließen. Über USB sind
+auch der <strong>interne Speicher</strong> und das Schreiben möglich; es fließen dort
+etwa 1,3 MB/s, der Leser ist also schneller. Der USB-Weg braucht kein Laufwerk:
 das Werkzeug spricht das Pedal über die serielle Schnittstelle an &mdash; der Rechner
 mu&szlig; das Pedal also nicht als Laufwerk erkennen.</p>
 
 <div class="knoepfe">
-  <a class="knopf haupt" href="https://github.com/Suilui1/jamman-card-tool/releases/latest">Herunterladen</a>
-  <a class="knopf neben" href="https://github.com/Suilui1/jamman-card-tool">Quelltext ansehen</a>
-  <a class="knopf spende" href="https://www.paypal.com/donate/?hosted_button_id=PEJEFMSKUPA8C&currency_code=EUR">Etwas beitragen</a>
+  <a class="knopf haupt" href="https://github.com/Suilui1/jamman-card-tool/releases/latest/download/JamMan-Card-Tool-macos.dmg">macOS (.dmg)<br><small>zum Ziehen<br>Apple Silicon + Intel</small></a>
+  <a class="knopf neben" href="https://github.com/Suilui1/jamman-card-tool/releases/latest/download/JamMan-Card-Tool-macos.pkg">macOS (.pkg)<br><small>Doppelklick<br>Paßwort nötig</small></a>
+  <a class="knopf haupt" href="https://github.com/Suilui1/jamman-card-tool/releases/latest/download/JamMan-Card-Tool-windows-setup.exe">Windows (Setup)<br><small>Startmenü, Verknüpfung<br>Deinstallation · bringt Python mit</small></a>
+  <a class="knopf neben" href="https://github.com/Suilui1/jamman-card-tool/releases/latest/download/jamman-card-tool.deb">Linux (.deb)<br><small>Debian/Ubuntu<br>installiert selbst</small></a>
+  <a class="knopf neben" href="https://github.com/Suilui1/jamman-card-tool/releases/latest/download/jamman-card-tool.zip">Alle Systeme (.zip)<br><small>zum Entpacken<br>Windows, Linux, macOS</small></a>
+  <a class="knopf neben" href="https://github.com/Suilui1/jamman-card-tool/releases">Alle Fassungen<br><small>Übersicht<br>mit Änderungen</small></a>
 </div>
-<p class="klein">Kostenlos, quelloffen (MIT), keine Anmeldung.</p>
+<p class="klein">Kostenlos, quelloffen (MIT), keine Anmeldung. <a href="https://github.com/Suilui1/jamman-card-tool">Quelltext ansehen</a> · <a href="https://www.paypal.com/donate/?hosted_button_id=PEJEFMSKUPA8C&amp;currency_code=EUR">Etwas beitragen</a></p>
+<p class="stand"><strong>macOS:</strong> Die <strong>.dmg</strong> ist der einfache Weg — Fenster
+öffnen, App auf „Programme" ziehen, fertig. Beim ersten Start fragt macOS einmal:
+Systemeinstellungen → Datenschutz &amp; Sicherheit → „Dennoch öffnen".<br>
+Das <strong>.pkg</strong> installiert selbst und verlangt dabei dein Administratorpaßwort; danach
+startet die App per Doppelklick.<br>
+<strong>Linux (.deb)</strong> — mit eingerichteter Paketquelle genügt später
+<code>sudo apt upgrade</code> (siehe unten).</p>
 
 
 
@@ -107,6 +148,15 @@ WAV-Datei mit XML daneben; das ist lesbar, aber von Hand mühsam.</p>
   <tr><td>Pegel</td><td>normieren, anheben, mit 0-dBFS-Begrenzung</td></tr>
   <tr><td>Sicherheit</td><td>vor jedem Eingriff wird gesichert; auf Wunsch beim Start, wenn sich die Karte geändert hat</td></tr>
   <tr><td>Zurückholen</td><td>einzelne Patches oder die ganze Karte aus einer Sicherung</td></tr>
+  <tr><td>Über USB</td><td>Karte <em>und</em> interner Speicher: ansehen, aufspielen, sichern — ohne Kartenleser. Die Liste zeigt Dauer, Stoppart und Wiedergabe; die Dauer kommt aus Dateigröße und WAV-Kopf, der Ton wird dafür nicht übertragen</td></tr>
+  <tr><td>Sichern als ZIP</td><td>alles auf einmal, auch aus dem internen Speicher; alte Sicherungen lassen sich aufräumen</td></tr>
+    <tr><td>Suchen und sortieren</td><td>Suchfeld &uuml;ber der Liste, Sortierung nach Ordner, Name, Dauer oder L&auml;nge</td></tr>
+    <tr><td>R&uuml;ckw&auml;rts und Tempo</td><td>Loop r&uuml;ckw&auml;rts abspielen (&uarr; am Pedal, im Fenster zum Pr&uuml;fen auch),
+      Tempo je Patch sehen und setzen &mdash; das ist der Wert f&uuml;r Auto-Quantize</td></tr>
+    <tr><td>Beschreibung je Patch</td><td>Name, Interpret, Genre, Bewertung, Stichw&ouml;rter, Text, BPM</td></tr>
+    <tr><td>Pl&auml;tze aufr&auml;umen</td><td>Platz l&ouml;schen, L&uuml;cken schlie&szlig;en &mdash; mit Sicherung; Setlists werden mitgezogen</td></tr>
+    <tr><td>Firmware</td><td>von einem Pedal auf das andere &uuml;bertragen, wenn zwei Pedale verschiedene St&auml;nde haben</td></tr>
+  <tr><td>Setlists</td><td>Auswahl als Textdatei sichern und wieder holen</td></tr>
 </table>
 
 <h2>Aufteilen: Marken in der Wellenform</h2>
@@ -117,16 +167,22 @@ WAV-Datei mit XML daneben; das ist lesbar, aber von Hand mühsam.</p>
 <table>
   <tr><th>System</th><th>Stand</th></tr>
   <tr><td>macOS (Apple Silicon und Intel)</td><td class="ja">läuft, im Einsatz</td></tr>
-  <tr><td>Windows 10</td><td class="ja">läuft</td></tr>
+  <tr><td>Windows 10 (22H2, Build 19045)</td><td class="ja">läuft — geprüft</td></tr>
+  <tr><td>Windows 11 (Build 22621)</td><td class="ja">läuft — Selbsttest geprüft (VM)</td></tr>
   <tr><td>Linux (Ubuntu Studio)</td><td class="ja">läuft</td></tr>
   <tr><td>Android</td><td class="nein">geht nicht — kein tkinter, Karte lässt sich nicht beschreiben</td></tr>
 </table>
-<p><strong>Python 3.8 oder neuer</strong> genügt — gemessen am Quelltext, nicht
-geschätzt. Ältere Windows-Fassungen als 10 sind ungetestet: Windows 8.1 und 7
-bräuchten Python 3.8, weil es die letzte Fassung ist, die dort läuft.</p>
 <p>Für ZIP, Kommandozeile und Linux ist <strong>Python 3 mit tkinter</strong> nötig; das
-Windows-Setup bringt Python mit. Für MP3 und M4A zusätzlich
-<code>ffmpeg</code>. Keine weiteren Pakete.</p>
+Windows-Setup und DMG/PKG bringen Python mit. Für MP3, M4A und die
+anderen komprimierten Formate zusätzlich <code>ffmpeg</code> — auf dem Mac
+nicht nötig, dort rechnet macOS selbst um (afconvert gehört zum System).
+Keine weiteren Pakete.</p>
+<p><strong>Python 3.8 oder neuer</strong> genügt — gemessen am Quelltext, nicht
+geschätzt. Geprüft ist <strong>Windows 10 22H2 (Build 19045)</strong>; dieses System erhält seit
+dem <strong>14. Oktober 2025</strong> keine Sicherheitsupdates mehr. <strong>Windows 11</strong> ist in einer virtuellen Maschine geprüft (Build 22621, x64: der Selbsttest läuft durch); der Pedalbetrieb über USB ist dort <strong>nicht</strong> geprüft. Ältere Windows-Fassungen als 10 sind ebenfalls ungetestet: Windows 8.1 und 7
+bräuchten Python 3.8, weil es die letzte Fassung ist, die dort läuft. Auf sehr
+alten Systemen können die Pfadlänge (260 Zeichen) und der Zeichensatz der
+Konsole stören.</p>
 <ul class="links">
   <li><a href="https://www.python.org/downloads/macos/">Python für macOS</a> —
   die Fassung von python.org bringt Tk 8.6 mit. Apples eigenes Python hat Tk 8.5,
@@ -138,7 +194,7 @@ Windows-Setup bringt Python mit. Für MP3 und M4A zusätzlich
   Schnittstelle; dafür braucht Python das Paket <code>pyserial</code>. Fehlt es, meldet das
   Werkzeug „kein Pedal gefunden", obwohl Windows den Anschluß als COM3 kennt. Das Windows-Setup
   bringt es mit; im ZIP liegt
-  <a href="pyserial-nachinstallieren.bat"><code>pyserial-nachinstallieren.bat</code></a> —
+  <a href="/tool/pyserial-nachinstallieren.bat"><code>pyserial-nachinstallieren.bat</code></a> —
   doppelklicken, fertig.</li>
   <li>Linux: <code>sudo apt install python3-tk</code> (Ubuntu/Debian, tkinter ist
   dort nicht dabei).</li>
@@ -146,19 +202,115 @@ Windows-Setup bringt Python mit. Für MP3 und M4A zusätzlich
   nötig, für WAV nicht.</li>
 </ul>
 
+<p class="stand">Auf der Release-Seite liegt für macOS die <strong>.dmg</strong> (zum Ziehen) neben dem <strong>.pkg</strong> (Doppelklick, Paßwort) und dem <strong>Windows-Installer</strong>.</p>
+
+<h2 id="brew">Unter macOS mit Homebrew installieren und aktualisieren</h2>
+<p>Wer Homebrew benutzt, braucht die Datei nicht zu ziehen:</p>
+<pre><code>brew tap suilui1/tap
+brew trust suilui1/tap
+brew install --cask jamman-card-tool</code></pre>
+<p>Aktualisieren mit <code>brew upgrade --cask jamman-card-tool</code>. Die Prüfsumme der
+Datei steht im Cask und wird von Homebrew geprüft; die Datei kommt von derselben
+Veröffentlichung wie die Knöpfe oben.</p>
+
+<h2 id="apt">Unter Ubuntu mit apt installieren und aktualisieren</h2>
+<p>Für Linux gibt es jetzt ein Debian-Paket samt <strong>signierter Paketquelle</strong>.
+Einmal einrichten:</p>
+<pre><code>sudo mkdir -p /etc/apt/keyrings
+curl -fsSL https://suilui1.github.io/jamman-card-tool/apt/key.asc \
+  | sudo tee /etc/apt/keyrings/jamman-card-tool.asc &gt; /dev/null
+echo "deb [signed-by=/etc/apt/keyrings/jamman-card-tool.asc] \
+https://suilui1.github.io/jamman-card-tool/apt/ ./" \
+  | sudo tee /etc/apt/sources.list.d/jamman-card-tool.list
+sudo apt update
+sudo apt install jamman-card-tool</code></pre>
+<p>Danach steht das Werkzeug im Startmenü, und jede neue Fassung kommt mit dem nächsten
+<code>sudo apt upgrade</code> — ohne ZIP herunterladen, ohne entpacken.</p>
+<p class="stand">Signatur: GPG, Fingerabdruck
+<code>4964 6217 C692 6708 13C3 46C0 B86D CC82 5EE9 93AF</code>. apt prüft damit die
+Paketlisten; eine veränderte Liste lehnt es ab.</p>
+
+<h2 id="snap">Unter Ubuntu im Snap Store installieren</h2>
+<p>Für Ubuntu gibt es den JamMan Card Tool auch als <strong>Snap</strong>. Der Snap
+ist ein zweiter Weg neben dem Debian-Paket; die Bedienung ist dieselbe, und neue
+Fassungen kommen über den Snap Store.</p>
+<p class="stand">Der Snap ist im Snap Store eingereicht; die Freigabe läuft noch.</p>
+<p>Installieren:</p>
+<pre><code>sudo snap install jamman-card-tool</code></pre>
+
+<h3>Speicherkarte im Lesegerät</h3>
+<p>Einmal freigeben:</p>
+<pre><code>sudo snap connect jamman-card-tool:removable-media</code></pre>
+
+<h3>Pedal über USB</h3>
+<p>Die Snap-Fassung braucht dafür einmalig die Seriell-Freigabe (Hotplug). In einem
+Terminal:</p>
+<pre><code>sudo snap set system experimental.hotplug=true
+sudo systemctl restart snapd</code></pre>
+<p>Pedal ab- und wieder anstecken. Den Slotnamen zeigt
+<code>snap interface serial-port</code>; meist heißt er <code>snapd:jamman</code>.
+Dann verbinden:</p>
+<pre><code>sudo snap connect jamman-card-tool:serial-port snapd:jamman</code></pre>
+<p class="klein">Snapd führt Hotplug derzeit noch als experimentelle Funktion; einmal
+einschalten genügt.</p>
+
+<h3>Karte auswerfen</h3>
+<p>Optional, für das Auswerfen aus dem Programm:</p>
+<pre><code>sudo snap connect jamman-card-tool:udisks2</code></pre>
+
+<p class="klein">Die Debian-/apt-Fassung braucht diese Freigaben nicht.</p>
+
+<h2>Was es nicht macht</h2>
+<ul>
+  <li><strong>Kein Dateiformat des Herstellers — die JamLists selbst aber
+  schon.</strong> JamManager XT hat seine Listen nicht als Datei gespeichert,
+  sondern als Zeilen in <code>JamManager.db.sqlite</code>. Das Werkzeug liest sie
+  von dort (Menü <em>Setlists ▾ → JamList aus JamManager XT holen …</em>) und legt
+  eine Textdatei als neue JamList wieder ab. Setlists sind sonst einfache
+  Textdateien mit Platz und Name.</li>
+  <li><strong>Kein USB-Audio.</strong> Das Pedal wird nicht als Audiogerät
+  angesprochen, nur als Speicher (intern und Karte).</li>
+</ul>
+
 <h2>Sprachen</h2>
 <p>Deutsch, Englisch, Französisch, Italienisch, Spanisch, Portugiesisch, Japanisch,
-Chinesisch — im Fenster oben rechts
-umschaltbar, oder mit <code>--sprache</code> auf der Kommandozeile.</p>
+Chinesisch — im Fenster oben rechts umschaltbar, oder mit <code>--sprache</code> auf der
+Kommandozeile.</p>
 
 <h2>Loslegen</h2>
 <pre>git clone https://github.com/Suilui1/jamman-card-tool.git
 cd jamman-card-tool
-./JamMan.command        # macOS
-JamMan.bat              # Windows
-./JamMan.sh             # Linux</pre>
+./JamMan-macOS.command      # macOS
+JamMan-Windows.bat          # Windows  (Doppelklick)
+./JamMan-Linux.sh           # Linux</pre>
+<p class="klein">Unter Linux muß die Datei ausführbar sein. Wenn
+<code>./JamMan-Linux.sh</code> mit „Keine Berechtigung" antwortet:
+<code>chmod +x JamMan-Linux.sh</code>. Antwortet <code>chmod</code> mit
+„Befehl nicht gefunden", steht das Terminal nicht in diesem Ordner — erst
+<code>cd</code> in den entpackten Ordner. Ohne Ausführbar-Recht geht auch
+<code>bash JamMan-Linux.sh</code>.</p>
+<p>Jede Datei trägt ihr System im Namen; die alten kurzen Namen
+(<code>JamMan.command</code>, <code>JamMan.bat</code>, <code>JamMan.sh</code>)
+bleiben als Weiterleitung erhalten. Einen einzigen Starter für alle drei
+Systeme kann es nicht geben: Windows führt nur <code>.bat</code> per Doppelklick
+aus, macOS nur <code>.command</code>, Linux braucht das Ausführbar-Recht.</p>
 <p>Oder das ZIP von der <a href="https://github.com/Suilui1/jamman-card-tool/releases/latest">Release-Seite</a>
 nehmen und entpacken.</p>
+<p><strong>macOS:</strong> Beim ersten Start meldet Apple, das Programm sei
+„nicht geöffnet“, weil es nicht bei Apple angemeldet ist. Im Finder mit der
+rechten Maustaste (oder Ctrl-Klick) auf <code>JamMan-macOS.command</code> →
+<em>Öffnen</em> → im Dialog noch einmal <em>Öffnen</em>. Danach startet es
+dauerhaft per Doppelklick.</p>
+
+<h2>Was Nutzer sagen</h2>
+<blockquote>
+<p>„Funktioniert, top.“ — Nutzer eines JamMan Stereo unter Kubuntu, 13.11.2026</p>
+<p>„It is awesome that you were able to build a tool that solves this for yourself and other owners!“ — DigiTech Support, 19.11.2026</p>
+<p>„Gerade mit 3.145.180 getestet, das Problem ist behoben. Great Job!“ — thomaszieglerkri, <a href="https://github.com/Suilui1/jamman-card-tool/issues/6">Issue #6</a>, 10.12.2026</p>
+<p>„Hallo Julius, jetzt hat es geklappt, super.“ — thomaszieglerkri, <a href="https://github.com/Suilui1/jamman-card-tool/issues/7">Issue #7</a>, 13.12.2026</p>
+<p>„Loop-&gt;Single works great in the Pedal Over USB window. You're awesome Julius. No one needs JamManagerXT at all for a JamMan Solo anymore.“ — neptoess, <a href="https://github.com/Suilui1/jamman-card-tool/issues/8">Issue #8</a>, 15.12.2026</p>
+</blockquote>
+<p class="klein">Alle sind echte Rückmeldungen mit Datum; nichts davon ist bezahlt oder gekauft.</p>
 
 <h2>Kostenlos, aber nicht umsonst</h2>
 <p>Das Werkzeug ist kostenlos und bleibt es. Wer es nützlich findet, kann über

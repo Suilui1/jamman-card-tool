@@ -1,16 +1,16 @@
-p<p align="center">
+<p align="center">
   <img src="jamman.png" alt="JamMan Card Tool" width="128">
 </p>
 
-# JamMan Card Tool — Speicherkarte des JamMan Solo XT, Stereo und Delay
+# JamMan Card Tool — Speicherkarte des JamMan Solo XT, Solo HD, Solo, Stereo und Delay
 
 ![Das Fenster](.jamman/docs/fenster-deutsch.png)
 
 
 Für Speicherkarte und internen Speicher — auch über USB.
 
-Die Speicherkarte des **DigiTech JamMan Solo XT, Stereo und Delay** von macOS,
-Windows oder Linux aus verwalten — ohne JamManager XT.
+Die Speicherkarte eines **DigiTech JamMan Solo XT, Solo HD, JamMan Solo, Stereo oder
+Delay** von macOS, Windows oder Linux aus verwalten — ohne JamManager XT.
 
 
 **Der Ausgang ist eingebaut:** Mit „Alles herausgeben …" wird die Karte zu
@@ -20,28 +20,13 @@ aufhören, umsteigen oder ein Pedal abgeben will, nimmt die Musik mit.
 *English version: [README.md](README.md) · Seite mit Bildern:
 https://www.julius-k.de/tool/*
 
-Karten des **JamMan Stereo** und des **JamMan Delay** werden über ihre
-Geräteordner `JamManStereo` und `JamManDelay` erkannt. Beim Delay ist der
-Aufbau **am echten Gerät belegt** (Plywood1107, 20.11.2026): Der Ordner ist
-`JamManDelay`, darunter `PatchNN/patch.xml` und `PatchNN/PhraseA/phrase.xml`, und
-die XML-Felder sind dieselben wie beim Solo XT und beim Stereo — `PatchName`,
-`RhythmType`, `StopMode`, `SettingsVersion`, `ID`, `Metadata` sowie
-`BeatsPerMinute`, `BeatsPerMeasure`, `IsLoop`, `IsReversed`, `AudioVersion`.
-Einziger Unterschied: die Wurzel trägt `device="JamManDelay"`, und das schreibt
-das Werkzeug auch so.
-**Nicht belegt** ist der Name der Audiodatei innerhalb von `PhraseA` — das XML
-war zu sehen, die WAV-Datei nicht. Vor dem ersten Schreiben also weiterhin die
-Karte kopieren. Die Stereo-Unterstützung wurde mit
-einer nachgebauten Karte geprüft und seit 13.11.2026 **von einem Nutzer an einem
-echten JamMan Stereo (Kubuntu) bestätigt** („Funktioniert, top.") — trotzdem vor
-dem ersten Schreiben die Karte kopieren. Am 8.12.2026 meldete *Thomas*
-(thomaszieglerkri) von seinem eigenen **JamMan Stereo unter Linux**, daß
-»Datei aufs Pedal« wirkungslos aussah (Issue #6); die Ursache war der Dialog,
-der hinter dem Hauptfenster aufging — behoben in 3.145.165. Seine Bestätigung
-steht noch aus.
-Stereo-Karte und seit 13.11.2026 **von einem Nutzer an einem echten
-JamMan Stereo (Kubuntu) bestätigt** ("Funktioniert, top.") — trotzdem
-vor dem ersten Schreiben die Karte kopieren.
+Die **Belegtabelle** unter „Aufbau der Karte“ sagt je Gerät, was bestätigt ist und
+was offen bleibt. **Solo XT, Stereo, Delay und der originale JamMan Solo** sind an
+echten Pedalen bestätigt; beim **Delay** schließt das die Audiodatei `phrase.wav`
+ein (Issue #2, 23.11.2026), beim **Solo** das Schreiben über USB und Loop/Single
+(Issue #8, 15.12.2026). Beim **Stereo** sind die Korrekturen aus Issue #6 und #7
+vom Melder bestätigt. Beim **Solo HD** sind Lesen und Schreiben belegt; der
+Gerätestand bleibt offen (siehe Tabelle).
 
 **Wenn das Werkzeug einmal nicht mehr läuft.** Eine Karte soll niemanden
 festhalten: `jamman.py herausgeben --karte <pfad> --ziel <ordner>` (oder im Fenster
@@ -122,7 +107,7 @@ eintragen.
 |---|---|
 | `liste` | Patches auflisten: Name, Dauer, WAV-Format |
 | `abspielen --patch N` | einen Patch anhören |
-| `aufspielen --wav DATEI` | Datei als neuen Patch anlegen (wandelt auf 44,1 kHz / 16 Bit / Stereo) |
+| `aufspielen --wav DATEI` | Datei als neuen Patch anlegen (44,1 kHz / 16 Bit; beim JamMan Solo mono, sonst Stereo) |
 | `aendern --patch N` | Stopp-Verhalten, Loop/Single, Rhythmus oder Namen ändern |
 | `verschieben --patch N --nach M` | Patch an eine andere Stelle schieben |
 | `loeschen --patch N` | Patch entfernen (vorher Sicherung) |
@@ -157,8 +142,8 @@ USB); wer keinen zur Hand hat, kommt ohne ihn weiter. Der Knopf **„Pedal über
   („Schreiben ▾ → Ganzen Ordner aufs Pedal …") — belegte Plätze werden
   gesichert, unveränderte übersprungen
 * einen **Platz löschen** („Schreiben ▾ → Platz löschen …")
-* eine Audiodatei als neuen Patch schreiben (jedes Format, umgewandelt auf
-  44,1 kHz / 16 Bit / Stereo)
+* eine Audiodatei als neuen Patch schreiben (jedes Format; 44,1 kHz / 16 Bit,
+  beim JamMan Solo mono, sonst Stereo)
 * **rückwärts** abspielen (das Pedal dreht den Loop; das Fenster hört ihn
   zum Prüfen ebenfalls rückwärts, sofern ffmpeg vorhanden ist)
 * das **Tempo** je Patch sehen und setzen (Spalte Tempo, „Beschreibung …“)
@@ -167,14 +152,15 @@ USB); wer keinen zur Hand hat, kommt ohne ihn weiter. Der Knopf **„Pedal über
 * **JamLists aus JamManager XT** lesen und eigene Setlists als JamList ablegen
   (die Bibliothek des Herstellers ist eine SQLite-Datei, kein Sonderformat)
 * **suchen und sortieren** in der Liste (Ordner, Name, Dauer, Länge)
-* **rückwärts** abspielen und das **Tempo** je Patch sehen und setzen
-* einen **Platz löschen** und **Lücken schließen** (Plätze aufrücken)
+* **Lücken schließen** (Plätze aufrücken)
 * ein **Speicherabbild** des Pedals aufnehmen und zwei vergleichen (nur lesend)
 * den letzten Schreibvorgang rückgängig machen
 
 Was überschrieben wird, liegt vorher auf dem Rechner — je Platz bleiben die
 letzten fünf Sicherungen (`vor-ueberschreiben/<Platz>/<Zeitstempel>`).
-Dateien über 10 Minuten lehnt das Werkzeug ab; das Pedal nimmt sie nicht an.
+Dateien über 10 Minuten nimmt das Pedal nicht an. Das Werkzeug lehnt sie deshalb
+ab, kann sie aber vorher kürzen oder teilen — siehe
+[Der 10-Minuten-Trick](#der-10-minuten-trick-datei-teilen).
 Über USB fließen etwa
 1,3 MB/s — ein Acht-Minuten-Loop braucht rund eine Minute. Steckt die Karte
 in einem Leser, nimm den Leser: er ist um ein Vielfaches schneller.
@@ -434,9 +420,10 @@ ein Beleg dazukommt — nicht, wenn etwas plausibel klingt.
 | Gerät | Geräteordner | Beleg durch | Aufbau | Offen |
 |---|---|---|---|---|
 | JamMan Solo XT | `JamManSoloXT` | eigenes Gerät, täglich im Einsatz | geprüft | — |
-| JamMan Stereo | `JamManStereo` | Nutzer am eigenen Pedal, Kubuntu, 13.11.2026 („Funktioniert, top."); Thomas meldete den Aufspielen-Fehler von einem echten Stereo unter Linux (Issue #6, 8.12.2026, behoben in 3.145.165 — Bestätigung steht aus) | geprüft | andere Systeme ungeprüft |
-| JamMan Delay | `JamManDelay` | Plywood1107: `patch.xml`/`phrase.xml` vom Gerät (20.11.2026) und die Ordnerliste über USB (23.11.2026) — 13 Patches, `Patch01/PhraseA/phrase.wav` | geprüft | — |
-| JamMan Solo HD | `JamManSoloXT` | eigenes Gerät, 4.12.2026: 50 Patches gelesen, Schreiben/Umbenennen/Löschen auf der Karte geprüft | Lesen und Schreiben belegt | **Gerätestand nicht geklärt**: das gelieferte Gerät meldet sich über USB als Solo XT (Firmware 5632, Dateien von 2012) und trägt die XT-Werksloops; Herstellerauskunft steht aus. Wie ein unbestritten echter Solo HD sich meldet, ist unbekannt |
+| JamMan Stereo | `JamManStereo` | Nutzer am eigenen Pedal, Kubuntu, 13.11.2026 („Funktioniert, top."); die Fehler aus Issue #6 (10.12.2026) und #7 (13.12.2026) sind vom Melder bestätigt | geprüft | andere Systeme ungeprüft |
+| JamMan Delay | `JamManDelay` | Plywood1107: XML-Dateien (20.11.2026) und die Ordnerliste mit `phrase.wav` (23.11.2026) — 13 Patches | geprüft | — |
+| JamMan Solo | `xml` (`JamManSolo`) | neptoess (Issue #8): USB-Schreiben am 15.12.2026 bestätigt, Loop/Single in 3.145.222 bestätigt; keine SD-Karte vorhanden | USB-Schreiben bestätigt | SD-Karte nicht getestet |
+| JamMan Solo HD | `JamManSoloXT` | eigenes Gerät, 4.12.2026: 50 Patches gelesen, Schreiben/Umbenennen/Löschen auf der Karte geprüft; zweites Gerät 17.12.2026 nur lesend gemessen (andere GUID, gleiche XT-Kennung und XT-Werksloops) | Lesen und Schreiben belegt | **Gerätestand nicht geklärt**: beide Geräte melden sich über USB als Solo XT (Firmware 5632) und tragen die 15 XT-Werksloops. Thomann hat den gesamten Bestand geprüft und alle Geräte als baugleich bezeichnet; eine Auskunft von DigiTech steht aus. Wie ein unbestritten echter Solo HD sich meldet, ist unbekannt |
 
 **Die Belege selbst liegen im Repository unter `Belege/`** — mit Datum, Herkunft
 und dem, was sie ausdrücklich **nicht** belegen.
@@ -606,7 +593,7 @@ ein Pfad vorgeben.
 
 ---
 
-## Das 10-Minuten-Limit umgehen: Datei teilen
+## Der 10-Minuten-Trick: Datei teilen
 
 **Das Pedal nimmt höchstens 10 Minuten pro Loop an** (Handbuch Seite 60,
 stereo). Längere Dateien landen zwar auf der Karte, erscheinen am Pedal
@@ -670,9 +657,9 @@ und später).
 | Linux (Kubuntu) | von einem Nutzer bestätigt, **JamMan Stereo** |
 
 „Getestet" heißt: Fenster geöffnet, Karte gelesen, ein Patch geschrieben und
-am Pedal zurückgelesen. Für den **Stereo** gibt es bisher eine Rückmeldung —
-von dem Nutzer unter Kubuntu. Unter Windows hat noch niemand eine
-Stereo-Karte gemeldet.
+am Pedal zurückgelesen. Für den **Stereo** gibt es Rückmeldungen von dem Nutzer
+unter Kubuntu; der originale **JamMan Solo** ist durch neptoess (Issue #8)
+bestätigt. Unter Windows hat noch niemand eine Stereo-Karte gemeldet.
 
 Auf manchen Intel-Macs bringt Apples Python 3.9 das alte Tk 8.5.9 mit, das
 beim Öffnen eines Fensters abstürzt. `JamMan-macOS.command` erkennt das und
@@ -752,10 +739,11 @@ damit zeichnet das Fenster nicht, und das Werkzeug weicht aufs Textmenü aus.
 
 **Warum vor dem ersten Schreiben die Karte kopieren?** Weil eine Sicherung billiger
 ist als eine kaputte Karte — auch dann, wenn der Aufbau belegt ist: Beim Solo XT,
-Stereo und Delay ist er es (eigene Karte beziehungsweise Rückmeldungen aus Issue #2,
-siehe die Tabelle weiter oben), beim Solo HD noch nicht. Seit 1.x sichert das
-Werkzeug vor jedem Schreiben selbst — die zusätzliche Kopie von Hand ist der Gürtel
-zum Hosenträger.
+Stereo, Delay und JamMan Solo ist er es (eigene Karte beziehungsweise Rückmeldungen
+aus Issue #2 und #8, siehe die Tabelle weiter oben), beim Solo HD ist Lesen und
+Schreiben belegt; der Gerätestand bleibt offen. Seit 1.x sichert das Werkzeug vor
+jedem Schreiben selbst — die zusätzliche Kopie von Hand ist der Gürtel zum
+Hosenträger.
 
 **macOS sagt, die Startdatei sei „aus dem Internet"?** Einmal im Terminal:
 
@@ -807,8 +795,17 @@ durch das Löschen dieser Dateien **nicht** angefaßt.
 > „It is awesome that you were able to build a tool that solves this for yourself
 > and other owners!" — DigiTech Support, 19.11.2026
 
-**Beides sind echte Rückmeldungen mit Datum; nichts davon ist bezahlt oder
-gekauft.**
+> „Gerade mit 3.145.180 getestet, das Problem ist behoben. Great Job!" —
+> thomaszieglerkri, [Issue #6](https://github.com/Suilui1/jamman-card-tool/issues/6), 10.12.2026
+
+> „Hallo Julius, jetzt hat es geklappt, super." — thomaszieglerkri,
+> [Issue #7](https://github.com/Suilui1/jamman-card-tool/issues/7), 13.12.2026
+
+> „Loop->Single works great in the Pedal Over USB window. You're awesome Julius.
+> No one needs JamManagerXT at all for a JamMan Solo anymore." — neptoess,
+> [Issue #8](https://github.com/Suilui1/jamman-card-tool/issues/8), 15.12.2026
+
+**Alle sind echte Rückmeldungen mit Datum; nichts davon ist bezahlt oder gekauft.**
 
 
 ## Bekannte Grenze: Spaltenausrichtung in Japanisch

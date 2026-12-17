@@ -1,16 +1,16 @@
-p<p align="center">
+<p align="center">
   <img src="jamman.png" alt="JamMan Card Tool" width="128">
 </p>
 
-# JamMan Card Tool — memory card of the JamMan Solo XT, Stereo and Delay
+# JamMan Card Tool — memory card of the JamMan Solo XT, Solo HD, Solo, Stereo and Delay
 
 ![The window](.jamman/docs/fenster-englisch.png)
 
 
 For the card and the internal memory — over USB as well.
 
-**Manage the SD card of a DigiTech JamMan Solo XT, Stereo or Delay from macOS,
-Windows or Linux — without JamManager XT.**
+**Manage the SD card of a DigiTech JamMan Solo XT, Solo HD, JamMan Solo, Stereo or
+Delay from macOS, Windows or Linux — without JamManager XT.**
 
 
 **The way out is built in:** "Export everything …" turns the card into ordinary
@@ -20,24 +20,13 @@ passes a pedal on takes the music with them.
 *Deutsche Fassung: [README.de.md](README.de.md) · Seite mit Bildern:
 https://www.julius-k.de/tool/en/*
 
-Cards from the **JamMan Stereo** and the **JamMan Delay** are recognised by their
-device folders, `JamManStereo` and `JamManDelay`. **For the Delay the layout is
-confirmed on a real pedal** (Plywood1107, 20 November 2026): the folder is
-`JamManDelay`, below it `PatchNN/patch.xml` and `PatchNN/PhraseA/phrase.xml`, and
-the XML fields are the same as on the Solo XT and the Stereo — `PatchName`,
-`RhythmType`, `StopMode`, `SettingsVersion`, `ID`, `Metadata`, plus
-`BeatsPerMinute`, `BeatsPerMeasure`, `IsLoop`, `IsReversed`, `AudioVersion`. The
-one difference: the root element carries `device="JamManDelay"`, and the tool
-writes it that way.
-**Not confirmed** is the name of the audio file inside `PhraseA` — the XML was
-shown, the WAV was not. So: copy the card before writing to it for the first
-time. Stereo support was tested with a rebuilt card and, since
-13 November 2026, **confirmed by a user on a real JamMan Stereo (Kubuntu)** —
-copy the card before writing to it for the first time. On 8 December 2026
-*Thomas* (thomaszieglerkri) reported from his own **JamMan Stereo under Linux**
-that »Import file« appeared to do nothing (issue #6); the cause was the import
-dialog opening behind the main window, and it is fixed in 3.145.165. His
-confirmation of the fix is still pending.
+The **evidence table** under [Card layout](#card-layout) says, device by device,
+what is confirmed and what remains open. **Solo XT, Stereo, Delay and the original
+JamMan Solo** have been confirmed on real pedals; for the **Delay** this includes
+the audio file `phrase.wav` (issue #2, 23 Nov 2026), for the **Solo** writing over
+USB and Loop/Single (issue #8, 15 Dec 2026). For the **Stereo**, the reporter has
+confirmed the fixes from issues #6 and #7. For the **Solo HD**, reading and writing
+are verified; its device status remains open (see the table).
 
 **If the tool ever stops working.** A card should not hold anyone hostage:
 `jamman.py herausgeben --karte <path> --ziel <folder>` (or in the window "Manage
@@ -119,7 +108,7 @@ into the settings file (its path is printed by `jamman.py selbsttest`).
 |---|---|
 | `list` | list the patches on the card: name, length, WAV format |
 | `play --patch N` | play a patch |
-| `import --wav FILE` | add a file as a new patch — WAV, AIFF, CAF, MP3, M4A/AAC, FLAC, OGG/Opus; converts to 44.1 kHz / 16 bit / stereo |
+| `import --wav FILE` | add a file as a new patch — WAV, AIFF, CAF, MP3, M4A/AAC, FLAC, OGG/Opus; 44.1 kHz / 16 bit, mono for the original JamMan Solo and stereo for the other models |
 | `change --patch N` | change stop mode, loop/single, rhythm or name of an existing patch |
 | `move --patch N --nach M` | move a patch to another slot |
 | `delete --patch N` | remove a patch (backup first) |
@@ -168,8 +157,8 @@ without one, the tool gets you there anyway. Button **"Pedal über USB"** opens 
   Ordner aufs Pedal …") — occupied slots are backed up, unchanged ones
   skipped
 * **delete a slot** ("Schreiben ▾ → Platz löschen …")
-* write an audio file as a new patch (any format, converted to 44.1 kHz /
-  16 bit / stereo)
+* write an audio file as a new patch (any format; 44.1 kHz / 16 bit, mono for the
+  original JamMan Solo and stereo for the other models)
 * play a loop **backwards** (the pedal reverses it; the window previews it
   backwards too when ffmpeg is available)
 * see and set the **tempo** per patch (column Tempo, „Beschreibung …“)
@@ -178,14 +167,15 @@ without one, the tool gets you there anyway. Button **"Pedal über USB"** opens 
 * read **JamLists from JamManager XT** and store your own setlists as a JamList
   (the manufacturer's library is an SQLite file, not a special format)
 * **search and sort** in the list (folder, name, duration, reversed name)
-* play a loop **backwards** and see/set the **tempo** per patch
-* **delete a slot** and **close the gaps**
+* **close the gaps** (move slots up)
 * take a **memory image** of the pedal and compare two of them (read only)
 * undo the last write
 
 Anything that is overwritten is first copied to the computer; each slot keeps
 its last five backups (`vor-ueberschreiben/<slot>/<stamp>`). Files longer than
-10 minutes are refused — the pedal does not accept them. Speed over USB
+10 minutes are refused by the pedal. The tool rejects them too, but can shorten
+or split them first — see [The 10-minute trick](#the-10-minute-trick-splitting-a-file). This
+is also the section for the waveform markers. Speed over USB
 is about 1.3 MB/s — an 8-minute loop takes around a minute. For the card in
 a card reader, use the reader instead; it is many times faster.
 
@@ -429,9 +419,10 @@ arrives — not when something sounds plausible.
 | Device | Device folder | Evidence | Layout | Open |
 |---|---|---|---|---|
 | JamMan Solo XT | `JamManSoloXT` | own device, in daily use | confirmed | — |
-| JamMan Stereo | `JamManStereo` | a user on his own pedal, Kubuntu, 13 Nov 2026 ("Funktioniert, top."); Thomas reported the import bug from a real Stereo under Linux (issue #6, 8 Dec 2026, fixed in 3.145.165 — confirmation pending) | confirmed | other systems untested |
-| JamMan Delay | `JamManDelay` | Plywood1107: `patch.xml`/`phrase.xml` from the pedal (20 Nov 2026) and the folder listing over USB (23 Nov 2026) — 13 patches, `Patch01/PhraseA/phrase.wav` | confirmed | — |
-| JamMan Solo HD | `JamManSoloXT` | own unit, 4 Dec 2026: 50 patches read; writing, renaming and deleting verified on the card | reading and writing verified | **device status unresolved**: the unit identifies itself over USB as a Solo XT (firmware 5632, files from 2012) and carries the XT factory loops; a statement from the manufacturer is pending. How an undisputed Solo HD identifies itself is unknown |
+| JamMan Stereo | `JamManStereo` | a user on his own pedal, Kubuntu, 13 Nov 2026 ("Funktioniert, top."); the bugs from issues #6 (10 Dec 2026) and #7 (13 Dec 2026) were confirmed by the reporter | confirmed | other systems untested |
+| JamMan Delay | `JamManDelay` | Plywood1107: XML files (20 Nov 2026) and the folder listing with `phrase.wav` (23 Nov 2026) — 13 patches | confirmed | — |
+| JamMan Solo | `xml` (`JamManSolo`) | neptoess (issue #8): USB writing confirmed on 15 Dec 2026, Loop/Single in 3.145.222; no SD card present | USB writing confirmed | SD card not tested |
+| JamMan Solo HD | `JamManSoloXT` | own unit, 4 Dec 2026: 50 patches read, writing/renaming/deleting verified on the card; second unit on 17 Dec 2026 measured read-only (different GUID, same XT identification and XT factory loops) | reading and writing verified | **device status unresolved**: both units identify over USB as Solo XT (firmware 5632) and carry the 15 XT factory loops. Thomann checked its entire stock and says all units are identical; a statement from DigiTech is pending. How an undisputed Solo HD identifies itself is unknown |
 
 **The evidence itself sits in `Belege/` in the repository** — with date, source
 and what it explicitly does **not** prove.
@@ -611,7 +602,7 @@ The card is found automatically. To point at a specific path use
 
 ---
 
-## Working around the 10-minute limit: splitting a file
+## The 10-minute trick: splitting a file
 
 **The pedal accepts at most 10 minutes per loop** (manual page 60,
 stereo). Longer files do land on the card, but the pedal does not show
@@ -673,8 +664,9 @@ or the "cue" button plays the parts without a gap (version 3.27 and later).
 | Linux (Kubuntu) | confirmed by a user, **JamMan Stereo** |
 
 "Tested" means: the window opened, a card was read, a patch was written and
-read back on the pedal. For the **Stereo** there is one report so far — from
-the user on Kubuntu. Nobody has reported a Stereo card on Windows yet.
+read back on the pedal. For the **Stereo** there are reports from the user on
+Kubuntu; the original **JamMan Solo** is confirmed by neptoess (issue #8).
+Nobody has reported a Stereo card on Windows yet.
 
 On some Intel Macs Apple's bundled Python 3.9 ships with Tk 8.5.9, which
 aborts when opening a window. `JamMan-macOS.command` detects this and falls
@@ -751,10 +743,10 @@ the python.org build; the built-in `/usr/bin/python3` has Tk 8.5 — the window 
 not draw, and the tool falls back to its text menu.
 
 **Why copy the card before the first write?** Because a backup is cheaper than a
-broken card — even when the layout is on record, as it is for the Solo XT, the Stereo
-and the Delay (own card, and issue #2 for the other two; see the table above), but not
-yet for the Solo HD. Since 1.x the tool backs up before every write — the extra copy by
-hand is belt and braces.
+broken card — even when the layout is on record, as it is for the Solo XT, Stereo,
+Delay and JamMan Solo (own card, and issues #2 and #8; see the table above). For the
+Solo HD, reading and writing are verified, but the device status remains open. Since 1.x
+the tool backs up before every write — the extra copy by hand is belt and braces.
 
 **macOS says the starter is "from the internet"?** Once in Terminal:
 
@@ -803,7 +795,17 @@ where the music is. Deleting these files does **not** touch the card itself.
 > "It is awesome that you were able to build a tool that solves this for yourself
 > and other owners!" — DigiTech Support, 19 November 2026
 
-**Both are real replies with a date; none of it is paid for.**
+> "Gerade mit 3.145.180 getestet, das Problem ist behoben. Great Job!" —
+> thomaszieglerkri, [issue #6](https://github.com/Suilui1/jamman-card-tool/issues/6), 10 December 2026
+
+> "Hallo Julius, jetzt hat es geklappt, super." — thomaszieglerkri,
+> [issue #7](https://github.com/Suilui1/jamman-card-tool/issues/7), 13 December 2026
+
+> "Loop->Single works great in the Pedal Over USB window. You're awesome Julius.
+> No one needs JamManagerXT at all for a JamMan Solo anymore." — neptoess,
+> [issue #8](https://github.com/Suilui1/jamman-card-tool/issues/8), 15 December 2026
+
+**All are real replies with a date; none of it is paid for.**
 
 
 ## Known limitation: column alignment in Japanese
