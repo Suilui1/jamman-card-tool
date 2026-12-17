@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.224 (17.12.2026)"
+FASSUNG = "3.145.225 (17.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -12554,7 +12554,7 @@ class RundeAuswahl:
         self.leinwand.bind("<Enter>", lambda e: self._zeichne(ueber=True))
         self.leinwand.bind("<Leave>", lambda e: self._zeichne(ueber=False))
         self._plan = None
-        self.leinwand.bind("<Configure>", lambda e: self._plane_zeichnen())
+        self.leinwand.bind("<Configure>", lambda e=None: self._plane_zeichnen())
         try:
             self.leinwand.configure(takefocus=1)
         except Exception:
@@ -12673,7 +12673,7 @@ class RundesFeld:
         self.leinwand.ist_feld = True
         self.leinwand.feld_objekt = self
         self._plan = None
-        self.leinwand.bind("<Configure>", lambda e: self._plane_zeichnen())
+        self.leinwand.bind("<Configure>", lambda e=None: self._plane_zeichnen())
         self._zeichne()
 
     def _plane_zeichnen(self):

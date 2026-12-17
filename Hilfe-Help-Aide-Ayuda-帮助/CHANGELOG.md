@@ -1,3 +1,11 @@
+## 3.145.225 — 2026-12-17
+
+- **Tk-Rückruf abgesichert.** In den beiden Eingabefeldern des Teilen-Fensters
+  und der Sprach-/Auswahlauswahl kann ein <Configure>-Rückruf ohne Ereignis
+  laufen. Er nimmt ein fehlendes Ereignis jetzt an (`e=None`), wie zuvor schon
+  beim RunderKnopf. Das verhindert einen sporadischen Fehler beim Öffnen von
+  „Datei teilen“ unter Linux/X11.
+
 ## 3.145.224 — 2026-12-17
 
 - **Die Hilfe ist auf dem neuesten Stand.** Die Anleitung im Werkzeug nennt die

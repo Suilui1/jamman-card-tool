@@ -80,6 +80,13 @@ def test_rechtsklick_oeffnet_kein_natives_menue():
     assert "w.bind(folge)" in abschnitt
 
 
+def test_rund_klassen_nehmen_fehlendes_configure_ereignis_an():
+    """Tk/xvfb rief den <Configure>-Rückruf beim Teilen-Fenster ohne Event."""
+    quelle = QUELLE.read_text(encoding="utf-8")
+    assert quelle.count('bind("<Configure>", lambda e: self._plane_zeichnen())') == 0
+    assert quelle.count('bind("<Configure>", lambda e=None: self._plane_zeichnen())') >= 3
+
+
 def test_neustart_pfade_im_bundle(monkeypatch, tmp_path):
     """Im Bündel müssen die Marken im Programmordner liegen (13.12.2026)."""
     j = lade()
