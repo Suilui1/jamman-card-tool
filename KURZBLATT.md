@@ -77,6 +77,13 @@ DER VERÖFFENTLICHUNG neu füllen (nicht mit den lokal gebauten).
 können erst nach der Veröffentlichung grün werden. Ist der Beleg nicht
 erreichbar, Julius vorher fragen (AGENTS.md 0.004).
 
+**Linux-Tk ist ein eigener Pflichtbeweis (17.12.2026).** Der lokale `./pruefen.sh`
+läuft auf macOS und prüft nicht das Linux-X11-Verhalten. Der Job
+„Selbsttest (Tk unter xvfb)“ in `.github/workflows/pruefen.yml` ist der echte
+Linux-Test. Vor einem Tag muss dieser Job auf demselben Commit grün sein; ein
+grüner Mac-Lauf ersetzt ihn nicht. Anlaß: Ein `<Configure>`-Callback brach unter
+Linux/xvfb mit TypeError ab, während lokal alles grün war; 3.145.225 behebt es.
+
 Quellprüfung ohne Bau:
 
 ```
