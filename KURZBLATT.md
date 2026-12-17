@@ -89,6 +89,12 @@ den Status des betroffenen Commits mit `gh run list` und `gh run view` prüfen;
 nicht auf einen Screenshot warten. Rote Läufe trennen in Testfehler, Timeout
 oder Abbruch; einen abgebrochenen Job bei Bedarf neu anstoßen.
 
+**Timeout-Neustart nur, nie ein roter Test-Retry (17.12.2026).** Einen wegen
+Zeitlimits abgebrochenen Job (`cancelled`/`timed_out`, z. B. Update-Probe nach
+15 Minuten) darf der Wächter einmal mit `gh run rerun <id> --failed` neu
+starten. Bei `failure` eines Tests oder Linters wird nicht wiederholt: Ursache
+ansehen, melden, beheben.
+
 Quellprüfung ohne Bau:
 
 ```
