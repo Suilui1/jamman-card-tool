@@ -84,6 +84,11 @@ Linux-Test. Vor einem Tag muss dieser Job auf demselben Commit grün sein; ein
 grüner Mac-Lauf ersetzt ihn nicht. Anlaß: Ein `<Configure>`-Callback brach unter
 Linux/xvfb mit TypeError ab, während lokal alles grün war; 3.145.225 behebt es.
 
+**CI selbst nachsehen (17.12.2026).** Nach jedem Push und jeder Veröffentlichung
+den Status des betroffenen Commits mit `gh run list` und `gh run view` prüfen;
+nicht auf einen Screenshot warten. Rote Läufe trennen in Testfehler, Timeout
+oder Abbruch; einen abgebrochenen Job bei Bedarf neu anstoßen.
+
 Quellprüfung ohne Bau:
 
 ```
