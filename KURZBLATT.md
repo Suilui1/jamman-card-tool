@@ -63,8 +63,9 @@ schreibt `bau-mac/` im Arbeitsordner. Genau diesen Ordner lesen Abschnitt 21b un
 `jamman-card-tool/bau-mac` zählt dort nicht — am 15.12.2026 meldete der Rauchtest
 deshalb noch 3.145.219, obwohl 3.145.221 gebaut war.
 
-**Wenn der macOS-Läufer hängt** (Warteschlange länger als etwa 20 Minuten), nicht
-warten: DMG und PKG lokal bauen (`sh tools/baue_mac_dmg.sh /tmp/macbau`, prüft
+**Wenn der macOS-Läufer hängt** (Warteschlange länger als etwa **5 Minuten**;
+Julius, 17.12.2026), nicht warten: DMG und PKG lokal bauen
+(`sh tools/baue_mac_dmg.sh /tmp/macbau`, prüft
 die Fassung im Bündel) und selbst an die Veröffentlichung hängen
 (`gh api -X POST https://uploads.github.com/repos/SUILUI1/…/releases/<id>/assets?name=<datei>
 --input <datei>`). Wird der Läufer später doch frei, hängt die Automatik ihre
