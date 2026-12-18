@@ -1,7 +1,9 @@
 # JamMan Card Tool — Snap
 
-Stand 16.12.2026. Der Snap ist lokal gebaut und als Revision x1 mit
-`snap install --dangerous` unter snapd installiert; er ist **nicht im Store**.
+Stand 18.12.2026: Quellstand 3.145.225. Revision 1 (3.145.222) wurde am
+16.12.2026 eingereicht und wartet auf die manuelle Store-Prüfung; die
+Store-Seite ist 404. Der Snap wurde zuvor als Revision x1 mit
+`snap install --dangerous` unter snapd installiert und geprüft.
 
 ## Bauen
 
@@ -9,7 +11,7 @@ Die GitHub-Aktion `.github/workflows/snap.yml` wird von Hand gestartet
 (`workflow_dispatch`) und legt die `.snap` als Artefakt ab.
 
 Lokal gebaut mit Snapcraft 8.14.5 im Container `ghcr.io/canonical/snapcraft:8_core24`
-(amd64). Ergebnis: `jamman-card-tool_3.145.222_amd64.snap`.
+(amd64). Ergebnis des neuen Baus: `jamman-card-tool_3.145.225_amd64.snap`.
 
 ## Was der Snap macht
 
@@ -36,7 +38,7 @@ Lokal gebaut mit Snapcraft 8.14.5 im Container `ghcr.io/canonical/snapcraft:8_co
   `snap interface serial-port` genannten Slot verbinden. Ohne Hotplug hat snapd auf
   klassischem Ubuntu keinen `serial-port`-Slot.
 
-## Geprüft
+## Geprüft (16.12.2026, 3.145.222)
 
 - Selbsttest unter Linux/Xvfb mit core24-Python 3.12.3: `funktionstest --ohne-audio`
   meldet **keine Befunde**; 45 Fensterknöpfe, Testkarte, Wellenform, Befehle und
