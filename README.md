@@ -20,6 +20,8 @@ passes a pedal on takes the music with them.
 *Deutsche Fassung: [README.de.md](README.de.md) · Seite mit Bildern:
 https://www.julius-k.de/tool/en/*
 
+**More from KrausemusiK:** [YouTube](https://www.youtube.com/@KrausemusiK-j9m) · [Instagram](https://www.instagram.com/krausemusik/)
+
 The **evidence table** under [Card layout](#card-layout) says, device by device,
 what is confirmed and what remains open. **Solo XT, Stereo, Delay and the original
 JamMan Solo** have been confirmed on real pedals; for the **Delay** this includes

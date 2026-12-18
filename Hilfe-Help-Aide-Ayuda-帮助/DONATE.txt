@@ -12,7 +12,7 @@ The link appears in three places and is the same everywhere:
 2. README.md, section "Support"
 3. README.de.md, section "Unterstützen"
 
-Where the money goes: to Hendrik Alfred Julius Krause (Krausemusik) in
+Where the money goes: to Hendrik Alfred Julius Krause (KrausemusiK) in
 recognition of the work. There is no service in return and no support
 claim.
 
