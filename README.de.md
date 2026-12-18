@@ -20,6 +20,8 @@ aufhören, umsteigen oder ein Pedal abgeben will, nimmt die Musik mit.
 *English version: [README.md](README.md) · Seite mit Bildern:
 https://www.julius-k.de/tool/*
 
+**Mehr von KrausemusiK:** [YouTube](https://www.youtube.com/@KrausemusiK-j9m) · [Instagram](https://www.instagram.com/krausemusik/)
+
 Die **Belegtabelle** unter „Aufbau der Karte“ sagt je Gerät, was bestätigt ist und
 was offen bleibt. **Solo XT, Stereo, Delay und der originale JamMan Solo** sind an
 echten Pedalen bestätigt; beim **Delay** schließt das die Audiodatei `phrase.wav`
