@@ -1,7 +1,9 @@
 # JamMan Card Tool — Snap
 
-Stand 16.12.2026. Der Snap ist lokal gebaut und als Revision x1 mit
-`snap install --dangerous` unter snapd installiert; er ist **nicht im Store**.
+Stand 18.12.2026: Quellstand 3.145.225. Revision 1 (3.145.222) wurde am
+16.12.2026 eingereicht und wartet auf die manuelle Store-Prüfung; die
+Store-Seite ist 404. Der Snap wurde zuvor als Revision x1 mit
+`snap install --dangerous` unter snapd installiert und geprüft.
 
 ## Bauen
 
@@ -9,7 +11,7 @@ Die GitHub-Aktion `.github/workflows/snap.yml` wird von Hand gestartet
 (`workflow_dispatch`) und legt die `.snap` als Artefakt ab.
 
 Lokal gebaut mit Snapcraft 8.14.5 im Container `ghcr.io/canonical/snapcraft:8_core24`
-(amd64). Ergebnis: `jamman-card-tool_3.145.222_amd64.snap`.
+(amd64). Ergebnis des neuen Baus: `jamman-card-tool_3.145.225_amd64.snap`.
 
 ## Was der Snap macht
 
@@ -36,7 +38,7 @@ Lokal gebaut mit Snapcraft 8.14.5 im Container `ghcr.io/canonical/snapcraft:8_co
   `snap interface serial-port` genannten Slot verbinden. Ohne Hotplug hat snapd auf
   klassischem Ubuntu keinen `serial-port`-Slot.
 
-## Geprüft
+## Geprüft (16.12.2026, 3.145.222)
 
 - Selbsttest unter Linux/Xvfb mit core24-Python 3.12.3: `funktionstest --ohne-audio`
   meldet **keine Befunde**; 45 Fensterknöpfe, Testkarte, Wellenform, Befehle und
@@ -61,12 +63,22 @@ Lokal gebaut mit Snapcraft 8.14.5 im Container `ghcr.io/canonical/snapcraft:8_co
   `snapd:jamman` verbunden, die SD-Karte im Pedal wird erkannt.
 - Eine Speicherkarte im Lesegerät (`removable-media`) war nicht angeschlossen.
 
-## Offen vor dem Store
+## Geprüft (18.12.2026, 3.145.225, Revision x2)
 
+- Im CI gebaut (Lauf 50234792456), SHA-256
+  `1253e14fdff731ea716dbef9ed897b15d55a0c841d9bd09617f478833477cb40`.
+- Auf Ubuntu 26.04 unter snapd installiert; `funktionstest --ohne-audio` unter Xvfb:
+  **keine Befunde**, 45 Fensterknöpfe, Testkarte, Wellenform, Befehle und Sicherungen
+  laufen durch. Fassung 3.145.225 (17.12.2026), Python 3.12.3.
+- Verbunden (manuell): `removable-media` und `udisks2`.
+
+## Store
+
+- Revision 1 (3.145.222) ist eingereicht und wartet auf die manuelle Prüfung
+  (Store-Seite 404, Stand 18.12.2026).
 - Test einer Speicherkarte im Lesegerät (`removable-media`) steht aus; Pedal und
   SD-Karte im Pedal sind unter AppArmor read-only geprüft.
 - Entscheidung, ob strict mit manuellen Verbindungen bleibt oder ob classic für den
   Karten-/USB-Zugriff besser ist.
-- Store-Einreichung erst nach ausdrücklichem OK von Julius.
 - Flathub: dort gelten die KI-Regeln; Manifest und Einreichung müssen von einem
   Menschen kommen.
