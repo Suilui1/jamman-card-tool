@@ -63,12 +63,22 @@ Lokal gebaut mit Snapcraft 8.14.5 im Container `ghcr.io/canonical/snapcraft:8_co
   `snapd:jamman` verbunden, die SD-Karte im Pedal wird erkannt.
 - Eine Speicherkarte im Lesegerät (`removable-media`) war nicht angeschlossen.
 
-## Offen vor dem Store
+## Geprüft (18.12.2026, 3.145.225, Revision x2)
 
+- Im CI gebaut (Lauf 50234792456), SHA-256
+  `1253e14fdff731ea716dbef9ed897b15d55a0c841d9bd09617f478833477cb40`.
+- Auf Ubuntu 26.04 unter snapd installiert; `funktionstest --ohne-audio` unter Xvfb:
+  **keine Befunde**, 45 Fensterknöpfe, Testkarte, Wellenform, Befehle und Sicherungen
+  laufen durch. Fassung 3.145.225 (17.12.2026), Python 3.12.3.
+- Verbunden (manuell): `removable-media` und `udisks2`.
+
+## Store
+
+- Revision 1 (3.145.222) ist eingereicht und wartet auf die manuelle Prüfung
+  (Store-Seite 404, Stand 18.12.2026).
 - Test einer Speicherkarte im Lesegerät (`removable-media`) steht aus; Pedal und
   SD-Karte im Pedal sind unter AppArmor read-only geprüft.
 - Entscheidung, ob strict mit manuellen Verbindungen bleibt oder ob classic für den
   Karten-/USB-Zugriff besser ist.
-- Store-Einreichung erst nach ausdrücklichem OK von Julius.
 - Flathub: dort gelten die KI-Regeln; Manifest und Einreichung müssen von einem
   Menschen kommen.
