@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.226 (19.12.2026)"
+FASSUNG = "3.145.227 (19.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -17682,6 +17682,22 @@ def kopie_abgleichen(wurzel, vorhanden):
     return weggeraeumt
 
 
+def freie_patch_nummern(patchliste, anzahl):
+    """Die ersten freien Plätze als PatchNN; leere Liste, wenn zu wenige frei sind."""
+    belegt = set()
+    for eintrag in patchliste or []:
+        name = str(eintrag[0] if eintrag else "")
+        if name.startswith("Patch"):
+            try:
+                belegt.add(int(name[5:]))
+            except ValueError:
+                pass
+    frei = [nummer for nummer in range(1, 201) if nummer not in belegt]
+    if len(frei) < anzahl:
+        return []
+    return ["Patch%02d" % nummer for nummer in frei[:anzahl]]
+
+
 def patches_aufs_pedal(g, basis, quell, ziel_ordner, melden=None, stopp=None,
                        sicherung_melden=None):
     """Alle Patch-Ordner aus `quell` in den Speicher `basis` schreiben.
@@ -22535,8 +22551,11 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
     _USB_FENSTER["wahl"] = wahl
     _USB_FENSTER["anstossen"] = anstossen
 
-    def ordner_aufs_pedal():
+    def ordner_aufs_pedal(quell=None):
         """Alle Patch-Ordner eines Ordners in den gewählten Speicher schreiben.
+
+        Ohne Argument wird der Ordner gefragt. Der Teilen-Weg gibt den
+        vorbereiteten Temp-Ordner direkt mit.
 
         Anlaß (17.11.2026): Eine geholte Kopie ließ sich nur Patch für Patch
         zurückspielen. Jetzt: Ordner wählen, alle Patch01 … PatchNN werden
@@ -22553,9 +22572,10 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
             _hinweis(f, T("Der gewählte Speicher ist noch nicht gelesen — bitte "
                           "erst »Liste neu lesen« drücken."))
             return
-        quell = ordner_waehlen(f, T("Ordner mit Patch-Ordnern wählen"))
-        if not quell:
-            return
+        if quell is None:
+            quell = ordner_waehlen(f, T("Ordner mit Patch-Ordnern wählen"))
+            if not quell:
+                return
         muster = re.compile(r"^Patch(\d{1,3})$", re.IGNORECASE)
         patches = []
         for name in sorted(os.listdir(quell)):
@@ -22885,6 +22905,54 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         sperren(True)
         threading.Thread(target=arbeit, daemon=True).start()
 
+    def teilen_ueber_usb(quelle):
+        """Zu lange Datei teilen und die Teile danach über USB schreiben."""
+        gewaehlt = teilen_fenster(quelle, f)
+        if not gewaehlt:
+            return
+        marken = gewaehlt["marken"]
+        anzahl = len(marken) + 1 if marken else gewaehlt["teile"]
+        temp = tempfile.mkdtemp(prefix="jamman-usb-teile-")
+        # Der Ordnername entscheidet über das Zielformat (Solo: Mono, sonst Stereo).
+        basis = os.path.join(temp, "xml" if zielformat()[2] == 1 else "JamManSoloXT")
+        os.makedirs(basis)
+        try:
+            befehl_teilen(
+                basis, quelle, os.path.splitext(os.path.basename(quelle))[0],
+                True, teile=anzahl, sinnvoll=gewaehlt["pausen"],
+                marker=marken or None,
+                schwelle=gewaehlt["schwelle"] / 100.0,
+                min_pause=gewaehlt["pause"],
+                fade_naht=gewaehlt["fade"],
+                alle_pausen=False)
+        except SystemExit as e:
+            messagebox.showerror(T("Fehler"), str(e))
+            shutil.rmtree(temp, ignore_errors=True)
+            return
+        teile = sorted(
+            os.path.join(basis, name) for name in os.listdir(basis)
+            if name.startswith("Patch") and os.path.isdir(os.path.join(basis, name)))
+        ziele = freie_patch_nummern(stand.get("patchliste") or [], len(teile))
+        if not ziele:
+            messagebox.showerror(
+                T("Fehler"),
+                T("Nicht genug freie Plätze für %d Teile.") % len(teile))
+            shutil.rmtree(temp, ignore_errors=True)
+            return
+        for nummer, pfad in enumerate(teile):
+            os.rename(pfad, os.path.join(basis, ziele[nummer]))
+        ordner_aufs_pedal(quell=basis)
+
+        def aufraeumen():
+            if stand.get("zu"):
+                return
+            if stand.get("laeuft"):
+                f.after(500, aufraeumen)
+                return
+            shutil.rmtree(temp, ignore_errors=True)
+
+        f.after(500, aufraeumen)
+
     def audio_aufs_pedal(vorgabe=None, platz=None):
         if laeuft_noch():
             return
@@ -22913,10 +22981,31 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         except Exception:
             dauer_datei = 0.0
         if dauer_datei > MAX_LOOP_SEKUNDEN:
-            _hinweis(f, T("Die Datei ist %s lang — das Pedal nimmt höchstens "
-                          "10 Minuten je Loop an. Bitte im Hauptfenster kürzen "
-                          "oder teilen.") % sekunden(dauer_datei))
-            return
+            antwort = frage_wege(
+                f, T("Hinweis"),
+                T(_TEILEN_ZU_LANG) % (dauer_datei / 60.0,
+                                      MAX_LOOP_SEKUNDEN // 60),
+                [T("Teilen"), T("Auf 9:59 kürzen"), T("Abbrechen")])
+            if antwort is None or antwort == 2:
+                return
+            if antwort == 0:
+                teilen_ueber_usb(quelle)
+                return
+            kurz = tempfile.mkdtemp(prefix="jamman-usb-kurz-")
+            kurz_wav = os.path.join(kurz, "gekuerzt.wav")
+            if (not wandle_nach_44k(quelle, kurz_wav, zielformat()[2])
+                    or not kuerze_wav(kurz_wav, MAX_LOOP_SEKUNDEN - 1.0)):
+                shutil.rmtree(kurz, ignore_errors=True)
+                messagebox.showerror(T("Fehler"),
+                                     T("Die Datei ließ sich nicht kürzen."))
+                return
+            quelle = kurz_wav
+            dauer_datei = wav_info(quelle)[0]
+            if dauer_datei > MAX_LOOP_SEKUNDEN:
+                shutil.rmtree(kurz, ignore_errors=True)
+                messagebox.showerror(T("Fehler"),
+                                     T("Die Datei ließ sich nicht kürzen."))
+                return
         vorschlag = vorschlag_platz()
         if platz:
             # Im Hauptfenster wurde der Platz schon gewählt (8.12.2026: »ich
@@ -27868,7 +27957,6 @@ def gui(karte):
         ("Karte", [("Karte wählen", karte_waehlen),
                    ("Neu einlesen", neu_laden),
                    ("Datei aufs Pedal", aufspielen),
-                   ("Datei teilen", datei_teilen),
                    ("Laufwerk auswerfen", karte_auswerfen)], "Datei aufs Pedal"),
         ("Sicherung", [("Sicherungen verwalten", sicherungen_aufraeumen),
                        ("Alte Fassung zurückholen", sicherung_zurueckholen)], ""),
@@ -28976,15 +29064,12 @@ def gui(karte):
     # Diese Knöpfe SCHREIBEN — bei einem unbekannten Gerät sind sie gesperrt
     # (Nur-Lesen-Modus, 20.11.2026).
     schreibend = ("Umbenennen …", "Platz ändern …", "Tauschen", "Löschen",
-                  "Datei teilen", "▲ nach oben", "▼ nach unten",
+                  "▲ nach oben", "▼ nach unten",
                   "Einstellungen anwenden", "Beschreibung …",
                   "Tempo aus Länge", "Tempo übernehmen",
                   "Datei aufs Pedal", "Alle angleichen",
                   "Freie Plätze nachrücken", "Rückgängig",
                   "Lautstärke rückgängig …", "Laufwerk auswerfen")
-    # 21.11.2026: „Datei teilen" braucht KEINEN gewählten Patch - die Datei wird
-    # im Fenster ausgesucht. Vorher war der Knopf ohne Auswahl gesperrt, obwohl
-    # Teilen nichts mit dem gewählten Platz zu tun hat.
     # „Anhören" ist aus der Liste der schreibenden Knöpfe genommen: Abspielen
     # ändert nichts, es darf auch im Nur-Lesen-Modus gehen.
     braucht_auswahl = ("Anhören", "Umbenennen …", "Platz ändern …", "Tauschen",
@@ -29000,7 +29085,7 @@ def gui(karte):
     # „Erst eine Karte wählen" (21.11.2026).
     # »Datei aufs Pedal« steht seit 8.12.2026 NICHT mehr hier: ohne Karte nimmt
     # der Knopf den USB-Weg (wie »Audio aufs Pedal …« im USB-Fenster).
-    braucht_karte = ("Neu einlesen", "Datei teilen",
+    braucht_karte = ("Neu einlesen",
                      "Alle angleichen", "Freie Plätze nachrücken", "Laufwerk auswerfen",
                      "Lautstärke rückgängig …", "Rückgängig",
                      "Anhören", "Stopp")
@@ -37937,6 +38022,37 @@ TEXTE["zh"].update({
         "切分会把多个更短的音色段放到卡上。\n"
         "缩短到 9:59 会切掉后面的部分；最后12毫秒会淡出，以免出现爆音。",
     _KUERZEN_959: "缩短到 9:59",
+})
+
+_NICHT_GENUG_FREI = "Nicht genug freie Plätze für %d Teile."
+_NICHT_GEKUERZT = "Die Datei ließ sich nicht kürzen."
+TEXTE["en"].update({
+    _NICHT_GENUG_FREI: "Not enough free slots for %d parts.",
+    _NICHT_GEKUERZT: "The file could not be shortened.",
+})
+TEXTE["fr"].update({
+    _NICHT_GENUG_FREI: "Pas assez de places libres pour %d parties.",
+    _NICHT_GEKUERZT: "Le fichier n’a pas pu être raccourci.",
+})
+TEXTE["it"].update({
+    _NICHT_GENUG_FREI: "Non ci sono abbastanza posti liberi per %d parti.",
+    _NICHT_GEKUERZT: "Non è stato possibile accorciare il file.",
+})
+TEXTE["es"].update({
+    _NICHT_GENUG_FREI: "No hay suficientes posiciones libres para %d partes.",
+    _NICHT_GEKUERZT: "No se pudo acortar el archivo.",
+})
+TEXTE["pt"].update({
+    _NICHT_GENUG_FREI: "Não há vagas livres suficientes para %d partes.",
+    _NICHT_GEKUERZT: "Não foi possível encurtar o arquivo.",
+})
+TEXTE["ja"].update({
+    _NICHT_GENUG_FREI: "空き位置が %d 個のパートに足りません。",
+    _NICHT_GEKUERZT: "ファイルを短縮できませんでした。",
+})
+TEXTE["zh"].update({
+    _NICHT_GENUG_FREI: "没有足够的空位来容纳 %d 段。",
+    _NICHT_GEKUERZT: "无法缩短该文件。",
 })
 
 
