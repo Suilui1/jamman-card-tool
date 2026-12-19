@@ -637,8 +637,10 @@ python3 jamman.py split --wav aufnahme.wav --name "Stück" --laenge 540
   freien Plätze. **Jeder Teil muss für sich unter 10 Minuten bleiben** —
   das prüft das Werkzeug und kürzt notfalls.
 
-Im Fenster ist es der Knopf **„Datei teilen"** mit dem Feld „Teile" und dem
-Kästchen „an Pausen schneiden".
+Im Fenster wählt man die Datei über **„Datei aufs Pedal"**. Ist sie zu lang,
+stehen „Teilen", „Auf 9:59 kürzen" und „Abbrechen" zur Wahl. „Teilen" öffnet
+das Teilen-Fenster mit dem Feld „Teile" und dem Kästchen „an Pausen
+schneiden"; die Teilezahl wird passend zur Länge vorgeschlagen.
 
 ### Am Pedal zusammenspielen
 

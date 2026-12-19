@@ -67,6 +67,23 @@ def test_teilenvorschlag_ist_bei_ueber_20_minuten_drei():
     assert j.teile_vorschlag(3070) == 6          # die 51:10-Datei ebenfalls
 
 
+def test_freie_patch_nummern_fuellen_die_naechsten_luecken():
+    j = lade_werkzeug()
+    belegt = [("Patch01", "eins", ""), ("Patch03", "drei", "")]
+    assert j.freie_patch_nummern(belegt, 3) == ["Patch02", "Patch04", "Patch05"]
+    assert j.freie_patch_nummern(belegt, 0) == []
+    assert j.freie_patch_nummern([("Patch%02d" % n, "", "") for n in range(1, 201)], 1) == []
+
+
+def test_usb_weg_zeigt_das_teilen_angebot_statt_nur_hinweis():
+    quelle = QUELLE.read_text(encoding="utf-8")
+    abschnitt = quelle.split("    def audio_aufs_pedal", 1)[1].split(
+        "        vorschlag = vorschlag_platz()", 1)[0]
+    assert "Bitte im Hauptfenster kürzen" not in abschnitt
+    assert "teilen_ueber_usb(quelle)" in abschnitt
+    assert 'T("Teilen"), T("Auf 9:59 kürzen"), T("Abbrechen")' in abschnitt
+
+
 def test_ordnersuche_filtert_und_findet_datei_im_unterordner(tmp_path):
     j = lade_werkzeug()
     tief = tmp_path / "Jamman-Sets 26" / "Sets 26"

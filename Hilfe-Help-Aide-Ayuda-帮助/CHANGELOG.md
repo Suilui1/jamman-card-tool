@@ -1,3 +1,15 @@
+## 3.145.227 — 2026-12-19
+
+- **Teilen jetzt auch über USB.** Wer „Datei aufs Pedal“ ohne geladene
+  Speicherkarte benutzt und eine Datei über 10 Minuten wählt, bekommt jetzt
+  sofort „Teilen“, „Auf 9:59 kürzen“ und „Abbrechen“ angeboten. „Teilen“
+  öffnet den Teilen-Dialog für genau diese Datei; die Teile landen auf den
+  nächsten freien Plätzen des gewählten Speichers. Auch der Knopf „Audio aufs
+  Pedal“ im USB-Fenster nimmt diesen Weg.
+- **Der separate Knopf „Datei teilen“ entfällt.** Das Angebot steckt jetzt in
+  beiden Wegen von „Datei aufs Pedal“ (Speicherkarte und USB). Die Anleitung
+  und die Werkzeugseiten beschreiben dafür den neuen Weg.
+
 ## 3.145.226 — 2026-12-19
 
 - **Fortschrittsdialog bleibt nicht mehr stehen.** Nach dem Anlegen einer

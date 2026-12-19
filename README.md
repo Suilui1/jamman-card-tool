@@ -646,8 +646,10 @@ python3 jamman.py split --wav recording.wav --name "Piece" --laenge 540
   slots. **Each part must stay below 10 minutes on its own** — the tool
   checks that and shortens if needed.
 
-In the window this is the **"Split file"** button with the field "Parts"
-and the tick box "cut at pauses".
+In the window, choose the file with **“Import file”**. If it is too long, choose
+“Split”, “Trim to 9:59” or “Cancel”. **“Split”** opens the split window with the
+field “Parts” and the tick box “cut at pauses”; the number of parts is
+suggested to fit the length.
 
 ### Playing the parts back to back on the pedal
 
