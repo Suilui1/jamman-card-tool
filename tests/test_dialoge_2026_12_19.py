@@ -10,8 +10,11 @@ Desktop) werden sie übersprungen; der Linux-Job läuft unter xvfb.
 """
 from __future__ import annotations
 
+import array
 import ast
+import contextlib
 import importlib.util
+import io
 import math
 import sys
 import wave
@@ -207,4 +210,135 @@ def test_pausen_hinweis_erklaert_schwelle_pause_und_naht(tmp_path):
     assert gesehen["pause"] == "normal"
     assert "Schwelle %" in gesehen["hinweis"]
     assert "Pause s" in gesehen["hinweis"]
-    assert "weggelassen" in gesehen["hinweis"].lower()
+    assert "bleibt erhalten" in gesehen["hinweis"].lower()
+    assert "weggelassen" not in gesehen["hinweis"].lower()
+
+
+def _schreibe_pausenwav(pfad):
+    """3 s Ton, 0,8 s Pause, 3 s Ton, 0,8 s Pause, 3 s Ton."""
+    rate = 44100
+
+    def ton(sekunden):
+        return array.array(
+            "h",
+            (int(1000 * math.sin(2 * math.pi * 440 * i / rate))
+             for i in range(int(rate * sekunden))),
+        )
+
+    stille = array.array("h", [0]) * int(rate * 0.8)
+    daten = ton(3) + stille + ton(3) + stille + ton(3)
+    with wave.open(str(pfad), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(daten.tobytes())
+    return daten.tobytes()
+
+
+def test_teilen_erhaelt_die_pausen_und_ergibt_samplegenau_das_original(
+        tmp_path, monkeypatch):
+    """Die frühere Vorgabe entfernte die Pause: 10,6 s wurden zu 3 × 3,0 s."""
+    j = lade_werkzeug()
+    wav = tmp_path / "pausen.wav"
+    original = _schreibe_pausenwav(wav)
+    bereiche = []
+    schneiden = j.schneide_bereich
+
+    def merke_schneiden(quelle, ziel, von, bis, fade_ms=0.0):
+        bereiche.append((von, bis))
+        return True
+
+    monkeypatch.setattr(j, "schneide_bereich", merke_schneiden)
+    monkeypatch.setattr(j, "befehl_aufspielen", lambda *a, **k: None)
+    with contextlib.redirect_stdout(io.StringIO()):
+        j.befehl_teilen(str(tmp_path / "basis"), str(wav), "Pausenprobe", True,
+                        teile=3, sinnvoll=True, schwelle=0.35, min_pause=0.25,
+                        fade_naht=0.0)
+
+    assert len(bereiche) == 3
+    assert bereiche[0][0] == 0.0
+    assert bereiche[-1][1] == pytest.approx(10.6)
+    assert [round(b, 2) for _, b in bereiche[:-1]] == [3.8, 7.6]
+    for links, rechts in zip(bereiche, bereiche[1:]):
+        assert links[1] == pytest.approx(rechts[0])
+    assert sum((b - a) for a, b in bereiche) * 44100 == pytest.approx(467460, abs=1)
+
+    zusammen = b""
+    for nummer, (von, bis) in enumerate(bereiche, 1):
+        ziel = tmp_path / ("teil%d.wav" % nummer)
+        assert schneiden(str(wav), str(ziel), von, bis, 0.0)
+        with wave.open(str(ziel), "rb") as w:
+            zusammen += w.readframes(w.getnframes())
+    assert zusammen == original
+
+
+def test_usb_loeschen_im_schreiben_menu_und_im_rechtsklick(monkeypatch):
+    """Löschen steht direkt unter Schreiben und im Rechtsklick der Patchliste."""
+    import time
+
+    j = lade_werkzeug()
+    tk, root = tk_wurzel()
+    fehler = []
+    root.report_callback_exception = (
+        lambda *a: fehler.append("".join(__import__("traceback").format_exception(*a)))
+    )
+    monkeypatch.setattr(j, "_greenglass", lambda: None)
+    monkeypatch.setattr(j, "_geraet_holen", lambda *a, **k: None)
+    monkeypatch.setattr(j, "_geraet_schliessen", lambda *a, **k: None)
+
+    def widgets(w):
+        yield w
+        for kind in w.winfo_children():
+            yield from widgets(kind)
+
+    fenster = None
+    try:
+        j.usb_fenster(root)
+        root.update()
+        fenster = j._USB_FENSTER.get("fenster")
+        assert fenster is not None
+        for _ in range(200):
+            root.update()
+            if not j._USB_FENSTER.get("laeuft"):
+                break
+            time.sleep(0.01)
+        alle = list(widgets(fenster))
+        schreiben = next(
+            w for w in alle
+            if w.winfo_class() == "TMenubutton"
+            and str(w.cget("text")).startswith(j.T("Schreiben"))
+        )
+        menue = fenster.nametowidget(schreiben["menu"])
+        oben = [menue.entrycget(i, "label")
+                for i in range(menue.index("end") + 1)]
+        assert j.T("Platz löschen …") in oben
+        for i in range(menue.index("end") + 1):
+            if menue.type(i) == "cascade":
+                unten = fenster.nametowidget(menue.entrycget(i, "menu"))
+                untere = [unten.entrycget(k, "label")
+                          for k in range(unten.index("end") + 1)]
+                assert j.T("Platz löschen …") not in untere
+        rechtsklick = [
+            w for w in alle if w.winfo_class() == "Menu"
+            and j.T("Ganze Kopie ins Hauptfenster holen …") in [
+                w.entrycget(i, "label")
+                for i in range(w.index("end") + 1)
+                if w.type(i) != "separator"
+            ]
+        ]
+        assert len(rechtsklick) == 1
+        assert j.T("Platz löschen …") in [
+            rechtsklick[0].entrycget(i, "label")
+            for i in range(rechtsklick[0].index("end") + 1)
+        ]
+        assert not fehler
+    finally:
+        j._USB_FENSTER["stop"] = None
+        j._USB_FENSTER["fenster"] = None
+        j._USB_FENSTER["laeuft"] = False
+        if fenster is not None:
+            try:
+                fenster.destroy()
+            except Exception:
+                pass
+        root.destroy()

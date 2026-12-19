@@ -147,7 +147,8 @@ USB); wer keinen zur Hand hat, kommt ohne ihn weiter. Der Knopf **„Pedal über
 * einen ganzen **geholten Ordner auf einmal** zurückschreiben
   („Schreiben ▾ → Ganzen Ordner aufs Pedal …") — belegte Plätze werden
   gesichert, unveränderte übersprungen
-* einen **Platz löschen** („Schreiben ▾ → Platz löschen …")
+* einen **Platz löschen** („Schreiben ▾ → Platz löschen …“ oder Rechtsklick
+  auf den Patch in der Liste)
 * eine Audiodatei als neuen Patch schreiben (jedes Format; 44,1 kHz / 16 Bit,
   beim JamMan Solo mono, sonst Stereo)
 * **rückwärts** abspielen (das Pedal dreht den Loop; das Fenster hört ihn
@@ -630,9 +631,11 @@ python3 jamman.py split --wav aufnahme.wav --name "Stück" --laenge 540
   rechnerischen Punkt). `--einfach` schneidet stattdessen gleichmäßig.
 - Die Naht ist **sample-genau**: es geht kein Sample verloren, keines wird
   doppelt.
-- Die Pause an der Naht wird **herausgenommen**, damit Teil 1 dort endet,
-  wo der Ton aufhört, und Teil 2 dort beginnt, wo er wieder einsetzt.
-  Mit `--mit-pause` bleibt sie stehen.
+- Die Pause an der Naht bleibt **erhalten**. Geschnitten wird an ihrem Ende:
+  Teil 1 enthält die Pause, Teil 2 beginnt dort, wo der Ton wieder einsetzt.
+  Aneinandergereiht ergeben die Teile wieder die ganze Datei. Mit
+  `--ohne-pause` wird die Pause wie früher herausgenommen; der alte Schalter
+  `--mit-pause` bleibt gültig.
 - Die Teile heißen `Stück 1/2`, `Stück 2/2` … und belegen die nächsten
   freien Plätze. **Jeder Teil muss für sich unter 10 Minuten bleiben** —
   das prüft das Werkzeug und kürzt notfalls.
@@ -640,7 +643,8 @@ python3 jamman.py split --wav aufnahme.wav --name "Stück" --laenge 540
 Im Fenster wählt man die Datei über **„Datei aufs Pedal"**. Ist sie zu lang,
 stehen „Teilen", „Auf 9:59 kürzen" und „Abbrechen" zur Wahl. „Teilen" öffnet
 das Teilen-Fenster mit dem Feld „Teile" und dem Kästchen „an Pausen
-schneiden"; die Teilezahl wird passend zur Länge vorgeschlagen.
+schneiden"; die Teilezahl wird passend zur Länge vorgeschlagen. Die gefundene
+Pause bleibt dabei erhalten.
 
 ### Am Pedal zusammenspielen
 

@@ -162,7 +162,8 @@ without one, the tool gets you there anyway. Button **"Pedal über USB"** opens 
 * write a whole **fetched folder back at once** ("Schreiben ▾ → Ganzen
   Ordner aufs Pedal …") — occupied slots are backed up, unchanged ones
   skipped
-* **delete a slot** ("Schreiben ▾ → Platz löschen …")
+* **delete a slot** ("Schreiben ▾ → Platz löschen …" or right-click the patch
+  in the list)
 * write an audio file as a new patch (any format; 44.1 kHz / 16 bit, mono for the
   original JamMan Solo and stereo for the other models)
 * play a loop **backwards** (the pedal reverses it; the window previews it
@@ -640,8 +641,10 @@ python3 jamman.py split --wav recording.wav --name "Piece" --laenge 540
 - Cuts are placed **at pauses** when there are any (within ±90 s of the
   calculated point). `--einfach` cuts evenly instead.
 - The seam is **sample-exact**: no sample is lost, none is doubled.
-- The pause at the seam is **removed**, so part 1 ends where the sound
-  stops and part 2 begins where it resumes. `--mit-pause` keeps it.
+- The pause at the seam is **kept**. The cut is at its end: part 1 contains
+  the pause, and part 2 begins where the sound resumes. Put together, the
+  parts make the whole file again. `--ohne-pause` removes the pause as
+  before; the old `--mit-pause` switch is still accepted.
 - The parts are named `Piece 1/2`, `Piece 2/2` … and take the next free
   slots. **Each part must stay below 10 minutes on its own** — the tool
   checks that and shortens if needed.
@@ -649,7 +652,7 @@ python3 jamman.py split --wav recording.wav --name "Piece" --laenge 540
 In the window, choose the file with **“Import file”**. If it is too long, choose
 “Split”, “Trim to 9:59” or “Cancel”. **“Split”** opens the split window with the
 field “Parts” and the tick box “cut at pauses”; the number of parts is
-suggested to fit the length.
+suggested to fit the length. The detected pause is kept.
 
 ### Playing the parts back to back on the pedal
 
