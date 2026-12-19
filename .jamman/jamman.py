@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.227 (19.12.2026)"
+FASSUNG = "3.145.228 (19.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -3637,7 +3637,7 @@ def schneide_bereich(quelle, ziel, von_sekunden, bis_sekunden, fade_ms=0.0):
 
 def befehl_teilen(basis, wav, name, schreiben, teile=None, laenge=None,
                   wurzel=None, stopp=None, wiedergabe=None, sinnvoll=True,
-                  ohne_pause=True, marker=None, schwelle=0.35,
+                  ohne_pause=False, marker=None, schwelle=0.35,
                   min_pause=0.25, fade_naht=0.0, alle_pausen=False):
     """Eine Datei in mehrere Patches aufteilen.
 
@@ -18240,14 +18240,9 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
         for feld in (schwelle_feld, pause_feld):
             feld.config(state="normal" if an else "disabled")
         if an:
-            hilfe_var.set(T(
-                "Pause: leiser als Schwelle % des mittleren Pegels und mindestens "
-                "Pause s lang. Die Pause wird weggelassen — der nächste Teil beginnt "
-                "danach."))
+            hilfe_var.set(T(_TEILEN_HINWEIS))
         else:
-            hilfe_var.set(T(
-                "Gleichmäßig geschnitten. Schwelle und Pause gelten nur mit "
-                "„an Pausen schneiden“."))
+            hilfe_var.set(T(_TEILEN_GLEICH))
         vorschau()
 
     # Prüfgriffe (19.12.2026): Damit lässt sich das Teilen-Fenster ohne Maus prüfen.
@@ -23517,9 +23512,9 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         (T("Alle Patches aus einem Ordner aufs Pedal …"), ordner_aufs_pedal),
         (T("Audio als Patch aufs Pedal schreiben …"), audio_aufs_pedal),
         (T("Letzten Schreibvorgang zurückholen …"), rueckgaengig),
+        (T("Platz löschen …"), platz_loeschen),
         (T("Fachwerkzeuge"), [
             (T("Firmware übernehmen …"), firmware_uebernehmen_gui),
-            (T("Platz löschen …"), platz_loeschen),
             (T("Plätze aufrücken …"), plaetze_aufruecken),
         ]),
     ])
@@ -23540,12 +23535,25 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
     except Exception:
         pass
 
-    # Rechtsklick auf die Liste: Auswahl und die beiden häufigen Wege.
+    def platz_loeschen_auswahl():
+        """Rechtsklick auf die Liste: genau der markierte Patch wird gelöscht."""
+        auswahl = liste.curselection()
+        if len(auswahl) == 1:
+            eintraege = stand.get("patchliste") or []
+            if 0 <= auswahl[0] < len(eintraege):
+                _USB_LOESCH_WUNSCH["platz"] = eintraege[auswahl[0]][0]
+        else:
+            _USB_LOESCH_WUNSCH["platz"] = None
+        platz_loeschen()
+
+    # Rechtsklick auf die Liste: Auswahl, Holen, Löschen und Dateimanager.
     listenmenue = tk.Menu(f, tearoff=0, bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
                           activebackground=FARBE_AUSWAHL, activeforeground="#ffffff")
     listenmenue.add_command(label=T("Alle auswählen"), command=alle_markieren)
     listenmenue.add_command(label=T("Ganze Kopie ins Hauptfenster holen …"),
                             command=alles_holen)
+    listenmenue.add_command(label=T("Platz löschen …"),
+                            command=geschuetzt(platz_loeschen_auswahl))
     listenmenue.add_command(label=_finder_text, command=im_dateimanager_oeffnen)
 
     def listen_rechtsklick(e):
@@ -27430,17 +27438,6 @@ def gui(karte):
             messagebox.showerror(T("Fehler"), str(e))
             return False
 
-    def datei_teilen():
-        """Eine Datei aufteilen - alle Einstellungen stehen im Wellenform-Fenster."""
-        if not zustand["basis"]:
-            messagebox.showinfo(T("Hinweis"), T("Erst eine Karte wählen."))
-            return
-        datei = datei_waehlen(fenster, T("Audiodatei zum Teilen auswählen"),
-                              "*.wav *.aif *.aiff *.aifc *.caf *.mp3 *.m4a *.aac *.flac *.ogg *.opus")
-        if not datei:
-            return
-        teilen_mit_datei(datei)
-
     def alle_normieren():
         """Alle Patches auf gleiche Lautheit bringen."""
         if not zustand["basis"]:
@@ -30279,6 +30276,8 @@ def main():
                    help=T("zu lange Datei auf 9:59 kürzen"))
     p.add_argument("--mit-pause", action="store_true",
                    help=T("beim Teilen die Pause an der Naht stehen lassen"))
+    p.add_argument("--ohne-pause", action="store_true",
+                   help=T("Pause an der Naht wird herausgenommen"))
     p.add_argument("--einfach", action="store_true",
                    help=T("beim Teilen gleichmäßig schneiden statt an Pausen"))
     p.add_argument("--teile", type=int, metavar="N",
@@ -30508,7 +30507,9 @@ def main():
         befehl_teilen(basis, a.wav, a.name or os.path.splitext(os.path.basename(a.wav))[0],
                       a.schreiben, a.teile, a.laenge, a.sicherung,
                       a.stopp, a.wiedergabe, sinnvoll=not a.einfach,
-                      ohne_pause=not a.mit_pause, marker=a.marker,
+                      # Die Pause bleibt jetzt die Vorgabe. --mit-pause bleibt für
+                      # ältere Aufrufe erlaubt; --ohne-pause holt den alten Weg.
+                      ohne_pause=a.ohne_pause, marker=a.marker,
                       schwelle=max(0.01, min(0.99, a.schwelle / 100.0)),
                       min_pause=a.min_pause, fade_naht=a.fade_naht,
                       alle_pausen=a.alle_pausen)
@@ -37884,8 +37885,8 @@ for _sprache, _eintraege in _TEXTE_SOLO.items():
 
 _TEILEN_HINWEIS = (
     "Pause: leiser als Schwelle % des mittleren Pegels und mindestens "
-    "Pause s lang. Die Pause wird weggelassen — der nächste Teil beginnt "
-    "danach.")
+    "Pause s lang. Der Schnitt liegt am Ende der Pause; sie bleibt erhalten. "
+    "Aneinandergereiht ergeben die Teile wieder die ganze Datei.")
 _TEILEN_GLEICH = (
     "Gleichmäßig geschnitten. Schwelle und Pause gelten nur mit "
     "„an Pausen schneiden“.")
@@ -37902,7 +37903,8 @@ _KUERZEN_959 = "Auf 9:59 kürzen"
 TEXTE["en"].update({
     _TEILEN_HINWEIS:
         "Pause: quieter than Threshold % of the average level and at least "
-        "Pause s long. The pause is left out — the next part starts after it.",
+        "Pause s long. The cut is at the end of the pause; the pause is kept. "
+        "Put together, the parts make the whole file again.",
     _TEILEN_GLEICH:
         "Split evenly. Threshold and Pause only apply with “cut at pauses”.",
     _TEILEN_ZU_LANG:
@@ -37919,8 +37921,8 @@ TEXTE["en"].update({
 TEXTE["fr"].update({
     _TEILEN_HINWEIS:
         "Pause : plus silencieuse que Seuil % du niveau moyen et longue d’au "
-        "moins Pause s. La pause est retirée — la partie suivante commence "
-        "juste après.",
+        "moins Pause s. La coupe se fait à la fin de la pause ; celle-ci est "
+        "conservée. Mis bout à bout, les morceaux reconstituent le fichier entier.",
     _TEILEN_GLEICH:
         "Coupé également. Seuil et Pause ne s’appliquent qu’avec « couper aux "
         "silences ».",
@@ -37939,8 +37941,8 @@ TEXTE["fr"].update({
 TEXTE["it"].update({
     _TEILEN_HINWEIS:
         "Pausa: più silenziosa di Soglia % del livello medio e lunga almeno "
-        "Pausa s. La pausa viene omessa — la parte successiva inizia subito "
-        "dopo.",
+        "Pausa s. Il taglio cade alla fine della pausa, che viene conservata. "
+        "Unite, le parti ricostituiscono l’intero file.",
     _TEILEN_GLEICH:
         "Taglio uniforme. Soglia e Pausa valgono solo con «taglia alle pause».",
     _TEILEN_ZU_LANG:
@@ -37957,8 +37959,8 @@ TEXTE["it"].update({
 TEXTE["es"].update({
     _TEILEN_HINWEIS:
         "Pausa: más silenciosa que Umbral % del nivel medio y con una "
-        "duración mínima de Pausa s. La pausa se omite — la siguiente parte "
-        "empieza justo después.",
+        "duración mínima de Pausa s. El corte queda al final de la pausa, que se "
+        "conserva. Unidas, las partes vuelven a formar el archivo completo.",
     _TEILEN_GLEICH:
         "Cortado uniforme. Umbral y Pausa solo se aplican con «cortar en "
         "pausas».",
@@ -37976,8 +37978,8 @@ TEXTE["es"].update({
 TEXTE["pt"].update({
     _TEILEN_HINWEIS:
         "Pausa: mais silenciosa que Limiar % do nível médio e com pelo menos "
-        "Pausa s de duração. A pausa é deixada de fora — a parte seguinte "
-        "começa logo depois.",
+        "Pausa s de duração. O corte fica no fim da pausa, que é mantida. "
+        "Juntas, as partes voltam a formar o arquivo inteiro.",
     _TEILEN_GLEICH:
         "Corte uniforme. Limiar e Pausa só valem com «cortar nas pausas».",
     _TEILEN_ZU_LANG:
@@ -37994,7 +37996,8 @@ TEXTE["pt"].update({
 TEXTE["ja"].update({
     _TEILEN_HINWEIS:
         "無音: 平均レベルのしきい値 % より静かで、少なくとも無音 s 続く"
-        "部分。無音は省かれ、次のパートはその直後に始まります。",
+        "部分。区切りは無音の終わりに置き、無音も残ります。"
+        "つなげると元のファイル全体に戻ります。",
     _TEILEN_GLEICH:
         "均等に分割します。しきい値と無音は「無音部分で分割」のときだけ"
         "使われます。",
@@ -38012,7 +38015,7 @@ TEXTE["ja"].update({
 TEXTE["zh"].update({
     _TEILEN_HINWEIS:
         "停顿：比平均电平的阈值 % 更轻，并且至少持续停顿 秒。"
-        "停顿会被略去——下一段紧接着开始。",
+        "切点位于停顿的末尾，停顿保留。各段拼起来仍是完整的原始文件。",
     _TEILEN_GLEICH:
         "均等切分：阈值和停顿只在“在停顿处切分”时生效。",
     _TEILEN_ZU_LANG:

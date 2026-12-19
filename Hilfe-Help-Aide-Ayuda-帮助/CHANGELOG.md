@@ -1,3 +1,21 @@
+## 3.145.228 — 2026-12-19
+
+- **Teilen lässt die Pause stehen.** „An Pausen schneiden“ sucht weiterhin
+  die ruhige Stelle für die Naht, entfernt die Pause aber nicht mehr.
+  Geschnitten wird an ihrem Ende; die Teile ergeben aneinandergereiht
+  samplegenau wieder die ganze Aufnahme. Der frühere Wortlaut „Die Pause
+  wird weggelassen“ und der alte Standard sind korrigiert. Auf der
+  Kommandozeile holt `--ohne-pause` das frühere Entfernen zurück;
+  `--mit-pause` bleibt für ältere Aufrufe gültig.
+- **Platz löschen direkt im USB-Fenster.** Der Weg steht jetzt oben im Menü
+  **Schreiben → Platz löschen …** statt unter Fachwerkzeuge und außerdem im
+  Rechtsklickmenü der Patchliste. Ist genau ein Patch markiert, gilt dieser
+  Platz. Sicherungsangebot und Bestätigung bleiben unverändert.
+
+**3.145.227 wurde zurückgezogen:** Die Fassung entfernte beim Teilen an
+Pausen die Pause und verbarg das Löschen im USB-Fenster zu tief.
+3.145.228 ersetzt sie. Der Tag und die Einträge zur Geschichte bleiben.
+
 ## 3.145.227 — 2026-12-19
 
 - **Teilen jetzt auch über USB.** Wer „Datei aufs Pedal“ ohne geladene
