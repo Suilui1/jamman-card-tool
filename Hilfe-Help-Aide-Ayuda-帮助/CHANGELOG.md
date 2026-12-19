@@ -1,3 +1,25 @@
+## 3.145.226 — 2026-12-19
+
+- **Fortschrittsdialog bleibt nicht mehr stehen.** Nach dem Anlegen einer
+  Sicherung über 30 MB blieb „Sicherung anlegen“ bei „einen Moment …“ stehen,
+  obwohl die Datei fertig kopiert war. Der Tk-Takt des Balkens und das
+  blockierende `update()` hielten sich gegenseitig fest. Jetzt wird nur die
+  Anzeige aufgefrischt; Speichern, Löschen und andere lange Vorgänge laufen
+  wieder zu Ende.
+- **Die Dateisuche findet auch Ordnernamen.** Ein Suchbegriff wie
+  „Jamman-Sets 26“ filtert jetzt die Ordnerliste und findet die Audiodateien
+  in diesem Ordner. Der vollständige Pfad der Treffer wird beim Suchen
+  berücksichtigt.
+- **Teilen direkt aus „Datei aufs Pedal“.** Bei einer Aufnahme über 10 Minuten
+  stehen dort jetzt „Teilen“, „Auf 9:59 kürzen“ und „Abbrechen“ zur Wahl.
+  „Teilen“ öffnet sofort das Teilen-Fenster für dieselbe Datei. Die Zahl der
+  Teile wird passend vorgeschlagen: über 20 Minuten drei, über 30 Minuten vier,
+  über 40 Minuten fünf usw. (bei 51:10 Minuten also sechs).
+- **Teilen-Fenster erklärt seine Felder.** „Schwelle %“ und „Pause s“ werden
+  beschrieben. Ohne „an Pausen schneiden“ sind beide Felder gesperrt und werden
+  nicht geprüft; mit Häkchen steht dabei, dass die Pause an der Naht
+  weggelassen wird und der nächste Teil danach beginnt.
+
 ## 3.145.225 — 2026-12-17
 
 - **Tk-Rückruf abgesichert.** In den beiden Eingabefeldern des Teilen-Fensters

@@ -649,8 +649,8 @@ lückenlos an. Ohne FS3X geht es mit UP/DOWN von Hand — dann entsteht eine
 kurze Pause.
 
 Das Werkzeug macht dasselbe zum Prüfen: Kästchen „automatisch weiter" oder
-Knopf „vormerken" spielt die Teile ohne Lücke hintereinander (Fassung 3.27
-und später).
+Knopf „Als nächstes" (dafür die Platznummer ins Feld „Platz" eintippen)
+spielt die Teile ohne Lücke hintereinander (Fassung 3.27 und später).
 
 ## Stand
 
