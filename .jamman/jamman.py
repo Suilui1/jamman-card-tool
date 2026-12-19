@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.225 (17.12.2026)"
+FASSUNG = "3.145.226 (19.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -2868,7 +2868,11 @@ class Fortschritt:
             KNOPF(zeile, text=T("Stop"), command=self._stoppen).pack(side="right")
         f.protocol("WM_DELETE_WINDOW", self._beim_schliessen)
         Fortschritt.offen += 1
-        f.update()
+        # update() wartet auch auf den selbst nachplanenden Fortschrittstakt
+        # und kann hier deshalb nie zurückkehren (19.12.2026 in Tk 8.6
+        # gesehen: Der 100-ms-Takt lief weiter, der Text wurde nie gesetzt).
+        # Nur die Anzeige zeichnen, nicht die Ereignisschleife betreten.
+        f.update_idletasks()
 
     def _stoppen(self):
         """Stop gedrückt: den Lauf abbrechen (sauber, über die Stopp-Funktion)."""
@@ -2939,7 +2943,7 @@ class Fortschritt:
                 self.anteil = min(grenze, self.anteil + 0.01)
                 self.leinwand.coords(self.balken, 0, 0,
                                      self.BREITE * self.anteil, self.HOEHE)
-                self.fenster.update()
+                self.fenster.update_idletasks()
         except Exception:
             pass
 
@@ -17905,6 +17909,14 @@ _USB_FENSTER = {"fenster": None}
 _USB_LOESCH_WUNSCH = {"platz": None}
 
 
+def teile_vorschlag(dauer):
+    """Wie viele Teile passen? Über 20 Minuten beginnt es bei 3.
+
+    Die Zahl ist nur der Startwert im Fenster; sie darf dort geändert werden.
+    """
+    return max(2, math.ceil(float(dauer) / MAX_LOOP_SEKUNDEN))
+
+
 def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
                    fade_naht=0.0, an_pausen=True):
     """Wellenform-Fenster zum Aufteilen einer Datei — der eine Ort dafür.
@@ -17941,7 +17953,7 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
     f = tk.Toplevel(haupfenster)
     f.title(T("Datei teilen"))
     f.configure(bg=FARBE_HINTERGRUND)
-    f.geometry("960x390+%d+%d" % (haupfenster.winfo_rootx() + 40,
+    f.geometry("960x470+%d+%d" % (haupfenster.winfo_rootx() + 40,
                                   haupfenster.winfo_rooty() + 40))
     try:
         f.attributes("-topmost", True)
@@ -18124,7 +18136,7 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
                                   activebackground=FARBE_HINTERGRUND,
                                   activeforeground=FARBE_SCHRIFT,
                                   selectcolor=FARBE_HINTERGRUND,
-                                  command=vorschau)
+                                  command=lambda: pausen_umschalten())
     pausen_haken.pack(side="left", padx=(0, 12))
     tk.Label(unten, text=T("Teile"), bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left")
@@ -18137,15 +18149,17 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
     tk.Label(unten, text=T("Schwelle %"), bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left")
     schwelle_var = tk.StringVar(value=("%g" % schwelle))
-    FELD(unten, textvariable=schwelle_var, width=4, justify="center",
-             bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
-             relief="solid", borderwidth=1).pack(side="left", padx=(4, 10))
+    schwelle_feld = FELD(unten, textvariable=schwelle_var, width=4, justify="center",
+                         bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
+                         relief="solid", borderwidth=1)
+    schwelle_feld.pack(side="left", padx=(4, 10))
     tk.Label(unten, text=T("Pause s"), bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left")
     pause_var = tk.StringVar(value=("%g" % min_pause))
-    FELD(unten, textvariable=pause_var, width=5, justify="center",
-             bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
-             relief="solid", borderwidth=1).pack(side="left", padx=(4, 10))
+    pause_feld = FELD(unten, textvariable=pause_var, width=5, justify="center",
+                      bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
+                      relief="solid", borderwidth=1)
+    pause_feld.pack(side="left", padx=(4, 10))
     tk.Label(unten, text=T("Fade ms"), bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left")
     fade_var = tk.StringVar(value=("%g" % fade_naht))
@@ -18157,6 +18171,10 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
     tk.Label(f, textvariable=vorschau_var, bg=FARBE_HINTERGRUND, fg=FARBE_TON,
              font=schrift(9), wraplength=900, justify="left").pack(pady=(8, 0))
 
+    hilfe_var = tk.StringVar(value="")
+    tk.Label(f, textvariable=hilfe_var, bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
+             font=schrift(9), wraplength=900, justify="left").pack(pady=(2, 0))
+
     status_var = tk.StringVar(value="")
     tk.Label(f, textvariable=status_var, bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
              font=schrift(9)).pack(pady=(2, 0))
@@ -18164,20 +18182,23 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
     ergebnis = {"wert": None}
 
     def fertig():
+        sch, pa = 35.0, 0.25
         try:
-            sch = float(schwelle_var.get().replace(",", ".") or "35")
-            pa = float(pause_var.get().replace(",", ".") or "0.25")
             fa = float(fade_var.get().replace(",", ".") or "0")
             an = int(teile_var.get().strip() or "2")
+            if pausen_var.get():
+                sch = float(schwelle_var.get().replace(",", ".") or "35")
+                pa = float(pause_var.get().replace(",", ".") or "0.25")
         except ValueError:
             status_var.set(T("Schwelle, Pause und Fade bitte als Zahlen eintragen."))
             return
-        if not (1.0 <= sch <= 99.0):
-            status_var.set(T("Schwelle bitte als Zahl zwischen 1 und 99."))
-            return
-        if not (0.01 <= pa <= 30.0):
-            status_var.set(T("Pause bitte als Zahl zwischen 0,01 und 30 Sekunden."))
-            return
+        if pausen_var.get():
+            if not (1.0 <= sch <= 99.0):
+                status_var.set(T("Schwelle bitte als Zahl zwischen 1 und 99."))
+                return
+            if not (0.01 <= pa <= 30.0):
+                status_var.set(T("Pause bitte als Zahl zwischen 0,01 und 30 Sekunden."))
+                return
         if not (0.0 <= fa <= 50.0):
             status_var.set(T("Fade bitte als Zahl zwischen 0 und 50."))
             return
@@ -18198,6 +18219,32 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
     KNOPF(knoepfe, text=T("Teilen"), command=fertig, relief="solid",
               borderwidth=1, width=14).pack(side="left")
 
+    def pausen_umschalten():
+        an = bool(pausen_var.get())
+        for feld in (schwelle_feld, pause_feld):
+            feld.config(state="normal" if an else "disabled")
+        if an:
+            hilfe_var.set(T(
+                "Pause: leiser als Schwelle % des mittleren Pegels und mindestens "
+                "Pause s lang. Die Pause wird weggelassen — der nächste Teil beginnt "
+                "danach."))
+        else:
+            hilfe_var.set(T(
+                "Gleichmäßig geschnitten. Schwelle und Pause gelten nur mit "
+                "„an Pausen schneiden“."))
+        vorschau()
+
+    # Prüfgriffe (19.12.2026): Damit lässt sich das Teilen-Fenster ohne Maus prüfen.
+    f.jamman_pausen_var = pausen_var
+    f.jamman_pause_var = pause_var
+    f.jamman_schwelle_feld = schwelle_feld
+    f.jamman_pause_feld = pause_feld
+    f.jamman_hilfe_var = hilfe_var
+    f.jamman_status_var = status_var
+    f.jamman_fertig = fertig
+    f.jamman_pausen_umschalten = pausen_umschalten
+
+    pausen_umschalten()
     zeichne()
     f.wait_window()
     if zwischer:
@@ -19186,6 +19233,7 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
             zustand_text.set(T("Dieser Ordner ist nicht lesbar: %s") % fehler)
             return
         zustand_text.set("")
+        _text = such_var.get().strip().lower()
         if os.path.dirname(pfad) != pfad:
             ordner_liste.insert("end", "..")
         for name in eintraege:
@@ -19193,7 +19241,11 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
                 continue
             voll = os.path.join(pfad, name)
             if os.path.isdir(voll):
-                ordner_liste.insert("end", name + "/")
+                # Der Suchtext filtert auch die Ordnerliste. Sonst sah es aus,
+                # als hätte die Suche nicht reagiert, wenn der gesuchte Name
+                # ein Ordner war (19.12.2026: „Jamman-Sets 26“).
+                if not _text or _text in name.lower():
+                    ordner_liste.insert("end", name + "/")
             elif nur_ordner:
                 # AUSLAGERUNG AUSWÄHLBAR (3.12.2026, Julius: »ich kann nicht z. B. das
                 # Alias auswählen«). Ein Finder-Alias ist eine DATEI — im Ordner-Modus
@@ -19204,11 +19256,9 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
                 except Exception:
                     ziel = None
                 if ziel and os.path.isdir(ziel):
-                    _text = such_var.get().strip().lower()
                     if not _text or _text in name.lower():
                         datei_liste.insert("end", name)
             elif any(name.lower().endswith(e) for e in endungen):
-                _text = such_var.get().strip().lower()
                 if not _text or _text in name.lower():
                     datei_liste.insert("end", name)
         fenster.pfad = pfad
@@ -19345,11 +19395,15 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
                                     break
                     else:
                         for name in dateien:
-                            if name.startswith(".") or klein not in name.lower():
+                            if name.startswith("."):
                                 continue
                             if not any(name.lower().endswith(e) for e in endungen):
                                 continue
                             rel = os.path.relpath(os.path.join(wurzel, name), basis)
+                            # Ein Suchbegriff darf auch ein Ordner sein, in dem
+                            # die Datei liegt (19.12.2026: „Jamman-Sets 26“).
+                            if klein not in name.lower() and klein not in rel.lower():
+                                continue
                             _meldungen.put(("treffer", rel))
                             treffer += 1
                             if treffer >= 500:
@@ -19401,6 +19455,8 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
     # Prüfgriffe (14.12.2026): Damit läßt sich die Suche ohne Maus prüfen.
     fenster.jamman_suche_starten = suche_starten
     fenster.jamman_datei_liste = datei_liste
+    fenster.jamman_ordner_liste = ordner_liste
+    fenster.jamman_such_feld = such_feld
     fenster.jamman_zustand_text = zustand_text
 
     knopf_hoch = KNOPF(leiste, text=T("Nach oben"), command=hoch)
@@ -26968,18 +27024,26 @@ def gui(karte):
             return
         einstellung_schreiben("audio_pfad", os.path.dirname(datei))
 
-        # Zu lange Dateien: gleich anbieten zu kürzen statt nur abzulehnen
+        # Zu lange Dateien: Teilen liegt direkt hier – nicht erst in einem
+        # anderen Knopf. Kürzen ist die zweite Möglichkeit.
         kuerzen = False
         dauer_datei = wav_info(datei)[0]
         if dauer_datei > MAX_LOOP_SEKUNDEN:
-            if not frage_ja_nein(fenster, 'Datei zu lang. Bitte eine kürzere Aufnahme wählen.',
-                    "Die Datei ist %.1f Minuten lang.\n\n"
-                    "Der JamMan Solo XT nimmt höchstens %d Minuten pro Loop an\n"
-                    "(Handbuch, Seite 60). Längere Loops erscheinen auf der Karte,\n"
-                    "werden vom Pedal aber nicht erkannt und können verschwinden.\n\n"
-                    "Auf 9:59 kürzen? Der Schnitt liegt am Ende; die letzten\n"
-                    "12 ms werden ausgeblendet, damit es nicht knackt."
-                    % (dauer_datei / 60.0, MAX_LOOP_SEKUNDEN // 60)):
+            antwort = frage_wege(
+                fenster, T("Hinweis"),
+                T("Die Datei ist %.1f Minuten lang.\n\n"
+                  "Der JamMan Solo XT nimmt höchstens %d Minuten pro Loop an "
+                  "(Handbuch, Seite 60). Längere Loops erscheinen auf der Karte, "
+                  "werden vom Pedal aber nicht erkannt und können verschwinden.\n\n"
+                  "Teilen legt mehrere kürzere Patches auf die Karte.\n"
+                  "Auf 9:59 kürzen schneidet den Rest ab; die letzten 12 ms "
+                  "werden ausgeblendet, damit es nicht knackt.")
+                % (dauer_datei / 60.0, MAX_LOOP_SEKUNDEN // 60),
+                [T("Teilen"), T("Auf 9:59 kürzen"), T("Abbrechen")])
+            if antwort is None or antwort == 2:
+                return
+            if antwort == 0:
+                teilen_mit_datei(datei)
                 return
             kuerzen = True
 
@@ -27249,21 +27313,15 @@ def gui(karte):
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
 
-    def datei_teilen():
-        """Eine Datei aufteilen - alle Einstellungen stehen im Wellenform-Fenster."""
-        if not zustand["basis"]:
-            messagebox.showinfo(T("Hinweis"), T("Erst eine Karte wählen."))
-            return
-        datei = datei_waehlen(fenster, T("Audiodatei zum Teilen auswählen"),
-                              "*.wav *.aif *.aiff *.aifc *.caf *.mp3 *.m4a *.aac *.flac *.ogg *.opus")
-        if not datei:
-            return
-        if wav_info(datei)[0] <= 0:
+    def teilen_mit_datei(datei):
+        """Eine bereits gewählte Datei teilen und auf die Karte legen."""
+        dauer = wav_info(datei)[0]
+        if dauer <= 0:
             messagebox.showerror(T("Fehler"), T('Die Datei ist nicht lesbar. Bitte prüfen, ob sie noch vorhanden und nicht gesperrt ist.'))
-            return
-        gewaehlt = teilen_fenster(datei, fenster)
+            return False
+        gewaehlt = teilen_fenster(datei, fenster, teile=teile_vorschlag(dauer))
         if not gewaehlt:
-            return
+            return False
         marken = gewaehlt["marken"]
         anzahl = len(marken) + 1 if marken else gewaehlt["teile"]
         try:
@@ -27278,8 +27336,21 @@ def gui(karte):
                           alle_pausen=False)
             neu_laden()
             status_var.set(T("in %d Patches geteilt") % anzahl)
+            return True
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
+            return False
+
+    def datei_teilen():
+        """Eine Datei aufteilen - alle Einstellungen stehen im Wellenform-Fenster."""
+        if not zustand["basis"]:
+            messagebox.showinfo(T("Hinweis"), T("Erst eine Karte wählen."))
+            return
+        datei = datei_waehlen(fenster, T("Audiodatei zum Teilen auswählen"),
+                              "*.wav *.aif *.aiff *.aifc *.caf *.mp3 *.m4a *.aac *.flac *.ogg *.opus")
+        if not datei:
+            return
+        teilen_mit_datei(datei)
 
     def alle_normieren():
         """Alle Patches auf gleiche Lautheit bringen."""
@@ -37725,6 +37796,148 @@ _TEXTE_SOLO = {
 }
 for _sprache, _eintraege in _TEXTE_SOLO.items():
     TEXTE[_sprache].update(_eintraege)
+
+_TEILEN_HINWEIS = (
+    "Pause: leiser als Schwelle % des mittleren Pegels und mindestens "
+    "Pause s lang. Die Pause wird weggelassen — der nächste Teil beginnt "
+    "danach.")
+_TEILEN_GLEICH = (
+    "Gleichmäßig geschnitten. Schwelle und Pause gelten nur mit "
+    "„an Pausen schneiden“.")
+_TEILEN_ZU_LANG = (
+    "Die Datei ist %.1f Minuten lang.\n\n"
+    "Der JamMan Solo XT nimmt höchstens %d Minuten pro Loop an "
+    "(Handbuch, Seite 60). Längere Loops erscheinen auf der Karte, "
+    "werden vom Pedal aber nicht erkannt und können verschwinden.\n\n"
+    "Teilen legt mehrere kürzere Patches auf die Karte.\n"
+    "Auf 9:59 kürzen schneidet den Rest ab; die letzten 12 ms "
+    "werden ausgeblendet, damit es nicht knackt.")
+_KUERZEN_959 = "Auf 9:59 kürzen"
+
+TEXTE["en"].update({
+    _TEILEN_HINWEIS:
+        "Pause: quieter than Threshold % of the average level and at least "
+        "Pause s long. The pause is left out — the next part starts after it.",
+    _TEILEN_GLEICH:
+        "Split evenly. Threshold and Pause only apply with “cut at pauses”.",
+    _TEILEN_ZU_LANG:
+        "File is %.1f minutes long.\n\n"
+        "The JamMan Solo XT accepts at most %d minutes per loop "
+        "(manual, page 60). Longer loops appear on the card but the pedal "
+        "does not recognise them and they may disappear.\n\n"
+        "Split places several shorter patches on the card.\n"
+        "Trim to 9:59 cuts off the rest; the last 12 ms are faded out "
+        "so it does not click.",
+    _KUERZEN_959: "Trim to 9:59",
+})
+
+TEXTE["fr"].update({
+    _TEILEN_HINWEIS:
+        "Pause : plus silencieuse que Seuil % du niveau moyen et longue d’au "
+        "moins Pause s. La pause est retirée — la partie suivante commence "
+        "juste après.",
+    _TEILEN_GLEICH:
+        "Coupé également. Seuil et Pause ne s’appliquent qu’avec « couper aux "
+        "silences ».",
+    _TEILEN_ZU_LANG:
+        "Le fichier dure %.1f minutes.\n\n"
+        "Le JamMan Solo XT accepte au maximum %d minutes par boucle "
+        "(manuel, page 60). Les boucles plus longues apparaissent sur la "
+        "carte, mais la pédale ne les reconnaît pas et elles peuvent "
+        "disparaître.\n\n"
+        "Séparer place plusieurs patches plus courts sur la carte.\n"
+        "Raccourcir à 9:59 coupe le reste ; les 12 derniers ms sont "
+        "atténuées pour éviter tout claquement.",
+    _KUERZEN_959: "Raccourcir à 9:59",
+})
+
+TEXTE["it"].update({
+    _TEILEN_HINWEIS:
+        "Pausa: più silenziosa di Soglia % del livello medio e lunga almeno "
+        "Pausa s. La pausa viene omessa — la parte successiva inizia subito "
+        "dopo.",
+    _TEILEN_GLEICH:
+        "Taglio uniforme. Soglia e Pausa valgono solo con «taglia alle pause».",
+    _TEILEN_ZU_LANG:
+        "Il file dura %.1f minuti.\n\n"
+        "Il JamMan Solo XT accetta al massimo %d minuti per loop "
+        "(manuale, pagina 60). I loop più lunghi compaiono sulla scheda, ma "
+        "il pedal non li riconosce e possono sparire.\n\n"
+        "Dividi mette sulla scheda più patch più corti.\n"
+        "Accorcia a 9:59 taglia il resto; gli ultimi 12 ms vengono sfumati "
+        "per evitare schiocchi.",
+    _KUERZEN_959: "Accorcia a 9:59",
+})
+
+TEXTE["es"].update({
+    _TEILEN_HINWEIS:
+        "Pausa: más silenciosa que Umbral % del nivel medio y con una "
+        "duración mínima de Pausa s. La pausa se omite — la siguiente parte "
+        "empieza justo después.",
+    _TEILEN_GLEICH:
+        "Cortado uniforme. Umbral y Pausa solo se aplican con «cortar en "
+        "pausas».",
+    _TEILEN_ZU_LANG:
+        "El archivo dura %.1f minutos.\n\n"
+        "El JamMan Solo XT acepta como máximo %d minutos por loop "
+        "(manual, página 60). Los loops más largos aparecen en la tarjeta, "
+        "pero el pedal no los reconoce y pueden desaparecer.\n\n"
+        "Dividir coloca varios patches más cortos en la tarjeta.\n"
+        "Acortar a 9:59 corta el resto; los últimos 12 ms se funden para que "
+        "no haga clic.",
+    _KUERZEN_959: "Acortar a 9:59",
+})
+
+TEXTE["pt"].update({
+    _TEILEN_HINWEIS:
+        "Pausa: mais silenciosa que Limiar % do nível médio e com pelo menos "
+        "Pausa s de duração. A pausa é deixada de fora — a parte seguinte "
+        "começa logo depois.",
+    _TEILEN_GLEICH:
+        "Corte uniforme. Limiar e Pausa só valem com «cortar nas pausas».",
+    _TEILEN_ZU_LANG:
+        "O arquivo dura %.1f minutos.\n\n"
+        "O JamMan Solo XT aceita no máximo %d minutos por loop "
+        "(manual, página 60). Loops mais longos aparecem no cartão, mas o "
+        "pedal não os reconhece e podem desaparecer.\n\n"
+        "Dividir coloca vários patches mais curtos no cartão.\n"
+        "Encurtar para 9:59 corta o resto; os últimos 12 ms são esmaecidos "
+        "para não estalar.",
+    _KUERZEN_959: "Encurtar para 9:59",
+})
+
+TEXTE["ja"].update({
+    _TEILEN_HINWEIS:
+        "無音: 平均レベルのしきい値 % より静かで、少なくとも無音 s 続く"
+        "部分。無音は省かれ、次のパートはその直後に始まります。",
+    _TEILEN_GLEICH:
+        "均等に分割します。しきい値と無音は「無音部分で分割」のときだけ"
+        "使われます。",
+    _TEILEN_ZU_LANG:
+        "ファイルの長さは %.1f 分です。\n\n"
+        "JamMan Solo XT が1ループに使えるのは最大 %d 分です"
+        "（取扱説明書60ページ）。長いループはカードに表示されても、ペダルが"
+        "認識せず、消えることがあります。\n\n"
+        "分割すると、短いパッチが複数カードに置かれます。\n"
+        "9:59 に短縮すると残りを切ります。最後の12ミリ秒は、クリック音が"
+        "出ないようにフェードアウトします。",
+    _KUERZEN_959: "9:59 に短縮",
+})
+
+TEXTE["zh"].update({
+    _TEILEN_HINWEIS:
+        "停顿：比平均电平的阈值 % 更轻，并且至少持续停顿 秒。"
+        "停顿会被略去——下一段紧接着开始。",
+    _TEILEN_GLEICH:
+        "均等切分：阈值和停顿只在“在停顿处切分”时生效。",
+    _TEILEN_ZU_LANG:
+        "文件时长为 %.1f 分钟。\n\n"
+        "JamMan Solo XT 每个循环最多接受 %d 分钟（手册第60页）。"
+        "更长的循环会出现在卡上，但踏板无法识别，可能会消失。\n\n"
+        "切分会把多个更短的音色段放到卡上。\n"
+        "缩短到 9:59 会切掉后面的部分；最后12毫秒会淡出，以免出现爆音。",
+    _KUERZEN_959: "缩短到 9:59",
+})
 
 
 if __name__ == "__main__":
