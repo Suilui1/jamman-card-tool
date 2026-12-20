@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -45,7 +46,10 @@ def test_usb_fenster_baut_ohne_geraet_und_bleibt_ein_fenster():
     vorher = dict(j._USB_FENSTER)
     f = None
     try:
-        j.usb_fenster(root)
+        # Direkt bauen, ohne den USB-Faden zu starten: der ginge sonst am
+        # echten Pedal an den seriellen Anschluss und hielte ihn fuer den
+        # naechsten Test besetzt (20.12.2026, im Gesamtlauf gesehen).
+        j._usb_fenster_bauen(root, object())
         f = j._USB_FENSTER.get("fenster")
         assert f is not None
         assert f.title() == j.T("Pedal über USB")
@@ -60,6 +64,14 @@ def test_usb_fenster_baut_ohne_geraet_und_bleibt_ein_fenster():
                              if w.winfo_class() == "Toplevel"])
         assert anzahl_danach == anzahl
         assert j._USB_FENSTER.get("fenster") is f
+
+        # Der Bau startet den Anschluss-Thread. Ihn zu Ende laufen lassen und
+        # den Port freigeben, sonst ist er fuer den naechsten Test belegt.
+        ende = time.time() + 20
+        while time.time() < ende and j._USB_FENSTER.get("laeuft"):
+            root.update()
+            time.sleep(0.05)
+        j._geraet_schliessen()
     finally:
         try:
             if f is not None and f.winfo_exists():

@@ -52,6 +52,16 @@ def test_tempo_messen_erreicht_den_handler(tmp_path, monkeypatch):
     karte = kleine_karte(j, tmp_path / "karte")
     monkeypatch.setenv("JAMMAN_KEIN_UPDATE", "1")
     monkeypatch.setattr(j, "karten_kandidaten", lambda: [])
+
+    class _KeinUSB:
+        @staticmethod
+        def finde_anschluesse():
+            return []
+
+    # Ohne Karte öffnet gui() nach 400 ms von selbst das USB-Fenster, wenn
+    # Anschlüsse da sind. Das tat es am 20.12. mit dem echten Pedal und ließ
+    # den seriellen Anschluss für den Rest der Suite belegt.
+    monkeypatch.setattr(j, "_greenglass", lambda: _KeinUSB())
     monkeypatch.setattr(j, "_TEMPO_PUFFER", str(tmp_path / "tempo-puffer.json"))
     tk = pytest.importorskip("tkinter")
     gesehen = {}
