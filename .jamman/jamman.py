@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.228 (19.12.2026)"
+FASSUNG = "3.145.229 (20.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -19146,7 +19146,7 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
     fenster = tk.Toplevel(haupfenster)
     fenster.title(titel)
     fenster.configure(bg=FARBE_HINTERGRUND)
-    fenster.geometry("960x560")
+    fenster.geometry("1120x580")
     fenster.minsize(700, 420)
     wahl = {"pfad": ""}
 
@@ -19170,7 +19170,7 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
     # durch (Hintergrundfaden, Fortschritt, Stop, höchstens 500 Treffer).
     import queue
     import threading
-    _suche = {"laeuft": False, "abbruch": False}
+    _suche = {"laeuft": False, "abbruch": False, "gelaufen": None}
     _meldungen = queue.Queue()
     such_zeile = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     such_zeile.pack(fill="x", padx=12, pady=(0, 6))
@@ -19187,6 +19187,38 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
     knopf_stop = KNOPF(such_zeile, text=T("Stop"), command=lambda: suche_stop())
     knopf_stop.pack(side="left", padx=(8, 0))
     knopf_stop.config(state="disabled")
+
+    # Sortierung und Formatwahl (20.12.2026, Julius' Wunsch): Die bis dahin
+    # unsortierten rekursiven Treffer bekommen dieselben Ordnungen wie die
+    # gewöhnliche Ordnerliste. Die Auswahl "Alle Formate" entspricht dem bisherigen
+    # Mustern des Aufrufers; jede weitere Wahl engt auf genau eine Endung ein.
+    datei_daten = []
+    _alle_formate = T("Alle Formate")
+    _sortierungen = [
+        (T("Name") + " ▲", "name", False),
+        (T("Name") + " ▼", "name", True),
+        (T("Datum") + " ▲", "datum", False),
+        (T("Datum") + " ▼", "datum", True),
+        (T("Größe") + " ▲", "groesse", False),
+        (T("Größe") + " ▼", "groesse", True),
+    ]
+    sort_map = {text: (schluessel, umgekehrt)
+                for text, schluessel, umgekehrt in _sortierungen}
+    sort_var = tk.StringVar(value=_sortierungen[0][0])
+    format_var = tk.StringVar(value=_alle_formate)
+    formate = sorted({e.lstrip(".").upper() for e in endungen if e}, key=str.lower)
+
+    auswahl_zeile = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    auswahl_zeile.pack(fill="x", padx=12, pady=(0, 6))
+    tk.Label(auswahl_zeile, text=T("Sortierung") + ":", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left")
+    AUSWAHL(auswahl_zeile, sort_var, *[x[0] for x in _sortierungen],
+            command=lambda _w: sortierung_geaendert()).pack(side="left", padx=(6, 14))
+    if len(formate) > 1:
+        tk.Label(auswahl_zeile, text=T("Format") + ":", bg=FARBE_HINTERGRUND,
+                 fg=FARBE_LEISE).pack(side="left")
+        AUSWAHL(auswahl_zeile, format_var, _alle_formate, *formate,
+                command=lambda _w: format_geaendert()).pack(side="left", padx=(6, 0))
 
     leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     leiste.pack(fill="x", padx=12, pady=(0, 6))
@@ -19206,8 +19238,10 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
 
     rechts = tk.Frame(inhalt, bg=FARBE_HINTERGRUND)
     rechts.pack(side="left", fill="both", expand=True, padx=(10, 0))
-    tk.Label(rechts, text=T("Dateien"), bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
-             font=schrift(9), anchor="w").pack(fill="x")
+    tk.Label(rechts, text="%-42s  %-14s  %8s" % (
+                 T("Name"), T("Datum"), T("Größe")),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
+             font=schrift(11), anchor="w").pack(fill="x")
     datei_liste = tk.Listbox(rechts, bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
                              selectbackground=FARBE_AUSWAHL, selectforeground=FARBE_AUSWAHL_SCHRIFT, relief="flat",
                              font=schrift(11), activestyle="none")
@@ -19233,10 +19267,81 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
 
     kopf.bind("<Return>", gehe_zu)
 
+    def _datei_datensatz(pfad, anzeige):
+        try:
+            st = os.stat(pfad)
+            mtime, groesse = st.st_mtime, st.st_size
+        except OSError:
+            mtime, groesse = None, None
+        return {"name": anzeige, "pfad": pfad, "mtime": mtime, "size": groesse}
+
+    def _datum_text(zeit):
+        if zeit is None:
+            return "—"
+        return time.strftime("%d.%m.%y %H:%M", time.localtime(zeit))
+
+    def _groesse_text(anzahl):
+        if anzahl is None:
+            return "—"
+        if anzahl < 1024:
+            return "%d B" % anzahl
+        if anzahl < 1024 * 1024:
+            return "%.1f kB" % (anzahl / 1024.0)
+        if anzahl < 1024 * 1024 * 1024:
+            return "%.1f MB" % (anzahl / 1048576.0)
+        return "%.2f GB" % (anzahl / 1073741824.0)
+
+    def _kuerzen(text, breite):
+        if len(text) <= breite:
+            return text
+        links = (breite - 1) // 2
+        return text[:links] + "…" + text[-(breite - 1 - links):]
+
+    def _datei_zeile(eintrag):
+        return "%-42s  %-14s  %8s" % (
+            _kuerzen(eintrag["name"], 42), _datum_text(eintrag["mtime"]),
+            _groesse_text(eintrag["size"]))
+
+    def _format_endung():
+        gewaehlt = format_var.get()
+        if not gewaehlt or gewaehlt == _alle_formate:
+            return ""
+        return "." + gewaehlt.lower()
+
+    def _sortierschluessel(eintrag):
+        schluessel, _umgekehrt = sort_map.get(sort_var.get(), ("name", False))
+        if schluessel == "datum":
+            return (eintrag.get("mtime") or 0, eintrag.get("name", "").lower())
+        if schluessel == "groesse":
+            return (eintrag.get("size") or 0, eintrag.get("name", "").lower())
+        return (eintrag.get("name", "").lower(), eintrag.get("name", ""))
+
+    def zeige_sortierte_dateien():
+        if nur_ordner:
+            return
+        _schluessel, umgekehrt = sort_map.get(sort_var.get(), ("name", False))
+        datei_daten[:] = sorted(datei_daten, key=_sortierschluessel, reverse=umgekehrt)
+        datei_liste.delete(0, "end")
+        for eintrag in datei_daten:
+            datei_liste.insert("end", _datei_zeile(eintrag))
+
+    def sortierung_geaendert(*_a):
+        zeige_sortierte_dateien()
+
+    def format_geaendert(*_a):
+        if _suche["laeuft"]:
+            return
+        if _suche.get("gelaufen") == such_var.get().strip():
+            suche_starten()
+        else:
+            fuellen(fenster.pfad)
+
     def fuellen(pfad):
         kopf_var.set(pfad)
         ordner_liste.delete(0, "end")
         datei_liste.delete(0, "end")
+        datei_daten.clear()
+        _suche["gelaufen"] = None
         try:
             eintraege = sorted(os.listdir(pfad))
         except OSError as fehler:
@@ -19245,6 +19350,7 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
             return
         zustand_text.set("")
         _text = such_var.get().strip().lower()
+        _format = _format_endung()
         if os.path.dirname(pfad) != pfad:
             ordner_liste.insert("end", "..")
         for name in eintraege:
@@ -19270,8 +19376,11 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
                     if not _text or _text in name.lower():
                         datei_liste.insert("end", name)
             elif any(name.lower().endswith(e) for e in endungen):
+                if _format and not name.lower().endswith(_format):
+                    continue
                 if not _text or _text in name.lower():
-                    datei_liste.insert("end", name)
+                    datei_daten.append(_datei_datensatz(voll, name))
+        zeige_sortierte_dateien()
         fenster.pfad = pfad
 
     def hinein(ereignis=None):
@@ -19287,7 +19396,10 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
     def markiere(ereignis=None):
         gewaehlt = datei_liste.curselection()
         if gewaehlt:
-            pfad_var.set(os.path.join(fenster.pfad, datei_liste.get(gewaehlt[0])))
+            if nur_ordner:
+                pfad_var.set(os.path.join(fenster.pfad, datei_liste.get(gewaehlt[0])))
+            else:
+                pfad_var.set(datei_daten[gewaehlt[0]]["pfad"])
             return
         # Ein markierter ORDNER soll ebenfalls sichtbar sein — sonst weiß man
         # nicht, was „Öffnen" gerade nehmen wird (19.11.2026).
@@ -19376,6 +19488,8 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
         klein = text.lower()
         _suche["laeuft"] = True
         _suche["abbruch"] = False
+        _suche["format"] = _format_endung()
+        datei_daten.clear()
         ordner_liste.delete(0, "end")
         datei_liste.delete(0, "end")
         zustand_text.set(T("Suche: %d Ordner, %d Treffer") % (0, 0))
@@ -19386,6 +19500,7 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
         knopf_hause.config(state="disabled")
         kopf.config(state="disabled")
         ordner_liste.config(state="disabled")
+        _suchformat = _format_endung()
 
         def arbeit():
             treffer = 0
@@ -19410,12 +19525,15 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
                                 continue
                             if not any(name.lower().endswith(e) for e in endungen):
                                 continue
+                            if _suchformat and not name.lower().endswith(_suchformat):
+                                continue
                             rel = os.path.relpath(os.path.join(wurzel, name), basis)
                             # Ein Suchbegriff darf auch ein Ordner sein, in dem
                             # die Datei liegt (19.12.2026: „Jamman-Sets 26“).
                             if klein not in name.lower() and klein not in rel.lower():
                                 continue
-                            _meldungen.put(("treffer", rel))
+                            _meldungen.put(("treffer", _datei_datensatz(
+                                os.path.join(wurzel, name), rel)))
                             treffer += 1
                             if treffer >= 500:
                                 break
@@ -19432,7 +19550,11 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
             while True:
                 art, wert = _meldungen.get_nowait()
                 if art == "treffer":
-                    datei_liste.insert("end", wert)
+                    if nur_ordner:
+                        datei_liste.insert("end", wert)
+                    else:
+                        datei_daten.append(wert)
+                        datei_liste.insert("end", _datei_zeile(wert))
                 elif art == "stand":
                     zustand_text.set(T("Suche: %d Ordner, %d Treffer") % wert)
                 elif art == "fertig":
@@ -19446,6 +19568,10 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
                     kopf.config(state="normal")
                     ordner_liste.config(state="normal")
                     zustand_text.set(T("Suche beendet: %d Treffer") % wert)
+                    zeige_sortierte_dateien()
+                    _suche["gelaufen"] = such_var.get().strip()
+                    if _suche.get("format") != _format_endung():
+                        suche_starten()
                     return
         except queue.Empty:
             pass
@@ -19469,6 +19595,11 @@ def datei_auswahl(haupfenster, titel, muster, start=None, nur_ordner=False,
     fenster.jamman_ordner_liste = ordner_liste
     fenster.jamman_such_feld = such_feld
     fenster.jamman_zustand_text = zustand_text
+    fenster.jamman_sort_var = sort_var
+    fenster.jamman_format_var = format_var
+    fenster.jamman_datei_namen = lambda: [x["name"] for x in datei_daten]
+    fenster.jamman_sortierung_anwenden = zeige_sortierte_dateien
+    fenster.jamman_format_anwenden = format_geaendert
 
     knopf_hoch = KNOPF(leiste, text=T("Nach oben"), command=hoch)
     knopf_hoch.pack(side="left")
@@ -38057,6 +38188,22 @@ TEXTE["zh"].update({
     _NICHT_GENUG_FREI: "没有足够的空位来容纳 %d 段。",
     _NICHT_GEKUERZT: "无法缩短该文件。",
 })
+
+# Sortierung und Formatwahl im Dateidialog (20.12.2026).
+TEXTE["en"].update({"Datum": "Date", "Größe": "Size",
+                    "Format": "Format", "Alle Formate": "All formats"})
+TEXTE["fr"].update({"Datum": "Date", "Größe": "Taille",
+                    "Format": "Format", "Alle Formate": "Tous les formats"})
+TEXTE["it"].update({"Datum": "Data", "Größe": "Dimensione",
+                    "Format": "Formato", "Alle Formate": "Tutti i formati"})
+TEXTE["es"].update({"Datum": "Fecha", "Größe": "Tamaño",
+                    "Format": "Formato", "Alle Formate": "Todos los formatos"})
+TEXTE["pt"].update({"Datum": "Data", "Größe": "Tamanho",
+                    "Format": "Formato", "Alle Formate": "Todos os formatos"})
+TEXTE["ja"].update({"Datum": "日付", "Größe": "サイズ",
+                    "Format": "形式", "Alle Formate": "すべての形式"})
+TEXTE["zh"].update({"Datum": "日期", "Größe": "大小",
+                    "Format": "格式", "Alle Formate": "所有格式"})
 
 
 if __name__ == "__main__":

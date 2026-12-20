@@ -1,3 +1,12 @@
+## 3.145.229 — 2026-12-20
+
+- **Dateidialog: sortieren und Audioformate filtern.** Die Trefferliste
+  zeigt jetzt Name, Datum und Größe. Über „Sortierung“ lässt sich nach
+  Name, Datum oder Größe jeweils auf- oder absteigend ordnen. Das
+  Formatfeld beschränkt die Liste auf eine der unterstützten
+  Audioendungen (WAV, MP3, FLAC, …) oder lässt alle zu. Sortierung und
+  Formatfilter gelten auch für die rekursive Suche.
+
 ## 3.145.228 — 2026-12-19
 
 - **Teilen lässt die Pause stehen.** „An Pausen schneiden“ sucht weiterhin
