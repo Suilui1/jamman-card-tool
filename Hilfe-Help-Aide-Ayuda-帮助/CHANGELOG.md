@@ -1,3 +1,11 @@
+## 3.145.230 — 2026-12-20
+
+- **Vorgemerkt bleibt beim Vorspulen.** Wer einen Patch abspielt, mit
+  „Als nächstes“ den nächsten vormerkt und dann in der Wellenform oder mit
+  den Sprungknöpfen vorspult, hört am Ende des Sprungziels den vorgemerkten
+  Patch. Vorher wurde die Vormerkung durch die kurze Sprungpause schon
+  mitten im Sprung verbraucht.
+
 ## 3.145.229 — 2026-12-20
 
 - **Dateidialog: sortieren und Audioformate filtern.** Die Trefferliste

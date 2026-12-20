@@ -115,7 +115,12 @@ def test_update_pruefung_meldet_neue_fassung(tmp_path, monkeypatch):
     monkeypatch.delenv("CI", raising=False)
     gesehen = {}
     j.einstellung_schreiben("update_auto", "nein")
-    monkeypatch.setattr(j, "fassung_pruefen", lambda: "3.145.230")
+    # Nicht fest „3.145.230“: seit der Fassung 3.145.230 ist das nicht mehr
+    # größer als die eigene Fassung, und fassung_melden bricht dann zu Recht ab.
+    teile = j.eigene_fassung().split(".")
+    teile[-1] = str(int(teile[-1]) + 1)
+    neu = ".".join(teile)
+    monkeypatch.setattr(j, "fassung_pruefen", lambda: neu)
     tk = pytest.importorskip("tkinter")
 
     def ablauf(root):
@@ -127,8 +132,8 @@ def test_update_pruefung_meldet_neue_fassung(tmp_path, monkeypatch):
                         texte.append(str(w.knopf_objekt.cget("text")))
                     except Exception:
                         pass
-            if any("3.145.230" in t for t in texte):
-                gesehen["knopf"] = next(t for t in texte if "3.145.230" in t)
+            if any(neu in t for t in texte):
+                gesehen["knopf"] = next(t for t in texte if neu in t)
                 root.quit()
             else:
                 root.after(100, pruefen)
@@ -136,7 +141,7 @@ def test_update_pruefung_meldet_neue_fassung(tmp_path, monkeypatch):
         root.after(100, pruefen)
 
     fahre(j, tk, monkeypatch, ablauf)
-    assert "3.145.230" in gesehen.get("knopf", "")
+    assert neu in gesehen.get("knopf", "")
 
 
 def test_selbsttest_starten_knopf_ruft_bericht(tmp_path, monkeypatch):
