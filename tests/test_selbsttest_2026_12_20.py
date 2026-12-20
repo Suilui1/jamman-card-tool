@@ -13,6 +13,8 @@ import io
 import sys
 from pathlib import Path
 
+import pytest
+
 QUELLE = Path(__file__).resolve().parents[1] / ".jamman" / "jamman.py"
 
 
@@ -26,6 +28,7 @@ def lade_werkzeug():
 
 
 def test_selbsttest_laeuft_und_meldet_keine_befunde():
+    pytest.importorskip("tkinter")
     j = lade_werkzeug()
     ausgabe = io.StringIO()
     with contextlib.redirect_stdout(ausgabe):

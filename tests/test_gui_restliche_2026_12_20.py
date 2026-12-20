@@ -186,6 +186,7 @@ def test_selbsttest_starten_knopf_ruft_bericht(tmp_path, monkeypatch):
 def test_selbsttest_nach_update_laeuft_einmal(tmp_path, monkeypatch):
     j = lade_werkzeug()
     grund(j, monkeypatch, tmp_path)
+    tk = pytest.importorskip("tkinter")
     from tkinter import messagebox
     gesehen = {}
     monkeypatch.setattr(messagebox, "showinfo", lambda *a, **k: None)
@@ -475,6 +476,7 @@ def test_sicherungen_verwalten_legt_sicherung_an(tmp_path, monkeypatch):
     # Nur den Aufräum-Dialog ersetzen: er ruft sichern() sofort auf.
     monkeypatch.setattr(j, "fenster_aufraeumen",
                         lambda z, fenster, sichern=None: sichern() if sichern else None)
+    tk = pytest.importorskip("tkinter")
     from tkinter import messagebox
     monkeypatch.setattr(messagebox, "showinfo", lambda *a, **k: None)
     monkeypatch.setattr(messagebox, "showerror", lambda *a, **k: None)

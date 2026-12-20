@@ -94,6 +94,7 @@ def test_datei_aufs_pedal_schreibt_in_die_kopie(tmp_path, monkeypatch):
         lambda *a, **k: ("ende", False, None, None, None, "kopie"))
     monkeypatch.setattr(j, "frage_ja_nein", lambda *a, **k: False)
 
+    tk = pytest.importorskip("tkinter")
     from tkinter import messagebox
     fehler = []
     monkeypatch.setattr(messagebox, "showinfo", lambda *a, **k: None)
