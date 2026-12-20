@@ -35,10 +35,13 @@ def alle(w):
 
 def test_usb_fenster_liest_den_internen_speicher():
     j = lade_werkzeug()
+    greenglass = None
     try:
         import greenglass
     except Exception as fehler:
         pytest.skip("greenglass fehlt: %s" % fehler)
+    if greenglass is None:          # pytest.skip wirft; das weiß CodeQL nicht
+        pytest.skip("greenglass fehlt")
     try:
         anschluesse = greenglass.finde_anschluesse()
     except Exception:
@@ -83,10 +86,12 @@ def test_usb_fenster_liest_den_internen_speicher():
             if fenster is not None:
                 fenster.destroy()
         except Exception:
+            # Fenster kann nach einem Fehlschlag schon zu sein.
             pass
         try:
             j._geraet_schliessen()
         except Exception:
+            # Anschluss war schon geschlossen.
             pass
         root.destroy()
         monkeypatch.undo()
