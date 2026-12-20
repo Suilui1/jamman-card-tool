@@ -25907,6 +25907,12 @@ def gui(karte):
         """Nachsehen, ob noch etwas klingt - und die Vormerkung ausführen."""
         merker = zustand.get("vorgemerkt")
         if merker is not None and not laeuft():
+            # Während des Vorspulens ruht der Ton absichtlich (350 ms, springe_nach).
+            # Das ist kein Ende: sonst verbraucht der Wächter die Vormerkung mitten
+            # im Sprung (20.12.2026, Patch 30 -> 31 vorgemerkt).
+            if zustand.get("spring_wecker"):
+                fenster.after(400, spiel_ueberwachen)
+                return
             zustand["vorgemerkt"] = None
             gehe_zu(merker)
             return
