@@ -328,8 +328,8 @@ def test_alle_angleichen_ruft_melde(tmp_path, monkeypatch):
 
     def ablauf(root):
         refs = karte_und_patch(root, karte)
-        gesehen["stand"] = refs["Alle angleichen"].cget("state")
-        refs["Alle angleichen"].invoke()
+        gesehen["stand"] = refs["Alle Patches gleich laut machen …"].cget("state")
+        refs["Alle Patches gleich laut machen …"].invoke()
         root.after(200, root.quit)
 
     fahre(j, tk, monkeypatch, ablauf)
@@ -398,7 +398,7 @@ def test_einstellungen_anwenden_nutzt_ein_auswahlfeld(tmp_path, monkeypatch):
         assert ziel is not None
         wert = next(w for w in ziel.werte if w != "wie Vorlage")
         ziel._waehle(wert)
-        refs["Einstellungen anwenden"].invoke()
+        refs["Änderungen am markierten Patch anwenden …"].invoke()
 
         def pruefe():
             if gesehen.get("args"):
@@ -622,3 +622,154 @@ def test_metronom_lautstaerke_setzt_den_wecker(tmp_path, monkeypatch):
 
     fahre(j, tk, monkeypatch, ablauf)
     assert gesehen.get("skalen", 0) >= 1
+
+
+def test_frage_lautstaerke_nennt_den_geltungsbereich():
+    j = lade_werkzeug()
+    tk = pytest.importorskip("tkinter")
+    root = tk.Tk()
+    root.withdraw()
+    gesehen = {}
+
+    def bedienen():
+        dialog = [w for w in root.winfo_children()
+                  if w.winfo_class() == "Toplevel"][-1]
+        gesehen["titel"] = dialog.title()
+        texte = []
+        for w in alle(dialog):
+            try:
+                if "text" in w.keys():
+                    texte.append(str(w.cget("text")))
+            except Exception:
+                pass
+        gesehen["texte"] = texte
+        knoepfe = [w.knopf_objekt for w in alle(dialog)
+                   if getattr(w, "ist_knopf", False)]
+        next(k for k in knoepfe
+             if str(k.cget("text")) == "Diesen Patch ändern").invoke()
+
+    try:
+        root.after(200, bedienen)
+        antwort = j.frage_lautstaerke(root, "Patch 13: zee quenzaa-f")
+    finally:
+        root.destroy()
+
+    assert antwort == ("normal", None)
+    assert gesehen.get("titel") == "Lautstärke ändern"
+    text = "\n".join(gesehen.get("texte", []))
+    assert "Nur dieser Patch wird geändert" in text
+    assert "Auf gleichmäßige Lautstärke bringen" in text
+    assert "Die lauteste Stelle wird auf -1 dB eingestellt." in text
+    assert "Um … dB lauter oder leiser machen" in text
+
+
+def test_lautstaerke_im_kontextmenue_und_hauptfenster(tmp_path, monkeypatch):
+    j = lade_werkzeug()
+    grund(j, monkeypatch, tmp_path)
+    karte = kleine_karte(j, tmp_path / "karte" / "JamManSoloXT")
+    tk = pytest.importorskip("tkinter")
+    gesehen = {}
+
+    def ablauf(root):
+        refs = karte_und_patch(root, karte)
+        menues = [w for w in alle(root) if w.winfo_class() == "Menu"]
+        eintraege = []
+        for m in menues:
+            for i in range(m.index("end") + 1):
+                try:
+                    if m.type(i) != "separator":
+                        eintraege.append(m.entrycget(i, "label"))
+                except Exception:
+                    pass
+        gesehen["menue"] = "Lautstärke …" in eintraege
+        gesehen["knopf"] = "Lautstärke …" in refs
+        gesehen["einst"] = "Änderungen am markierten Patch anwenden …" in refs
+        gesehen["alle"] = "Alle Patches gleich laut machen …" in refs
+        root.quit()
+
+    fahre(j, tk, monkeypatch, ablauf)
+    assert gesehen == {"menue": True, "knopf": True, "einst": True, "alle": True}
+
+
+def test_lautstaerke_normiert_nur_den_markierten_patch(tmp_path, monkeypatch):
+    j = lade_werkzeug()
+    grund(j, monkeypatch, tmp_path)
+    karte = kleine_karte(j, tmp_path / "karte" / "JamManSoloXT")
+    monkeypatch.setattr(j, "frage_lautstaerke",
+                        lambda *a, **k: ("normal", None))
+    gesehen = {}
+
+    def fake_aendern(*a, **k):
+        gesehen["args"] = a
+        gesehen["kwargs"] = k
+
+    monkeypatch.setattr(j, "befehl_aendern", fake_aendern)
+    tk = pytest.importorskip("tkinter")
+
+    def ablauf(root):
+        refs = karte_und_patch(root, karte)
+        refs["Lautstärke …"].invoke()
+
+        def pruefe():
+            if gesehen.get("args"):
+                root.after(200, root.quit)
+            else:
+                root.after(50, pruefe)
+
+        root.after(100, pruefe)
+
+    fahre(j, tk, monkeypatch, ablauf)
+    assert gesehen.get("args", ())[:2] == (str(karte), 1)
+    assert gesehen.get("kwargs", {}).get("normieren") is True
+    assert gesehen.get("kwargs", {}).get("gain") is None
+
+
+def test_teilen_nahtlos_startet_das_erste_teilstueck(tmp_path, monkeypatch):
+    j = lade_werkzeug()
+    grund(j, monkeypatch, tmp_path)
+    karte = kleine_karte(j, tmp_path / "karte" / "JamManSoloXT")
+    datei = tmp_path / "lang.wav"
+    from test_schreibweg_2026_12_20 import ton_wav
+    ton_wav(datei)
+    monkeypatch.setattr(
+        j, "teilen_fenster",
+        lambda *a, **k: {"marken": [], "teile": 2, "pausen": False,
+                         "schwelle": 35.0, "pause": 0.25, "fade": 0.0,
+                         "nahtlos": True})
+
+    class _Spieler:
+        def __init__(self):
+            self.beendet = False
+
+        def poll(self):
+            return 0 if self.beendet else None
+
+        def terminate(self):
+            self.beendet = True
+
+        def wait(self, timeout=None):
+            return 0
+
+        def kill(self):
+            self.beendet = True
+
+    monkeypatch.setattr(j, "abspielen_datei", lambda pfad: _Spieler())
+    gesehen = {}
+    tk = pytest.importorskip("tkinter")
+
+    def ablauf(root):
+        karte_und_patch(root, karte)
+        gesehen["ok"] = root.jamman_teilen_mit_datei(str(datei))
+        zustand = root.jamman_zustand
+        gesehen["nummern"] = list(zustand.get("nummern") or [])
+        gesehen["spielend"] = zustand.get("spielend")
+        gesehen["abschnitte"] = [a[0] for a in (zustand.get("abschnitte") or [])]
+        root.after(200, root.quit)
+
+    fahre(j, tk, monkeypatch, ablauf)
+    assert gesehen.get("ok") is True
+    neue = [n for n in gesehen.get("nummern", []) if n > 2]
+    assert len(neue) == 2
+    assert gesehen.get("spielend") == neue[0]
+    assert gesehen.get("abschnitte", [None])[0] == neue[0]
+    assert len(gesehen.get("abschnitte", [])) >= 2

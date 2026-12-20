@@ -431,3 +431,50 @@ def test_usb_loeschen_im_schreiben_menu_und_im_rechtsklick(monkeypatch):
             except Exception:
                 pass
         root.destroy()
+
+
+def test_teilen_dialog_zeigt_nahtlos_hinweis_und_gibt_wahl_zurueck(tmp_path):
+    """Nahtlos-Hinweis nennt Werkzeug und Pedal; das Häkchen kommt zurück."""
+    j = lade_werkzeug()
+    wav = tmp_path / "test.wav"
+    _schreibe_testwav(wav)
+    tk, root = tk_wurzel()
+    gesehen = {}
+
+    def alle_kinder(w):
+        for kind in w.winfo_children():
+            yield kind
+            yield from alle_kinder(kind)
+
+    def phase1():
+        dialoge = [w for w in root.winfo_children()
+                   if w.winfo_class() == "Toplevel"]
+        if not dialoge:
+            root.after(50, phase1)
+            return
+        dialog = dialoge[-1]
+        texte = []
+        for w in alle_kinder(dialog):
+            try:
+                if "text" in w.keys():
+                    texte.append(str(w.cget("text")))
+            except Exception:
+                pass
+        gesehen["text"] = "\n".join(texte)
+        gesehen["moeglich"] = dialog.jamman_nahtlos_moeglich
+        dialog.jamman_nahtlos_var.set(True)
+        dialog.jamman_fertig()
+
+    try:
+        root.after(150, phase1)
+        wert = j.teilen_fenster(str(wav), root, teile=3, an_pausen=False)
+    finally:
+        root.destroy()
+
+    assert wert is not None
+    assert wert["nahtlos"] is True
+    assert gesehen.get("moeglich") is True
+    assert "Nahtlos abspielen" in gesehen.get("text", "")
+    assert "FS3X" in gesehen.get("text", "")
+    assert "2 Sekunden" in gesehen.get("text", "")
+    assert "automatisch weiter" in gesehen.get("text", "")

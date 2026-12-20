@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.231 (20.12.2026)"
+FASSUNG = "3.145.232 (20.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -17934,7 +17934,7 @@ def teile_vorschlag(dauer):
 
 
 def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
-                   fade_naht=0.0, an_pausen=True):
+                   fade_naht=0.0, an_pausen=True, nahtlos_moeglich=True):
     """Wellenform-Fenster zum Aufteilen einer Datei — der eine Ort dafür.
 
     Marken mit der Maus setzen (Klick) oder eintippen; beides gilt gleichzeitig.
@@ -17969,7 +17969,7 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
     f = tk.Toplevel(haupfenster)
     f.title(T("Datei teilen"))
     f.configure(bg=FARBE_HINTERGRUND)
-    f.geometry("960x470+%d+%d" % (haupfenster.winfo_rootx() + 40,
+    f.geometry("960x575+%d+%d" % (haupfenster.winfo_rootx() + 40,
                                   haupfenster.winfo_rooty() + 40))
     try:
         f.attributes("-topmost", True)
@@ -18183,6 +18183,31 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
              bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
              relief="solid", borderwidth=1).pack(side="left")
 
+    nahtlos_var = tk.BooleanVar(value=False)
+    tk.Label(f, text=T("Nahtlos abspielen"), bg=FARBE_HINTERGRUND,
+             fg=FARBE_TON, font=schrift(10, fest=True), anchor="w").pack(
+                 fill="x", padx=16, pady=(8, 0))
+    tk.Label(
+        f, text=T(
+            "Die Teile werden ohne Tonverlust getrennt. Im Werkzeug laufen "
+            "sie mit „automatisch weiter“ oder „Als nächstes“ lückenlos "
+            "nacheinander. Am Pedal mit dem FS3X den nächsten Loop mindestens "
+            "2 Sekunden vor dem Ende vormerken; ohne FS3X entsteht mit "
+            "UP/DOWN eine kurze Pause."),
+        bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(9),
+        anchor="w", justify="left", wraplength=900).pack(
+            fill="x", padx=16, pady=(0, 2))
+    tk.Label(f, text=T("Fade 0 ms = nahtlos; größere Werte blenden an jeder "
+                       "Naht aus."),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(9),
+             anchor="w", justify="left").pack(fill="x", padx=16)
+    if nahtlos_moeglich:
+        HAKEN(f, text=T("Nach dem Teilen im Werkzeug nahtlos abspielen"),
+              variable=nahtlos_var, bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
+              activebackground=FARBE_HINTERGRUND,
+              activeforeground=FARBE_SCHRIFT,
+              selectcolor=FARBE_HINTERGRUND).pack(anchor="w", padx=16)
+
     vorschau_var = tk.StringVar(value="")
     tk.Label(f, textvariable=vorschau_var, bg=FARBE_HINTERGRUND, fg=FARBE_TON,
              font=schrift(9), wraplength=900, justify="left").pack(pady=(8, 0))
@@ -18225,7 +18250,9 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
                 return
         ergebnis["wert"] = {"marken": sorted(zust["marken"]), "teile": an,
                             "schwelle": sch, "pause": pa, "fade": fa,
-                            "pausen": bool(pausen_var.get())}
+                            "pausen": bool(pausen_var.get()),
+                            "nahtlos": bool(nahtlos_moeglich
+                                            and nahtlos_var.get())}
         f.destroy()
 
     knoepfe = tk.Frame(f, bg=FARBE_HINTERGRUND)
@@ -18254,6 +18281,8 @@ def teilen_fenster(datei, haupfenster, teile=2, schwelle=35.0, min_pause=0.25,
     f.jamman_status_var = status_var
     f.jamman_fertig = fertig
     f.jamman_pausen_umschalten = pausen_umschalten
+    f.jamman_nahtlos_var = nahtlos_var
+    f.jamman_nahtlos_moeglich = nahtlos_moeglich
 
     pausen_umschalten()
     zeichne()
@@ -18784,12 +18813,12 @@ def fenster_pegelprotokolle(ordner, haupfenster):
 
     protokolle = pegelprotokolle_auflisten(ordner)
     if not protokolle:
-        messagebox.showinfo(T("Lautstärke rückgängig"),
+        messagebox.showinfo(T("Lautstärke-Änderung zurücknehmen"),
                             T("Es gibt noch keine Pegelprotokolle."))
         return ""
 
     f = tk.Toplevel(haupfenster)
-    f.title(T("Lautstärke rückgängig"))
+    f.title(T("Lautstärke-Änderung zurücknehmen"))
     f.configure(bg=FARBE_HINTERGRUND)
     f.geometry("660x460+%d+%d" % (haupfenster.winfo_rootx() + 60,
                                   haupfenster.winfo_rooty() + 60))
@@ -19704,6 +19733,106 @@ def sperrbare_widgets(wurzel, ausnahmen=()):
 
     lauf(wurzel)
     return treffer
+
+
+def frage_lautstaerke(eltern, beschriftung, titel=None, mit_unveraendert=False):
+    """Fenster für die Lautstärke genau eines Patches (20.12.2026).
+
+    Rückgabe: ("normal", None), ("db", Zahl) oder ("unveraendert", None);
+    None bei Abbruch. Der Geltungsbereich steht im Fenster, bevor geklickt wird.
+    """
+    import tkinter as tk
+    from tkinter import messagebox
+    antwort = {"wert": None}
+    f = tk.Toplevel(eltern)
+    f.title(titel or T("Lautstärke ändern"))
+    f.configure(bg=FARBE_HINTERGRUND)
+    f.resizable(False, False)
+    f.transient(eltern)
+
+    tk.Label(f, text=beschriftung, bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+             font=schrift(12), anchor="w").pack(fill="x", padx=16, pady=(14, 2))
+    tk.Label(f, text=T("Nur dieser Patch wird geändert. Die anderen Patches "
+                       "bleiben unverändert. Vorher wird gesichert."),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(10),
+             anchor="w", justify="left", wraplength=470).pack(
+                 fill="x", padx=16, pady=(0, 8))
+
+    art = tk.StringVar(value="unveraendert" if mit_unveraendert else "normal")
+    if mit_unveraendert:
+        tk.Radiobutton(f, text=T("Nicht ändern (Originallautstärke)"),
+                       variable=art, value="unveraendert",
+                       bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                       activebackground=FARBE_HINTERGRUND,
+                       activeforeground=FARBE_SCHRIFT,
+                       selectcolor=FARBE_HINTERGRUND, font=schrift(11),
+                       anchor="w").pack(fill="x", padx=16, pady=1)
+    tk.Radiobutton(f, text=T("Auf gleichmäßige Lautstärke bringen"),
+                   variable=art, value="normal",
+                   bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                   activebackground=FARBE_HINTERGRUND,
+                   activeforeground=FARBE_SCHRIFT,
+                   selectcolor=FARBE_HINTERGRUND, font=schrift(11),
+                   anchor="w").pack(fill="x", padx=16, pady=1)
+    tk.Label(f, text=T("Die lauteste Stelle wird auf -1 dB eingestellt."),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(9),
+             anchor="w", justify="left").pack(fill="x", padx=34)
+
+    zeile = tk.Frame(f, bg=FARBE_HINTERGRUND)
+    zeile.pack(fill="x", padx=16, pady=(6, 0))
+    tk.Radiobutton(zeile, text=T("Um … dB lauter oder leiser machen"),
+                   variable=art, value="db",
+                   bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                   activebackground=FARBE_HINTERGRUND,
+                   activeforeground=FARBE_SCHRIFT,
+                   selectcolor=FARBE_HINTERGRUND, font=schrift(11),
+                   anchor="w").pack(side="left")
+    db_var = tk.StringVar()
+    db_feld = FELD(zeile, textvariable=db_var, width=7, justify="center",
+                   bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
+                   insertbackground=FARBE_SCHRIFT, relief="solid",
+                   borderwidth=1)
+    db_feld.pack(side="left", padx=(6, 4))
+    tk.Label(zeile, text="dB", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left")
+    tk.Label(f, text=T("Positiv = lauter, negativ = leiser."),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(9),
+             anchor="w").pack(fill="x", padx=34, pady=(0, 4))
+
+    def uebernehmen():
+        art_jetzt = art.get()
+        wert = None
+        if art_jetzt == "db":
+            roh = db_var.get().strip().replace(",", ".").replace("+", "")
+            try:
+                wert = float(roh)
+                if wert == 0:
+                    raise ValueError
+            except ValueError:
+                messagebox.showerror(
+                    T("Fehler"),
+                    T("Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3)."))
+                return
+        antwort["wert"] = (art_jetzt, wert)
+        f.destroy()
+
+    knopfzeile = tk.Frame(f, bg=FARBE_HINTERGRUND)
+    knopfzeile.pack(fill="x", padx=16, pady=(12, 14))
+    KNOPF(knopfzeile, text=T("Diesen Patch ändern"),
+          command=uebernehmen).pack(side="right")
+    KNOPF(knopfzeile, text=T("Abbrechen"),
+          command=f.destroy).pack(side="right", padx=(0, 8))
+    f.bind("<Return>", lambda e: uebernehmen())
+    f.bind("<Escape>", lambda e: f.destroy())
+    try:
+        f.attributes("-topmost", True)
+        f.lift()
+        f.focus_force()
+        f.grab_set()
+    except Exception:
+        pass
+    eltern.wait_window(f)
+    return antwort["wert"]
 
 
 def frage_tempo_aus_laenge(eltern, sekunden):
@@ -23033,7 +23162,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
 
     def teilen_ueber_usb(quelle):
         """Zu lange Datei teilen und die Teile danach über USB schreiben."""
-        gewaehlt = teilen_fenster(quelle, f)
+        gewaehlt = teilen_fenster(quelle, f, nahtlos_moeglich=False)
         if not gewaehlt:
             return
         marken = gewaehlt["marken"]
@@ -27095,15 +27224,6 @@ def gui(karte):
         plane_umschalten()
         plane_beobachten(300)
 
-    def pegel_lesen():
-        """Gibt (gain, normieren) zurück; wirft ValueError bei Unsinn."""
-        if normieren_var.get():
-            return None, True
-        roh = pegel_eingabe.get().strip().replace(",", ".").replace("+", "")
-        if not roh:
-            return None, False
-        return float(roh), False
-
     def aufspielen_mit_balken(datei, st, rh, wg, fade_wert, gain_wert, normieren,
                               kuerzen, platz, neu_bpm, neu_schlaege,
                               nummer=None):
@@ -27138,7 +27258,7 @@ def gui(karte):
                 ergebnis["pfad"] = befehl_aufspielen(
                                   zustand["basis"], datei, None, True, st, rh, wg,
                                   fade_wert, gain_wert, normieren,
-                                  begrenzen_var.get(), kuerzen=kuerzen,
+                                  True, kuerzen=kuerzen,
                                   am_ende=(platz == "ende"), bpm=neu_bpm,
                                   schlaege=neu_schlaege, platz=nummer,
                                   stopp=lambda: flag["ab"], melden=melden)
@@ -27283,13 +27403,6 @@ def gui(karte):
             kuerzen = True
 
         try:
-            gain_wert, normieren = pegel_lesen()
-        except ValueError:
-            messagebox.showerror(T("Fehler"),
-                "Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3), "
-                "oder das Feld leer lassen.")
-            return
-        try:
             st = None if wahl_wert(stopp_wahl) == "wie Vorlage" else wahl_wert(stopp_wahl)
             rh = None if wahl_wert(rhythmus_wahl) == "wie Vorlage" else wahl_wert(rhythmus_wahl)
             wg = None if wahl_wert(wiedergabe_wahl) == "wie Vorlage" else wahl_wert(wiedergabe_wahl)
@@ -27324,6 +27437,14 @@ def gui(karte):
                             melden=lambda text: status_var.set(text),
                             platz=(nummer if platz == "platz" else None))
                 return
+            antwort_ls = frage_lautstaerke(
+                fenster, os.path.basename(datei),
+                titel=T("Lautstärke der neuen Datei"), mit_unveraendert=True)
+            if antwort_ls is None:
+                return
+            art_ls, wert_ls = antwort_ls
+            gain_wert = wert_ls if art_ls == "db" else None
+            normieren = (art_ls == "normal")
             aufspielen_mit_balken(datei, st, rh, wg, fade_wert, gain_wert,
                                   normieren, kuerzen, platz, neu_bpm,
                                   neu_schlaege, nummer)
@@ -27516,6 +27637,39 @@ def gui(karte):
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
 
+    def lautstaerke_aendern():
+        """Lautstärke genau des markierten Patches ändern (20.12.2026)."""
+        if not zustand["basis"]:
+            messagebox.showinfo(T("Hinweis"), T("Erst eine Karte wählen."))
+            return
+        n = gewaehlt()
+        if not n:
+            messagebox.showinfo(T("Hinweis"),
+                                T("Erst einen Patch in der Liste wählen."))
+            return
+        alle = dict((nr, pf) for nr, _, pf in patches(zustand["basis"]))
+        if n not in alle:
+            return
+        antwort = frage_lautstaerke(
+            fenster, "Patch %d: %s" % (n, patch_name(alle[n])))
+        if antwort is None:
+            return
+        art, wert = antwort
+        normieren = (art == "normal")
+        gain = wert if art == "db" else None
+
+        def arbeit(melden):
+            befehl_aendern(zustand["basis"], n, True, gain=gain,
+                           normieren=normieren, begrenzen=True,
+                           melden=melden)
+
+        try:
+            fuehre_im_hintergrund(fenster, T("Lautstärke ändern"), arbeit)
+            neu_laden()
+            status_var.set(T("Lautstärke geändert: Patch %d") % n)
+        except SystemExit as e:
+            messagebox.showerror(T("Fehler"), str(e))
+
     def pegel_zurueck():
         """Pegeländerung aus einem Protokoll zurückrechnen."""
         if not zustand["basis"]:
@@ -27536,7 +27690,7 @@ def gui(karte):
             was = T("Ein Patch (Platz %s)") % eintraege[0]["ordner"].replace("Patch", "")
         else:
             was = T("%d Patches") % len(eintraege)
-        if not frage_ja_nein(fenster, "Lautstärke rückgängig",
+        if not frage_ja_nein(fenster, T("Lautstärke-Änderung zurücknehmen"),
                 T("%s aus diesem Protokoll werden umgekehrt:\n\n%s\n\n"
                   "Nur diese Patches werden vorher gesichert. Fortfahren?")
                 % (was, os.path.basename(datei))):
@@ -27559,6 +27713,7 @@ def gui(karte):
             return False
         marken = gewaehlt["marken"]
         anzahl = len(marken) + 1 if marken else gewaehlt["teile"]
+        vorher = {nr for nr, _, _ in patches(zustand["basis"])}
         try:
             befehl_teilen(zustand["basis"], datei,
                           os.path.splitext(os.path.basename(datei))[0],
@@ -27570,28 +27725,38 @@ def gui(karte):
                           fade_naht=gewaehlt["fade"],
                           alle_pausen=False)
             neu_laden()
-            status_var.set(T("in %d Patches geteilt") % anzahl)
+            neue = sorted(nr for nr, _, _ in patches(zustand["basis"])
+                          if nr not in vorher)
+            if gewaehlt.get("nahtlos") and neue:
+                weiter_var.set(True)
+                gehe_zu(neue[0])
+            else:
+                status_var.set(T("in %d Patches geteilt") % anzahl)
             return True
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
             return False
+
+    # Prüfgriff für den Weg »Teilen → nahtlos abspielen«.
+    fenster.jamman_teilen_mit_datei = teilen_mit_datei
 
     def alle_normieren():
         """Alle Patches auf gleiche Lautheit bringen."""
         if not zustand["basis"]:
             messagebox.showinfo(T("Hinweis"), T("Erst eine Karte wählen."))
             return
+        anzahl = len(patches(zustand["basis"]))
         # Text berichtigt (19.11.2026): Es wird nicht mehr die ganze Karte
         # gesichert, sondern nur, was sich ändert. Der alte Satz („die ganze
         # Karte … ein bis zwei Minuten") hätte die Laufzeit falsch angekündigt.
-        if not frage_ja_nein(fenster, "Alle Patches normieren",
-                "Alle Patches werden auf gleiche Lautheit gebracht:\n\n"
+        if not frage_ja_nein(fenster, T("Alle Patches gleich laut machen"),
+                "Alle %d Patches werden auf gleiche Lautheit gebracht:\n\n"
                 "  Ziel -18 dB Lautheit, Spitze höchstens -1 dB\n\n"
                 "Patches, die schon passen, bleiben unangetastet. Nur die\n"
                 "übrigen werden vorher gesichert und neu geschrieben.\n\n"
-                "Fortfahren?"):
+                "Fortfahren?" % anzahl):
             return
-        balken = Fortschritt(fenster, T("Alle angleichen"))
+        balken = Fortschritt(fenster, T("Alle Patches gleich laut machen"))
         # SOFORT zeigen (14.12.2026): Vorher entstand das Fenster erst beim
         # ersten Schreibschritt — die Meßphase davor lief unsichtbar, und der
         # Rechner zeigte nur den Beachball.
@@ -27604,9 +27769,19 @@ def gui(karte):
                 status_var.set(text)
             fenster.update_idletasks()
         try:
-            befehl_alle_normieren(zustand["basis"], True, fortschritt=melde)
+            ergebnis = befehl_alle_normieren(zustand["basis"], True,
+                                              fortschritt=melde)
             neu_laden()
-            status_var.set("alle Patches normiert")
+            if isinstance(ergebnis, tuple) and len(ergebnis) == 2:
+                geaendert, schon_gut = ergebnis
+                if geaendert:
+                    status_var.set(T("Fertig: %d Patches geändert, %d waren "
+                                     "schon passend.") % (geaendert, schon_gut))
+                else:
+                    status_var.set(T("Keine Änderung nötig: Alle Patches sind "
+                                     "schon gleich laut."))
+            else:
+                status_var.set(T("Alle Patches gleich laut gemacht."))
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
         finally:
@@ -27806,12 +27981,7 @@ def gui(karte):
                 return
             if fade_wert <= 0:
                 fade_wert = None
-        try:
-            gain_wert, normieren = pegel_lesen()
-        except ValueError:
-            messagebox.showerror(T("Fehler"), T("Beim Pegel bitte eine Zahl in dB eintragen (z. B. -3)."))
-            return
-        if not (st or rh or wg or fade_wert or gain_wert or normieren):
+        if not (st or rh or wg or fade_wert):
             messagebox.showinfo(T("Hinweis"), T("Oben steht überall „wie Vorlage - dann gibt es nichts zu ändern."))
             return
         teile = []
@@ -27820,15 +27990,11 @@ def gui(karte):
         if rh: teile.append("Rhythmus: %s" % rh)
         if fade_wert:
             teile.append("Fade: letzte %.1f s ausblenden" % fade_wert)
-        if normieren:
-            teile.append("Pegel: auf -1 dB Spitze normieren")
-        elif gain_wert:
-            teile.append("Pegel: %+.1f dB" % gain_wert)
-        if fade_wert or gain_wert or normieren:
+        if fade_wert:
             teile.append("")
             teile.append("Achtung: Das verändert die Aufnahme selbst. "
                          "Zweimal angewendet wirkt es zweimal.")
-        if not frage_ja_nein(fenster, "Einstellungen anwenden",
+        if not frage_ja_nein(fenster, T("Änderungen am markierten Patch anwenden"),
                 "Patch%d bekommt:\n\n%s\n\nVorher wird gesichert. Fortfahren?"
                 % (n, "\n".join(teile))):
             return
@@ -27836,10 +28002,10 @@ def gui(karte):
         # (19.11.2026: Beachball beim Anwenden auf einer Karte im Leser).
         def arbeit(melden):
             befehl_aendern(zustand["basis"], n, True, st, rh, wg, None, None,
-                           fade_wert, gain_wert, normieren, begrenzen_var.get(),
-                           melden=melden)
+                           fade=fade_wert, melden=melden)
         try:
-            fuehre_im_hintergrund(fenster, T("Einstellungen anwenden"), arbeit)
+            fuehre_im_hintergrund(
+                fenster, T("Änderungen am markierten Patch anwenden"), arbeit)
             neu_laden()
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
@@ -28083,10 +28249,10 @@ def gui(karte):
         ("Wiedergabe", [("Anhören", abspielen), ("Stopp", stoppen)], "Anhören"),
         ("Bearbeiten", [("Umbenennen …", umbenennen),
                         ("Platz ändern …", platz_aendern),
-                        ("Einstellungen anwenden", einstellungen_anwenden),
+                        ("Änderungen am markierten Patch anwenden …",
+                         einstellungen_anwenden),
                         ("Beschreibung …", beschreibung_aendern),
-                        ("Löschen", loeschen),
-                        ("Alle angleichen", alle_normieren)], ""),
+                        ("Löschen", loeschen)], ""),
     ])
     baue_zeile([
         ("Karte", [("Karte wählen", karte_waehlen),
@@ -28098,10 +28264,11 @@ def gui(karte):
     ])
     # Hinweis am Knopf, der die drei Auswahlfelder in den Patch schreibt
     try:
-        _knopf_einst = knopf_refs.get("Einstellungen anwenden")
+        _knopf_einst = knopf_refs.get("Änderungen am markierten Patch anwenden …")
         if _knopf_einst is not None:
-            hinweis(_knopf_einst, T("Schreibt Ende, Rhythmus und Wiedergabe in "
-                                    "den gewählten Patch."))
+            hinweis(_knopf_einst, T("Schreibt Ende, Rhythmus, Wiedergabe und "
+                                    "Ausblenden in den gewählten Patch. "
+                                    "Die Lautstärke steht unter „Lautstärke …“."))
     except Exception:
         pass
 
@@ -29200,16 +29367,18 @@ def gui(karte):
     # (Nur-Lesen-Modus, 20.11.2026).
     schreibend = ("Umbenennen …", "Platz ändern …", "Tauschen", "Löschen",
                   "▲ nach oben", "▼ nach unten",
-                  "Einstellungen anwenden", "Beschreibung …",
+                  "Änderungen am markierten Patch anwenden …",
+                  "Lautstärke …", "Beschreibung …",
                   "Tempo aus Länge", "Tempo übernehmen",
-                  "Datei aufs Pedal", "Alle angleichen",
+                  "Datei aufs Pedal", "Alle Patches gleich laut machen …",
                   "Freie Plätze nachrücken", "Rückgängig",
-                  "Lautstärke rückgängig …", "Laufwerk auswerfen")
+                  "Lautstärke-Änderung zurücknehmen …", "Laufwerk auswerfen")
     # „Anhören" ist aus der Liste der schreibenden Knöpfe genommen: Abspielen
     # ändert nichts, es darf auch im Nur-Lesen-Modus gehen.
     braucht_auswahl = ("Anhören", "Umbenennen …", "Platz ändern …", "Tauschen",
                        "Löschen", "▲ nach oben", "▼ nach unten",
-                       "Einstellungen anwenden", "Beschreibung …",
+                       "Änderungen am markierten Patch anwenden …",
+                       "Lautstärke …", "Beschreibung …",
                        "Tempo aus Länge", "Tempo übernehmen", "Tempo messen",
                        # 19.11.2026: „Zurücknehmen" und „Beschreibung …" brauchten
                        # ebenfalls einen gewählten Patch, blieben aber anklickbar
@@ -29221,8 +29390,9 @@ def gui(karte):
     # »Datei aufs Pedal« steht seit 8.12.2026 NICHT mehr hier: ohne Karte nimmt
     # der Knopf den USB-Weg (wie »Audio aufs Pedal …« im USB-Fenster).
     braucht_karte = ("Neu einlesen",
-                     "Alle angleichen", "Freie Plätze nachrücken", "Laufwerk auswerfen",
-                     "Lautstärke rückgängig …", "Rückgängig",
+                     "Alle Patches gleich laut machen …",
+                     "Freie Plätze nachrücken", "Laufwerk auswerfen",
+                     "Lautstärke-Änderung zurücknehmen …", "Rückgängig",
                      "Anhören", "Stopp")
 
     # FÜR PRÜFUNGEN (7.12.2026): die drei Regel-Listen sichtbar machen, damit
@@ -29278,36 +29448,33 @@ def gui(karte):
 
     wahl2 = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     wahl2.pack(pady=(2, 0))
-    _pegel_label = tk.Label(wahl2, text=T("Lautstärke"), bg=FARBE_HINTERGRUND,
-                            fg=FARBE_LEISE)
-    _pegel_label.pack(side="left", padx=(0, 4))
-    hinweis(_pegel_label, T("Ändert die Datei. »Lautstärke rückgängig« nimmt es "
-                            "zurück."))
-    pegel_eingabe = FELD(wahl2, width=6, justify="center",
-                             bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
-                             relief="solid", borderwidth=1)
-    pegel_eingabe.pack(side="left")
-    pegel_eingabe.bind("<Return>", lambda e: einstellungen_anwenden())
-    tk.Label(wahl2, text="dB", bg=FARBE_HINTERGRUND,
-             fg=FARBE_LEISE).pack(side="left", padx=(3, 14))
-    normieren_var = tk.BooleanVar(value=False)
-    HAKEN(wahl2, text=T("auf -1 dB Spitze normalisieren"),
-                   variable=normieren_var, bg=FARBE_HINTERGRUND,
-                   fg=FARBE_LEISE, activebackground=FARBE_HINTERGRUND,
-                   activeforeground=FARBE_SCHRIFT,
-                   selectcolor=FARBE_HINTERGRUND).pack(side="left", padx=(0, 16))
-    begrenzen_var = tk.BooleanVar(value=True)
-    HAKEN(wahl2, text=T("Verstärkung höchstens auf 0 dB"),
-                   variable=begrenzen_var, bg=FARBE_HINTERGRUND,
-                   fg=FARBE_LEISE, activebackground=FARBE_HINTERGRUND,
-                   activeforeground=FARBE_SCHRIFT,
-                   selectcolor=FARBE_HINTERGRUND).pack(side="left")
-    # Die Rücknahme der Lautstärke gehört neben das Lautstärke-Feld, nicht zu
-    # den Sicherungen (6.12.2026, Julius: »nicht dau gerecht«).
+    tk.Label(wahl2, text=T("Nur markierter Patch") + ":", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE, font=schrift(9)).pack(side="left", padx=(0, 4))
+    knopf_lautstaerke = KNOPF(
+        wahl2, text=T("Lautstärke …"), command=lautstaerke_aendern)
+    knopf_lautstaerke.pack(side="left")
+    knopf_refs["Lautstärke …"] = knopf_lautstaerke
+    hinweis(knopf_lautstaerke, T("Ändert die Lautstärke nur des markierten Patches. "
+                                 "Vorher wird gesichert."))
     knopf_pegel_zurueck = KNOPF(
-        wahl2, text=T("Lautstärke rückgängig …"), command=pegel_zurueck)
-    knopf_pegel_zurueck.pack(side="right", padx=(16, 0))
-    knopf_refs["Lautstärke rückgängig …"] = knopf_pegel_zurueck
+        wahl2, text=T("Lautstärke-Änderung zurücknehmen …"), command=pegel_zurueck)
+    knopf_pegel_zurueck.pack(side="left", padx=(8, 0))
+    knopf_refs["Lautstärke-Änderung zurücknehmen …"] = knopf_pegel_zurueck
+    tk.Label(wahl2, text="   " + T("Ganze Karte") + ":",
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
+             font=schrift(9)).pack(side="left", padx=(18, 4))
+    knopf_alle = KNOPF(
+        wahl2, text=T("Alle Patches gleich laut machen …"), command=alle_normieren)
+    knopf_alle.pack(side="left")
+    knopf_refs["Alle Patches gleich laut machen …"] = knopf_alle
+    hinweis(knopf_alle, T("Ändert die Lautstärke aller Patches auf der Karte. "
+                          "Schon passende bleiben unverändert."))
+    klarleiste = tk.Label(
+        fenster, bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(9),
+        text=T("„Lautstärke …“ gilt nur für den markierten Patch. "
+               "„Alle Patches gleich laut machen …“ gilt für die ganze Karte."),
+        justify="center", wraplength=1000)
+    klarleiste.pack(pady=(1, 0))
 
     if knopf_stopp is not None:
         knopf_stopp.config(state="disabled")
@@ -29731,6 +29898,7 @@ def gui(karte):
     listenmenue.add_command(label=T("Umbenennen …"), command=umbenennen)
     listenmenue.add_command(label=T("Platz ändern …"), command=platz_aendern)
     listenmenue.add_command(label=T("Tempo ändern"), command=tempo_aendern)
+    listenmenue.add_command(label=T("Lautstärke …"), command=lautstaerke_aendern)
     listenmenue.add_command(label=T("Beschreibung …"), command=beschreibung_aendern)
     listenmenue.add_separator()
     listenmenue.add_command(label=T("Freie Plätze nachrücken"), command=luecken_schliessen)
@@ -29739,6 +29907,7 @@ def gui(karte):
     listenmenue.add_command(label=T("Rückgängig"), command=zuruecknehmen)
     if NUR_LESEN:
         for _eintrag in ("Umbenennen", "Platz ändern", "Tempo ändern",
+                         "Lautstärke …",
                          "Beschreibung …", "Lücken entfernen", "Löschen",
                          "Rückgängig"):
             try:
@@ -38211,6 +38380,368 @@ TEXTE["ja"].update({"Datum": "日付", "Größe": "サイズ",
                     "Format": "形式", "Alle Formate": "すべての形式"})
 TEXTE["zh"].update({"Datum": "日期", "Größe": "大小",
                     "Format": "格式", "Alle Formate": "所有格式"})
+
+# Lautstärke für genau einen Patch (20.12.2026).
+_LAUT_TEXTE = {
+    "en": {
+        "Lautstärke ändern": "Change volume",
+        "Nur dieser Patch wird geändert. Die anderen Patches bleiben unverändert. Vorher wird gesichert.":
+            "Only this patch is changed. The other patches stay unchanged. A backup is made first.",
+        "Nicht ändern (Originallautstärke)": "Do not change (original volume)",
+        "Auf gleichmäßige Lautstärke bringen": "Bring to an even volume",
+        "Die lauteste Stelle wird auf -1 dB eingestellt.":
+            "The loudest point is set to -1 dB.",
+        "Um … dB lauter oder leiser machen": "Make louder or quieter by … dB",
+        "Positiv = lauter, negativ = leiser.": "Positive = louder, negative = quieter.",
+        "Diesen Patch ändern": "Change this patch",
+        "Lautstärke geändert: Patch %d": "Volume changed: patch %d",
+        "Lautstärke-Änderung zurücknehmen": "Undo volume change",
+        "Alle Patches gleich laut machen": "Make all patches equally loud",
+        "Fertig: %d Patches geändert, %d waren schon passend.":
+            "Done: %d patches changed, %d were already fine.",
+        "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
+            "No change needed: all patches are already equally loud.",
+        "Alle Patches gleich laut gemacht.": "All patches made equally loud.",
+        "Änderungen am markierten Patch anwenden": "Apply changes to the selected patch",
+        "Änderungen am markierten Patch anwenden …": "Apply changes to the selected patch …",
+        "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
+            "Writes stop mode, rhythm, playback and fade-out to the selected patch. Volume is under “Volume …”.",
+        "Nur markierter Patch": "Selected patch only",
+        "Ganze Karte": "Whole card",
+        "„Lautstärke …“ gilt nur für den markierten Patch. „Alle Patches gleich laut machen …“ gilt für die ganze Karte.":
+            "“Volume …” applies only to the selected patch. “Make all patches equally loud …” applies to the whole card.",
+        "Ändert die Lautstärke nur des markierten Patches. Vorher wird gesichert.":
+            "Changes the volume of the selected patch only. A backup is made first.",
+        "Ändert die Lautstärke aller Patches auf der Karte. Schon passende bleiben unverändert.":
+            "Changes the volume of every patch on the card. Patches that already match stay unchanged.",
+        "Lautstärke der neuen Datei": "Volume of the new file",
+        "Alle Patches gleich laut machen …": "Make all patches equally loud …",
+        "Lautstärke-Änderung zurücknehmen …": "Undo volume change …",
+        "Lautstärke …": "Volume …",
+    },
+    "fr": {
+        "Lautstärke ändern": "Changer le volume",
+        "Nur dieser Patch wird geändert. Die anderen Patches bleiben unverändert. Vorher wird gesichert.":
+            "Seul ce patch est modifié. Les autres patches restent inchangés. Une sauvegarde est créée au préalable.",
+        "Nicht ändern (Originallautstärke)": "Ne pas modifier (volume d’origine)",
+        "Auf gleichmäßige Lautstärke bringen": "Obtenir un volume uniforme",
+        "Die lauteste Stelle wird auf -1 dB eingestellt.":
+            "Le point le plus fort est réglé sur -1 dB.",
+        "Um … dB lauter oder leiser machen": "Rendre plus fort ou plus faible de … dB",
+        "Positiv = lauter, negativ = leiser.": "Positif = plus fort, négatif = plus faible.",
+        "Diesen Patch ändern": "Modifier ce patch",
+        "Lautstärke geändert: Patch %d": "Volume modifié : patch %d",
+        "Lautstärke-Änderung zurücknehmen": "Annuler la modification de volume",
+        "Alle Patches gleich laut machen": "Égaliser tous les patches",
+        "Fertig: %d Patches geändert, %d waren schon passend.":
+            "Terminé : %d patches modifiés, %d étaient déjà corrects.",
+        "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
+            "Aucune modification nécessaire : tous les patches ont déjà le même volume.",
+        "Alle Patches gleich laut gemacht.": "Tous les patches ont été égalisés.",
+        "Änderungen am markierten Patch anwenden":
+            "Appliquer les modifications au patch sélectionné",
+        "Änderungen am markierten Patch anwenden …":
+            "Appliquer les modifications au patch sélectionné …",
+        "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
+            "Écrit le mode d’arrêt, le rythme, la lecture et le fondu dans le patch sélectionné. Le volume se trouve sous « Volume … ».",
+        "Nur markierter Patch": "Patch sélectionné uniquement",
+        "Ganze Karte": "Toute la carte",
+        "„Lautstärke …“ gilt nur für den markierten Patch. „Alle Patches gleich laut machen …“ gilt für die ganze Karte.":
+            "« Volume … » s’applique uniquement au patch sélectionné. « Égaliser tous les patches … » s’applique à toute la carte.",
+        "Ändert die Lautstärke nur des markierten Patches. Vorher wird gesichert.":
+            "Modifie uniquement le volume du patch sélectionné. Une sauvegarde est créée au préalable.",
+        "Ändert die Lautstärke aller Patches auf der Karte. Schon passende bleiben unverändert.":
+            "Modifie le volume de tous les patches sur la carte. Ceux qui sont déjà corrects restent inchangés.",
+        "Lautstärke der neuen Datei": "Volume du nouveau fichier",
+        "Alle Patches gleich laut machen …": "Égaliser tous les patches …",
+        "Lautstärke-Änderung zurücknehmen …": "Annuler la modification de volume …",
+        "Lautstärke …": "Volume …",
+    },
+    "it": {
+        "Lautstärke ändern": "Cambia volume",
+        "Nur dieser Patch wird geändert. Die anderen Patches bleiben unverändert. Vorher wird gesichert.":
+            "Viene modificata solo questa patch. Le altre restano invariate. Prima viene creato un backup.",
+        "Nicht ändern (Originallautstärke)": "Non modificare (volume originale)",
+        "Auf gleichmäßige Lautstärke bringen": "Porta a un volume uniforme",
+        "Die lauteste Stelle wird auf -1 dB eingestellt.":
+            "Il punto più forte viene impostato a -1 dB.",
+        "Um … dB lauter oder leiser machen": "Rendere più forte o più piano di … dB",
+        "Positiv = lauter, negativ = leiser.": "Positivo = più forte, negativo = più piano.",
+        "Diesen Patch ändern": "Modifica questa patch",
+        "Lautstärke geändert: Patch %d": "Volume modificato: patch %d",
+        "Lautstärke-Änderung zurücknehmen": "Annulla la modifica del volume",
+        "Alle Patches gleich laut machen": "Uniforma il volume di tutte le patch",
+        "Fertig: %d Patches geändert, %d waren schon passend.":
+            "Fatto: %d patch modificate, %d erano già corrette.",
+        "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
+            "Nessuna modifica necessaria: tutte le patch hanno già lo stesso volume.",
+        "Alle Patches gleich laut gemacht.": "Il volume di tutte le patch è stato uniformato.",
+        "Änderungen am markierten Patch anwenden":
+            "Applica le modifiche alla patch selezionata",
+        "Änderungen am markierten Patch anwenden …":
+            "Applica le modifiche alla patch selezionata …",
+        "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
+            "Scrive modalità di arresto, ritmo, riproduzione e dissolvenza nella patch selezionata. Il volume è in « Volume … ».",
+        "Nur markierter Patch": "Solo patch selezionata",
+        "Ganze Karte": "Tutta la scheda",
+        "„Lautstärke …“ gilt nur für den markierten Patch. „Alle Patches gleich laut machen …“ gilt für die ganze Karte.":
+            "« Volume … » vale solo per la patch selezionata. « Uniforma il volume di tutte le patch … » vale per tutta la scheda.",
+        "Ändert die Lautstärke nur des markierten Patches. Vorher wird gesichert.":
+            "Modifica solo il volume della patch selezionata. Prima viene creato un backup.",
+        "Ändert die Lautstärke aller Patches auf der Karte. Schon passende bleiben unverändert.":
+            "Modifica il volume di tutte le patch sulla scheda. Quelle già corrette restano invariate.",
+        "Lautstärke der neuen Datei": "Volume del nuovo file",
+        "Alle Patches gleich laut machen …": "Uniforma il volume di tutte le patch …",
+        "Lautstärke-Änderung zurücknehmen …": "Annulla la modifica del volume …",
+        "Lautstärke …": "Volume …",
+    },
+    "es": {
+        "Lautstärke ändern": "Cambiar volumen",
+        "Nur dieser Patch wird geändert. Die anderen Patches bleiben unverändert. Vorher wird gesichert.":
+            "Solo se cambia este patch. Los demás patches no se modifican. Antes se hace una copia de seguridad.",
+        "Nicht ändern (Originallautstärke)": "No cambiar (volumen original)",
+        "Auf gleichmäßige Lautstärke bringen": "Igualar el volumen",
+        "Die lauteste Stelle wird auf -1 dB eingestellt.":
+            "El punto más alto se ajusta a -1 dB.",
+        "Um … dB lauter oder leiser machen": "Subir o bajar … dB",
+        "Positiv = lauter, negativ = leiser.": "Positivo = más fuerte, negativo = más suave.",
+        "Diesen Patch ändern": "Cambiar este patch",
+        "Lautstärke geändert: Patch %d": "Volumen cambiado: patch %d",
+        "Lautstärke-Änderung zurücknehmen": "Deshacer el cambio de volumen",
+        "Alle Patches gleich laut machen": "Igualar el volumen de todos los patches",
+        "Fertig: %d Patches geändert, %d waren schon passend.":
+            "Hecho: %d patches cambiados, %d ya estaban bien.",
+        "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
+            "No hace falta ningún cambio: todos los patches ya tienen el mismo volumen.",
+        "Alle Patches gleich laut gemacht.": "Se ha igualado el volumen de todos los patches.",
+        "Änderungen am markierten Patch anwenden":
+            "Aplicar cambios al patch seleccionado",
+        "Änderungen am markierten Patch anwenden …":
+            "Aplicar cambios al patch seleccionado …",
+        "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
+            "Escribe el final, el ritmo, la reproducción y el fundido en el patch seleccionado. El volumen está en « Volumen … ».",
+        "Nur markierter Patch": "Solo el patch seleccionado",
+        "Ganze Karte": "Toda la tarjeta",
+        "„Lautstärke …“ gilt nur für den markierten Patch. „Alle Patches gleich laut machen …“ gilt für die ganze Karte.":
+            "« Volumen … » solo se aplica al patch seleccionado. « Igualar el volumen de todos los patches … » se aplica a toda la tarjeta.",
+        "Ändert die Lautstärke nur des markierten Patches. Vorher wird gesichert.":
+            "Cambia solo el volumen del patch seleccionado. Antes se hace una copia de seguridad.",
+        "Ändert die Lautstärke aller Patches auf der Karte. Schon passende bleiben unverändert.":
+            "Cambia el volumen de todos los patches de la tarjeta. Los que ya están bien no se modifican.",
+        "Lautstärke der neuen Datei": "Volumen del archivo nuevo",
+        "Alle Patches gleich laut machen …": "Igualar el volumen de todos los patches …",
+        "Lautstärke-Änderung zurücknehmen …": "Deshacer el cambio de volumen …",
+        "Lautstärke …": "Volumen …",
+    },
+    "pt": {
+        "Lautstärke ändern": "Alterar volume",
+        "Nur dieser Patch wird geändert. Die anderen Patches bleiben unverändert. Vorher wird gesichert.":
+            "Só este patch é alterado. Os outros patches ficam inalterados. Primeiro é criada uma cópia de segurança.",
+        "Nicht ändern (Originallautstärke)": "Não alterar (volume original)",
+        "Auf gleichmäßige Lautstärke bringen": "Igualar o volume",
+        "Die lauteste Stelle wird auf -1 dB eingestellt.":
+            "O ponto mais alto é definido para -1 dB.",
+        "Um … dB lauter oder leiser machen": "Aumentar ou baixar … dB",
+        "Positiv = lauter, negativ = leiser.": "Positivo = mais alto, negativo = mais baixo.",
+        "Diesen Patch ändern": "Alterar este patch",
+        "Lautstärke geändert: Patch %d": "Volume alterado: patch %d",
+        "Lautstärke-Änderung zurücknehmen": "Desfazer alteração de volume",
+        "Alle Patches gleich laut machen": "Igualar o volume de todos os patches",
+        "Fertig: %d Patches geändert, %d waren schon passend.":
+            "Concluído: %d patches alterados, %d já estavam corretos.",
+        "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
+            "Não é preciso alterar nada: todos os patches já têm o mesmo volume.",
+        "Alle Patches gleich laut gemacht.": "O volume de todos os patches foi igualado.",
+        "Änderungen am markierten Patch anwenden":
+            "Aplicar alterações ao patch selecionado",
+        "Änderungen am markierten Patch anwenden …":
+            "Aplicar alterações ao patch selecionado …",
+        "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
+            "Grava modo de paragem, ritmo, reprodução e fade no patch selecionado. O volume está em « Volume … ».",
+        "Nur markierter Patch": "Apenas o patch selecionado",
+        "Ganze Karte": "Todo o cartão",
+        "„Lautstärke …“ gilt nur für den markierten Patch. „Alle Patches gleich laut machen …“ gilt für die ganze Karte.":
+            "« Volume … » aplica-se apenas ao patch selecionado. « Igualar o volume de todos os patches … » aplica-se a todo o cartão.",
+        "Ändert die Lautstärke nur des markierten Patches. Vorher wird gesichert.":
+            "Altera apenas o volume do patch selecionado. Primeiro é criada uma cópia de segurança.",
+        "Ändert die Lautstärke aller Patches auf der Karte. Schon passende bleiben unverändert.":
+            "Altera o volume de todos os patches no cartão. Os que já estão corretos ficam inalterados.",
+        "Lautstärke der neuen Datei": "Volume do novo ficheiro",
+        "Alle Patches gleich laut machen …": "Igualar o volume de todos os patches …",
+        "Lautstärke-Änderung zurücknehmen …": "Desfazer alteração de volume …",
+        "Lautstärke …": "Volume …",
+    },
+    "ja": {
+        "Lautstärke ändern": "音量を変更",
+        "Nur dieser Patch wird geändert. Die anderen Patches bleiben unverändert. Vorher wird gesichert.":
+            "このパッチだけを変更します。ほかのパッチは変わりません。変更前にバックアップします。",
+        "Nicht ändern (Originallautstärke)": "変更しない（元の音量）",
+        "Auf gleichmäßige Lautstärke bringen": "同じ音量にそろえる",
+        "Die lauteste Stelle wird auf -1 dB eingestellt.":
+            "いちばん大きいところを -1 dB にします。",
+        "Um … dB lauter oder leiser machen": "… dB 大きくする／小さくする",
+        "Positiv = lauter, negativ = leiser.": "プラス = 大きく、マイナス = 小さく",
+        "Diesen Patch ändern": "このパッチを変更",
+        "Lautstärke geändert: Patch %d": "音量を変更しました：パッチ %d",
+        "Lautstärke-Änderung zurücknehmen": "音量の変更を取り消す",
+        "Alle Patches gleich laut machen": "すべてのパッチを同じ音量にする",
+        "Fertig: %d Patches geändert, %d waren schon passend.":
+            "完了：%d 件のパッチを変更、%d 件はすでに適切でした。",
+        "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
+            "変更は不要です：すべてのパッチがすでに同じ音量です。",
+        "Alle Patches gleich laut gemacht.": "すべてのパッチを同じ音量にしました。",
+        "Änderungen am markierten Patch anwenden":
+            "選択したパッチに変更を適用",
+        "Änderungen am markierten Patch anwenden …":
+            "選択したパッチに変更を適用 …",
+        "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
+            "停止方式、リズム、再生、フェードを選択したパッチに書き込みます。音量は「音量 …」の下にあります。",
+        "Nur markierter Patch": "選択したパッチのみ",
+        "Ganze Karte": "カード全体",
+        "„Lautstärke …“ gilt nur für den markierten Patch. „Alle Patches gleich laut machen …“ gilt für die ganze Karte.":
+            "「音量 …」は選択したパッチのみに適用されます。「すべてのパッチを同じ音量にする …」はカード全体に適用されます。",
+        "Ändert die Lautstärke nur des markierten Patches. Vorher wird gesichert.":
+            "選択したパッチの音量のみを変更します。変更前にバックアップします。",
+        "Ändert die Lautstärke aller Patches auf der Karte. Schon passende bleiben unverändert.":
+            "カード上のすべてのパッチの音量を変更します。すでに適切なものは変わりません。",
+        "Lautstärke der neuen Datei": "新しいファイルの音量",
+        "Alle Patches gleich laut machen …": "すべてのパッチを同じ音量にする …",
+        "Lautstärke-Änderung zurücknehmen …": "音量の変更を取り消す …",
+        "Lautstärke …": "音量 …",
+    },
+    "zh": {
+        "Lautstärke ändern": "更改音量",
+        "Nur dieser Patch wird geändert. Die anderen Patches bleiben unverändert. Vorher wird gesichert.":
+            "只更改此音色。其他音色保持不变。更改前会先备份。",
+        "Nicht ändern (Originallautstärke)": "不更改（原始音量）",
+        "Auf gleichmäßige Lautstärke bringen": "调成一致的音量",
+        "Die lauteste Stelle wird auf -1 dB eingestellt.":
+            "将最响处设为 -1 dB。",
+        "Um … dB lauter oder leiser machen": "调大或调小 … dB",
+        "Positiv = lauter, negativ = leiser.": "正数 = 更响，负数 = 更轻。",
+        "Diesen Patch ändern": "更改此音色",
+        "Lautstärke geändert: Patch %d": "音量已更改：音色 %d",
+        "Lautstärke-Änderung zurücknehmen": "撤销音量更改",
+        "Alle Patches gleich laut machen": "将所有音色调成一致音量",
+        "Fertig: %d Patches geändert, %d waren schon passend.":
+            "完成：已更改 %d 个音色，%d 个原本就合适。",
+        "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
+            "无需更改：所有音色的音量已经一致。",
+        "Alle Patches gleich laut gemacht.": "所有音色已调成一致音量。",
+        "Änderungen am markierten Patch anwenden":
+            "将更改应用到所选音色",
+        "Änderungen am markierten Patch anwenden …":
+            "将更改应用到所选音色 …",
+        "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
+            "把停止方式、节奏、播放和淡出写入所选音色。音量在“音量 …”中。",
+        "Nur markierter Patch": "仅所选音色",
+        "Ganze Karte": "整张卡",
+        "„Lautstärke …“ gilt nur für den markierten Patch. „Alle Patches gleich laut machen …“ gilt für die ganze Karte.":
+            "“音量 …”只适用于所选音色。“将所有音色调成一致音量 …”适用于整张卡。",
+        "Ändert die Lautstärke nur des markierten Patches. Vorher wird gesichert.":
+            "只更改所选音色的音量。更改前会先备份。",
+        "Ändert die Lautstärke aller Patches auf der Karte. Schon passende bleiben unverändert.":
+            "更改卡上所有音色的音量。原本合适的保持不变。",
+        "Lautstärke der neuen Datei": "新文件的音量",
+        "Alle Patches gleich laut machen …": "将所有音色调成一致音量 …",
+        "Lautstärke-Änderung zurücknehmen …": "撤销音量更改 …",
+        "Lautstärke …": "音量 …",
+    },
+}
+for _sprache, _texte in _LAUT_TEXTE.items():
+    TEXTE[_sprache].update(_texte)
+
+_TEILEN_NAHTLOS_TEXTE = {
+    "en": {
+        "Nahtlos abspielen": "Seamless playback",
+        "Die Teile werden ohne Tonverlust getrennt. Im Werkzeug laufen sie mit „automatisch weiter“ oder „Als nächstes“ lückenlos nacheinander. Am Pedal mit dem FS3X den nächsten Loop mindestens 2 Sekunden vor dem Ende vormerken; ohne FS3X entsteht mit UP/DOWN eine kurze Pause.":
+            "The parts are split without losing any sound. In the tool they run "
+            "seamlessly one after another with “continue automatically” or "
+            "“Play next”. On the pedal, cue the next loop with the FS3X at "
+            "least 2 seconds before the end; without an FS3X, UP/DOWN leaves "
+            "a short pause.",
+        "Nach dem Teilen im Werkzeug nahtlos abspielen":
+            "After splitting, play seamlessly in the tool",
+    },
+    "fr": {
+        "Nahtlos abspielen": "Lecture sans coupure",
+        "Die Teile werden ohne Tonverlust getrennt. Im Werkzeug laufen sie mit „automatisch weiter“ oder „Als nächstes“ lückenlos nacheinander. Am Pedal mit dem FS3X den nächsten Loop mindestens 2 Sekunden vor dem Ende vormerken; ohne FS3X entsteht mit UP/DOWN eine kurze Pause.":
+            "Les morceaux sont séparés sans perte de son. Dans l’outil, ils "
+            "s’enchaînent sans coupure avec « enchaîner automatiquement » ou "
+            "« Comme suivant ». Sur la pédale, avec le FS3X, sélectionnez le "
+            "prochain loop au moins 2 secondes avant la fin ; sans FS3X, "
+            "UP/DOWN laisse une courte pause.",
+        "Nach dem Teilen im Werkzeug nahtlos abspielen":
+            "Après la séparation, lire sans coupure dans l’outil",
+    },
+    "it": {
+        "Nahtlos abspielen": "Riproduzione senza interruzioni",
+        "Die Teile werden ohne Tonverlust getrennt. Im Werkzeug laufen sie mit „automatisch weiter“ oder „Als nächstes“ lückenlos nacheinander. Am Pedal mit dem FS3X den nächsten Loop mindestens 2 Sekunden vor dem Ende vormerken; ohne FS3X entsteht mit UP/DOWN eine kurze Pause.":
+            "Le parti vengono divise senza perdita di suono. Nel programma si "
+            "susseguono senza interruzioni con « continua automaticamente » o "
+            "« Come successivo ». Sulla pedaliera, con l’FS3X, preseleziona "
+            "il loop successivo almeno 2 secondi prima della fine; senza "
+            "FS3X, UP/DOWN lascia una breve pausa.",
+        "Nach dem Teilen im Werkzeug nahtlos abspielen":
+            "Dopo la divisione, riproduci senza interruzioni nel programma",
+    },
+    "es": {
+        "Nahtlos abspielen": "Reproducción sin interrupciones",
+        "Die Teile werden ohne Tonverlust getrennt. Im Werkzeug laufen sie mit „automatisch weiter“ oder „Als nächstes“ lückenlos nacheinander. Am Pedal mit dem FS3X den nächsten Loop mindestens 2 Sekunden vor dem Ende vormerken; ohne FS3X entsteht mit UP/DOWN eine kurze Pause.":
+            "Las partes se separan sin perder sonido. En el programa se "
+            "reproducen seguidas sin cortes con «continuar automáticamente» o "
+            "«Como siguiente». En el pedal, con el FS3X, preselecciona el "
+            "siguiente loop al menos 2 segundos antes del final; sin FS3X, "
+            "con UP/DOWN queda una breve pausa.",
+        "Nach dem Teilen im Werkzeug nahtlos abspielen":
+            "Después de dividir, reproducir sin cortes en el programa",
+    },
+    "pt": {
+        "Nahtlos abspielen": "Reprodução sem interrupções",
+        "Die Teile werden ohne Tonverlust getrennt. Im Werkzeug laufen sie mit „automatisch weiter“ oder „Als nächstes“ lückenlos nacheinander. Am Pedal mit dem FS3X den nächsten Loop mindestens 2 Sekunden vor dem Ende vormerken; ohne FS3X entsteht mit UP/DOWN eine kurze Pause.":
+            "Os trechos são separados sem perda de som. No programa, correm "
+            "sem interrupções com «avançar automaticamente» ou «Como "
+            "próximo». No pedal, com o FS3X, seleciona o próximo loop pelo "
+            "menos 2 segundos antes do fim; sem FS3X, UP/DOWN deixa uma "
+            "breve pausa.",
+        "Nach dem Teilen im Werkzeug nahtlos abspielen":
+            "Depois de dividir, reproduzir sem interrupções no programa",
+    },
+    "ja": {
+        "Nahtlos abspielen": "途切れずに再生",
+        "Die Teile werden ohne Tonverlust getrennt. Im Werkzeug laufen sie mit „automatisch weiter“ oder „Als nächstes“ lückenlos nacheinander. Am Pedal mit dem FS3X den nächsten Loop mindestens 2 Sekunden vor dem Ende vormerken; ohne FS3X entsteht mit UP/DOWN eine kurze Pause.":
+            "各部分は音を失わずに分割されます。ツールでは「自動で続行」または"
+            "「次に再生」で途切れずに続きます。ペダルでは FS3X で次のループを"
+            "終了の少なくとも 2 秒前に選んでください。FS3X がなければ UP/DOWN "
+            "で短い休止が入ります。",
+        "Nach dem Teilen im Werkzeug nahtlos abspielen":
+            "分割後にツールで途切れずに再生",
+    },
+    "zh": {
+        "Nahtlos abspielen": "无缝播放",
+        "Die Teile werden ohne Tonverlust getrennt. Im Werkzeug laufen sie mit „automatisch weiter“ oder „Als nächstes“ lückenlos nacheinander. Am Pedal mit dem FS3X den nächsten Loop mindestens 2 Sekunden vor dem Ende vormerken; ohne FS3X entsteht mit UP/DOWN eine kurze Pause.":
+            "各部分分割时不会丢失声音。在本工具中，用“自动继续”或“设为下一个”"
+            "可无缝连续播放。在踏板上，用 FS3X 至少在结束前 2 秒预选下一个循环；"
+            "没有 FS3X 时用 UP/DOWN 会出现短暂停顿。",
+        "Nach dem Teilen im Werkzeug nahtlos abspielen":
+            "分割后在工具中无缝播放",
+    },
+}
+for _sprache, _texte in _TEILEN_NAHTLOS_TEXTE.items():
+    TEXTE[_sprache].update(_texte)
+
+_FADE_NAHT_TEXT = "Fade 0 ms = nahtlos; größere Werte blenden an jeder Naht aus."
+_FADE_NAHT_TEXTE = {
+    "en": "Fade 0 ms = seamless; larger values fade out at every seam.",
+    "fr": "Fade 0 ms = sans coupure ; des valeurs plus grandes fondent à chaque raccord.",
+    "it": "Fade 0 ms = senza interruzioni; valori più alti sfumano a ogni giunto.",
+    "es": "Fade 0 ms = sin cortes; valores mayores funden en cada unión.",
+    "pt": "Fade 0 ms = sem interrupção; valores maiores esbatem em cada junção.",
+    "ja": "フェード 0 ms = 途切れず、それより大きい値は継ぎ目ごとにフェードアウトします。",
+    "zh": "Fade 0 ms = 无缝；更大的值会在每个接缝处淡出。",
+}
+for _sprache, _wert in _FADE_NAHT_TEXTE.items():
+    TEXTE[_sprache][_FADE_NAHT_TEXT] = _wert
 
 
 if __name__ == "__main__":
