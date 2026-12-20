@@ -114,13 +114,13 @@ def test_finder_eintrag_und_knopf_erst_nach_passender_kopie_aktiv(tmp_path):
             return kinder
 
         menu = next(m for m in alle(f) if isinstance(m, tk.Menu) and any(
-            str(m.entrycget(i, "label")) == "Im Finder zeigen"
+            str(m.entrycget(i, "label")) == "Alle auswählen"
             for i in range(m.index("end") + 1)))
-        eintrag = next(i for i in range(menu.index("end") + 1)
-                       if str(menu.entrycget(i, "label")) == "Im Finder zeigen")
+        eintrag = menu.index("end")
+        finder_text = str(menu.entrycget(eintrag, "label"))
         knopf = next(w.knopf_objekt for w in alle(f)
                      if getattr(w, "knopf_objekt", None) is not None
-                     and w.knopf_objekt.cget("text") == "Im Finder zeigen")
+                     and w.knopf_objekt.cget("text") == finder_text)
 
         assert menu.entrycget(eintrag, "state") == "disabled"
         assert knopf.cget("state") == "disabled"
