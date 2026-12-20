@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.234 (20.12.2026)"
+FASSUNG = "3.145.235 (20.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -20093,7 +20093,13 @@ def frage_patch_uebertragen(eltern, quell_platz, quell_name, quelle, ziel,
 
     leiste = tk.Frame(f, bg=FARBE_HINTERGRUND)
     leiste.pack(fill="x", padx=16, pady=(12, 14))
-    hauptknopf = KNOPF(leiste, haupt=True, text="", command=lambda: uebernehmen())
+    # Breite aus der längsten Beschriftung nehmen. Der Text wird erst unten
+    # gesetzt; mit leerer Beschriftung blieb der Knopf 80 px schmal und schnitt
+    # „Auf Patch35 kopieren“ ab (Julius, 20.12.2026: „Knopf ist verkrüppelt“).
+    _bemessung = max((T("Auf %s kopieren") % "Patch200",
+                      T("Auf %s verschieben") % "Patch200"), key=len)
+    hauptknopf = KNOPF(leiste, haupt=True, text=_bemessung,
+                       command=lambda: uebernehmen())
     hauptknopf.pack(side="right")
     KNOPF(leiste, text=T("Abbrechen"),
           command=f.destroy).pack(side="right", padx=(0, 8))

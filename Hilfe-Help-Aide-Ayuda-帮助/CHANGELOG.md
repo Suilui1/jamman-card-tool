@@ -1,3 +1,12 @@
+## 3.145.235 — 2026-12-20
+
+- **Der Kopierknopf im Übertragungsdialog ist wieder vollständig lesbar.**
+  Nach dem Wechsel von „Kopieren“ auf „Verschieben“ und in der
+  Kopieranzeige war die Beschriftung angeschnitten („Patch35 kopier“).
+  Der Knopf nimmt jetzt seine Breite aus der längsten Beschriftung
+  („Auf Patch200 verschieben“) und bleibt auch bei dreistelligen
+  Platznummern vollständig.
+
 ## 3.145.234 — 2026-12-20
 
 - **SD-Karte im Kartenleser wird jetzt berücksichtigt.** Wer die Karte im
