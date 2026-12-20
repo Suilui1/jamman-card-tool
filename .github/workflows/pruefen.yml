@@ -44,6 +44,13 @@ jobs:
           # ffmpeg gehört dazu (3.12.2026): ohne ffmpeg scheiterte die Umwandlung im
           # Tonprüfer, und der Lauf brach mit einer irreführenden Meldung ab.
           sudo apt-get install -y python3-tk xvfb ffmpeg
+      - name: Einzeltests (pytest, mit Bildschirm)
+        # Seit 20.12.2026 laufen die Einzeltests schon hier und nicht erst beim
+        # Tag-Bau (bauen.yml). 97 Tests, darunter die Dialog- und Fortschrittstests;
+        # ohne Bildschirm (Windows) werden sie übersprungen.
+        run: |
+          python3 -m pip install --quiet pytest
+          xvfb-run -a python3 -m pytest tests/ -q
       - name: Selbsttest in fünf Sprachen
         run: |
           # JAMMAN_KEIN_UPDATE: Der Funktionstest darf nicht die Fassung ersetzen, die er
