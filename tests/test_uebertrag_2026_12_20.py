@@ -4,6 +4,7 @@ from __future__ import annotations
 import importlib.util
 import shutil
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -221,3 +222,183 @@ def test_dialog_sperrt_belegten_platz_und_wechselt_die_beschriftung():
     finally:
         root.destroy()
     assert wert == ("Patch36", True)
+
+
+def test_nutzerweg_ueber_kontextmenue_dialog_und_echte_kopie(tmp_path, monkeypatch):
+    """Der Weg, den ein Nutzer im USB-Fenster geht — ohne direkt anzurufen.
+
+    Hauptfensterzustand mit Karte im Leser, USB-Fenster mit Testgerät:
+    Patch19 auswählen, den Rechtsklickmenü-Eintrag drücken, im Dialog den
+    belegten Platz und „Verschieben“ prüfen, dann „Auf Patch03 kopieren“
+    drücken und die Dateien kontrollieren.
+    """
+    tk = pytest.importorskip("tkinter")
+    j = lade_werkzeug()
+    g = UsbDateiAttrappe(tmp_path / "usb")
+    _kleiner_patch(tmp_path / "usb" / "intern" / "JamManSoloXT" / "Patch19")
+    lokal = tmp_path / "sd" / "JamManSoloXT"
+    for nummer, name in ((1, "Alt Eins"), (2, "Alt Zwei")):
+        (lokal / ("Patch%02d" % nummer)).mkdir(parents=True)
+        (lokal / ("Patch%02d" % nummer) / "patch.xml").write_text(
+            "<PatchName>%s</PatchName>" % name, encoding="utf-8")
+    root = tk.Tk()
+    root.withdraw()
+    root.jamman_zustand = {"basis": str(lokal)}
+    root.report_callback_exception = lambda *a: fehler.append(
+        "".join(__import__("traceback").format_exception(*a)))
+    fehler = []
+    vorher = dict(j._USB_FENSTER)
+    j._USB_FENSTER.clear()
+    f = None
+
+    def alle(w):
+        for kind in w.winfo_children():
+            yield kind
+            yield from alle(kind)
+
+    def pumpe(bedingung, sekunden=12):
+        ende = time.time() + sekunden
+        while time.time() < ende:
+            root.update()
+            if bedingung():
+                return True
+            time.sleep(0.02)
+        return False
+
+    try:
+        monkeypatch.setitem(j._USB_GERAET, "obj", None)
+        monkeypatch.setattr(j, "_geraet_holen", lambda *a, **k: g)
+        monkeypatch.setattr(j, "_geraet_schliessen", lambda *a, **k: None)
+        monkeypatch.setattr(j, "karten_kandidaten",
+                            lambda: [(str(tmp_path / "sd"), 2, "SD")])
+        monkeypatch.setattr(j, "karte_pruefen", lambda p: str(lokal))
+
+        def pedal_lesen(geraet, speicher, fortschritt=None):
+            if speicher == "sd":
+                raise RuntimeError(j.T("Im Pedal steckt keine Karte."))
+            return ("/intern/JamManSoloXT",
+                    [("Patch19", "Wildflower-Gebiss", 0, 0.0,
+                      "sofort", "loop", "loop")])
+
+        monkeypatch.setattr(j, "_pedal_lesen", pedal_lesen)
+        j._usb_fenster_bauen(root, object())
+        f = j._USB_FENSTER.get("fenster")
+        assert f is not None
+
+        def liste_bereit():
+            listen = [w for w in alle(f) if isinstance(w, tk.Listbox)]
+            return bool(listen and max(x.size() for x in listen) > 0
+                        and not j._USB_FENSTER.get("laeuft"))
+
+        assert pumpe(liste_bereit), "USB-Liste kam nicht"
+        liste = max([w for w in alle(f) if isinstance(w, tk.Listbox)],
+                    key=lambda x: x.size())
+        liste.selection_set(0)
+        liste.event_generate("<<ListboxSelect>>")
+        root.update()
+
+        menue = next(
+            w for w in alle(f) if isinstance(w, tk.Menu)
+            and any(str(w.entrycget(i, "label"))
+                    == "Ganze Kopie ins Hauptfenster holen …"
+                    for i in range(w.index("end") + 1)))
+        labels = [str(menue.entrycget(i, "label"))
+                  for i in range(menue.index("end") + 1)]
+        assert "Auf die SD-Karte übertragen" in labels
+        idx = labels.index("Auf die SD-Karte übertragen")
+        zustand = {}
+
+        def dialog_steuern(versuche=60):
+            tops = [w for w in alle(root)
+                    if isinstance(w, tk.Toplevel)
+                    and w.title() == "Auf die SD-Karte übertragen"]
+            if not tops:
+                if versuche <= 0:
+                    fehler.append("Dialog erschien nicht")
+                    return
+                root.after(50, lambda: dialog_steuern(versuche - 1))
+                return
+            top = tops[0]
+            try:
+                kinder = list(alle(top))
+                feld = next(w for w in kinder if w.winfo_class() == "Entry")
+                zustand["anfang"] = feld.get()
+                knopf = next(w.knopf_objekt for w in kinder
+                             if getattr(w, "knopf_objekt", None) is not None
+                             and "Auf Patch" in str(w.knopf_objekt.cget("text")))
+                from tkinter import font as tkfont
+                schrift = tkfont.nametofont("TkDefaultFont")
+                for text in ("Auf Patch03 kopieren", "Auf Patch03 verschieben"):
+                    assert schrift.measure(text) + 20 <= knopf._breite
+                zustand["knopf_anfang"] = knopf.cget("text")
+                feld.delete(0, "end")
+                feld.insert(0, "1")
+                root.update()
+                zustand["gesperrt"] = str(knopf.cget("state"))
+                feld.delete(0, "end")
+                feld.insert(0, "3")
+                root.update()
+                verschieben = next(
+                    w for w in kinder if w.winfo_class() == "Radiobutton"
+                    and "Verschieben" in str(w.cget("text")))
+                verschieben.invoke()
+                root.update()
+                zustand["verschieben"] = knopf.cget("text")
+                kopieren = next(
+                    w for w in kinder if w.winfo_class() == "Radiobutton"
+                    and "Kopieren" in str(w.cget("text")))
+                kopieren.invoke()
+                root.update()
+                knopf.invoke()
+            except Exception:
+                import traceback
+                fehler.append(traceback.format_exc())
+                try:
+                    top.destroy()
+                except Exception:
+                    pass
+
+        def notaus_fall():
+            fehler.append("Dialogsteuerung kam nicht zum Ende")
+            try:
+                root.destroy()
+            except Exception:
+                pass
+
+        notaus = root.after(12000, notaus_fall)
+        root.after(50, dialog_steuern)
+        menue.invoke(idx)
+        root.after_cancel(notaus)
+        root.update()
+        assert not fehler, fehler[0]
+        assert zustand["anfang"] == "Patch03"
+        assert zustand["knopf_anfang"] == "Auf Patch03 kopieren"
+        assert zustand["gesperrt"] == "disabled"
+        assert zustand["verschieben"] == "Auf Patch03 verschieben"
+
+        def fertig():
+            return any("Fertig: Patch19 → SD-Karte" in str(w.cget("text"))
+                       for w in alle(f) if w.winfo_class() == "Label")
+
+        assert pumpe(fertig), "Erfolgsmeldung kam nicht"
+        ziel = lokal / "Patch03"
+        assert (ziel / "patch.xml").read_bytes() == (
+            tmp_path / "usb" / "intern" / "JamManSoloXT" / "Patch19" / "patch.xml"
+        ).read_bytes()
+        assert (ziel / "PhraseA" / "phrase.wav").is_file()
+        assert (tmp_path / "usb" / "intern" / "JamManSoloXT" / "Patch19").is_dir()
+        assert j._USB_FENSTER["wahl"].get() == "intern"
+        assert not j._USB_FENSTER.get("laeuft")
+    finally:
+        try:
+            for kind in root.winfo_children():
+                if isinstance(kind, tk.Toplevel):
+                    kind.destroy()
+        except Exception:
+            pass
+        j._USB_FENSTER.clear()
+        j._USB_FENSTER.update(vorher)
+        try:
+            root.destroy()
+        except Exception:
+            pass
