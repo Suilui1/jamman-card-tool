@@ -1,3 +1,30 @@
+## 3.145.232 — 2026-12-20
+
+- **Lautstärke klar getrennt: nur markierter Patch oder ganze Karte.** Im
+  Hauptfenster stehen jetzt „Nur markierter Patch: Lautstärke …“ und
+  „Ganze Karte: Alle Patches gleich laut machen …“. Der neue Dialog
+  „Lautstärke …“ kann auf gleiche Lautstärke bringen (lauteste Stelle
+  auf -1 dB) oder um eine Zahl in dB lauter/leiser machen. Er sagt, dass
+  nur dieser Patch geändert und vorher gesichert wird.
+- **Lautstärke im Rechtsklickmenü.** Der Eintrag „Lautstärke …“ ändert
+  genau den angeklickten Patch.
+- **„Änderungen am markierten Patch anwenden …“** (früher „Einstellungen
+  anwenden“) schreibt Ende, Rhythmus, Wiedergabe und Ausblenden. Die
+  Rücknahme heißt jetzt „Lautstärke-Änderung zurücknehmen …“.
+- **„Alle Patches gleich laut machen …“ meldet das Ergebnis:** wie viele
+  Patches geändert wurden und wie viele schon passend waren.
+- **Nahtlos abspielen beim Teilen.** Der Teilen-Dialog erklärt jetzt den
+  Übergang: Die Teile werden ohne Tonverlust getrennt; im Werkzeug laufen
+  sie mit „automatisch weiter“ oder „Als nächstes“ lückenlos. Mit
+  „Nach dem Teilen im Werkzeug nahtlos abspielen“ startet das erste
+  Teilstück von selbst. Am Pedal mit dem FS3X den nächsten Loop mindestens
+  2 Sekunden vor dem Ende vormerken; ohne FS3X entsteht mit UP/DOWN eine
+  kurze Pause. Fade 0 ms = nahtlos.
+- **Aufspielen fragt die Lautstärke im selben Dialog.** Die bisherigen
+  dB-Felder im Hauptfenster entfallen; die Option „Nicht ändern
+  (Originallautstärke)“ lässt eine neue Datei unverändert. Die Verstärkung
+  wird weiterhin bei 0 dB begrenzt.
+
 ## 3.145.231 — 2026-12-20
 
 - **Vormerkungsanzeige wird beim Start zurückgesetzt.** Wer einen Patch

@@ -92,6 +92,8 @@ def test_datei_aufs_pedal_schreibt_in_die_kopie(tmp_path, monkeypatch):
     monkeypatch.setattr(
         j, "frage_aufs_pedal",
         lambda *a, **k: ("ende", False, None, None, None, "kopie"))
+    monkeypatch.setattr(j, "frage_lautstaerke",
+                        lambda *a, **k: ("unveraendert", None))
     monkeypatch.setattr(j, "frage_ja_nein", lambda *a, **k: False)
 
     tk = pytest.importorskip("tkinter")

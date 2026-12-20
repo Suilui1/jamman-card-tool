@@ -1,6 +1,6 @@
 # JamMan Card Tool — Snap
 
-Stand 20.12.2026: Quellstand 3.145.231. Der Snap wird bei jedem Versions-Tag
+Stand 20.12.2026: Quellstand 3.145.232. Der Snap wird bei jedem Versions-Tag
 automatisch gebaut; `.github/workflows/snap.yml` lässt sich zusätzlich von Hand
 starten (`workflow_dispatch`). Öffentlich ist `jamman-card-tool` weiter 404;
 zuletzt belegter Store-Prüfstand ist Revision 4 (3.145.225) in manueller Prüfung.
