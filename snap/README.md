@@ -3,7 +3,7 @@
 Stand 20.12.2026: Quellstand 3.145.229. Der Snap wird bei jedem Versions-Tag
 automatisch gebaut; `.github/workflows/snap.yml` lässt sich zusätzlich von Hand
 starten (`workflow_dispatch`). Öffentlich ist `jamman-card-tool` weiter 404;
-zuletzt belegter Prüfstand ist Revision 4 (3.145.225) in manueller Prüfung.
+zuletzt belegter Store-Prüfstand ist Revision 4 (3.145.225) in manueller Prüfung.
 Snapcraft meldet derzeit `account-not-ready` (Ubuntu-One-Konto deaktiviert).
 
 ## Bauen
@@ -12,8 +12,10 @@ Die GitHub-Aktion `.github/workflows/snap.yml` startet bei jedem Versions-Tag
 und baut die `.snap` als Artefakt. Von Hand (`workflow_dispatch`) lässt sie
 sich ebenfalls starten.
 
-Lokal gebaut mit Snapcraft 8.14.5 im Container `ghcr.io/canonical/snapcraft:8_core24`
-(amd64). Ergebnis des neuen Baus: `jamman-card-tool_3.145.225_amd64.snap`.
+Für lokale Vergleichsbaue wurde Snapcraft 8.14.5 im Container
+`ghcr.io/canonical/snapcraft:8_core24` (amd64) verwendet; zuletzt am 18.12.2026
+mit 3.145.225. Seit 20.12.2026 bauen die CI und die Ubuntu-Prüfung dieselbe
+geprüfte Datei.
 
 ## Was der Snap macht
 
@@ -73,6 +75,17 @@ Lokal gebaut mit Snapcraft 8.14.5 im Container `ghcr.io/canonical/snapcraft:8_co
   **keine Befunde**, 45 Fensterknöpfe, Testkarte, Wellenform, Befehle und Sicherungen
   laufen durch. Fassung 3.145.225 (17.12.2026), Python 3.12.3.
 - Verbunden (manuell): `removable-media` und `udisks2`.
+
+## Geprüft (20.12.2026, 3.145.229)
+
+- CI-Bau auf `main` (Workflow `snap.yml`, Lauf 50562206722): success.
+  `jamman-card-tool_3.145.229_amd64.snap`, 147 296 256 Bytes, SHA-256
+  `da67bc77102cf18b9b91cb0ecb27bd33ca5c450a5e459a66675e2e14b739e3ce`.
+- Auf Ubuntu 26.04 unter snapd installiert (Revision x5);
+  `xvfb-run -a jamman-card-tool funktionstest --ohne-audio`:
+  **keine Befunde**, 44 Fensterknöpfe.
+- Der Store-Upload ist noch gesperrt (`account-not-ready`); diese Fassung ist
+  nicht eingereicht.
 
 ## Store
 
