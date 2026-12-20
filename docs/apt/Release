@@ -1,14 +1,14 @@
 Origin: Text schwärzen Plus
 Label: Text schwärzen Plus
-Date: Sun, 20 Dec 2026 14:52:30 GMT
+Date: Sun, 20 Dec 2026 17:05:20 GMT
 Suite: stable
 Codename: stable
 Architectures: all amd64 arm64
 Components: main
 Description: Paketquelle für Text schwärzen Plus
 MD5Sum:
- 9d1a16e12d10f70794dc1206fad653b9 593 Packages
- a9dbca6a812f29ee20a21817f820e8bb 442 Packages.gz
+ a83735dc26ddaade68815198b12c440b 593 Packages
+ adfbd167b95303ee83b4028962c3c29e 443 Packages.gz
 SHA256:
- e10e9ef9011f49a631c8974c295354c3c7946f7cdfc71a2395d021c927acdb9e 593 Packages
- f607a4aa00e5c77cbb80f8f9bb73bbeac89f894647c606a12ddebeab54f688c5 442 Packages.gz
+ 9e07a5e2a21da43152f1cfdeead58dbfe0cc958b914f23395229ec1b7cbfcde6 593 Packages
+ a4ecb5e9ade37e8b29a0b533ac4a6edeb89378ba8386000006907cc944feaaa9 443 Packages.gz
