@@ -31,6 +31,8 @@ class UsbDateiAttrappe:
         self.wurzel.mkdir(parents=True, exist_ok=True)
         self.geschrieben = []
         self.fehler_nach = None
+        self.lese_fehler_nach = None
+        self.gelesen = 0
 
     def _p(self, pfad):
         return self.wurzel / str(pfad).lstrip("/")
@@ -48,6 +50,9 @@ class UsbDateiAttrappe:
     def lies_datei(self, pfad, stopp=None, hoechstens=None, melden=None):
         if stopp is not None and stopp():
             raise self.Abgebrochen()
+        if self.lese_fehler_nach is not None and self.gelesen >= self.lese_fehler_nach:
+            raise OSError("Lesefehler im Test")
+        self.gelesen += 1
         daten = self._p(pfad).read_bytes()
         if melden is not None:
             melden(len(daten), len(daten))
@@ -118,6 +123,51 @@ def test_uebertragen_raeumt_den_zielplatz_beim_schreibfehler(tmp_path):
 
     assert not (tmp_path / ziel.lstrip("/")).exists()
     assert (tmp_path / quelle.lstrip("/") / "PhraseA" / "phrase.wav").read_bytes() == original
+
+
+def test_aufs_laufwerk_kopiert_bitgleich_fuer_die_karte_im_leser(tmp_path):
+    j = lade_werkzeug()
+    g = UsbDateiAttrappe(tmp_path)
+    quelle = "/intern/JamManSoloXT/Patch19"
+    _kleiner_patch(tmp_path / quelle.lstrip("/"))
+    ziel = tmp_path / "sd" / "JamManSoloXT" / "Patch35"
+    gesehen = []
+
+    anzahl = j._patch_aufs_laufwerk(
+        g, quelle, str(ziel), fortschritt=lambda a, t: gesehen.append((a, t)))
+
+    assert anzahl == 3
+    for name in ("patch.xml", "PhraseA/phrase.xml", "PhraseA/phrase.wav"):
+        assert (ziel / name).read_bytes() == (
+            tmp_path / quelle.lstrip("/") / name).read_bytes()
+    assert gesehen and gesehen[-1][0] == 1.0
+    assert not list(ziel.rglob("*.part"))
+
+
+def test_aufs_laufwerk_raeumt_beim_lesefehler_den_zielplatz(tmp_path):
+    j = lade_werkzeug()
+    g = UsbDateiAttrappe(tmp_path)
+    quelle = "/intern/JamManSoloXT/Patch19"
+    _kleiner_patch(tmp_path / quelle.lstrip("/"))
+    ziel = tmp_path / "sd" / "JamManSoloXT" / "Patch35"
+    g.lese_fehler_nach = 1
+
+    with pytest.raises(OSError):
+        j._patch_aufs_laufwerk(g, quelle, str(ziel))
+
+    assert not ziel.exists()
+    assert (tmp_path / quelle.lstrip("/")).is_dir()
+
+
+def test_lokale_karte_bevorzugt_die_im_hauptfenster_offene(tmp_path, monkeypatch):
+    j = lade_werkzeug()
+    a, b = tmp_path / "karte_a", tmp_path / "karte_b"
+    a.mkdir(); b.mkdir()
+    monkeypatch.setattr(j, "karten_kandidaten",
+                        lambda: [(str(a), 2, "a"), (str(b), 3, "b")])
+    monkeypatch.setattr(j, "karte_pruefen", lambda p: p)
+    assert j._lokale_karte_fuer_uebertragung(str(b)) == str(b)
+    assert j._lokale_karte_fuer_uebertragung(str(tmp_path / "weg")) == str(a)
 
 
 def test_dialog_sperrt_belegten_platz_und_wechselt_die_beschriftung():

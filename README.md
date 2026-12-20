@@ -5,7 +5,7 @@
 # JamMan Card Tool — memory card of the JamMan Solo XT, Solo HD, Solo, Stereo and Delay
 
 **Official repository.** This is the original JamMan Card Tool repository by Suilui1.
-The latest release is [v3.145.233 (20 December 2026)](https://github.com/Suilui1/jamman-card-tool/releases/latest).
+The latest release is [v3.145.234 (20 December 2026)](https://github.com/Suilui1/jamman-card-tool/releases/latest).
 Other copies or forks can be older.
 
 ![The window](.jamman/docs/fenster-englisch.png)
@@ -161,7 +161,8 @@ without one, the tool gets you there anyway. Button **"Pedal über USB"** opens 
 * transfer one patch directly to the other storage from the right-click
   menu — as a copy (the original stays) or as a move (the original is
   deleted only after successful verification), with slot choice, occupancy
-  display and progress bar; occupied slots cannot be selected
+  display and progress bar; occupied slots cannot be selected; an SD card
+  in the computer’s card reader is also recognised
 * write a whole patch folder onto the pedal, slot by slot
 * write a whole **fetched folder back at once** ("Schreiben ▾ → Ganzen
   Ordner aufs Pedal …") — occupied slots are backed up, unchanged ones
