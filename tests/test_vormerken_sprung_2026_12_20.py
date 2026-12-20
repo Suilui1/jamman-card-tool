@@ -115,3 +115,62 @@ def test_vormerkung_wartet_nach_dem_vorspulen_bis_zum_ende(tmp_path, monkeypatch
     # Nicht während der 350-ms-Sprungpause (vorher 0,3 s nach dem Klick),
     # sondern erst nach dem Ende des Sprungziels (~10 s).
     assert gesehen["t_ende"] - gesehen["t_klick"] > 1.0
+
+
+def test_nach_start_mit_vormerkung_ist_der_knopf_wieder_normal(tmp_path, monkeypatch):
+    """Der Start leert die Vormerkung — der Knopf muß das auch zeigen."""
+    j = lade_werkzeug()
+    grund(j, monkeypatch, tmp_path)
+    karte = karte_bauen(j, tmp_path / "karte" / "JamManSoloXT")
+
+    class _Spieler:
+        def __init__(self):
+            self.beendet = False
+
+        def poll(self):
+            return 0 if self.beendet else None
+
+        def terminate(self):
+            self.beendet = True
+
+        def wait(self, timeout=None):
+            return 0
+
+        def kill(self):
+            self.beendet = True
+
+    monkeypatch.setattr(j, "abspielen_datei", lambda pfad: _Spieler())
+    tk = pytest.importorskip("tkinter")
+    gesehen = {}
+
+    def ablauf(root):
+        refs = karte_und_patch(root, karte)
+        refs["Anhören"].invoke()
+        z = root.jamman_zustand
+
+        def vormerken():
+            felder = [w.feld_objekt for w in alle(root)
+                      if getattr(w, "ist_feld", False)]
+            ziel = [f for f in felder if f._breite == 64]
+            ziel[0].eingabe.delete(0, "end")
+            ziel[0].eingabe.insert(0, "3")
+            btns = [w.knopf_objekt for w in alle(root)
+                    if getattr(w, "ist_knopf", False)
+                    and str(w.knopf_objekt.cget("text")).startswith("Als nächstes")]
+            btns[0].invoke()
+            gesehen["vorher_zustand"] = z.get("vorgemerkt")
+            gesehen["vorher_text"] = str(btns[0].cget("text"))
+            refs["Anhören"].invoke()
+            gesehen["nachher_zustand"] = z.get("vorgemerkt")
+            gesehen["nachher_text"] = str(btns[0].cget("text"))
+            root.quit()
+
+        root.after(250, vormerken)
+
+    fahre(j, tk, monkeypatch, ablauf)
+    assert gesehen.get("vorher_zustand") == 3, gesehen
+    assert "vorgemerkt" in gesehen.get("vorher_text", ""), gesehen
+    assert gesehen.get("nachher_zustand") is None, gesehen
+    assert not gesehen.get("nachher_text", "").startswith("vorgemerkt"), (
+        "Alte Anzeige steht nach dem Start weiter: %r (Zustand %r)"
+        % (gesehen.get("nachher_text"), gesehen.get("nachher_zustand")))
