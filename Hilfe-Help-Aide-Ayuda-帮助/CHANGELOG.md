@@ -1,3 +1,21 @@
+## 3.145.233 — 2026-12-20
+
+- **Patch direkt in den anderen Speicher übertragen.** Im USB-Fenster
+  öffnet ein Rechtsklick auf einen Patch „Auf die SD-Karte übertragen …“
+  (bzw. „In den internen Speicher übertragen …“). Der Dialog zeigt freie
+  und belegte Zielplätze; ein belegter Platz ist gesperrt. Der eine
+  Hauptknopf heißt „Auf PatchNN kopieren“ oder „Auf PatchNN verschieben“.
+  Beim Verschieben wird das Original erst nach erfolgreicher Prüfung der
+  Kopie gelöscht. Ein Fortschrittsbalken begleitet die Übertragung; bei
+  einem Fehler wird der angefangene Zielplatz wieder entfernt.
+- **Ohne Karte keine irreführenden Schaltflächen.** Auswahlabhängige
+  Knöpfe (u. a. Umbenennen, Löschen, Lautstärke) sind ohne geladene Karte
+  jetzt gesperrt, auch nach dem Verlust einer zuvor geladenen Karte.
+- **Klarere Texte.** Der Lautstärkedialog beim Aufspielen spricht von der
+  neuen Datei statt von einem vorhandenen Patch. In der Hinweiszeile bei
+  „Änderungen am markierten Patch anwenden …“ sind die Anführungszeichen
+  vollständig.
+
 ## 3.145.232 — 2026-12-20
 
 - **Lautstärke klar getrennt: nur markierter Patch oder ganze Karte.** Im
