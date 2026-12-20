@@ -189,6 +189,13 @@ def test_dialog_sperrt_belegten_platz_und_wechselt_die_beschriftung():
                      if getattr(w, "knopf_objekt", None) is not None
                      and "Auf Patch35 kopieren" in w.knopf_objekt.cget("text"))
         assert str(knopf.cget("state")) == "normal"
+        # Der Knopf darf die Beschriftung nicht abschneiden (20.12.2026:
+        # „Auf Patch35 kopieren“ stand als „Patch35 kopier“ da).
+        from tkinter import font as tkfont
+        schrift = tkfont.nametofont("TkDefaultFont")
+        for beschriftung in ("Auf Patch35 kopieren", "Auf Patch36 verschieben"):
+            assert schrift.measure(beschriftung) + 20 <= knopf._breite, (
+                beschriftung, schrift.measure(beschriftung), knopf._breite)
 
         feld.delete(0, "end")
         feld.insert(0, "19")
