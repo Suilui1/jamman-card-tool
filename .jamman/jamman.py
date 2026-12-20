@@ -27078,6 +27078,7 @@ def gui(karte):
             if probe:
                 zustand["temp"] = probe
         zustand["vorgemerkt"] = None
+        zeige_vormerken(None)
         zustand["t0"] = time.time(); zustand["start"] = 0.0
         zustand["spielend"] = n
         zustand["marke"] = 0.0
