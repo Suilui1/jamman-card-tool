@@ -1,6 +1,6 @@
 # JamMan Card Tool — Snap
 
-Stand 20.12.2026: Quellstand 3.145.229. Der Snap wird bei jedem Versions-Tag
+Stand 20.12.2026: Quellstand 3.145.231. Der Snap wird bei jedem Versions-Tag
 automatisch gebaut; `.github/workflows/snap.yml` lässt sich zusätzlich von Hand
 starten (`workflow_dispatch`). Öffentlich ist `jamman-card-tool` weiter 404;
 zuletzt belegter Store-Prüfstand ist Revision 4 (3.145.225) in manueller Prüfung.
@@ -85,6 +85,17 @@ geprüfte Datei.
   `xvfb-run -a jamman-card-tool funktionstest --ohne-audio`:
   **keine Befunde**, 44 Fensterknöpfe.
 - Der Store-Upload ist noch gesperrt (`account-not-ready`); diese Fassung ist
+  nicht eingereicht.
+
+## Geprüft (20.12.2026, 3.145.231)
+
+- CI-Bau am Tag `v3.145.231` (Workflow `snap.yml`, Lauf 50639898592): success.
+  `jamman-card-tool_3.145.231_amd64.snap`, 147 316 736 Bytes, SHA-256
+  `58e102480ab11b6a0f53011bec2531a628a2cc3e9e3a44d3abd90a43adce0aec`.
+- Auf Ubuntu 26.04 unter snapd als Revision x6 installiert;
+  `xvfb-run -a jamman-card-tool funktionstest --ohne-audio`:
+  **keine Befunde**, 44 Fensterknöpfe.
+- Der Store-Upload ist weiter gesperrt (`account-not-ready`); diese Fassung ist
   nicht eingereicht.
 
 ## Store
