@@ -42,7 +42,7 @@ def tk_wurzel():
 
 def test_usb_fenster_baut_ohne_geraet_und_bleibt_ein_fenster():
     j = lade_werkzeug()
-    tk, root = tk_wurzel()
+    _tk, root = tk_wurzel()
     vorher = dict(j._USB_FENSTER)
     f = None
     try:
@@ -78,6 +78,83 @@ def test_usb_fenster_baut_ohne_geraet_und_bleibt_ein_fenster():
                 f.destroy()
         except Exception:
             # Fenster kann nach einem Fehlschlag schon zerstört sein.
+            pass
+        j._USB_FENSTER.clear()
+        j._USB_FENSTER.update(vorher)
+        root.destroy()
+
+
+def test_finder_ziel_nur_fuer_gewaehlten_speicher(tmp_path):
+    j = lade_werkzeug()
+    ordner = tmp_path / "intern"
+    ordner.mkdir()
+    stand = {"geholt": str(ordner), "geholt_speicher": "intern"}
+    assert j._finder_ziel(stand, "intern") == str(ordner)
+    assert j._finder_ziel(stand, "sd") is None
+    assert j._finder_ziel({}, "intern") is None
+    ordner.rmdir()
+    assert j._finder_ziel(stand, "intern") is None
+
+
+def test_finder_eintrag_und_knopf_erst_nach_passender_kopie_aktiv(tmp_path):
+    j = lade_werkzeug()
+    tk, root = tk_wurzel()
+    vorher = dict(j._USB_FENSTER)
+    f = None
+    try:
+        j._usb_fenster_bauen(root, object())
+        f = j._USB_FENSTER.get("fenster")
+        root.update_idletasks()
+
+        def alle(widget):
+            kinder = []
+            for kind in widget.winfo_children():
+                kinder.append(kind)
+                kinder.extend(alle(kind))
+            return kinder
+
+        menu = next(m for m in alle(f) if isinstance(m, tk.Menu) and any(
+            str(m.entrycget(i, "label")) == "Alle auswählen"
+            for i in range(m.index("end") + 1)))
+        eintrag = menu.index("end")
+        finder_text = str(menu.entrycget(eintrag, "label"))
+        knopf = next(w.knopf_objekt for w in alle(f)
+                     if getattr(w, "knopf_objekt", None) is not None
+                     and w.knopf_objekt.cget("text") == finder_text)
+
+        assert menu.entrycget(eintrag, "state") == "disabled"
+        assert knopf.cget("state") == "disabled"
+
+        kopie = tmp_path / "intern"
+        kopie.mkdir()
+        j._USB_FENSTER["finder_merken"](str(kopie), "intern")
+        assert menu.entrycget(eintrag, "state") == "normal"
+        assert knopf.cget("state") == "normal"
+
+        j._USB_FENSTER["wahl"].set("sd")
+        j._USB_FENSTER["finder_zustand"]()
+        assert menu.entrycget(eintrag, "state") == "disabled"
+        assert knopf.cget("state") == "disabled"
+        j._USB_FENSTER["wahl"].set("intern")
+        j._USB_FENSTER["finder_zustand"]()
+        assert menu.entrycget(eintrag, "state") == "normal"
+        assert knopf.cget("state") == "normal"
+
+        kopie.rmdir()
+        j._USB_FENSTER["finder_zustand"]()
+        assert menu.entrycget(eintrag, "state") == "disabled"
+        assert knopf.cget("state") == "disabled"
+
+        ende = time.time() + 20
+        while time.time() < ende and j._USB_FENSTER.get("laeuft"):
+            root.update()
+            time.sleep(0.05)
+        j._geraet_schliessen()
+    finally:
+        try:
+            if f is not None and f.winfo_exists():
+                f.destroy()
+        except Exception:
             pass
         j._USB_FENSTER.clear()
         j._USB_FENSTER.update(vorher)
