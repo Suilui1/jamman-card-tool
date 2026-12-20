@@ -1,3 +1,13 @@
+## 3.145.231 — 2026-12-20
+
+- **Vormerkungsanzeige wird beim Start zurückgesetzt.** Wer einen Patch
+  vorgemerkt hatte und die Wiedergabe neu startete, sah am Knopf weiter
+  „vorgemerkt N“, obwohl die Vormerkung bereits in die laufende Wiedergabe
+  übernommen war. Jetzt heißt der Knopf wieder „Als nächstes“. Die
+  Wiedergabe selbst war nicht betroffen.
+
+**3.145.230 wurde zurückgezogen** und durch 3.145.231 ersetzt.
+
 ## 3.145.230 — 2026-12-20
 
 - **Vorgemerkt bleibt beim Vorspulen.** Wer einen Patch abspielt, mit
