@@ -56,6 +56,14 @@ def main():
                 fehler.append("%s fehlt in knopf_refs" % name)
             elif z != "disabled":
                 fehler.append("ohne Karte: %s ist %s (soll disabled)" % (name, z))
+        # Ohne Karte gibt es keine Auswahl: auch diese Gruppe muß zu sein.
+        # Anlaß 20.12.2026: 12 von 14 waren ohne Karte fälschlich normal.
+        for name in auswahl:
+            z = zustand_von(refs, name)
+            if z is None:
+                fehler.append("%s fehlt in knopf_refs" % name)
+            elif z != "disabled":
+                fehler.append("ohne Karte: %s ist %s (soll disabled, Auswahl)" % (name, z))
 
         # 1b) OHNE KARTE muß »Datei aufs Pedal« bedienbar sein — es schreibt
         # dann über USB (8.12.2026, Julius: »datei aufs pedal muss die gleiche
@@ -134,6 +142,14 @@ def main():
             if z != "disabled":
                 fehler.append("Nur-Lesen: %s ist %s (soll disabled)" % (name, z))
         jamman.NUR_LESEN = False
+
+        # Karte nach einer Auswahl verloren: die Auswahl ist auch weg.
+        zust["basis"] = None
+        self.jamman_knopf_zustand()
+        for name in auswahl:
+            z = zustand_von(refs, name)
+            if z != "disabled":
+                fehler.append("Kartenverlust: %s ist %s (soll disabled)" % (name, z))
 
         self.destroy()
 

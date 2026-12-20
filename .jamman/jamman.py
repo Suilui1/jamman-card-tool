@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.232 (20.12.2026)"
+FASSUNG = "3.145.233 (20.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -5592,7 +5592,7 @@ TEXTE = {
             "Select exactly TWO patches to swap:\n"
             "click the first, then the second with Cmd (⌘) held.",
         "Tauschen": "Swap",
-        "Oben steht überall „wie Vorlage - dann gibt es nichts zu ändern.":
+        "Oben steht überall „wie Vorlage“ – dann gibt es nichts zu ändern.":
             "Everywhere says \u201eas template\u201c - nothing to apply.",
         "Einstellungen anwenden": "Apply settings",
         "Erst einen Patch wählen.": "Select a patch first.",
@@ -7274,7 +7274,7 @@ TEXTE = {
         'Alle Patches normieren': 'Normaliser tous les patches',
         'Alle Patches werden auf gleiche Lautheit gebracht:\n\n  Ziel -18 dB Lautheit, Spitze höchstens -1 dB\n\nVorher wird die ganze Karte gesichert - das dauert bei\n900 MB ein bis zwei Minuten. Fortfahren?': "Tous les patches sont amenés à la même sonie :\n\n  cible -18 dB de sonie, crête au plus -1 dB\n\nLa carte est d'abord sauvegardée - cela prend\nune à deux minutes pour 900 Mo. Continuer ?",
         'Zum Tauschen genau ZWEI Patches markieren:\nersten anklicken, zweiten mit gedrückter Cmd-Taste (⌘).': 'Pour échanger, sélectionner exactement DEUX patches :\ncliquer le premier, puis le second avec Cmd (⌘) enfoncé.',
-        'Oben steht überall „wie Vorlage - dann gibt es nichts zu ändern.': "Partout « comme le modèle » - il n'y a rien à appliquer.",
+        'Oben steht überall „wie Vorlage“ – dann gibt es nichts zu ändern.': "Partout « comme le modèle » - il n'y a rien à appliquer.",
         'Erst einen Patch wählen.': "Choisir d'abord un patch.",
         'Karte auswerfen? Danach kann sie abgezogen werden.': 'Éjecter la carte ? Elle pourra ensuite être retirée.',
         'Keine JamMan-Karte': 'Pas de carte JamMan',
@@ -8883,7 +8883,7 @@ TEXTE = {
         'Alle Patches normieren': 'Normalizar todos los patches',
         'Alle Patches werden auf gleiche Lautheit gebracht:\n\n  Ziel -18 dB Lautheit, Spitze höchstens -1 dB\n\nVorher wird die ganze Karte gesichert - das dauert bei\n900 MB ein bis zwei Minuten. Fortfahren?': 'Todos los patches se igualan en sonoridad:\n\n  objetivo -18 dB de sonoridad, pico como máximo -1 dB\n\nAntes se copia toda la tarjeta - tarda uno o dos\nminutos para 900 MB. ¿Continuar?',
         'Zum Tauschen genau ZWEI Patches markieren:\nersten anklicken, zweiten mit gedrückter Cmd-Taste (⌘).': 'Para intercambiar, marca exactamente DOS patches:\nhaz clic en el primero y luego en el segundo con Cmd (⌘) pulsada.',
-        'Oben steht überall „wie Vorlage - dann gibt es nichts zu ändern.': 'Arriba pone «como plantilla» - no hay nada que aplicar.',
+        'Oben steht überall „wie Vorlage“ – dann gibt es nichts zu ändern.': 'Arriba pone «como plantilla» - no hay nada que aplicar.',
         'Erst einen Patch wählen.': 'Elige primero un patch.',
         'Karte auswerfen? Danach kann sie abgezogen werden.': '¿Expulsar la tarjeta? Después se puede retirar.',
         'Keine JamMan-Karte': 'No es una tarjeta JamMan',
@@ -10492,7 +10492,7 @@ TEXTE = {
         'Alle Patches normieren': '全部音色标准化',
         'Alle Patches werden auf gleiche Lautheit gebracht:\n\n  Ziel -18 dB Lautheit, Spitze höchstens -1 dB\n\nVorher wird die ganze Karte gesichert - das dauert bei\n900 MB ein bis zwei Minuten. Fortfahren?': '所有音色将统一响度：\n\n  目标 -18 dB 响度，峰值最高 -1 dB\n\n开始前会先备份整张卡 - 900 MB 大约需要\n一到两分钟。继续吗？',
         'Zum Tauschen genau ZWEI Patches markieren:\nersten anklicken, zweiten mit gedrückter Cmd-Taste (⌘).': '交换需要正好选中两个音色：\n先点第一个，按住 Cmd (⌘) 再点第二个。',
-        'Oben steht überall „wie Vorlage - dann gibt es nichts zu ändern.': '上面全部是「同模板」- 没有可应用的设置。',
+        'Oben steht überall „wie Vorlage“ – dann gibt es nichts zu ändern.': '上面全部是「同模板」- 没有可应用的设置。',
         'Erst einen Patch wählen.': '请先选择一个音色。',
         'Karte auswerfen? Danach kann sie abgezogen werden.': '弹出存储卡？之后即可拔出。',
         'Keine JamMan-Karte': '不是 JamMan 存储卡',
@@ -17084,6 +17084,90 @@ def _patch_schreiben(g, quell_ordner, ziel_pfad, meldung=None, stopp=None):
     return True
 
 
+def _geraete_ordner_baum(g, wurzel):
+    """Ordner und Dateien eines Patches im Pedal, jeweils relativ zu wurzel."""
+    ordner, dateien = [], []
+
+    def laufe(pfad, relativ):
+        unter_dateien, unter_ordner = g.ordner(pfad)
+        for name in sorted(unter_ordner):
+            neu = relativ + name + "/"
+            ordner.append(neu)
+            laufe(pfad.rstrip("/") + "/" + name, neu)
+        for name in sorted(unter_dateien):
+            ganz = pfad.rstrip("/") + "/" + name
+            try:
+                groesse = int(g.info(ganz).get("groesse") or 0)
+            except Exception:
+                groesse = 0
+            dateien.append((relativ + name, groesse))
+
+    laufe(wurzel, "")
+    return ordner, dateien
+
+
+def _patch_uebertragen(g, quelle, ziel, fortschritt=None, stopp=None):
+    """Kopiert einen Patch im Pedal und prüft die Kopie; die Quelle bleibt.
+
+    Rückgabe: Anzahl der Dateien. Bei einem Fehler wird der angefangene
+    Zielordner wieder entfernt. Das Löschen der Quelle für »Verschieben«
+    übernimmt der Aufrufer erst nach erfolgreicher Rückkehr dieser Funktion.
+    """
+    ordner, dateien = _geraete_ordner_baum(g, quelle)
+    gesamt = max(1, sum(groesse for _, groesse in dateien))
+    gemacht = [0]
+    soll = {}
+    angefangen = False
+
+    def melde(anteil, text):
+        if fortschritt is not None:
+            fortschritt(max(0.0, min(1.0, anteil)), text)
+
+    try:
+        g.erstelle_ordner(ziel)
+        angefangen = True
+        for unterordner in ordner:
+            g.erstelle_ordner(ziel.rstrip("/") + "/" + unterordner.rstrip("/"))
+        for relativ, groesse in dateien:
+            quell_datei = quelle.rstrip("/") + "/" + relativ
+            ziel_datei = ziel.rstrip("/") + "/" + relativ
+
+            def beim_lesen(gelesen, dateigroesse, _rel=relativ):
+                melde(0.5 * (gemacht[0] + gelesen) / gesamt, T("Kopiere …"))
+
+            daten = g.lies_datei(quell_datei, stopp=stopp, melden=beim_lesen)
+            if groesse and len(daten) != groesse:
+                raise RuntimeError(
+                    T("Nicht vollständig gelesen: %s (%d statt %d Bytes)")
+                    % (quell_datei, len(daten), groesse))
+            soll[relativ] = (len(daten), hashlib.sha256(daten).digest())
+
+            def beim_schreiben(geschrieben, dateigroesse, _rel=relativ):
+                melde(0.5 + 0.5 * (gemacht[0] + geschrieben) / gesamt,
+                      T("Kopiere …"))
+
+            _schreibe_und_pruefe(g, ziel_datei, daten, stopp=stopp,
+                                 fortschritt=beim_schreiben)
+            gemacht[0] += len(daten)
+            melde(0.5 + 0.5 * gemacht[0] / gesamt, T("Prüfe die Kopie …"))
+
+        for relativ, (laenge, summe) in soll.items():
+            daten = g.lies_datei(ziel.rstrip("/") + "/" + relativ, stopp=stopp)
+            if len(daten) != laenge or hashlib.sha256(daten).digest() != summe:
+                raise RuntimeError(
+                    T("Die Kopie stimmt nicht mit der Quelle überein: %s")
+                    % relativ)
+        melde(1.0, T("Fertig."))
+        return len(dateien)
+    except Exception:
+        if angefangen:
+            try:
+                g.loesche(ziel, ist_ordner=True, rekursiv=True)
+            except Exception:
+                pass
+        raise
+
+
 def sicherung_begrenzen(platz_ordner, behalten=5):
     """Je Platz nur die letzten fünf Sicherungen behalten.
 
@@ -19752,8 +19836,13 @@ def frage_lautstaerke(eltern, beschriftung, titel=None, mit_unveraendert=False):
 
     tk.Label(f, text=beschriftung, bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
              font=schrift(12), anchor="w").pack(fill="x", padx=16, pady=(14, 2))
-    tk.Label(f, text=T("Nur dieser Patch wird geändert. Die anderen Patches "
-                       "bleiben unverändert. Vorher wird gesichert."),
+    if mit_unveraendert:
+        erklaerung = T("Diese Lautstärke gilt nur für die neue Datei. "
+                       "Vorhandene Patches bleiben unverändert.")
+    else:
+        erklaerung = T("Nur dieser Patch wird geändert. Die anderen Patches "
+                       "bleiben unverändert. Vorher wird gesichert.")
+    tk.Label(f, text=erklaerung,
              bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(10),
              anchor="w", justify="left", wraplength=470).pack(
                  fill="x", padx=16, pady=(0, 8))
@@ -19824,6 +19913,144 @@ def frage_lautstaerke(eltern, beschriftung, titel=None, mit_unveraendert=False):
           command=f.destroy).pack(side="right", padx=(0, 8))
     f.bind("<Return>", lambda e: uebernehmen())
     f.bind("<Escape>", lambda e: f.destroy())
+    try:
+        f.attributes("-topmost", True)
+        f.lift()
+        f.focus_force()
+        f.grab_set()
+    except Exception:
+        pass
+    eltern.wait_window(f)
+    return antwort["wert"]
+
+
+def frage_patch_uebertragen(eltern, quell_platz, quell_name, quelle, ziel,
+                            belegte, vorschlag):
+    """Einen Patch in den anderen Speicher kopieren oder verschieben.
+
+    belegte: {Platzname: Name} des Zielspeichers. Nur freie Plätze sind
+    wählbar; ein belegter Platz wird mit Namen angezeigt und der Hauptknopf
+    bleibt aus. Rückgabe: (Zielplatz, verschieben) oder None.
+    """
+    import tkinter as tk
+    antwort = {"wert": None}
+    f = tk.Toplevel(eltern)
+    titel = (T("Auf die SD-Karte übertragen") if ziel == "sd"
+             else T("In den internen Speicher übertragen"))
+    f.title(titel)
+    f.configure(bg=FARBE_HINTERGRUND)
+    f.resizable(False, False)
+    f.transient(eltern)
+
+    quelle_text = T("Interner Speicher") if quelle == "intern" else T("SD-Karte")
+    ziel_text = T("SD-Karte") if ziel == "sd" else T("Interner Speicher")
+    tk.Label(f, text="%s: %s" % (quell_platz, quell_name or T("(ohne Namen)")),
+             bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT, font=schrift(12, fest=True),
+             anchor="w").pack(fill="x", padx=16, pady=(14, 2))
+    tk.Label(f, text="%s  →  %s" % (quelle_text, ziel_text),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(10),
+             anchor="w").pack(fill="x", padx=16)
+    tk.Label(f, text=T("Nur freie Zielplätze sind wählbar. Belegte Plätze "
+                       "bleiben unverändert."),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(9),
+             anchor="w", justify="left", wraplength=470).pack(
+                 fill="x", padx=16, pady=(2, 6))
+
+    zeile = tk.Frame(f, bg=FARBE_HINTERGRUND)
+    zeile.pack(fill="x", padx=16, pady=(4, 0))
+    tk.Label(zeile, text=T("Zielplatz:"), bg=FARBE_HINTERGRUND,
+             fg=FARBE_SCHRIFT, font=schrift(11)).pack(side="left")
+    platz_var = tk.StringVar(value=vorschlag)
+    FELD(zeile, textvariable=platz_var, width=12, justify="center",
+         bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
+         relief="solid", borderwidth=1).pack(side="left", padx=(8, 8))
+    tk.Label(zeile, text=T("Vorschlag: %s — der erste freie Platz.") % vorschlag,
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(9)).pack(side="left")
+
+    frei = [n for n in range(1, 201)
+            if ("Patch%02d" % n) not in belegte]
+    bereiche = []
+    if frei:
+        anfang = vorher = frei[0]
+        for n in [*frei[1:], None]:
+            if n is not None and n == vorher + 1:
+                vorher = n
+                continue
+            bereiche.append(str(anfang) if anfang == vorher
+                            else "%d–%d" % (anfang, vorher))
+            if n is not None:
+                anfang = vorher = n
+    if bereiche:
+        tk.Label(f, text=T("Freie Plätze: %s") % ", ".join(bereiche),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(9),
+                 anchor="w").pack(fill="x", padx=16, pady=(2, 2))
+
+    modus = tk.StringVar(value="kopieren")
+    tk.Radiobutton(f, text=T("Kopieren – der Patch bleibt, wo er ist."),
+                   variable=modus, value="kopieren",
+                   bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                   activebackground=FARBE_HINTERGRUND,
+                   activeforeground=FARBE_SCHRIFT,
+                   selectcolor=FARBE_HINTERGRUND, font=schrift(11),
+                   anchor="w").pack(fill="x", padx=16, pady=3)
+    tk.Radiobutton(f, text=T("Verschieben – der Patch wird nach erfolgreicher "
+                             "Prüfung an der Quelle gelöscht."),
+                   variable=modus, value="verschieben",
+                   bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                   activebackground=FARBE_HINTERGRUND,
+                   activeforeground=FARBE_SCHRIFT,
+                   selectcolor=FARBE_HINTERGRUND, font=schrift(11),
+                   anchor="w", justify="left", wraplength=470).pack(
+                       fill="x", padx=16, pady=3)
+
+    status_var = tk.StringVar(value="")
+    tk.Label(f, textvariable=status_var, bg=FARBE_HINTERGRUND,
+             fg=FARBE_TON, font=schrift(10, fest=True), anchor="w",
+             justify="left", wraplength=470).pack(fill="x", padx=16, pady=(4, 0))
+
+    leiste = tk.Frame(f, bg=FARBE_HINTERGRUND)
+    leiste.pack(fill="x", padx=16, pady=(12, 14))
+    hauptknopf = KNOPF(leiste, haupt=True, text="", command=lambda: uebernehmen())
+    hauptknopf.pack(side="right")
+    KNOPF(leiste, text=T("Abbrechen"),
+          command=f.destroy).pack(side="right", padx=(0, 8))
+
+    def aktualisiere(*_):
+        roh = platz_var.get().strip().strip("\"'\u201e\u201c\u2018\u2019").rstrip("/")
+        roh = roh.lstrip("_.- ")
+        treffer = (re.match(r"^Patch\s*(\d{1,3})$", roh, re.IGNORECASE)
+                   or re.match(r"^(\d{1,3})$", roh))
+        if not treffer or not (1 <= int(treffer.group(1)) <= 200):
+            status_var.set(T("Bitte einen Platz von 1 bis 200 eingeben."))
+            hauptknopf.config(state="disabled")
+            return None
+        platz = "Patch%02d" % int(treffer.group(1))
+        if platz in belegte:
+            status_var.set(T("Fehler: Platz %d ist belegt (%s).")
+                           % (int(treffer.group(1)),
+                              belegte.get(platz) or T("(ohne Namen)")))
+            hauptknopf.config(state="disabled")
+            return None
+        status_var.set(T("Frei."))
+        hauptknopf.config(
+            state="normal",
+            text=(T("Auf %s verschieben") % platz
+                  if modus.get() == "verschieben"
+                  else T("Auf %s kopieren") % platz))
+        return platz
+
+    def uebernehmen():
+        platz = aktualisiere()
+        if platz is None:
+            return
+        antwort["wert"] = (platz, modus.get() == "verschieben")
+        f.destroy()
+
+    platz_var.trace_add("write", lambda *_: aktualisiere())
+    modus.trace_add("write", lambda *_: aktualisiere())
+    f.bind("<Return>", lambda e: uebernehmen())
+    f.bind("<Escape>", lambda e: f.destroy())
+    aktualisiere()
     try:
         f.attributes("-topmost", True)
         f.lift()
@@ -21518,6 +21745,10 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                             pass
                 elif art == "balken_zu":
                     balken_zu()
+                elif art == "uebertrag_ziel":
+                    if wahl.get() != inhalt:
+                        wahl.set(inhalt)
+                    anstossen()
                 elif art == "verbindung_neu":
                     # Nach einem Abbruch ist der Anschluß oft in einem
                     # Zwischenzustand; neu aufbauen spart den zweiten Fehler
@@ -23818,6 +24049,114 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
             _USB_LOESCH_WUNSCH["platz"] = None
         platz_loeschen()
 
+    def uebertrag_text():
+        return (T("Auf die SD-Karte übertragen") if wahl.get() == "intern"
+                else T("In den internen Speicher übertragen"))
+
+    def patch_uebertragen():
+        if laeuft_noch():
+            return
+        eintrag = wg_gewaehlt()
+        if not eintrag:
+            _hinweis(f, T("Erst einen Patch in der Liste wählen."))
+            return
+        geraet = stand.get("geraet")
+        basis_quelle = schreibziel_basis()
+        if geraet is None or not basis_quelle:
+            _hinweis(f, T("Erst »Liste neu lesen« drücken."))
+            return
+        quelle = wahl.get()
+        ziel = "sd" if quelle == "intern" else "intern"
+        zielname = T("SD-Karte") if ziel == "sd" else T("Interner Speicher")
+        try:
+            try:
+                f.config(cursor="watch")
+                f.update_idletasks()
+            except Exception:
+                pass
+            basis_ziel, zielliste = _pedal_lesen(geraet, ziel)
+        except Exception as e:
+            _hinweis(f, str(e))
+            return
+        finally:
+            try:
+                f.config(cursor="")
+            except Exception:
+                pass
+        belegte = {str(z[0]): (str(z[1]) if len(z) > 1 and z[1]
+                               else T("(ohne Namen)")) for z in zielliste}
+        vorschlag = next(("Patch%02d" % nr for nr in range(1, 201)
+                          if ("Patch%02d" % nr) not in belegte), None)
+        if vorschlag is None:
+            _hinweis(f, T("Auf %s ist kein Platz mehr frei (1–200 sind belegt).")
+                     % zielname)
+            return
+        antwort = frage_patch_uebertragen(
+            f, eintrag[0], eintrag[1], quelle, ziel, belegte, vorschlag)
+        if antwort is None:
+            return
+        ziel_platz, verschieben = antwort
+        if ziel_platz in belegte:
+            _hinweis(f, T("Der Zielplatz ist inzwischen belegt. Bitte noch einmal "
+                          "versuchen."))
+            return
+        quellen_platz = eintrag[0]
+        quell_pfad = basis_quelle.rstrip("/") + "/" + quellen_platz
+        ziel_pfad = basis_ziel.rstrip("/") + "/" + ziel_platz
+        stand["ergebnis"] = None
+        stand["abbruch"] = False
+        stand["laeuft"] = True
+        _USB_FENSTER["laeuft"] = True
+        sperren(True)
+
+        def arbeit():
+            wechseln = False
+            try:
+                _protokoll("Übertrage: %s → %s, Platz %s, %s"
+                           % (quellen_platz, ziel, ziel_platz,
+                              "verschieben" if verschieben else "kopieren"))
+
+                def fortschritt(anteil, text):
+                    meldungen.put(("anteil", (anteil, text)))
+
+                _patch_uebertragen(geraet, quell_pfad, ziel_pfad,
+                                   fortschritt=fortschritt,
+                                   stopp=lambda: stand["abbruch"])
+                wechseln = True
+                if verschieben:
+                    meldungen.put(("text", T("Lösche das Original …")))
+                    try:
+                        geraet.loesche(quell_pfad, ist_ordner=True, rekursiv=True)
+                    except Exception as e:
+                        stand["ergebnis"] = T(
+                            "Die Kopie ist da, aber das Original konnte nicht "
+                            "gelöscht werden: %s") % fehler_text(e)
+                    else:
+                        stand["ergebnis"] = T(
+                            "Fertig: %s → %s, Platz %s. Das Original wurde "
+                            "gelöscht.") % (quellen_platz, zielname, ziel_platz)
+                else:
+                    stand["ergebnis"] = T(
+                        "Fertig: %s → %s, Platz %s. Das Original bleibt, wo es "
+                        "war.") % (quellen_platz, zielname, ziel_platz)
+                meldungen.put(("text", stand["ergebnis"]))
+            except Exception as e:
+                if ("Abgebrochen" in type(e).__name__
+                        or "Abgebrochen" in str(e)):
+                    stand["ergebnis"] = T("Abgebrochen.")
+                else:
+                    stand["ergebnis"] = T(
+                        "Der Patch konnte nicht übertragen werden: %s — der "
+                        "Zielplatz wurde wieder frei gemacht.") % fehler_text(e)
+                meldungen.put(("text", stand["ergebnis"]))
+            finally:
+                stand["abbruch"] = False
+                meldungen.put(("fertig", None))
+                if wechseln:
+                    meldungen.put(("uebertrag_ziel", ziel))
+
+        threading.Thread(target=arbeit, daemon=True).start()
+
     # Rechtsklick auf die Liste: Auswahl, Holen, Löschen und Dateimanager.
     listenmenue = tk.Menu(f, tearoff=0, bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
                           activebackground=FARBE_AUSWAHL, activeforeground="#ffffff")
@@ -23826,6 +24165,8 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                             command=alles_holen)
     listenmenue.add_command(label=T("Platz löschen …"),
                             command=geschuetzt(platz_loeschen_auswahl))
+    listenmenue.add_command(label=uebertrag_text(), command=patch_uebertragen)
+    _uebertrag_eintrag = listenmenue.index("end")
     listenmenue.add_command(label=_finder_text, command=im_dateimanager_oeffnen)
     _finder_eintrag = listenmenue.index("end")
 
@@ -23851,6 +24192,12 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
     finder_zustand()
 
     def listen_rechtsklick(e):
+        try:
+            listenmenue.entryconfigure(
+                _uebertrag_eintrag, label=uebertrag_text(),
+                state="disabled" if stand.get("laeuft") else "normal")
+        except Exception:
+            pass
         finder_zustand()
         try:
             liste.selection_clear(0, "end")
@@ -28017,7 +28364,7 @@ def gui(karte):
             if fade_wert <= 0:
                 fade_wert = None
         if not (st or rh or wg or fade_wert):
-            messagebox.showinfo(T("Hinweis"), T("Oben steht überall „wie Vorlage - dann gibt es nichts zu ändern."))
+            messagebox.showinfo(T("Hinweis"), T("Oben steht überall „wie Vorlage“ – dann gibt es nichts zu ändern."))
             return
         teile = []
         if st: teile.append("Stopp: %s" % st)
@@ -29445,6 +29792,13 @@ def gui(karte):
     def knopf_zustand():
         if not zustand.get("basis"):
             for name in braucht_karte:
+                k = knopf_refs.get(name)
+                if k is not None:
+                    k.config(state="disabled")
+            # Ohne Karte gibt es auch keine Patchauswahl. Vorher blieben 12
+            # Auswahlknöpfe (u. a. das rote »Löschen«) aktiv und meldeten
+            # beim Klick »Erst einen Patch wählen«.
+            for name in braucht_auswahl:
                 k = knopf_refs.get(name)
                 if k is not None:
                     k.config(state="disabled")
@@ -31786,7 +32140,7 @@ TEXTE["it"] = {
     'Nur-Lesen-Modus: unbekanntes Gerät „%s“. Die Karte wird gelesen; geschrieben wird nichts, weil der Aufbau nicht belegt ist. Mit „Bericht erstellen …“ können Sie ihn belegen.': 'Modalità sola lettura: dispositivo sconosciuto «%s». La scheda viene letta; non si scrive nulla perché la struttura non è documentata. Con «Crea rapporto …» può documentarla.',
     'Nur-Lesen-Modus: „%s“ ist ein unbekanntes Gerät (%s). Der Kartenaufbau ist nicht belegt, deshalb wird nichts geschrieben. Lesen ist erlaubt (liste). Mit „jamman.py struktur <karte>“ entsteht ein Bericht, den Sie weitergeben können.': 'Modalità sola lettura: «%s» è un dispositivo sconosciuto (%s). La struttura della scheda non è documentata, perciò non viene scritto nulla. La lettura è consentita (liste). Con «jamman.py struktur <karte>» si crea un report che può inoltrare.',
     'OK': 'OK',
-    'Oben steht überall „wie Vorlage - dann gibt es nichts zu ändern.': "In alto c'è sempre «come il modello - quindi non c'è nulla da cambiare.",
+    'Oben steht überall „wie Vorlage“ – dann gibt es nichts zu ändern.': "In alto c'è sempre «come il modello - quindi non c'è nulla da cambiare.",
     'Ordner': 'Cartella',
     'Ordner der Karte wählen': 'Scegli la cartella della scheda',
     'Ordner des Patches wählen': 'Scegli la cartella del Patch',
@@ -32947,7 +33301,7 @@ TEXTE["pt"] = {
     'Nur-Lesen-Modus: unbekanntes Gerät „%s“. Die Karte wird gelesen; geschrieben wird nichts, weil der Aufbau nicht belegt ist. Mit „Bericht erstellen …“ können Sie ihn belegen.': 'Modo somente leitura: dispositivo desconhecido “%s”. O cartão é lido; nada é gravado, porque a estrutura não está comprovada. Com “Criar relatório …” você pode comprová-la.',
     'Nur-Lesen-Modus: „%s“ ist ein unbekanntes Gerät (%s). Der Kartenaufbau ist nicht belegt, deshalb wird nichts geschrieben. Lesen ist erlaubt (liste). Mit „jamman.py struktur <karte>“ entsteht ein Bericht, den Sie weitergeben können.': 'Modo somente leitura: “%s” é um dispositivo desconhecido (%s). A estrutura do cartão não está comprovada, por isso nada é gravado. A leitura é permitida (liste). Com “jamman.py struktur <karte>” gera-se um relatório que você pode compartilhar.',
     'OK': 'OK',
-    'Oben steht überall „wie Vorlage - dann gibt es nichts zu ändern.': 'No topo está “como o modelo” em todos os campos - então não há nada a alterar.',
+    'Oben steht überall „wie Vorlage“ – dann gibt es nichts zu ändern.': 'No topo está “como o modelo” em todos os campos - então não há nada a alterar.',
     'Ordner': 'Pasta',
     'Ordner der Karte wählen': 'Escolher pasta do cartão',
     'Ordner des Patches wählen': 'Escolher pasta do patch',
@@ -34108,7 +34462,7 @@ TEXTE["ja"] = {
     'Nur-Lesen-Modus: unbekanntes Gerät „%s“. Die Karte wird gelesen; geschrieben wird nichts, weil der Aufbau nicht belegt ist. Mit „Bericht erstellen …“ können Sie ihn belegen.': '読み取り専用モード: 不明なデバイス「%s」です。カードは読み取りますが、構成が確認されていないため書き込みは行いません。「レポートを作成 …」でその構成を記録できます。',
     'Nur-Lesen-Modus: „%s“ ist ein unbekanntes Gerät (%s). Der Kartenaufbau ist nicht belegt, deshalb wird nichts geschrieben. Lesen ist erlaubt (liste). Mit „jamman.py struktur <karte>“ entsteht ein Bericht, den Sie weitergeben können.': '読み取り専用モード: 「%s」は不明なデバイスです（%s）。カード構成が確認されていないため、書き込みは行いません。読み取りは許可されています（liste）。「jamman.py struktur <karte>」でレポートが作成され、そのまま共有できます。',
     'OK': 'OK',
-    'Oben steht überall „wie Vorlage - dann gibt es nichts zu ändern.': '上部がすべて「テンプレートと同じ」なら、変更する必要はありません。',
+    'Oben steht überall „wie Vorlage“ – dann gibt es nichts zu ändern.': '上部がすべて「テンプレートと同じ」なら、変更する必要はありません。',
     'Ordner': 'フォルダー',
     'Ordner der Karte wählen': 'カードのフォルダーを選択',
     'Ordner des Patches wählen': 'Patchのフォルダーを選択',
@@ -38777,6 +39131,181 @@ _FADE_NAHT_TEXTE = {
 }
 for _sprache, _wert in _FADE_NAHT_TEXTE.items():
     TEXTE[_sprache][_FADE_NAHT_TEXT] = _wert
+
+
+# Patch auf den anderen Speicher übertragen (20.12.2026)
+_UEBERTRAG_TEXTE = {
+    "en": {
+        "Diese Lautstärke gilt nur für die neue Datei. Vorhandene Patches bleiben unverändert.": "This volume applies only to the new file. Existing patches stay unchanged.",
+        "Auf die SD-Karte übertragen": "Transfer to SD card",
+        "In den internen Speicher übertragen": "Transfer to internal memory",
+        "Prüfe die Kopie …": "Checking the copy …",
+        "Bitte einen Platz von 1 bis 200 eingeben.": "Please enter a slot from 1 to 200.",
+        "Der Zielplatz ist inzwischen belegt. Bitte noch einmal versuchen.": "The target slot has meanwhile been used. Please try again.",
+        "Kopiere …": "Copying …",
+        "Nur freie Zielplätze sind wählbar. Belegte Plätze bleiben unverändert.": "Only free target slots can be selected. Used slots remain unchanged.",
+        "Zielplatz:": "Target slot:",
+        "Kopieren – der Patch bleibt, wo er ist.": "Copy – the patch stays where it is.",
+        "Verschieben – der Patch wird nach erfolgreicher Prüfung an der Quelle gelöscht.": "Move – the patch is deleted at the source after successful verification.",
+        "Auf %s ist kein Platz mehr frei (1–200 sind belegt).": "No free slot is left on %s (1–200 are used).",
+        "Nicht vollständig gelesen: %s (%d statt %d Bytes)": "Not read completely: %s (%d instead of %d bytes)",
+        "Die Kopie stimmt nicht mit der Quelle überein: %s": "The copy does not match the source: %s",
+        "Auf %s verschieben": "Move to %s",
+        "Auf %s kopieren": "Copy to %s",
+        "Fertig: %s → %s, Platz %s. Das Original bleibt, wo es war.": "Done: %s → %s, slot %s. The original stays where it was.",
+        "Freie Plätze: %s": "Free slots: %s",
+        "Lösche das Original …": "Deleting the original …",
+        "Fertig: %s → %s, Platz %s. Das Original wurde gelöscht.": "Done: %s → %s, slot %s. The original has been deleted.",
+        "Der Patch konnte nicht übertragen werden: %s — der Zielplatz wurde wieder frei gemacht.": "The patch could not be transferred: %s — the target slot has been cleared again.",
+        "Die Kopie ist da, aber das Original konnte nicht gelöscht werden: %s": "The copy is there, but the original could not be deleted: %s",
+    },
+    "fr": {
+        "Diese Lautstärke gilt nur für die neue Datei. Vorhandene Patches bleiben unverändert.": "Ce volume ne s’applique qu’au nouveau fichier. Les patches existants restent inchangés.",
+        "Auf die SD-Karte übertragen": "Transférer vers la carte SD",
+        "In den internen Speicher übertragen": "Transférer vers la mémoire interne",
+        "Prüfe die Kopie …": "Vérification de la copie …",
+        "Bitte einen Platz von 1 bis 200 eingeben.": "Veuillez saisir un emplacement de 1 à 200.",
+        "Der Zielplatz ist inzwischen belegt. Bitte noch einmal versuchen.": "L’emplacement cible a entre-temps été occupé. Veuillez réessayer.",
+        "Kopiere …": "Copie …",
+        "Nur freie Zielplätze sind wählbar. Belegte Plätze bleiben unverändert.": "Seuls les emplacements cibles libres peuvent être choisis. Les emplacements occupés restent inchangés.",
+        "Zielplatz:": "Emplacement cible :",
+        "Kopieren – der Patch bleibt, wo er ist.": "Copier — le patch reste où il est.",
+        "Verschieben – der Patch wird nach erfolgreicher Prüfung an der Quelle gelöscht.": "Déplacer — le patch est supprimé à la source après la vérification réussie.",
+        "Auf %s ist kein Platz mehr frei (1–200 sind belegt).": "Aucun emplacement libre sur %s (1–200 sont occupés).",
+        "Nicht vollständig gelesen: %s (%d statt %d Bytes)": "Lecture incomplète : %s (%d au lieu de %d octets)",
+        "Die Kopie stimmt nicht mit der Quelle überein: %s": "La copie ne correspond pas à la source : %s",
+        "Auf %s verschieben": "Déplacer vers %s",
+        "Auf %s kopieren": "Copier vers %s",
+        "Fertig: %s → %s, Platz %s. Das Original bleibt, wo es war.": "Terminé : %s → %s, emplacement %s. L’original reste où il était.",
+        "Freie Plätze: %s": "Emplacements libres : %s",
+        "Lösche das Original …": "Suppression de l’original …",
+        "Fertig: %s → %s, Platz %s. Das Original wurde gelöscht.": "Terminé : %s → %s, emplacement %s. L’original a été supprimé.",
+        "Der Patch konnte nicht übertragen werden: %s — der Zielplatz wurde wieder frei gemacht.": "Le patch n’a pas pu être transféré : %s — l’emplacement cible a été libéré à nouveau.",
+        "Die Kopie ist da, aber das Original konnte nicht gelöscht werden: %s": "La copie est présente, mais l’original n’a pas pu être supprimé : %s",
+    },
+    "it": {
+        "Diese Lautstärke gilt nur für die neue Datei. Vorhandene Patches bleiben unverändert.": "Questo volume vale solo per il nuovo file. Le patch esistenti restano invariate.",
+        "Auf die SD-Karte übertragen": "Trasferisci sulla scheda SD",
+        "In den internen Speicher übertragen": "Trasferisci nella memoria interna",
+        "Prüfe die Kopie …": "Verifico la copia …",
+        "Bitte einen Platz von 1 bis 200 eingeben.": "Inserisci un posto da 1 a 200.",
+        "Der Zielplatz ist inzwischen belegt. Bitte noch einmal versuchen.": "Nel frattempo il posto di destinazione è stato occupato. Riprova.",
+        "Kopiere …": "Copio …",
+        "Nur freie Zielplätze sind wählbar. Belegte Plätze bleiben unverändert.": "Si possono scegliere solo posti di destinazione liberi. I posti occupati restano invariati.",
+        "Zielplatz:": "Posto di destinazione:",
+        "Kopieren – der Patch bleibt, wo er ist.": "Copia — la patch resta dov’è.",
+        "Verschieben – der Patch wird nach erfolgreicher Prüfung an der Quelle gelöscht.": "Sposta — la patch viene eliminata all’origine dopo la verifica riuscita.",
+        "Auf %s ist kein Platz mehr frei (1–200 sind belegt).": "Non restano posti liberi su %s (1–200 sono occupati).",
+        "Nicht vollständig gelesen: %s (%d statt %d Bytes)": "Lettura incompleta: %s (%d invece di %d byte)",
+        "Die Kopie stimmt nicht mit der Quelle überein: %s": "La copia non corrisponde all’originale: %s",
+        "Auf %s verschieben": "Sposta su %s",
+        "Auf %s kopieren": "Copia su %s",
+        "Fertig: %s → %s, Platz %s. Das Original bleibt, wo es war.": "Fatto: %s → %s, posto %s. L’originale resta dov’era.",
+        "Freie Plätze: %s": "Posti liberi: %s",
+        "Lösche das Original …": "Elimino l’originale …",
+        "Fertig: %s → %s, Platz %s. Das Original wurde gelöscht.": "Fatto: %s → %s, posto %s. L’originale è stato eliminato.",
+        "Der Patch konnte nicht übertragen werden: %s — der Zielplatz wurde wieder frei gemacht.": "Non è stato possibile trasferire la patch: %s — il posto di destinazione è stato liberato di nuovo.",
+        "Die Kopie ist da, aber das Original konnte nicht gelöscht werden: %s": "La copia c’è, ma non è stato possibile eliminare l’originale: %s",
+    },
+    "es": {
+        "Diese Lautstärke gilt nur für die neue Datei. Vorhandene Patches bleiben unverändert.": "Este volumen solo se aplica al archivo nuevo. Los patches existentes no cambian.",
+        "Auf die SD-Karte übertragen": "Transferir a la tarjeta SD",
+        "In den internen Speicher übertragen": "Transferir a la memoria interna",
+        "Prüfe die Kopie …": "Comprobando la copia …",
+        "Bitte einen Platz von 1 bis 200 eingeben.": "Introduce un espacio del 1 al 200.",
+        "Der Zielplatz ist inzwischen belegt. Bitte noch einmal versuchen.": "El espacio de destino ya está ocupado. Inténtalo de nuevo.",
+        "Kopiere …": "Copiando …",
+        "Nur freie Zielplätze sind wählbar. Belegte Plätze bleiben unverändert.": "Solo se pueden elegir espacios de destino libres. Los espacios ocupados no cambian.",
+        "Zielplatz:": "Espacio de destino:",
+        "Kopieren – der Patch bleibt, wo er ist.": "Copiar — el patch se queda donde está.",
+        "Verschieben – der Patch wird nach erfolgreicher Prüfung an der Quelle gelöscht.": "Mover — el patch se elimina en el origen tras la verificación correcta.",
+        "Auf %s ist kein Platz mehr frei (1–200 sind belegt).": "No queda ningún espacio libre en %s (1–200 están ocupados).",
+        "Nicht vollständig gelesen: %s (%d statt %d Bytes)": "No se leyó por completo: %s (%d en vez de %d bytes)",
+        "Die Kopie stimmt nicht mit der Quelle überein: %s": "La copia no coincide con el origen: %s",
+        "Auf %s verschieben": "Mover a %s",
+        "Auf %s kopieren": "Copiar a %s",
+        "Fertig: %s → %s, Platz %s. Das Original bleibt, wo es war.": "Hecho: %s → %s, espacio %s. El original permanece donde estaba.",
+        "Freie Plätze: %s": "Espacios libres: %s",
+        "Lösche das Original …": "Eliminando el original …",
+        "Fertig: %s → %s, Platz %s. Das Original wurde gelöscht.": "Hecho: %s → %s, espacio %s. El original se ha eliminado.",
+        "Der Patch konnte nicht übertragen werden: %s — der Zielplatz wurde wieder frei gemacht.": "No se pudo transferir el patch: %s — el espacio de destino se ha vuelto a liberar.",
+        "Die Kopie ist da, aber das Original konnte nicht gelöscht werden: %s": "La copia está ahí, pero el original no se pudo eliminar: %s",
+    },
+    "pt": {
+        "Diese Lautstärke gilt nur für die neue Datei. Vorhandene Patches bleiben unverändert.": "Este volume aplica-se apenas ao novo ficheiro. Os patches existentes ficam inalterados.",
+        "Auf die SD-Karte übertragen": "Transferir para o cartão SD",
+        "In den internen Speicher übertragen": "Transferir para a memória interna",
+        "Prüfe die Kopie …": "A verificar a cópia …",
+        "Bitte einen Platz von 1 bis 200 eingeben.": "Introduza um lugar de 1 a 200.",
+        "Der Zielplatz ist inzwischen belegt. Bitte noch einmal versuchen.": "O lugar de destino entretanto ficou ocupado. Tente novamente.",
+        "Kopiere …": "A copiar …",
+        "Nur freie Zielplätze sind wählbar. Belegte Plätze bleiben unverändert.": "Só é possível escolher lugares de destino livres. Os lugares ocupados ficam inalterados.",
+        "Zielplatz:": "Lugar de destino:",
+        "Kopieren – der Patch bleibt, wo er ist.": "Copiar — o patch fica onde está.",
+        "Verschieben – der Patch wird nach erfolgreicher Prüfung an der Quelle gelöscht.": "Mover — o patch é apagado na origem após a verificação bem-sucedida.",
+        "Auf %s ist kein Platz mehr frei (1–200 sind belegt).": "Não há mais lugar livre em %s (1–200 estão ocupados).",
+        "Nicht vollständig gelesen: %s (%d statt %d Bytes)": "Leitura incompleta: %s (%d em vez de %d bytes)",
+        "Die Kopie stimmt nicht mit der Quelle überein: %s": "A cópia não corresponde à origem: %s",
+        "Auf %s verschieben": "Mover para %s",
+        "Auf %s kopieren": "Copiar para %s",
+        "Fertig: %s → %s, Platz %s. Das Original bleibt, wo es war.": "Concluído: %s → %s, lugar %s. O original fica onde estava.",
+        "Freie Plätze: %s": "Lugares livres: %s",
+        "Lösche das Original …": "A apagar o original …",
+        "Fertig: %s → %s, Platz %s. Das Original wurde gelöscht.": "Concluído: %s → %s, lugar %s. O original foi apagado.",
+        "Der Patch konnte nicht übertragen werden: %s — der Zielplatz wurde wieder frei gemacht.": "Não foi possível transferir o patch: %s — o lugar de destino foi libertado novamente.",
+        "Die Kopie ist da, aber das Original konnte nicht gelöscht werden: %s": "A cópia está lá, mas o original não pôde ser apagado: %s",
+    },
+    "ja": {
+        "Diese Lautstärke gilt nur für die neue Datei. Vorhandene Patches bleiben unverändert.": "この音量は新しいファイルにのみ適用されます。既存のパッチは変更されません。",
+        "Auf die SD-Karte übertragen": "SD カードへ転送",
+        "In den internen Speicher übertragen": "内蔵メモリへ転送",
+        "Prüfe die Kopie …": "コピーを確認中…",
+        "Bitte einen Platz von 1 bis 200 eingeben.": "1 から 200 のプレイス番号を入力してください。",
+        "Der Zielplatz ist inzwischen belegt. Bitte noch einmal versuchen.": "先ほどの転送先はすでに使用されています。もう一度お試しください。",
+        "Kopiere …": "コピー中…",
+        "Nur freie Zielplätze sind wählbar. Belegte Plätze bleiben unverändert.": "選べるのは空いている転送先プレイスだけです。使用中のプレイスは変更されません。",
+        "Zielplatz:": "転送先プレイス:",
+        "Kopieren – der Patch bleibt, wo er ist.": "コピー — パッチはそのまま残ります。",
+        "Verschieben – der Patch wird nach erfolgreicher Prüfung an der Quelle gelöscht.": "移動 — 確認に成功したあと、移動元のパッチを削除します。",
+        "Auf %s ist kein Platz mehr frei (1–200 sind belegt).": "%s に空きプレイスがありません（1–200 が使用中）。",
+        "Nicht vollständig gelesen: %s (%d statt %d Bytes)": "読み込みが不完全です: %s（%d バイト、本来は %d バイト）",
+        "Die Kopie stimmt nicht mit der Quelle überein: %s": "コピーが元のデータと一致しません: %s",
+        "Auf %s verschieben": "%s へ移動",
+        "Auf %s kopieren": "%s へコピー",
+        "Fertig: %s → %s, Platz %s. Das Original bleibt, wo es war.": "完了: %s → %s、プレイス %s。元データはそのまま残ります。",
+        "Freie Plätze: %s": "空きプレイス: %s",
+        "Lösche das Original …": "元データを削除中…",
+        "Fertig: %s → %s, Platz %s. Das Original wurde gelöscht.": "完了: %s → %s、プレイス %s。元データを削除しました。",
+        "Der Patch konnte nicht übertragen werden: %s — der Zielplatz wurde wieder frei gemacht.": "パッチを転送できませんでした: %s — 転送先プレイスは再び空きました。",
+        "Die Kopie ist da, aber das Original konnte nicht gelöscht werden: %s": "コピーはできましたが、元データを削除できませんでした: %s",
+    },
+    "zh": {
+        "Diese Lautstärke gilt nur für die neue Datei. Vorhandene Patches bleiben unverändert.": "此音量仅适用于新文件。现有音色保持不变。",
+        "Auf die SD-Karte übertragen": "传输到 SD 卡",
+        "In den internen Speicher übertragen": "传输到内部存储",
+        "Prüfe die Kopie …": "正在核对副本…",
+        "Bitte einen Platz von 1 bis 200 eingeben.": "请输入 1 到 200 的位置编号。",
+        "Der Zielplatz ist inzwischen belegt. Bitte noch einmal versuchen.": "目标位置期间已被占用。请重试。",
+        "Kopiere …": "正在复制…",
+        "Nur freie Zielplätze sind wählbar. Belegte Plätze bleiben unverändert.": "只能选择空闲的目标位置。已占用的位置保持不变。",
+        "Zielplatz:": "目标位置：",
+        "Kopieren – der Patch bleibt, wo er ist.": "复制 — 音色留在原处。",
+        "Verschieben – der Patch wird nach erfolgreicher Prüfung an der Quelle gelöscht.": "移动 — 核对成功后会删除源位置的音色。",
+        "Auf %s ist kein Platz mehr frei (1–200 sind belegt).": "%s 没有空闲位置（1–200 已占用）。",
+        "Nicht vollständig gelesen: %s (%d statt %d Bytes)": "读取不完整：%s（%d 字节，应为 %d 字节）",
+        "Die Kopie stimmt nicht mit der Quelle überein: %s": "副本与来源不一致：%s",
+        "Auf %s verschieben": "移动到%s",
+        "Auf %s kopieren": "复制到%s",
+        "Fertig: %s → %s, Platz %s. Das Original bleibt, wo es war.": "完成：%s → %s，位置 %s。原文件保持不变。",
+        "Freie Plätze: %s": "空闲位置：%s",
+        "Lösche das Original …": "正在删除原文件…",
+        "Fertig: %s → %s, Platz %s. Das Original wurde gelöscht.": "完成：%s → %s，位置 %s。原文件已删除。",
+        "Der Patch konnte nicht übertragen werden: %s — der Zielplatz wurde wieder frei gemacht.": "无法传输音色：%s — 目标位置已重新释放。",
+        "Die Kopie ist da, aber das Original konnte nicht gelöscht werden: %s": "副本已存在，但无法删除原文件：%s",
+    },
+}
+for _sprache, _texte in _UEBERTRAG_TEXTE.items():
+    TEXTE[_sprache].update(_texte)
 
 
 if __name__ == "__main__":
