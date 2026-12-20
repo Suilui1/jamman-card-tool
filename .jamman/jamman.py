@@ -20185,6 +20185,20 @@ def im_dateimanager_zeigen(pfad):
         return False
 
 
+def _finder_ziel(stand, wahl):
+    """Die geholte Kopie des gewählten Speichers — sonst None.
+
+    Anlaß 20.12.2026: »Im Finder zeigen« öffnete unabhängig von der
+    Speicherauswahl die zuletzt geholte Kopie und war auch ohne Kopie
+    anklickbar. Der Eintrag soll nur eine vorhandene Kopie des gewählten
+    Speichers zeigen.
+    """
+    pfad = stand.get("geholt")
+    if not pfad or stand.get("geholt_speicher") != wahl:
+        return None
+    return pfad if os.path.isdir(pfad) else None
+
+
 def _frage_auswahl(haupfenster, titel, moeglichkeiten, text=None):
     """Eine von mehreren Möglichkeiten wählen; gibt den Index oder None.
 
@@ -21106,7 +21120,8 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
              "patchliste": [], "laeuft": False,
              "abbruch": False, "t0": 0.0, "bytes": 0,
              "ziel": "", "ziel_eigen": False,
-             "zu": False, "nach": None}
+             "zu": False, "nach": None,
+             "geholt": None, "geholt_speicher": None}
     meldungen = queue.Queue()
     stand["import_balken"] = None
 
@@ -21534,11 +21549,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                     # sehen. Deshalb wird sie sofort im Hauptfenster geöffnet und das
                     # Hauptfenster nach vorn geholt — keine zweite Frage, keine
                     # abgeschnittene Zeile.
-                    stand["geholt"] = inhalt
-                    try:
-                        knopf_dateimanager.config(state="normal")
-                    except Exception:
-                        pass
+                    finder_merken(inhalt, stand.get("speicher") or wahl.get())
                     _protokoll("Holen fertig: %s" % inhalt)
                     if oeffne_karte:
                         try:
@@ -21736,6 +21747,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
     def neu_lesen():
         """Vom Nutzer ausgelöstes Neulesen: das alte Ergebnis verwerfen."""
         stand["ergebnis"] = None
+        finder_zustand()
         anstossen()
 
     def anstossen():
@@ -23665,7 +23677,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         side="left", padx=8)
 
     def im_dateimanager_oeffnen():
-        pfad = stand.get("geholt")
+        pfad = _finder_ziel(stand, wahl.get())
         if not pfad:
             return
         if not im_dateimanager_zeigen(pfad):
@@ -23815,8 +23827,31 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
     listenmenue.add_command(label=T("Platz löschen …"),
                             command=geschuetzt(platz_loeschen_auswahl))
     listenmenue.add_command(label=_finder_text, command=im_dateimanager_oeffnen)
+    _finder_eintrag = listenmenue.index("end")
+
+    def finder_zustand():
+        zustand = "normal" if _finder_ziel(stand, wahl.get()) else "disabled"
+        try:
+            knopf_dateimanager.config(state=zustand)
+        except Exception:
+            pass
+        try:
+            listenmenue.entryconfigure(_finder_eintrag, state=zustand)
+        except Exception:
+            pass
+
+    def finder_merken(pfad, speicher):
+        stand["geholt"] = pfad
+        stand["geholt_speicher"] = speicher
+        finder_zustand()
+
+    _USB_FENSTER["finder_ziel"] = lambda: _finder_ziel(stand, wahl.get())
+    _USB_FENSTER["finder_zustand"] = finder_zustand
+    _USB_FENSTER["finder_merken"] = finder_merken
+    finder_zustand()
 
     def listen_rechtsklick(e):
+        finder_zustand()
         try:
             liste.selection_clear(0, "end")
             i = liste.nearest(e.y)
