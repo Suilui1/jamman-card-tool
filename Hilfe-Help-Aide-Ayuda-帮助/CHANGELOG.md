@@ -1,3 +1,14 @@
+## 3.145.236 — 2026-12-20
+
+- **Japanische Begriffe vereinheitlicht.** Die neue Übertragungsfunktion
+  schrieb an mehreren Stellen „パッチ“ und „プレイス“, während das
+  Projekt-Glossar dort „Patch“ und „スロット“ vorsieht. Der japanische
+  Katalog ist bereinigt; auch „音色“ an Patch-Stellen wurde zu „Patch“,
+  und der Knopf heißt jetzt „… にコピー“ statt „… へコピー“.
+- **Glossarprüfung erweitert.** Der Prüfer erkennt die bisher übersehenen
+  Varianten プレイス und 音色 künftig mit. Außerdem sind drei chinesische
+  und drei italienische Glossarabwerichungen mitkorrigiert.
+
 ## 3.145.235 — 2026-12-20
 
 - **Der Kopierknopf im Übertragungsdialog ist wieder vollständig lesbar.**

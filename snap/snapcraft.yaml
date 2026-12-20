@@ -1,7 +1,7 @@
 name: jamman-card-tool
 title: JamMan Card Tool
 base: core24
-version: '3.145.235'
+version: '3.145.236'
 icon: snap/gui/jamman-card-tool.png
 
 summary: Speicherkarte des JamMan Solo XT am Rechner verwalten

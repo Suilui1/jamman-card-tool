@@ -5,7 +5,7 @@
 # JamMan Card Tool — memory card of the JamMan Solo XT, Solo HD, Solo, Stereo and Delay
 
 **Official repository.** This is the original JamMan Card Tool repository by Suilui1.
-The latest release is [v3.145.235 (20 December 2026)](https://github.com/Suilui1/jamman-card-tool/releases/latest).
+The latest release is [v3.145.236 (20 December 2026)](https://github.com/Suilui1/jamman-card-tool/releases/latest).
 Other copies or forks can be older.
 
 ![The window](.jamman/docs/fenster-englisch.png)
