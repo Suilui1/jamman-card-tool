@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.236 (20.12.2026)"
+FASSUNG = "3.145.237 (20.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -37924,7 +37924,7 @@ _MENUE_DAU_TEXTE = {
         "es": "Guardar la setlist como archivo …",
         "fr": "Enregistrer la setlist comme fichier …",
         "it": "Salva la setlist come file …",
-        "ja": "Setlist をファイルとして保存…",
+        "ja": "セットリストをファイルとして保存…",
         "pt": "Guardar a setlist como ficheiro …",
         "zh": "将 Setlist 保存为文件…"},
     "Setlist laden und Patches vom Pedal holen …": {
@@ -37932,7 +37932,7 @@ _MENUE_DAU_TEXTE = {
         "es": "Cargar la setlist y traer los patches del pedal …",
         "fr": "Charger la setlist et récupérer les patches de la pédale …",
         "it": "Carica la setlist e preleva i patch dal pedal …",
-        "ja": "Setlist を読み込み、Pedal から Patch を取得…",
+        "ja": "セットリストを読み込み、Pedal から Patch を取得…",
         "pt": "Carregar a setlist e obter os patches do pedal …",
         "zh": "读取 Setlist 并从 Pedal 获取音色…"},
     "JamManager XT": {
@@ -37983,7 +37983,7 @@ _MENUE_DAU_TEXTE = {
         "es": "Archivo de texto guardado: %s\n%d posiciones\n%s\n\nDespués, usa »Cargar la setlist y traer los patches del pedal« para traer los patches a la copia.",
         "fr": "Fichier texte enregistré : %s\n%d emplacements\n%s\n\nUtilisez ensuite »Charger la setlist et récupérer les patches de la pédale« pour récupérer les patches dans la copie.",
         "it": "File di testo salvato: %s\n%d posizioni\n%s\n\nPoi usa »Carica la setlist e preleva i patch dal pedal« per portare i patch nella copia.",
-        "ja": "テキストファイルを保存しました：%s\n%d スロット\n%s\n\nその後「Setlist を読み込み、Pedal から Patch を取得」で Patch をコピーに取り込みます。",
+        "ja": "テキストファイルを保存しました：%s\n%d スロット\n%s\n\nその後「セットリストを読み込み、Pedal から Patch を取得」で Patch をコピーに取り込みます。",
         "pt": "Ficheiro de texto guardado: %s\n%d posições\n%s\n\nDepois usa »Carregar a setlist e obter os patches do pedal« para trazer os patches para a cópia.",
         "zh": "文本文件已保存：%s\n%d 个位置\n%s\n\n然后用「读取 Setlist 并从 Pedal 获取音色」将音色取到副本中。"},
     "%s wird aus %s gelöscht. Die Sicherung wird vorher angelegt — mit »Letzten Schreibvorgang zurückholen« lässt sie sich wiederherstellen. Fortfahren?": {
