@@ -112,6 +112,18 @@ def test_tempo_messen_erreicht_den_handler(tmp_path, monkeypatch):
     monkeypatch.setattr(tk.Tk, "mainloop", fake_mainloop)
     j.gui(None)
 
+    # Die Instanzsperre haelt einen offenen Dateigriff; das geladene Modul
+    # bleibt in sys.modules. Ohne Freigabe scheitert das naechste gui()
+    # im selben Prozess mit »laeuft bereits«.
+    try:
+        griff = getattr(j, "_SPERR_GRIFF", None)
+        if griff is not None:
+            griff.close()
+            j._SPERR_GRIFF = None
+    except Exception:
+        # Beim Aufraeumen nach einem Fehler ist der Griff vielleicht schon zu.
+        pass
+
     assert gesehen.get("zeilen") == 2
     assert gesehen.get("stand") == "normal"
     assert "Keine Anschläge gefunden" in gesehen.get("text", "")
