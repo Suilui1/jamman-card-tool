@@ -1,3 +1,13 @@
+## 3.145.237 — 2026-12-20
+
+- **Japanisch in den Menüs weiter bereinigt.** „Setlist“ stand in mehreren
+  japanischen Menübeschriftungen englisch, obwohl das Glossar
+  „セットリスト“ verlangt. Die drei Stellen sind korrigiert; der
+  Glossarprüfer kennt diese Variante jetzt mit (Dateiname `Setlist.txt`
+  bleibt unverändert).
+- **Sprachmatrix angelegt:** 37 Menübeschriftungen × 8 Sprachen geprüft,
+  alle vorhanden; LanguageTool-Hinweise gesichtet.
+
 ## 3.145.236 — 2026-12-20
 
 - **Japanische Begriffe vereinheitlicht.** Die neue Übertragungsfunktion
