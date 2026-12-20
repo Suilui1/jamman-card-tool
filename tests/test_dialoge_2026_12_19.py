@@ -114,7 +114,8 @@ def test_ordnersuche_filtert_und_findet_datei_im_unterordner(tmp_path):
         dialog = gesehen["dialog"]
         if "beendet" in dialog.jamman_zustand_text.get() or versuche[0] > 100:
             gesehen["status"] = dialog.jamman_zustand_text.get()
-            gesehen["treffer"] = dialog.jamman_datei_liste.get(0, "end")
+            gesehen["treffer"] = dialog.jamman_datei_namen()
+            gesehen["anzeige"] = dialog.jamman_datei_liste.get(0, "end")
             dialog.destroy()
             return
         root.after(50, phase2)
@@ -126,8 +127,96 @@ def test_ordnersuche_filtert_und_findet_datei_im_unterordner(tmp_path):
         root.destroy()
     assert gesehen["ordner"] == ("..", "Jamman-Sets 26/")
     assert gesehen["status"] == "Suche beendet: 1 Treffer"
-    assert gesehen["treffer"] == ("Jamman-Sets 26/Sets 26/Nylon 2026 Benton Rhodes TD.wav",)
+    assert gesehen["treffer"] == ["Jamman-Sets 26/Sets 26/Nylon 2026 Benton Rhodes TD.wav"]
+    assert gesehen["anzeige"][0].endswith("1 B")
     assert ergebnis == ""
+
+
+def test_dateidialog_sortiert_und_filtert(tmp_path):
+    import os
+
+    j = lade_werkzeug()
+    for name, groesse, zeit in (("a.wav", 5, 200), ("b.wav", 1, 300),
+                                ("c.mp3", 10, 100), ("d.txt", 99, 400)):
+        p = tmp_path / name
+        p.write_bytes(b"x" * groesse)
+        os.utime(p, (zeit, zeit))
+    tk, root = tk_wurzel()
+    gesehen = {}
+
+    def phase1():
+        dialog = [w for w in root.winfo_children()
+                  if w.winfo_class() == "Toplevel"][-1]
+        gesehen["dialog"] = dialog
+        gesehen["name"] = dialog.jamman_datei_namen()
+
+        def sortiere(label):
+            dialog.jamman_sort_var.set(label)
+            dialog.jamman_sortierung_anwenden()
+            return dialog.jamman_datei_namen()
+
+        gesehen["datum_auf"] = sortiere(j.T("Datum") + " ▲")
+        gesehen["datum_ab"] = sortiere(j.T("Datum") + " ▼")
+        gesehen["groesse_auf"] = sortiere(j.T("Größe") + " ▲")
+        gesehen["groesse_ab"] = sortiere(j.T("Größe") + " ▼")
+        dialog.jamman_format_var.set("MP3")
+        dialog.jamman_format_anwenden()
+        gesehen["format_mp3"] = dialog.jamman_datei_namen()
+        gesehen["anzeige"] = dialog.jamman_datei_liste.get(0, "end")
+        dialog.destroy()
+
+    try:
+        root.after(50, phase1)
+        ergebnis = j.datei_auswahl(root, "Sortiertest", "*.wav *.mp3", str(tmp_path))
+    finally:
+        root.destroy()
+    assert ergebnis == ""
+    assert gesehen["name"] == ["a.wav", "b.wav", "c.mp3"]
+    assert gesehen["datum_auf"] == ["c.mp3", "a.wav", "b.wav"]
+    assert gesehen["datum_ab"] == ["b.wav", "a.wav", "c.mp3"]
+    assert gesehen["groesse_auf"] == ["b.wav", "a.wav", "c.mp3"]
+    assert gesehen["groesse_ab"] == ["c.mp3", "a.wav", "b.wav"]
+    assert gesehen["format_mp3"] == ["c.mp3"]
+    assert "10 B" in gesehen["anzeige"][0]
+
+
+def test_dateidialog_formatfilter_gilt_auch_bei_der_suche(tmp_path):
+    j = lade_werkzeug()
+    ordner = tmp_path / "sets26"
+    ordner.mkdir()
+    (ordner / "zaeh.wav").write_bytes(b"x")
+    (ordner / "zaeh.mp3").write_bytes(b"x")
+    (tmp_path / "aussen.wav").write_bytes(b"x")
+    tk, root = tk_wurzel()
+    gesehen = {}
+    versuche = [0]
+
+    def phase2():
+        versuche[0] += 1
+        dialog = gesehen["dialog"]
+        if "beendet" in dialog.jamman_zustand_text.get() or versuche[0] > 100:
+            gesehen["namen"] = dialog.jamman_datei_namen()
+            dialog.destroy()
+            return
+        root.after(50, phase2)
+
+    def phase1():
+        dialog = [w for w in root.winfo_children()
+                  if w.winfo_class() == "Toplevel"][-1]
+        gesehen["dialog"] = dialog
+        dialog.jamman_format_var.set("WAV")
+        dialog.jamman_format_anwenden()
+        dialog.jamman_such_feld.insert(0, "sets26")
+        dialog.jamman_suche_starten()
+        root.after(100, phase2)
+
+    try:
+        root.after(50, phase1)
+        ergebnis = j.datei_auswahl(root, "Formattest", "*.wav *.mp3", str(tmp_path))
+    finally:
+        root.destroy()
+    assert ergebnis == ""
+    assert gesehen["namen"] == ["sets26/zaeh.wav"]
 
 
 def _schreibe_testwav(pfad):

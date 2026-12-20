@@ -654,6 +654,10 @@ In the window, choose the file with **“Import file”**. If it is too long, ch
 field “Parts” and the tick box “cut at pauses”; the number of parts is
 suggested to fit the length. The detected pause is kept.
 
+In the file dialog, sort the hits by **name, date or size** (ascending or
+descending), and use the **format field** to restrict them to one supported
+audio extension. Both also apply to the recursive search.
+
 ### Playing the parts back to back on the pedal
 
 The parts are ordinary patches. For a gapless join the pedal switches with

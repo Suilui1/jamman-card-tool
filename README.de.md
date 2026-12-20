@@ -646,6 +646,11 @@ das Teilen-Fenster mit dem Feld „Teile" und dem Kästchen „an Pausen
 schneiden"; die Teilezahl wird passend zur Länge vorgeschlagen. Die gefundene
 Pause bleibt dabei erhalten.
 
+Im Dateidialog lässt sich die Trefferliste nach **Name, Datum oder Größe**
+sortieren (auf- oder absteigend), und das **Formatfeld** beschränkt sie auf
+eine der unterstützten Audioendungen. Beides gilt auch für die rekursive
+Suche.
+
 ### Am Pedal zusammenspielen
 
 Die Teile sind eigenständige Patches. Für den nahtlosen Übergang schaltet
