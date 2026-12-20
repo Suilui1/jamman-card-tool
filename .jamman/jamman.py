@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.233 (20.12.2026)"
+FASSUNG = "3.145.234 (20.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -17168,6 +17168,67 @@ def _patch_uebertragen(g, quelle, ziel, fortschritt=None, stopp=None):
         raise
 
 
+def _patch_aufs_laufwerk(g, quelle, ziel, fortschritt=None, stopp=None):
+    """Kopiert einen Patch vom Pedal in einen Ordner auf dem Computer.
+
+    Für die SD-Karte im Kartenleser, wenn sie nicht im Pedal steckt.
+    Rückgabe: Anzahl der Dateien. Bei einem Fehler wird der angefangene
+    Zielordner entfernt. Die Quelle bleibt unangetastet; das Löschen für
+    »Verschieben« macht der Aufrufer erst nach erfolgreicher Rückkehr.
+    """
+    ordner, dateien = _geraete_ordner_baum(g, quelle)
+    gesamt = max(1, sum(groesse for _, groesse in dateien))
+    gemacht = [0]
+    soll = {}
+
+    def melde(anteil, text):
+        if fortschritt is not None:
+            fortschritt(max(0.0, min(1.0, anteil)), text)
+
+    if os.path.exists(ziel):
+        raise RuntimeError(T("Der Zielplatz ist inzwischen belegt. Bitte noch "
+                             "einmal versuchen."))
+    os.makedirs(ziel)
+    try:
+        for unterordner in ordner:
+            teile = unterordner.rstrip("/").split("/")
+            os.makedirs(os.path.join(ziel, *teile), exist_ok=True)
+        for relativ, groesse in dateien:
+            if stopp is not None and stopp():
+                raise g.Abgebrochen()
+
+            def beim_lesen(gelesen, dateigroesse, _rel=relativ):
+                melde(0.5 * (gemacht[0] + gelesen) / gesamt, T("Kopiere …"))
+
+            daten = g.lies_datei(quelle.rstrip("/") + "/" + relativ,
+                                 stopp=stopp, melden=beim_lesen)
+            if groesse and len(daten) != groesse:
+                raise RuntimeError(
+                    T("Nicht vollständig gelesen: %s (%d statt %d Bytes)")
+                    % (quelle.rstrip("/") + "/" + relativ, len(daten), groesse))
+            ziel_datei = os.path.join(ziel, *relativ.split("/"))
+            os.makedirs(os.path.dirname(ziel_datei), exist_ok=True)
+            with open(ziel_datei + ".part", "wb") as fp:
+                fp.write(daten)
+            os.replace(ziel_datei + ".part", ziel_datei)
+            soll[relativ] = (len(daten), hashlib.sha256(daten).digest())
+            gemacht[0] += len(daten)
+            melde(0.5 + 0.5 * gemacht[0] / gesamt, T("Prüfe die Kopie …"))
+
+        for relativ, (laenge, summe) in soll.items():
+            with open(os.path.join(ziel, *relativ.split("/")), "rb") as fp:
+                daten = fp.read()
+            if len(daten) != laenge or hashlib.sha256(daten).digest() != summe:
+                raise RuntimeError(
+                    T("Die Kopie stimmt nicht mit der Quelle überein: %s")
+                    % relativ)
+        melde(1.0, T("Fertig."))
+        return len(dateien)
+    except Exception:
+        shutil.rmtree(ziel, ignore_errors=True)
+        raise
+
+
 def sicherung_begrenzen(platz_ordner, behalten=5):
     """Je Platz nur die letzten fünf Sicherungen behalten.
 
@@ -19924,6 +19985,28 @@ def frage_lautstaerke(eltern, beschriftung, titel=None, mit_unveraendert=False):
     return antwort["wert"]
 
 
+def _lokale_karte_fuer_uebertragung(aktuell=None):
+    """Steckt eine JamMan-Karte im Kartenleser? Gibt den Geräteordner zurück.
+
+    Bevorzugt die Karte, die gerade im Hauptfenster offen ist, damit bei
+    mehreren Kandidaten die sichtbare Karte beschrieben wird.
+    """
+    gefunden = []
+    for wurzel, _anzahl, _name in karten_kandidaten():
+        try:
+            basis = karte_pruefen(wurzel)
+        except SystemExit:
+            continue
+        if basis and basis not in gefunden:
+            gefunden.append(basis)
+    if aktuell:
+        aktuell = os.path.abspath(aktuell)
+        for basis in gefunden:
+            if os.path.abspath(basis) == aktuell:
+                return basis
+    return gefunden[0] if gefunden else None
+
+
 def frage_patch_uebertragen(eltern, quell_platz, quell_name, quelle, ziel,
                             belegte, vorschlag):
     """Einen Patch in den anderen Speicher kopieren oder verschieben.
@@ -21745,6 +21828,13 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                             pass
                 elif art == "balken_zu":
                     balken_zu()
+                elif art == "uebertrag_lokal":
+                    try:
+                        if oeffne_karte is not None:
+                            oeffne_karte(inhalt)
+                    except Exception:
+                        pass
+                    anstossen()
                 elif art == "uebertrag_ziel":
                     if wahl.get() != inhalt:
                         wahl.set(inhalt)
@@ -24068,13 +24158,30 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         quelle = wahl.get()
         ziel = "sd" if quelle == "intern" else "intern"
         zielname = T("SD-Karte") if ziel == "sd" else T("Interner Speicher")
+        ziel_im_rechner = False
         try:
             try:
                 f.config(cursor="watch")
                 f.update_idletasks()
             except Exception:
                 pass
-            basis_ziel, zielliste = _pedal_lesen(geraet, ziel)
+            try:
+                basis_ziel, zielliste = _pedal_lesen(geraet, ziel)
+            except Exception as e:
+                if ziel != "sd":
+                    raise
+                aktuell = (getattr(haupfenster, "jamman_zustand", None)
+                           or {}).get("basis")
+                lokal = _lokale_karte_fuer_uebertragung(aktuell)
+                if lokal is None:
+                    _hinweis(f, str(e) + " " + T(
+                        "Auch im Rechner wurde keine SD-Karte gefunden — bitte "
+                        "Karte einstecken."))
+                    return
+                basis_ziel = lokal
+                zielliste = [(name, patch_name(pfad))
+                             for _nr, name, pfad in patches(lokal)]
+                ziel_im_rechner = True
         except Exception as e:
             _hinweis(f, str(e))
             return
@@ -24119,9 +24226,15 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 def fortschritt(anteil, text):
                     meldungen.put(("anteil", (anteil, text)))
 
-                _patch_uebertragen(geraet, quell_pfad, ziel_pfad,
-                                   fortschritt=fortschritt,
-                                   stopp=lambda: stand["abbruch"])
+                if ziel_im_rechner:
+                    _patch_aufs_laufwerk(
+                        geraet, quell_pfad, ziel_pfad,
+                        fortschritt=fortschritt,
+                        stopp=lambda: stand["abbruch"])
+                else:
+                    _patch_uebertragen(geraet, quell_pfad, ziel_pfad,
+                                       fortschritt=fortschritt,
+                                       stopp=lambda: stand["abbruch"])
                 wechseln = True
                 if verschieben:
                     meldungen.put(("text", T("Lösche das Original …")))
@@ -24153,7 +24266,10 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 stand["abbruch"] = False
                 meldungen.put(("fertig", None))
                 if wechseln:
-                    meldungen.put(("uebertrag_ziel", ziel))
+                    if ziel_im_rechner:
+                        meldungen.put(("uebertrag_lokal", basis_ziel))
+                    else:
+                        meldungen.put(("uebertrag_ziel", ziel))
 
         threading.Thread(target=arbeit, daemon=True).start()
 
@@ -39305,6 +39421,20 @@ _UEBERTRAG_TEXTE = {
     },
 }
 for _sprache, _texte in _UEBERTRAG_TEXTE.items():
+    TEXTE[_sprache].update(_texte)
+
+
+# SD-Karte im Kartenleser (20.12.2026)
+_KARTENLESER_TEXTE = {
+    "en": {"Auch im Rechner wurde keine SD-Karte gefunden — bitte Karte einstecken.": "No SD card was found in the computer either — please insert the card."},
+    "fr": {"Auch im Rechner wurde keine SD-Karte gefunden — bitte Karte einstecken.": "Aucune carte SD n’a été trouvée dans l’ordinateur non plus — veuillez insérer la carte."},
+    "it": {"Auch im Rechner wurde keine SD-Karte gefunden — bitte Karte einstecken.": "Nessuna scheda SD trovata nemmeno nel computer — inserisci la scheda."},
+    "es": {"Auch im Rechner wurde keine SD-Karte gefunden — bitte Karte einstecken.": "Tampoco se encontró ninguna tarjeta SD en el ordenador: introduce la tarjeta."},
+    "pt": {"Auch im Rechner wurde keine SD-Karte gefunden — bitte Karte einstecken.": "Também não foi encontrado nenhum cartão SD no computador — insira o cartão."},
+    "ja": {"Auch im Rechner wurde keine SD-Karte gefunden — bitte Karte einstecken.": "パソコン側にも SD カードが見つかりません — カードを挿入してください。"},
+    "zh": {"Auch im Rechner wurde keine SD-Karte gefunden — bitte Karte einstecken.": "电脑中也没有找到 SD 卡 — 请插入存储卡。"},
+}
+for _sprache, _texte in _KARTENLESER_TEXTE.items():
     TEXTE[_sprache].update(_texte)
 
 

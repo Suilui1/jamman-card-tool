@@ -1,3 +1,13 @@
+## 3.145.234 — 2026-12-20
+
+- **SD-Karte im Kartenleser wird jetzt berücksichtigt.** Wer die Karte im
+  Rechner hat und im USB-Fenster bei „Interner Speicher“ einen Patch über
+  „Auf die SD-Karte übertragen …“ kopiert oder verschiebt, bekam bisher
+  „Im Pedal steckt keine Karte.“ Jetzt erkennt das Werkzeug die im
+  Hauptfenster geladene SD-Karte im Kartenleser und schreibt dorthin.
+  Findet es weder im Pedal noch im Rechner eine Karte, nennt der Hinweis
+  beide Möglichkeiten.
+
 ## 3.145.233 — 2026-12-20
 
 - **Patch direkt in den anderen Speicher übertragen.** Im USB-Fenster
