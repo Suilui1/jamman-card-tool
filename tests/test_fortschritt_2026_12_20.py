@@ -27,10 +27,13 @@ def lade_werkzeug():
 
 def tk_wurzel():
     tk = pytest.importorskip("tkinter")
+    root = None
     try:
         root = tk.Tk()
     except tk.TclError as fehler:
         pytest.skip("kein Tk-Bildschirm: %s" % fehler)
+    if root is None:              # pytest.skip wirft; das weiß CodeQL nicht
+        pytest.skip("kein Tk-Bildschirm")
     root.withdraw()
     return tk, root
 
@@ -52,6 +55,7 @@ def test_setzen_zeigt_balken_und_text():
         try:
             p.schliessen()
         except Exception:
+            # Beim Aufräumen nach einem Fehler kann das Fenster schon zu sein.
             pass
         root.destroy()
 
@@ -73,6 +77,7 @@ def test_kriechen_geht_nur_bis_kurz_vors_ziel():
         try:
             p.schliessen()
         except Exception:
+            # Beim Aufräumen nach einem Fehler kann das Fenster schon zu sein.
             pass
         root.destroy()
 
@@ -98,6 +103,7 @@ def test_stop_ruft_abbbruch_und_zeigt_meldung():
         try:
             p.schliessen()
         except Exception:
+            # Beim Aufräumen nach einem Fehler kann das Fenster schon zu sein.
             pass
         root.destroy()
 

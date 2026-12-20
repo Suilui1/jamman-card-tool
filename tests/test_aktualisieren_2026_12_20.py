@@ -15,7 +15,6 @@ import sys
 import zipfile
 from pathlib import Path
 
-import pytest
 
 QUELLE = Path(__file__).resolve().parents[1] / ".jamman" / "jamman.py"
 

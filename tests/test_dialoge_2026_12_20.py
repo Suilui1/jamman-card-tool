@@ -28,10 +28,13 @@ def lade_werkzeug():
 
 def tk_wurzel():
     tk = pytest.importorskip("tkinter")
+    root = None
     try:
         root = tk.Tk()
     except tk.TclError as fehler:
         pytest.skip("kein Tk-Bildschirm: %s" % fehler)
+    if root is None:              # pytest.skip wirft; das weiß CodeQL nicht
+        pytest.skip("kein Tk-Bildschirm")
     root.withdraw()
     return tk, root
 

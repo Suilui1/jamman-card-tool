@@ -28,10 +28,13 @@ def lade_werkzeug():
 
 def tk_wurzel():
     tk = pytest.importorskip("tkinter")
+    root = None
     try:
         root = tk.Tk()
     except tk.TclError as fehler:
         pytest.skip("kein Tk-Bildschirm: %s" % fehler)
+    if root is None:              # pytest.skip wirft; das weiß CodeQL nicht
+        pytest.skip("kein Tk-Bildschirm")
     root.withdraw()
     return tk, root
 
@@ -62,6 +65,7 @@ def test_usb_fenster_baut_ohne_geraet_und_bleibt_ein_fenster():
             if f is not None and f.winfo_exists():
                 f.destroy()
         except Exception:
+            # Fenster kann nach einem Fehlschlag schon zerstört sein.
             pass
         j._USB_FENSTER.clear()
         j._USB_FENSTER.update(vorher)
