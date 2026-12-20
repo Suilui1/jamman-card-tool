@@ -103,9 +103,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      actions: write
       pull-requests: write
-      checks: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -166,67 +164,14 @@ jobs:
           gh pr create --repo "$GITHUB_REPOSITORY" --base main --head "$ZWEIG" \
             --title "Paketquelle: ${{ github.ref_name }}" \
             --body "Automatischer Nachtrag der apt-Paketquelle zu ${{ github.ref_name }}."
-          # GITHUB_TOKEN-PR-Events lösen keine neuen Workflows aus. Deshalb die
-          # drei Pflichtchecks ausdrücklich per workflow_dispatch starten.
-          gh workflow run pruefen.yml --repo "$GITHUB_REPOSITORY" --ref "$ZWEIG"
-          LAUF=""
-          for i in $(seq 1 30); do
-            LAUF=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow pruefen.yml \
-              --branch "$ZWEIG" --event workflow_dispatch --limit 1 \
-              --json databaseId --jq '.[0].databaseId // empty')
-            [ -n "$LAUF" ] && break
-            sleep 5
-          done
-          if [ -z "$LAUF" ]; then
-            echo "::error:: Kein Prüflauf für $ZWEIG erschienen"
-            exit 1
-          fi
-          gh run watch "$LAUF" --repo "$GITHUB_REPOSITORY" \
-            --exit-status --interval 15
-          PR=$(gh pr list --repo "$GITHUB_REPOSITORY" --head "$ZWEIG" \
-            --state open --json number --jq '.[0].number // empty')
-          if [ -z "$PR" ]; then
-            echo "::error:: Kein offener PR für $ZWEIG"
-            exit 1
-          fi
-          # Der per workflow_dispatch gestartete Lauf prüft denselben Kopf, seine
-          # drei Pflicht-Check-Runs erscheinen aber nicht im statusCheckRollup des
-          # PRs (app_id 15368, Ereignis workflow_dispatch). Die Branch-Regel liest
-          # nur die PR-Checks. Deshalb nach bestandenen Einzeljobs dieselben drei
-          # Namen als Check-Runs über die Checks-API am PR-Kopf belegen — nur bei
-          # nachweislich grünem Job, mit Quelle und Lauf-Nummer im Text. So bleibt
-          # die Schutzregel unangetastet und es wird nichts blind als grün gemeldet.
-          JOBS_JSON=$(gh run view "$LAUF" --repo "$GITHUB_REPOSITORY" --json jobs)
-          CHECK_SHA=$(git rev-parse HEAD)
-          for NAME in "Selbsttest (Tk unter xvfb)" "Selbsttest (Windows)" "Linter (ruff)"; do
-            ERGEBNIS=$(printf '%s' "$JOBS_JSON" | jq -r --arg n "$NAME" \
-              '.jobs[] | select(.name == $n) | .conclusion')
-            if ! printf '%s\n' "$ERGEBNIS" | grep -qx 'success'; then
-              echo "::error:: Pflichtjob »$NAME« ist nicht success: »$ERGEBNIS«"
-              exit 1
-            fi
-            gh api "repos/$GITHUB_REPOSITORY/check-runs" --method POST \
-              -f name="$NAME" -f head_sha="$CHECK_SHA" -f status=completed \
-              -f conclusion=success \
-              -f "output[title]=$NAME" \
-              -f "output[summary]=Workflow pruefen, Lauf $LAUF, Job $NAME: success" \
-              --jq '{id: .id, name: .name, conclusion: .conclusion}'
-          done
-          # Die Check-Runs müssen erst im PR ankommen. Erst dann ist der PR
-          # wirklich mergebereit; sonst gewinnt die Branch-Regel wieder.
-          STAND=""
-          for i in $(seq 1 24); do
-            STAND=$(gh pr view "$PR" --repo "$GITHUB_REPOSITORY" \
-              --json mergeStateStatus --jq '.mergeStateStatus')
-            [ "$STAND" = "CLEAN" ] && break
-            sleep 5
-          done
-          if [ "$STAND" != "CLEAN" ]; then
-            echo "::error:: PR $PR nicht mergebereit: $STAND"
-            gh pr checks "$PR" --repo "$GITHUB_REPOSITORY" || true
-            exit 1
-          fi
-          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --delete-branch
+          # Ein mit GITHUB_TOKEN angelegter PR löst keine pull_request-Läufe aus;
+          # die Pflichtchecks fehlen dann im PR. Auch eigene Check-Runs per
+          # Checks-API halfen nicht (19./20.12.2026): Sie erscheinen nicht im
+          # statusCheckRollup des PRs. Deshalb endet der Tag-Job hier nach dem
+          # Anlegen des PRs. Das lokale Veröffentlichungswerkzeug ist mit Julius'
+          # gh-Zugang angemeldet: Es schließt den PR und öffnet ihn wieder, wartet
+          # auf die echten PR-Checks und mergt ihn erst dann.
+          echo "Paketquellen-PR angelegt; Prüfung und Merge durch das Veröffentlichungswerkzeug."
 
   windows:
     name: Windows-Installer
