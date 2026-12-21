@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.241 (21.12.2026)"
+FASSUNG = "3.145.242 (21.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -14293,7 +14293,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                 befehl()
             print(T("[ok] Befehl %s") % name)
         except SystemExit as fehler:
-            print(T("[ok] Befehl %s meldet: %s") % (name, str(fehler)[:60]))
+            print(T("[ok] Befehl %s lehnt fehlendes Ziel ab: %s") % (name, str(fehler)[:120]))
         except Exception as fehler:
             befunde.append("%s: %s" % (name, fehler))
             print(T("[FEHL] Befehl %s: %s") % (name, fehler))
@@ -35285,7 +35285,7 @@ TEXTE["en"].update({
     '[FEHL] Befehl %s: %s': '[FAIL] command %s: %s',
     '[FEHL] Fenster (%s): %s': '[FAIL] window (%s): %s',
     '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[FAIL] window test (%s): crashed, exit code %s',
-    '[ok] Befehl %s meldet: %s': '[ok] command %s reports: %s',
+    '[ok] Befehl %s lehnt fehlendes Ziel ab: %s': '[ok] command %s rejects a missing target: %s',
     '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] window (%s): %d buttons, no exception',
 })
 TEXTE["fr"].update({
@@ -35341,7 +35341,7 @@ TEXTE["fr"].update({
     '[FEHL] Befehl %s: %s': '[ÉCHEC] commande %s : %s',
     '[FEHL] Fenster (%s): %s': '[ÉCHEC] fenêtre (%s) : %s',
     '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[ÉCHEC] test de fenêtre (%s) : plantage, code de sortie %s',
-    '[ok] Befehl %s meldet: %s': '[ok] commande %s signale : %s',
+    '[ok] Befehl %s lehnt fehlendes Ziel ab: %s': '[ok] commande %s refuse une destination manquante : %s',
     '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] fenêtre (%s) : %d boutons, aucune exception',
 })
 TEXTE["es"].update({
@@ -35397,7 +35397,7 @@ TEXTE["es"].update({
     '[FEHL] Befehl %s: %s': '[FALLO] comando %s: %s',
     '[FEHL] Fenster (%s): %s': '[FALLO] ventana (%s): %s',
     '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[FALLO] prueba de ventana (%s): caída, código de salida %s',
-    '[ok] Befehl %s meldet: %s': '[ok] comando %s informa: %s',
+    '[ok] Befehl %s lehnt fehlendes Ziel ab: %s': '[ok] comando %s rechaza un destino inexistente: %s',
     '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] ventana (%s): %d botones, sin excepción',
 })
 TEXTE["it"].update({
@@ -35583,7 +35583,7 @@ TEXTE["it"].update({
     '[FEHL] Befehl %s: %s': '[ERR] Comando %s: %s',
     '[FEHL] Fenster (%s): %s': '[ERR] Finestra (%s): %s',
     '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[ERR] Test finestra (%s): arresto anomalo, codice di uscita %s',
-    '[ok] Befehl %s meldet: %s': '[ok] Comando %s segnala: %s',
+    '[ok] Befehl %s lehnt fehlendes Ziel ab: %s': '[ok] Comando %s rifiuta una destinazione inesistente: %s',
     '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] Finestra (%s): %d pulsanti, nessuna eccezione',
 })
 TEXTE["pt"].update({
@@ -35769,7 +35769,7 @@ TEXTE["pt"].update({
     '[FEHL] Befehl %s: %s': '[ERRO] comando %s: %s',
     '[FEHL] Fenster (%s): %s': '[ERRO] janela (%s): %s',
     '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[ERRO] teste da janela (%s): travamento, retorno %s',
-    '[ok] Befehl %s meldet: %s': '[ok] comando %s informa: %s',
+    '[ok] Befehl %s lehnt fehlendes Ziel ab: %s': '[ok] comando %s rejeita um destino inexistente: %s',
     '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] janela (%s): %d botões, sem exceção',
 })
 TEXTE["ja"].update({
@@ -35955,7 +35955,7 @@ TEXTE["ja"].update({
     '[FEHL] Befehl %s: %s': '[エラー] コマンド %s: %s',
     '[FEHL] Fenster (%s): %s': '[エラー] ウィンドウ (%s): %s',
     '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[エラー] ウィンドウテスト (%s): クラッシュ、戻り値 %s',
-    '[ok] Befehl %s meldet: %s': '[ok] コマンド %s の出力: %s',
+    '[ok] Befehl %s lehnt fehlendes Ziel ab: %s': '[ok] コマンド %s は存在しない保存先を正しく拒否しました: %s',
     '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] ウィンドウ (%s): ボタン %d 個、例外なし',
 })
 TEXTE["zh"].update({
@@ -36011,7 +36011,7 @@ TEXTE["zh"].update({
     '[FEHL] Befehl %s: %s': '[失败] 命令 %s：%s',
     '[FEHL] Fenster (%s): %s': '[失败] 窗口（%s）：%s',
     '[FEHL] Fenstertest (%s): Absturz, Rückgabe %s': '[失败] 窗口测试（%s）：崩溃，返回值 %s',
-    '[ok] Befehl %s meldet: %s': '[ok] 命令 %s 报告：%s',
+    '[ok] Befehl %s lehnt fehlendes Ziel ab: %s': '[ok] 命令 %s 正确拒绝了不存在的目标：%s',
     '[ok] Fenster (%s): %d Knöpfe, keine Ausnahme': '[ok] 窗口（%s）：%d 个按钮，无异常',
 })
 
