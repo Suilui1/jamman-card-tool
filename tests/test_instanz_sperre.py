@@ -25,3 +25,14 @@ def test_zweiter_griff_im_eigenen_prozess(tmp_path, monkeypatch):
     assert modul._instanz_sperre() is True
     # Sprachwechsel: derselbe Prozeß baut das Fenster neu.
     assert modul._instanz_sperre() is True
+
+
+def test_fenstertest_umgeht_die_sperre(monkeypatch):
+    """Der „Selbsttest …“-Knopf im laufenden Fenster startet einen Kindprozeß.
+
+    Dieser darf für sein Testfenster nicht an der Ein-Instanz-Sperre des
+    Hauptfensters scheitern (21.12.2026: der Fensterteil wurde nie geprüft).
+    """
+    modul = lade()
+    monkeypatch.setattr(modul, "_FENSTERTEST_OHNE_SPERRE", True)
+    assert modul._instanz_sperre() is True

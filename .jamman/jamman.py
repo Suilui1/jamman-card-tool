@@ -14652,6 +14652,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
             tkinter.Tk.mainloop = fake_mainloop
             tkinter.Misc.mainloop = fake_mainloop
             try:
+                globals()["_FENSTERTEST_OHNE_SPERRE"] = True
                 with contextlib.redirect_stdout(io.StringIO()):
                     gui(basis)
             except Exception as fehler:
@@ -14663,6 +14664,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                 else:
                     fehler_liste.append("%s: %s" % (T("Fenster"), fehler))
             finally:
+                globals()["_FENSTERTEST_OHNE_SPERRE"] = False
                 tkinter.Tk.mainloop = echtes_mainloop
                 try:
                     fenster_merker["w"].destroy()
@@ -30928,6 +30930,10 @@ def gui(karte):
 # -------------------------------------------------------------------- Start
 
 _SPERR_GRIFF = None
+# Nur der Funktionstest (der auch aus dem laufenden Fenster gestartet wird) darf
+# für sein eigenes Testfenster die Ein-Instanz-Sperre umgehen. Sonst baut gui()
+# kein Fenster, weil das Hauptfenster die Sperre hält (21.12.2026).
+_FENSTERTEST_OHNE_SPERRE = False
 # NEUSTART NACH UPDATE (13.12.2026): Die alte Instanz hält die Sperre, bis sie die
 # Marke sieht. Die neue Instanz ist der Neustart und darf deshalb starten.
 _NEUSTART_BYPASS = False
@@ -30965,6 +30971,11 @@ def _instanz_sperre():
     meldet es und beendet sich. Kommandozeilen-Befehle sind NICHT gesperrt.
     """
     global _SPERR_GRIFF, _NEUSTART_BYPASS
+    if _FENSTERTEST_OHNE_SPERRE:
+        # Der Funktionstest baut nur sein eigenes Wegwerf-Testfenster. Ohne diese
+        # Ausnahme würde der „Selbsttest …“-Knopf im laufenden Fenster den
+        # Fensterteil NIE prüfen (Kindprozess stößt an die Sperre des Vaters).
+        return True
     if _NEUSTART_BYPASS:
         # Diese Instanz ist der Neustart nach einem Update; die alte hält die
         # Sperre noch, bis sie die Marke sieht. Nicht abweisen (13.12.2026).
