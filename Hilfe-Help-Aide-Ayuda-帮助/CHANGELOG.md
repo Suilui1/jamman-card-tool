@@ -1,3 +1,11 @@
+## 3.145.240 — 2026-12-21
+
+- **Schmales Fenster: alles bleibt lesbar.** Beim Zusammenschieben auf
+  1000 pt wurden in der Liste der Tempo-Kopf samt Werten und darunter
+  „automatisch weiter“ abgeschnitten. Die Spalten werden jetzt bei
+  Platzmangel verkleinert (nie unter die Kopfzeile), und die drei Kästchen
+  stehen in einer eigenen Zeile unter der Zeitangabe.
+
 ## 3.145.239 — 2026-12-21
 
 - **Selbsttest prüft das Fenster auch bei geöffnetem Programm.** Wer den

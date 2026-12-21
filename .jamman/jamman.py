@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.239 (21.12.2026)"
+FASSUNG = "3.145.240 (21.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -15601,6 +15601,25 @@ def spalten_punkte(felder, schrift_obj, kopf, gesamt=0):
         for nummer in range(len(breiten)):
             anteil = 0.6 if nummer == 1 else 0.4 / max(1, len(breiten) - 1)
             breiten[nummer] += rest * anteil
+    # SCHMALES FENSTER (21.12.2026, Bausperre): Bei ~1000 pt ist die Summe der
+    # Deckel (1110 pt) breiter als die Liste; die letzten Spalten (Tempo, Rhythmus)
+    # wurden abgeschnitten. Deshalb wird bei Überbreite die jeweils breiteste
+    # Spalte verkleinert — aber nie unter die Kopfzeilenbreite plus Rand. Die
+    # letzte Spalte bleibt unangetastet: zeile_punkte kürzt sie nicht.
+    if gesamt and sum(breiten) > gesamt:
+        untergrenze = []
+        for nummer in range(len(breiten)):
+            kopfbreite = (schrift_obj.measure(str(kopf[nummer]))
+                          if kopf and nummer < len(kopf) else 0)
+            untergrenze.append(kopfbreite + abstand * 2)
+        untergrenze[-1] = breiten[-1]
+        while sum(breiten) > gesamt:
+            kandidaten = [i for i in range(len(breiten))
+                          if breiten[i] > untergrenze[i]]
+            if not kandidaten:
+                break
+            groesste = max(kandidaten, key=lambda i: breiten[i])
+            breiten[groesste] -= 1
     ziele, x = [], 0
     for breite in breiten:
         ziele.append(x)
@@ -25914,6 +25933,12 @@ def gui(karte):
     zeile_unten.pack(fill="x")
     tk.Label(zeile_unten, textvariable=zeit_var, bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE, anchor="w").pack(side="left", fill="x", expand=True)
+    # Eigene Zeile für die Kästchen (21.12.2026, Bausperre): Der Patchtext in
+    # zeit_var wird lang („… Klick in die Spur springt dorthin“) und schob
+    # „automatisch weiter“ beim Schmalziehen aus dem Fenster. Jetzt stehen die
+    # Kästchen unter der Zeitzeile und werden nicht von ihr verdrängt.
+    zeile_haken = tk.Frame(spuren, bg=FARBE_HINTERGRUND)
+    zeile_haken.pack(fill="x")
     # Blätterknöpfe: falls das Mausrad vom System nicht durchkommt
     weiter_var = tk.BooleanVar(value=False)
     start_sicher_var = tk.BooleanVar(
@@ -25925,7 +25950,7 @@ def gui(karte):
         status_var.set("Sicherung beim Start: %s"
                        % ("ein" if start_sicher_var.get() else "aus"))
 
-    haken_start_sichern = HAKEN(zeile_unten, text=T("beim Start sichern"),
+    haken_start_sichern = HAKEN(zeile_haken, text=T("beim Start sichern"),
                    variable=start_sicher_var, command=start_sicherung_umschalten,
                    bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
                    activebackground=FARBE_HINTERGRUND,
@@ -25949,14 +25974,14 @@ def gui(karte):
                 pass
             HINWEISE["fenster"] = None
 
-    haken_hinweise = HAKEN(zeile_unten, text=T("Hinweise beim Überfahren"),
+    haken_hinweise = HAKEN(zeile_haken, text=T("Hinweise beim Überfahren"),
                    variable=hinweis_var, command=hinweise_umschalten,
                    bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
                    activebackground=FARBE_HINTERGRUND,
                    activeforeground=FARBE_SCHRIFT,
                    selectcolor=FARBE_HINTERGRUND)
     haken_hinweise.pack(side="left", padx=(0, 14))
-    HAKEN(zeile_unten, text=T("automatisch weiter"),
+    HAKEN(zeile_haken, text=T("automatisch weiter"),
                    variable=weiter_var, bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
                    activebackground=FARBE_HINTERGRUND,
                    activeforeground=FARBE_SCHRIFT,
