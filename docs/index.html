@@ -58,15 +58,13 @@
   .sprachen a { color: #eebb66; text-decoration: none; }
   .sprachen a:hover { text-decoration: underline; }
 
-  /* Farbstreifen der fünf Farbsätze (21.12.2026) */
+  /* Farbstreifen: Miniaturen des Hauptfensters in den fünf Farbsätzen (21.12.2026) */
   .farbstreifen { display: flex; gap: 10px; flex-wrap: wrap; margin: 14px 0 6px; }
-  .farbe { flex: 1 1 0; min-width: 0; box-sizing: border-box; border: 1px solid; border-radius: 10px;
-           padding: 10px 12px 9px; }
-  .farbe strong { display: block; font-size: 14px; margin-bottom: 5px; }
-  .farbe .probe { display: block; font-size: 11px; border: 1px solid;
-                  border-radius: 4px; padding: 3px 6px; }
-  .farbe .strich { display: block; height: 4px; width: 38px; border-radius: 2px;
-                   margin-top: 7px; }
+  .farbe { flex: 1 1 120px; min-width: 0; margin: 0; }
+  .farbe img { display: block; width: 100%; height: auto; border: 1px solid #7a7268;
+               border-radius: 8px; }
+  .farbe figcaption { text-align: center; font-size: 12px; color: #d3c8bb;
+                      margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -103,11 +101,11 @@
 <h2>Fünf Farben fürs Auge</h2>
 <p>Hell für den Tag, warm für den Abend, dunkel für die Nacht — oder Kunstlicht, neutral oder warm. Die Darstellung wechselt automatisch mit der Tageszeit oder wird oben im Fenster von Hand gewählt.</p>
 <div class="farbstreifen">
-  <div class="farbe" style="background:#f6f3ec;color:#1b1916;border-color:#8f8677"><strong>Tag</strong><span class="probe" style="background:#fffdf8;border-color:#8f8677">Example 01 Intro</span><span class="strich" style="background:#1d589c"></span></div>
-  <div class="farbe" style="background:#1c1b19;color:#e9e2d6;border-color:#7a7268"><strong>Abend</strong><span class="probe" style="background:#151412;border-color:#7a7268">Example 01 Intro</span><span class="strich" style="background:#d28f40"></span></div>
-  <div class="farbe" style="background:#121110;color:#c9c0b4;border-color:#6b635a"><strong>Nacht</strong><span class="probe" style="background:#0c0b0a;border-color:#6b635a">Example 01 Intro</span><span class="strich" style="background:#c89352"></span></div>
-  <div class="farbe" style="background:#20242a;color:#e8ebef;border-color:#727a86"><strong>Kunstlicht neutral</strong><span class="probe" style="background:#171a1f;border-color:#727a86">Example 01 Intro</span><span class="strich" style="background:#60a1e8"></span></div>
-  <div class="farbe" style="background:#262320;color:#efe8dc;border-color:#7d7264"><strong>Kunstlicht warm</strong><span class="probe" style="background:#1b1916;border-color:#7d7264">Example 01 Intro</span><span class="strich" style="background:#d28f40"></span></div>
+<figure class="farbe"><img src="farbsatz-tag.png?v=3.145.238" alt="Hauptfenster in der Darstellung Tag"><figcaption>Tag</figcaption></figure>
+<figure class="farbe"><img src="farbsatz-abend.png?v=3.145.238" alt="Hauptfenster in der Darstellung Abend"><figcaption>Abend</figcaption></figure>
+<figure class="farbe"><img src="farbsatz-nacht.png?v=3.145.238" alt="Hauptfenster in der Darstellung Nacht"><figcaption>Nacht</figcaption></figure>
+<figure class="farbe"><img src="farbsatz-kunstlicht-neutral.png?v=3.145.238" alt="Hauptfenster in der Darstellung Kunstlicht neutral"><figcaption>Kunstlicht neutral</figcaption></figure>
+<figure class="farbe"><img src="farbsatz-kunstlicht-warm.png?v=3.145.238" alt="Hauptfenster in der Darstellung Kunstlicht warm"><figcaption>Kunstlicht warm</figcaption></figure>
 </div>
 
 <h2>Das USB-Fenster</h2>
