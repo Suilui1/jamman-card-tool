@@ -35,16 +35,32 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
+      - name: Änderungsumfang (nur Seiten?)
+        id: umfang
+        shell: bash
+        run: |
+          seiten=false
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch -q --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+            geaendert=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
+            if [ -n "$geaendert" ] && [ -z "$(printf '%s\n' "$geaendert" | grep -v '^docs/')" ]; then
+              seiten=true
+            fi
+          fi
+          echo "nur_seiten=$seiten" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v6
+        if: steps.umfang.outputs.nur_seiten != 'true'
         with:
           python-version: "3.12"
       - name: Tk und virtueller Bildschirm
+        if: steps.umfang.outputs.nur_seiten != 'true'
         run: |
           sudo apt-get update
           # ffmpeg gehört dazu (3.12.2026): ohne ffmpeg scheiterte die Umwandlung im
           # Tonprüfer, und der Lauf brach mit einer irreführenden Meldung ab.
           sudo apt-get install -y python3-tk xvfb ffmpeg
       - name: Einzeltests (pytest, mit Bildschirm)
+        if: steps.umfang.outputs.nur_seiten != 'true'
         # Seit 20.12.2026 laufen die Einzeltests schon hier und nicht erst beim
         # Tag-Bau (bauen.yml). 97 Tests, darunter die Dialog- und Fortschrittstests;
         # ohne Bildschirm (Windows) werden sie übersprungen.
@@ -52,6 +68,7 @@ jobs:
           python3 -m pip install --quiet pytest
           xvfb-run -a python3 -m pytest tests/ -q
       - name: Selbsttest in fünf Sprachen
+        if: steps.umfang.outputs.nur_seiten != 'true'
         run: |
           # JAMMAN_KEIN_UPDATE: Der Funktionstest darf nicht die Fassung ersetzen, die er
           # gerade prüft (1.12.2026: der Auftrag hing, nachdem die Selbstaktualisierung
@@ -81,20 +98,37 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Änderungsumfang (nur Seiten?)
+        id: umfang
+        shell: bash
+        run: |
+          seiten=false
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch -q --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+            geaendert=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
+            if [ -n "$geaendert" ] && [ -z "$(printf '%s\n' "$geaendert" | grep -v '^docs/')" ]; then
+              seiten=true
+            fi
+          fi
+          echo "nur_seiten=$seiten" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v6
+        if: steps.umfang.outputs.nur_seiten != 'true'
         with:
           python-version: "3.12"
       - name: Tk prüfen (bringt Windows-Python mit)
+        if: steps.umfang.outputs.nur_seiten != 'true'
         run: python -c "import tkinter; print('Tk', tkinter.TkVersion)"
       # ffmpeg gehört dazu (4.12.2026): Ohne ffmpeg scheitert die Umwandlung im Tonprüfer,
       # und der Selbsttest meldete auf Windows »nicht möglich — fehlt ffmpeg?«. Die
       # Linux-Aufträge installieren es längst; hier fehlte es.
       - name: ffmpeg bereitstellen
+        if: steps.umfang.outputs.nur_seiten != 'true'
         shell: cmd
         run: |
           choco install ffmpeg --no-progress -y
           ffmpeg -version
       - name: Selbsttest in acht Sprachen
+        if: steps.umfang.outputs.nur_seiten != 'true'
         shell: cmd
         run: |
           set PYTHONIOENCODING=utf-8
@@ -135,10 +169,26 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+      - name: Änderungsumfang (nur Seiten?)
+        id: umfang
+        shell: bash
+        run: |
+          seiten=false
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            git fetch -q --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+            geaendert=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
+            if [ -n "$geaendert" ] && [ -z "$(printf '%s\n' "$geaendert" | grep -v '^docs/')" ]; then
+              seiten=true
+            fi
+          fi
+          echo "nur_seiten=$seiten" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v6
+        if: steps.umfang.outputs.nur_seiten != 'true'
         with:
           python-version: "3.12"
       - name: Update-Probe
+        if: steps.umfang.outputs.nur_seiten != 'true'
         run: python tools/update_probe.py
       - name: Gegenprobe (absichtlich falsches Ziel)
+        if: steps.umfang.outputs.nur_seiten != 'true'
         run: python tools/update_probe.py --gegenprobe
