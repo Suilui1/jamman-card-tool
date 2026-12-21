@@ -9,6 +9,8 @@ import importlib.util
 import pathlib
 import sys
 
+import pytest
+
 QUELLE = pathlib.Path(__file__).resolve().parents[1] / ".jamman" / "jamman.py"
 
 
@@ -44,7 +46,7 @@ def test_spalten_werden_bei_schmalem_fenster_verkleinert():
 
 def test_kaestchen_sind_bei_1000_pt_sichtbar():
     j = lade()
-    import tkinter
+    tkinter = pytest.importorskip("tkinter")
 
     fehler = []
     echt = tkinter.Tk.mainloop
