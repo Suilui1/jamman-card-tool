@@ -1,3 +1,11 @@
+## 3.145.242 — 2026-12-21
+
+- **Selbsttest-Zeile klarer.** Im Funktionstest stand bei der absichtlichen
+  Ablehnung eines fehlenden Sicherungsziels „Befehl sichern meldet: Fehler:
+  … ist kein Ordner …“. Das las sich wie ein Fehler, obwohl der Befehl richtig
+  abgelehnt hat. Jetzt heißt es „Befehl sichern lehnt fehlendes Ziel ab: …“,
+  und die Kürzung lässt den Pfad besser erkennen.
+
 ## 3.145.241 — 2026-12-21
 
 - **Testkorrektur.** Der neue Regressionstest für das schmale Fenster wird auf
