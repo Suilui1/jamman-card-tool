@@ -1,3 +1,9 @@
+## 3.145.241 — 2026-12-21
+
+- **Testkorrektur.** Der neue Regressionstest für das schmale Fenster wird auf
+  Systemen ohne Tk (Debian-Paketbau) übersprungen; die Spaltenprüfung läuft
+  weiter. Die Änderungen aus 3.145.240 sind unverändert enthalten.
+
 ## 3.145.240 — 2026-12-21
 
 - **Schmales Fenster: alles bleibt lesbar.** Beim Zusammenschieben auf
