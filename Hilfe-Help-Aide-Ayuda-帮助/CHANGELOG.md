@@ -1,3 +1,11 @@
+## 3.145.239 — 2026-12-21
+
+- **Selbsttest prüft das Fenster auch bei geöffnetem Programm.** Wer den
+  Selbsttest im laufenden Fenster startete, sah bisher nur den Hinweis
+  „Kein Fenster geprüft“. Der Testprozess kam an der Ein-Instanz-Sperre des
+  Hauptfensters nicht vorbei. Jetzt baut er sein Testfenster trotzdem und
+  prüft es in allen acht Sprachen.
+
 ## 3.145.238 — 2026-12-21
 
 - **ffmpeg-Anleitung in allen acht Sprachen.** Die Anleitung im Fenster (MP3/M4A)
