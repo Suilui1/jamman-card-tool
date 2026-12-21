@@ -1,3 +1,22 @@
+## 3.145.238 — 2026-12-21
+
+- **ffmpeg-Anleitung in allen acht Sprachen.** Die Anleitung im Fenster (MP3/M4A)
+  war bisher nur deutsch; jetzt gibt es sie auch auf Englisch, Französisch,
+  Spanisch, Italienisch, Portugiesisch, Japanisch und Chinesisch — einschließlich
+  der Windows-Wege.
+- **Sprachliche Feinarbeiten.** Im Deutschen heißt es „das Selbst-Update“; im
+  Englischen sind die Anführungszeichen korrigiert; im Französischen heißt es
+  „le firmware“ und die Auslassungspunkte haben geschützte Leerzeichen; im
+  Spanischen und Portugiesischen stimmen Anführungszeichen und Abstände; im
+  brasilianischen Portugiesisch wurde „ficheiro“ zu „arquivo“.
+- **Dialoge bei Platzmangel.** Der Vorgabe-Knopf im Aufräum-Dialog wird auf
+  Französisch und Spanisch nicht mehr abgeschnitten; im französischen und
+  italienischen Pegelprotokoll-Dialog heißen die beiden Knöpfe nicht mehr gleich
+  („Rétablir“ / „Ripristina“).
+- **Dezimalkomma und Spaltenkopf.** Aus „12.5 Minuten“ wird im Deutschen
+  „12,5 Minuten“; die spanische Spaltenüberschrift „Reproducción“ ist
+  vollständig lesbar.
+
 ## 3.145.237 — 2026-12-20
 
 - **Japanisch in den Menüs weiter bereinigt.** „Setlist“ stand in mehreren
