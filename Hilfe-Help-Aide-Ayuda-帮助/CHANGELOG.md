@@ -1,4 +1,4 @@
-## 3.145.243 — 2026-12-22
+## 3.145.244 — 2026-12-22
 
 - **Selbsttest-Meldung vollständig.** Die 120-Zeichen-Grenze ist entfernt; die
   Fehlermeldung beim fehlenden Sicherungsziel wird in allen acht Sprachen bis
@@ -11,6 +11,10 @@
   Ausgabehelfern wie `sag(...)`, in zusammengesetzten Ausdrücken und vor dem
   Formatieren angewendete `T()`-Aufrufe. Der Funktionstest prüft angezeigte
   Texte gegen den Katalog und meldet deutsche Reste.
+
+## 3.145.243 — 2026-12-22 (nicht veröffentlicht)
+
+Diese Fassung wurde vor Abschluss der CI zurückgezogen; der Tag bleibt.
 
 ## 3.145.242 — 2026-12-21 (zurückgezogen)
 
