@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.244 (22.12.2026)"
+FASSUNG = "3.145.245 (22.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -863,7 +863,7 @@ def schreibe_pegelprotokoll(basis, eintraege, grund, wurzel=None):
     """
     if not eintraege:
         return None
-    ordner = os.path.expanduser(wurzel or SICHERUNG_WURZEL)
+    ordner = os.path.expanduser(wurzel or _sicherungswurzel_aktuell())
     try:
         os.makedirs(ordner, exist_ok=True)
         ziel = freier_name(os.path.join(
@@ -1531,11 +1531,14 @@ SKALA_GRUND = 362
 # dem Mac (gemessen 7.12.2026: Skala 0,72 → 723 statt der gerechneten 679). Die
 # Gerade stammt aus macOS-Messungen; der Zuschlag macht sie für Windows ehrlich.
 SKALA_ZUSATZ = 40 if WINDOWS else 0
-# FESTE GRUNDGRÖSSE (14.12.2026, aus acht Sprachen gemessen): größter Bedarf war
-# 1028 × 968 (portugiesisch/französisch). Damit sind die Fenster wieder in jeder
-# Sprache gleich groß; mehr Inhalt (etwa der Kopie-Hinweis) darf weiter wachsen.
-FENSTER_BREITE = 1028
-FENSTER_HOEHE = 968
+# FESTE GRUNDGRÖSSE (14.12.2026; 22.12.2026 aus acht Sprachen neu gemessen):
+# Der größte gemessene Bedarf war nun 1052 × 1037 Punkte (Spanisch bzw.
+# Französisch/Portugiesisch). Die gemeinsame Mindestgröße liegt darüber und
+# gilt für alle Sprachen gleich; mehr Inhalt darf weiter wachsen. Anlaß:
+# jamman_fenster_pruefen --mit-fenster meldete am 22.12.2026 nur für Spanisch
+# eine um 24 Punkte breitere Fläche.
+FENSTER_BREITE = 1076
+FENSTER_HOEHE = 1049
 
 
 def hoehe_bei_skala(skala, steigung=SKALA_STEIGUNG, grund=SKALA_GRUND):
@@ -2753,7 +2756,7 @@ def beim_start_sichern(basis, behalten=3, still=False):
         if not still:
             print(T("Sicherung beim Start: Karte unverändert, nichts zu tun."))
         return None
-    ziel = os.path.expanduser(SICHERUNG_WURZEL)
+    ziel = os.path.expanduser(_sicherungswurzel_aktuell())
     stempel = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     ordner = os.path.join(ziel, "Start_" + stempel)
     os.makedirs(ordner, exist_ok=True)
@@ -3948,7 +3951,7 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
     # Schreiben. Der alte Platz bleibt bis zum Tausch unverändert stehen.
     if os.path.exists(zielpfad):
         sag(T("Sichere den alten Platz …") + " " + zielnummer, 0.10)
-        sicherung = os.path.join(SICHERUNG_WURZEL, "vor-ueberschreiben",
+        sicherung = os.path.join(_sicherungswurzel_aktuell(), "vor-ueberschreiben",
                                  "Patch%02d" % nummer,
                                  datetime.now().strftime("%Y-%m-%d_%H-%M-%S"))
         os.makedirs(sicherung, exist_ok=True)
@@ -4086,7 +4089,7 @@ def sicherung_der_einstellungen(basis, pfad, grund, wurzel=None):
     Beim Ändern von Name oder Einstellungen bleibt die Aufnahme unberührt;
     eine Kopie der ganzen Patch-Mappe (bis zu 90 MB) wäre dafür unnötig.
     """
-    ordner = os.path.expanduser(wurzel or SICHERUNG_WURZEL)
+    ordner = os.path.expanduser(wurzel or _sicherungswurzel_aktuell())
     ziel = freier_name(os.path.join(ordner, "Einstellungen_%s_%s" % (
         datetime.now().strftime("%Y-%m-%d_%H-%M-%S"), grund), os.path.basename(pfad)))
     try:
@@ -4247,7 +4250,7 @@ def befehl_namensform(basis, schreiben, wurzel=None):
         print(T("Trockenlauf — nichts geändert. Mit --schreiben ausführen."))
         return
     # Zuordnung sichern, damit sich alles zurücknehmen lässt
-    ordner = wurzel or os.path.expanduser(SICHERUNG_WURZEL)
+    ordner = wurzel or os.path.expanduser(_sicherungswurzel_aktuell())
     os.makedirs(ordner, exist_ok=True)
     protokoll = os.path.join(ordner, "Namensform_%s.txt" % time.strftime("%Y-%m-%d_%H-%M-%S"))
     with open(protokoll, "w", encoding="utf-8") as f:
@@ -4390,6 +4393,26 @@ def _sicherungswurzel(pfad):
 
 SICHERUNG_FALLBACK = False
 SICHERUNG_WURZEL = _sicherungswurzel("~/JamMan-Sicherung")
+_SICHERUNG_WURZEL_AUTO = SICHERUNG_WURZEL
+
+
+def _sicherungswurzel_aktuell():
+    """Sicherungsordner jetzt bestimmen — auch wenn die Platte erst nach dem Start kam.
+
+    Bisher wurde SICHERUNG_WURZEL nur beim Modulimport bestimmt. Startete die App
+    ohne eingebundene Platte, blieb sie bis zum Neustart auf dem lokalen Ersatz
+    (~/JamMan-Sicherung-lokal), auch wenn KrausemusiK kurz danach erschien.
+    Ein Test oder Aufrufer, der SICHERUNG_WURZEL ausdrücklich auf einen anderen
+    Pfad setzt, behält diesen Pfad; nur der automatisch aufgelöste Wert wird neu
+    geprüft.
+    """
+    global SICHERUNG_WURZEL, SICHERUNG_FALLBACK, _SICHERUNG_WURZEL_AUTO
+    if SICHERUNG_WURZEL != _SICHERUNG_WURZEL_AUTO:
+        return SICHERUNG_WURZEL
+    SICHERUNG_FALLBACK = False
+    SICHERUNG_WURZEL = _sicherungswurzel("~/JamMan-Sicherung")
+    _SICHERUNG_WURZEL_AUTO = SICHERUNG_WURZEL
+    return SICHERUNG_WURZEL
 
 # Englische Befehlsnamen -> deutscher Befehl. Die deutschen Namen bleiben
 # gültig; die englischen sind nur ein zweiter Weg.
@@ -11200,7 +11223,7 @@ def _groesse_von(pfade):
 
 def sicher_ablegen(basis, patch_pfade, grund, wurzel=None, melden=None):
     """Kopiert Patches vorher weg. Gibt den Zielordner zurück."""
-    ordner = os.path.expanduser(wurzel or SICHERUNG_WURZEL)
+    ordner = os.path.expanduser(wurzel or _sicherungswurzel_aktuell())
     ziel = freier_name(os.path.join(
         ordner, "Sicherung_" + datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         + "_" + grund))
@@ -11755,7 +11778,7 @@ def befehl_zuruecknehmen(basis, nummer, schreiben, wurzel=None, aus=None):
         # PatchXX); deshalb bis zu drei Ebenen tief suchen und den Patch anlegen.
         name = "Patch%02d" % nummer if nummer is not None else None
         gefunden = None
-        kandidaten = [os.path.expanduser(aus or wurzel or SICHERUNG_WURZEL)]
+        kandidaten = [os.path.expanduser(aus or wurzel or _sicherungswurzel_aktuell())]
         for _ in range(3):
             naechste = []
             for pfad in kandidaten:
@@ -11776,7 +11799,7 @@ def befehl_zuruecknehmen(basis, nummer, schreiben, wurzel=None, aus=None):
             return befehl_zuruecknehmen_alle(basis, gefunden, schreiben, wurzel, nur=name)
         raise SystemExit(T("Fehler: Patch%d gibt es nicht.") % nummer)
         raise SystemExit(T("Fehler: Patch%d gibt es nicht.") % nummer)
-    ordner = os.path.expanduser(aus or wurzel or SICHERUNG_WURZEL)
+    ordner = os.path.expanduser(aus or wurzel or _sicherungswurzel_aktuell())
     if not os.path.isdir(ordner):
         raise SystemExit(T("Fehler: Sicherungsordner '%s' gibt es nicht.") % ordner)
 
@@ -11931,7 +11954,7 @@ def befehl_loeschen(basis, nummer, schreiben, wurzel=None):
         raise SystemExit(T("Fehler: Patch%d gibt es nicht.") % nummer)
     pfad = alle[nummer]
     print(T("Wird gelöscht: %s (%s)") % (os.path.basename(pfad), patch_name(pfad)))
-    print(T("Vorher wird er gesichert nach: %s") % os.path.expanduser(wurzel or SICHERUNG_WURZEL))
+    print(T("Vorher wird er gesichert nach: %s") % os.path.expanduser(wurzel or _sicherungswurzel_aktuell()))
     if not schreiben:
         print(T("Trockenlauf — nichts gelöscht. Mit --schreiben ausführen."))
         return
@@ -11949,7 +11972,7 @@ def sicherung_der_namen(basis, grund, wurzel=None):
     Eine Kopie aller WAV-Dateien (867 MB) wäre dafür unverhältnismäßig;
     die Zuordnung genügt, um jeden Schritt rückgängig zu machen.
     """
-    ordner = os.path.expanduser(wurzel or SICHERUNG_WURZEL)
+    ordner = os.path.expanduser(wurzel or _sicherungswurzel_aktuell())
     try:
         os.makedirs(ordner, exist_ok=True)
     except PermissionError:
@@ -13492,7 +13515,7 @@ def demo_kopien(wurzel=None):
     so heißen die Patches der Demo-Karte, die `werkzeuge/demo_karte.py` baut.
     Rückgabe: Liste der Ordnerpfade.
     """
-    ordner = os.path.expanduser(wurzel or SICHERUNG_WURZEL)
+    ordner = os.path.expanduser(wurzel or _sicherungswurzel_aktuell())
     treffer = []
     if not os.path.isdir(ordner):
         return treffer
@@ -24429,7 +24452,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
     # ins Hauptfenster ziehen« — der Vorschlag zeigte auf ~/Documents/JamMan-Sicherung,
     # also am Finder-Alias vorbei). Jetzt gilt derselbe Ordner wie für die Sicherungen,
     # damit alles an EINER Stelle liegt — inklusive Auslagerung auf eine externe Platte.
-    VORSCHLAG = SICHERUNG_WURZEL
+    VORSCHLAG = _sicherungswurzel_aktuell()
 
     def ziel_anzeigen():
         if not stand["ziel"]:
@@ -24473,23 +24496,23 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         Seit 6.12.2026 mit Rückfrage, wenn ein eigenes Ziel gesetzt ist: der Knopf
         heißt »Standardordner« und darf ein ausgelagertes Ziel nicht still verlieren.
         """
-        if stand.get("ziel_eigen") and stand.get("ziel") != SICHERUNG_WURZEL:
+        if stand.get("ziel_eigen") and stand.get("ziel") != _sicherungswurzel_aktuell():
             if not frage_ja_nein(
                     f, T("Standardordner"),
                     T("Das Sicherungsziel steht auf »%s«. Soll es auf den "
                       "Standardordner »%s« zurückgesetzt werden?")
-                    % (stand.get("ziel"), SICHERUNG_WURZEL)):
+                    % (stand.get("ziel"), _sicherungswurzel_aktuell())):
                 return
-        stand["ziel"] = SICHERUNG_WURZEL
+        stand["ziel"] = _sicherungswurzel_aktuell()
         stand["ziel_eigen"] = True
         try:
-            einstellung_schreiben("usb_ziel", SICHERUNG_WURZEL)
+            einstellung_schreiben("usb_ziel", _sicherungswurzel_aktuell())
         except Exception:
             pass
         ziel_anzeigen()
         # Sichtbare Bestätigung (3.12.2026, Julius: »was passiert?«): Ohne sie war nur zu
         # sehen, dass »(Vorschlag)« verschwindet.
-        melde(T("Ziel gesetzt:") + " " + SICHERUNG_WURZEL)
+        melde(T("Ziel gesetzt:") + " " + _sicherungswurzel_aktuell())
 
     KNOPF(ziel_zeile, text=T("Standardordner"), command=ziel_standard).pack(
         side="right", padx=(0, 8))
@@ -26067,7 +26090,7 @@ def gui(karte):
         # Vorher stand hier fest ~/JamMan-Sicherung, und der Knopf meldete »keine
         # Sicherungen«, obwohl auf der Platte neun lagen (Julius' Bild 5.12.2026).
         ziel = (einstellung_lesen("sicherung_pfad")
-                or SICHERUNG_WURZEL
+                or _sicherungswurzel_aktuell()
                 or os.path.join(os.path.expanduser("~"), "JamMan-Sicherung"))
         try:
             os.makedirs(ziel, exist_ok=True)
@@ -26409,7 +26432,7 @@ def gui(karte):
     # Werkzeug lokal und zieht später nach — das soll in der Statuszeile stehen.
     if SICHERUNG_FALLBACK:
         status_var.set(T("KrausemusiK fehlt — Sicherung lokal nach %s")
-                       % os.path.expanduser(SICHERUNG_WURZEL))
+                       % os.path.expanduser(_sicherungswurzel_aktuell()))
 
     def zeit_laeuft():
         """Läuft die Wiedergabe - aus der Zeit gerechnet.
@@ -28076,7 +28099,7 @@ def gui(karte):
         Bis dahin gab es das nur in der Befehlszeile (zuruecknehmen --alle). Gezeigt wird
         die jüngste vollständige Sicherung mit Datum und Anzahl der Patches.
         """
-        ziel = einstellung_lesen("sicherung_pfad") or SICHERUNG_WURZEL
+        ziel = einstellung_lesen("sicherung_pfad") or _sicherungswurzel_aktuell()
         liste = kartensicherungen(ziel)
         if not liste:
             messagebox.showinfo(T("Hinweis"),
@@ -28143,7 +28166,7 @@ def gui(karte):
             except SystemExit as e:
                 messagebox.showerror(T("Fehler"), str(e))
             return
-        ordner = os.path.expanduser(SICHERUNG_WURZEL)
+        ordner = os.path.expanduser(_sicherungswurzel_aktuell())
         kandidaten = zuruecknehmen_kandidaten(ordner, n)
         if not kandidaten:
             messagebox.showerror(T("Fehler"),
@@ -28239,7 +28262,7 @@ def gui(karte):
         if not zustand["basis"]:
             messagebox.showinfo(T("Hinweis"), T("Erst eine Karte wählen."))
             return
-        ordner = os.path.expanduser(SICHERUNG_WURZEL)
+        ordner = os.path.expanduser(_sicherungswurzel_aktuell())
         # Liste statt Dateidialog (19.11.2026, Wunsch: größter Bedienkomfort):
         # Datum, Anlaß und Anzahl der Patches stehen in der Zeile.
         datei = fenster_pegelprotokolle(ordner, fenster)
@@ -30821,12 +30844,14 @@ def gui(karte):
     fenster.update_idletasks()
     bildschirm_b = fenster.winfo_screenwidth()
     bildschirm_h = fenster.winfo_screenheight()
-    breite = min(max(1000, fenster.winfo_reqwidth() + 24), bildschirm_b - 40)
+    breite = min(max(1000, FENSTER_BREITE, fenster.winfo_reqwidth() + 24),
+                 bildschirm_b - 40)
     # Der Höhenrand war hier ein zweites Mal fest auf 80 (7.12.2026): Damit blieb
     # das Fenster bei 715, obwohl die Taskleiste erst bei 760 beginnt — die
     # Tastaturkürzel wurden unten abgeschnitten.
     _rand_h = 0 if SKALA < 0.95 else 80
-    hoehe = min(max(745, fenster.winfo_reqheight() + 24), bildschirm_h - _rand_h)
+    hoehe = min(max(745, FENSTER_HOEHE, fenster.winfo_reqheight() + 24),
+                bildschirm_h - _rand_h)
     # Gemerkte Größe und Lage behalten (19.11.2026): Sie wurde oben gesetzt und
     # hier bisher überschrieben — das Merken der Fenstergröße war damit
     # wirkungslos. Behalten wird sie nur, wenn sie groß genug ist; sonst wächst
