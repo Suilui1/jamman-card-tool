@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.242 (21.12.2026)"
+FASSUNG = "3.145.243 (22.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -2647,7 +2647,7 @@ def befehl_liste(basis):
         return
     print(T("%-10s %-34s %8s %s") % (T("Ordner"), T("Name"), T("Dauer"), T("WAV-Format")))
     for name, grund in pedal_uebersieht(basis):
-        print("Achtung: %s wird vom Pedal nicht gelesen (%s)." % (name, grund))
+        print(T("Achtung: %s wird vom Pedal nicht gelesen (%s).") % (name, grund))
     for _nummer, name, pfad in alle:
         w = phrase_wav(pfad)
         if w:
@@ -2661,7 +2661,7 @@ def befehl_liste(basis):
                 if dauer > MAX_LOOP_SEKUNDEN else ""))
         else:
             print(T("%-10s %-34s %8s %s") % (name, patch_name(pfad)[:34], "—", T("keine WAV")))
-    print("\n  %d Patches, %s belegt." % (len(alle),
+    print(T("\n  %d Patches, %s belegt.") % (len(alle),
           sum(1 for _, _, p in alle if phrase_wav(p))))
 
 
@@ -3198,10 +3198,10 @@ def befehl_aufraeumen(ziel, behalten=20, schreiben=False, art="Sicherung", melde
         else:
             print(T("Zum Entfernen: --schreiben anhängen"))
     alt = kandidaten[behalten:]
-    print("Ordner: %s" % ziel)
-    print("Art: %s" % art)
-    print("Gefunden: %d Sicherungen" % len(kandidaten))
-    print("Behalten: %d (die neuesten)" % min(behalten, len(kandidaten)))
+    print(T("Ordner: %s") % ziel)
+    print(T("Art: %s") % art)
+    print(T("Gefunden: %d Sicherungen") % len(kandidaten))
+    print(T("Behalten: %d (die neuesten)") % min(behalten, len(kandidaten)))
     if not alt:
         print(T("Nichts zu löschen."))
         return 0
@@ -3213,7 +3213,8 @@ def befehl_aufraeumen(ziel, behalten=20, schreiben=False, art="Sicherung", melde
                     groesse += os.path.getsize(os.path.join(w, x))
         except OSError:
             pass
-    print("Löschen: %d Sicherungen, zusammen %.1f GB" % (len(alt), groesse / 1073741824))
+    print(T("Löschen: %d Sicherungen, zusammen %.1f GB")
+          % (len(alt), groesse / 1073741824))
     for name in alt[:10]:
         print("    " + name)
     if len(alt) > 10:
@@ -3232,7 +3233,8 @@ def befehl_aufraeumen(ziel, behalten=20, schreiben=False, art="Sicherung", melde
             weg += 1
         except OSError as fehler:
             print(T("Nicht gelöscht: %s (%s)") % (name, fehler))
-    print("Gelöscht: %d Sicherungen, %.1f GB frei." % (weg, groesse / 1073741824))
+    print(T("Gelöscht: %d Sicherungen, %.1f GB frei.")
+          % (weg, groesse / 1073741824))
     return weg
 
 
@@ -3720,7 +3722,7 @@ def befehl_teilen(basis, wav, name, schreiben, teile=None, laenge=None,
                 punkte, gruende, paare = _p, _g, _pa
         if len(punkte) != anzahl - 1:
             print(T("Hinweis: keine brauchbaren Pausen gefunden (%s) -")
-                  % (gruende[0] if gruende else "kein Ergebnis"))
+                  % (gruende[0] if gruende else T("kein Ergebnis")))
             print(T("es wird gleichmäßig geschnitten."))
             # F1 (2.12.2026): Mit --laenge wird an der VERLANGTEN Länge geschnitten, nicht
             # gleichmäßig. Vorher stand hier dauer*k/anzahl — angekündigt waren 10:00+2:00,
@@ -3916,7 +3918,8 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
     elif gain:
         print(T("Pegel: %+.1f dB") % gain)
     print(T("Neuer Patch: Patch%s (Name: %s)") % (zielnummer, name))
-    print(T("Vorlage: %s") % (os.path.basename(vorlage) if vorlage else "KEINE — Abbruch"))
+    print(T("Vorlage: %s") % (os.path.basename(vorlage) if vorlage
+                              else T("KEINE — Abbruch")))
     if not vorlage:
         raise SystemExit(T("Fehler: kein vollständiger Patch als Vorlage gefunden."))
     # VORLAGE VOR DEM LÖSCHEN LESEN (14.12.2026): Ist der Zielplatz die Vorlage,
@@ -3995,8 +3998,8 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
     spitze, _ = pegel_info(ziel_wav)
     if spitze is None or spitze < -90:
         shutil.rmtree(zielpfad, ignore_errors=True)
-        raise SystemExit("Fehler: Die Umwandlung hat keine hörbare Aufnahme\n"
-                         "  ergeben (nur Stille). Datei prüfen: %s"
+        raise SystemExit(T("Fehler: Die Umwandlung hat keine hörbare Aufnahme\n"
+                           "  ergeben (nur Stille). Datei prüfen: %s")
                          % os.path.basename(wav))
 
     if fade and not fade_ausblenden(ziel_wav, fade):
@@ -6095,7 +6098,7 @@ TEXTE = {
         "Anhören": "Play",
         "Audio: %s": "Audio: %s",
         "Audio: Tonprüfungen mit Fehler": "Audio: sound checks with errors",
-        "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Convert:          not possible — is ffmpeg missing?   FEHLER",
+        "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Convert:          not possible — is ffmpeg missing?   ERROR",
         "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d firmware files will now be written into the pedal. The current state is backed up first.\n\nInterrupting the process can make the pedal unusable — there is no way back.\n\nAfter writing, switch the pedal off and on again and then reset it to the factory settings.\n\nWrite now?",
         "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware written: %d files\nBackup: %s\n\nNow switch the pedal off and on again.\nThen reset it to the factory settings: hold STORE, apply power, release STORE, press STORE, hold STORE until »buS« appears.",
         "[FEHL] USB-Hilfen: %s": "  [FEHL] USB helpers: %s",
@@ -7699,7 +7702,7 @@ TEXTE = {
         "Anhören": "Écouter",
         "Audio: %s": "Audio : %s",
         "Audio: Tonprüfungen mit Fehler": "Audio : contrôles du son avec erreurs",
-        "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Convertir :       impossible — ffmpeg manque ?   FEHLER",
+        "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Convertir :       impossible — ffmpeg manque ?   ERREUR",
         "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d fichiers de firmware vont être écrits dans la pédale. L'état actuel est sauvegardé auparavant.\n\nUne interruption en cours peut rendre la pédale inutilisable — il n'y a pas de retour.\n\nAprès l'écriture, éteignez puis rallumez la pédale et réinitialisez-la ensuite aux réglages d'usine.\n\nÉcrire vraiment ?",
         "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware écrit : %d fichiers\nSauvegarde : %s\n\nÉteignez puis rallumez la pédale.\nRéinitialisez ensuite aux réglages d'usine : maintenir STORE, mettre sous tension, relâcher STORE, appuyer sur STORE, maintenir STORE jusqu'à ce que »buS« s'affiche.",
         "[FEHL] USB-Hilfen: %s": "  [ERREUR] aides USB : %s",
@@ -9308,7 +9311,7 @@ TEXTE = {
         "Anhören": "Escuchar",
         "Audio: %s": "Audio: %s",
         "Audio: Tonprüfungen mit Fehler": "Audio: comprobaciones de sonido con errores",
-        "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Convertir:        no es posible — ¿falta ffmpeg?   FEHLER",
+        "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Convertir:        no es posible — ¿falta ffmpeg?   ERROR",
         "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "Se van a escribir %d archivos de firmware en el pedal. Antes se guarda el estado actual.\n\nUna interrupción a medias puede dejar el pedal inservible — no hay vuelta atrás.\n\nDespués de escribir, apaga y vuelve a encender el pedal y restablécelo a los ajustes de fábrica.\n\n¿Escribir ahora?",
         "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": 'Firmware escrito: %d archivos\nCopia de seguridad: %s\n\nAhora apaga y vuelve a encender el pedal.\nDespués restablécelo a los ajustes de fábrica: mantén STORE, conecta la corriente, suelta STORE, pulsa STORE, mantén STORE hasta que aparezca «buS».',
         "[FEHL] USB-Hilfen: %s": "  [ERROR] ayudas USB: %s",
@@ -10916,7 +10919,7 @@ TEXTE = {
         "Anhören": "试听",
         "Audio: %s": "音频：%s",
         "Audio: Tonprüfungen mit Fehler": "音频：声音检查有错误",
-        "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  转换：            无法进行 — 缺少 ffmpeg？   FEHLER",
+        "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  转换：            无法进行 — 缺少 ffmpeg？   错误",
         "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "现在将把 %d 个固件文件写入踏板。写入前会先备份当前状态。\n\n中途中断可能使踏板无法使用 — 无法恢复。\n\n写入后请关闭并重新打开踏板，然后将其恢复为出厂设置。\n\n确定要写入吗？",
         "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "固件已写入：%d 个文件\n备份：%s\n\n现在请关闭并重新打开踏板。\n然后将踏板恢复为出厂设置：按住 STORE，接通电源，松开 STORE，按一下 STORE，按住 STORE 直到显示 「buS」。",
         "[FEHL] USB-Hilfen: %s": "  [错误] USB 辅助：%s",
@@ -11313,7 +11316,8 @@ def befehl_alle_normieren(basis, schreiben, ziel_rms_db=-18.0, grenze_db=-1.0,
     print(T("Patches: %d") % len(alle))
     if not schreiben:
         print()
-        print(T("%-10s %-24s %8s") % ("Ordner", "Name", "Lautheit jetzt"))
+        print(T("%-10s %-24s %8s")
+              % (T("Ordner"), T("Name"), T("Lautheit jetzt")))
         for _nummer, name, pfad in alle:
             w = phrase_wav(pfad)
             if not w:
@@ -11356,7 +11360,7 @@ def befehl_alle_normieren(basis, schreiben, ziel_rms_db=-18.0, grenze_db=-1.0,
         print(T("Schon auf Ziel: %d von %d Patches — unverändert gelassen.")
               % (schon_gut, len(alle)))
     if not zu_tun:
-        print("Nichts zu tun: alle Patches liegen bereits auf der Ziel-Lautheit.")
+        print(T("Nichts zu tun: alle Patches liegen bereits auf der Ziel-Lautheit."))
         return 0, schon_gut
     alle = zu_tun
 
@@ -11710,7 +11714,7 @@ def befehl_zuruecknehmen_einstellungen(basis, nummer, schreiben, quelle, wurzel=
         return quelle
     sicher_ablegen_settings = sicherung_der_einstellungen(
         basis, ziel, "vor_zuruecknehmen", wurzel)
-    print("Jetziger Stand gesichert: %s" % sicher_ablegen_settings)
+    print(T("Jetziger Stand gesichert: %s") % sicher_ablegen_settings)
     import shutil as _shutil
     for name in ("patch.xml", os.path.join("PhraseA", "phrase.xml")):
         quelle_datei = os.path.join(quelle, name)
@@ -11718,8 +11722,7 @@ def befehl_zuruecknehmen_einstellungen(basis, nummer, schreiben, quelle, wurzel=
             ziel_datei = os.path.join(ziel, name)
             os.makedirs(os.path.dirname(ziel_datei), exist_ok=True)
             _shutil.copy2(quelle_datei, ziel_datei)
-    print("Einstellungen von Patch%d zurückgeholt."
-          % nummer)
+    print(T("Einstellungen von Patch%d zurückgeholt.") % nummer)
     return quelle
 
 
@@ -11779,9 +11782,9 @@ def befehl_zuruecknehmen(basis, nummer, schreiben, wurzel=None, aus=None):
 
     kandidaten = zuruecknehmen_kandidaten(ordner, nummer)
     if not kandidaten:
-        raise SystemExit("Fehler: keine Sicherung mit einer Aufnahme für "
-                         "Patch%d in '%s'.\n"
-                         "  Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade."
+        raise SystemExit(T("Fehler: keine Sicherung mit einer Aufnahme für "
+                           "Patch%d in '%s'.\n"
+                           "  Fade-Sicherungen heißen Sicherung_<Datum>_vor_fade.")
                          % (nummer, ordner))
     quelle = kandidaten[0]
     print(T("Patch: %s (%s)") % (os.path.basename(alle[nummer]), patch_name(alle[nummer])))
@@ -11871,8 +11874,8 @@ def befehl_platzieren(basis, von, auf, schreiben, wurzel=None):
     if von not in alle:
         raise SystemExit(T("Fehler: Patch%d gibt es nicht.") % von)
     if auf in alle and auf != von:
-        raise SystemExit("Fehler: Platz %d ist belegt (%s).\n"
-                         "  Zum Tauschen:  tauschen --patch %d --mit %d"
+        raise SystemExit(T("Fehler: Platz %d ist belegt (%s).\n"
+                           "  Zum Tauschen:  tauschen --patch %d --mit %d")
                          % (auf, patch_name(alle[auf]), von, auf))
     pfad = alle[von]
     alter_name = os.path.basename(pfad)
@@ -11989,7 +11992,7 @@ def befehl_verschieben(basis, von, nach, schreiben, wurzel=None, kopie=True):
     for i, pf in enumerate(reihe, start=1):
         alt = os.path.basename(pf)
         print(T("Platz %d: %-10s %s%s") % (
-            i, alt, patch_name(pf), "   ← wird verschoben" if pf == bewegt else ""))
+            i, alt, patch_name(pf), T("   ← wird verschoben") if pf == bewegt else ""))
     if not schreiben:
         print(T("Trockenlauf — nichts umbenannt. Mit --schreiben ausführen."))
         return
@@ -12095,7 +12098,7 @@ def menu(karte):
                 befehl_auswerfen(karte)
                 return
         except (ValueError, SystemExit) as e:
-            print(T("%s") % (str(e) or "Eingabe nicht verstanden."))
+            print(T("%s") % (str(e) or T("Eingabe nicht verstanden.")))
         except KeyboardInterrupt:
             print()
             return
@@ -13408,9 +13411,20 @@ def deutsche_reste(text):
     treffer = []
     for wort in ("sofort", "ohne", "klick", "Lücke", "Sicherung",
                  "Zurücknehmen", "Löschen", "Anhören", "Ende",
-                 "Wiedergabe", "Rhythmus", "Spur", "Datei", "Platz ändern"):
+                 "Wiedergabe", "Rhythmus", "Spur", "Datei", "Platz ändern",
+                 "Dauer lesen", "Schneiden", "Angleichen", "Kürzen", "Ergebnis",
+                 "Hinweis", "Befund", "Fenster", "Testkarte", "Tasten"):
         if wort in text:
             treffer.append(wort)
+    # Nicht nur an einer Wortliste hängen: Steht im angezeigten Text noch ein
+    # deutscher Quelltext, obwohl es eine Übersetzung dafür gibt, ist das ein
+    # Rest. Das findet auch neue Texte, ohne daß jemand die Wortliste ergänzt.
+    if SPRACHE != "de" and text.strip():
+        try:
+            if T(text) != text:
+                treffer.append("unübersetzt: " + text.strip()[:90])
+        except Exception:
+            pass
     return treffer
 
 
@@ -14047,8 +14061,8 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
     SICHERUNG_WURZEL = os.path.join(_testordner("jamman-sich-"), "Sicherungen")
     os.makedirs(SICHERUNG_WURZEL, exist_ok=True)
     befunde = []
-    print("Funktionstest des JamMan Card Tool")   # Kommandozeile, bleibt deutsch
-    print("System: %s" % sys.platform)
+    print(T("Funktionstest des JamMan Card Tool"))
+    print(T("System: %s") % sys.platform)
     print(T("Python: %s") % sys.executable)
     print(T("Fassung: %s") % FASSUNG)
     print()
@@ -14120,8 +14134,8 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                     print(T("[FEHL] Sicherungsordner: Finder-Alias nicht aufgelöst"))
                     befunde.append("Finder-Alias nicht aufgelöst")
         print(T("[ok] Sicherungsordner: %d Wege geprüft (%s)")
-              % (_gut, "macOS mit Alias" if sys.platform == "darwin"
-                 else "ohne Finder-Alias"))
+              % (_gut, T("macOS mit Alias") if sys.platform == "darwin"
+                 else T("ohne Finder-Alias")))
     except Exception as _fehler:
         print(T("[FEHL] Sicherungsordner: %s") % _fehler)
         befunde.append("Sicherungsordner: %s" % _fehler)
@@ -14238,7 +14252,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
             # braucht eine Datei, in der es etwas zu springen gibt.
             w.writeframes(b"".join(struct.pack("<h", 2000 if i % 2 else -2000)
                                    for i in range(44100 * 3)))
-    print("Testkarte: %s" % basis)
+    print(T("Testkarte: %s") % basis)
     sicherungen = os.path.join(temp, "sicherungen")
     os.makedirs(sicherungen)
     alt_wurzel = SICHERUNG_WURZEL
@@ -14293,7 +14307,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                 befehl()
             print(T("[ok] Befehl %s") % name)
         except SystemExit as fehler:
-            print(T("[ok] Befehl %s lehnt fehlendes Ziel ab: %s") % (name, str(fehler)[:120]))
+            print(T("[ok] Befehl %s lehnt fehlendes Ziel ab: %s") % (name, str(fehler)))
         except Exception as fehler:
             befunde.append("%s: %s" % (name, fehler))
             print(T("[FEHL] Befehl %s: %s") % (name, fehler))
@@ -14660,7 +14674,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                         and fenster_merker.get("w") is not None):
                     # Abbau-Artefakt: das Fenster wurde im Test geschlossen, eine
                     # Nachricht lief ins Leere. Kein Werkzeugfehler (13.12.2026).
-                    print("  [Hinweis] Fenster im Test abgebaut — kein Befund.")
+                    print(T("  [Hinweis] Fenster im Test abgebaut — kein Befund."))
                 else:
                     fehler_liste.append("%s: %s" % (T("Fenster"), fehler))
             finally:
@@ -14744,7 +14758,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         befunde.append("Sicherung auf die Platte: %s" % _fehler)
     print()
     if befunde:
-        print("%d Befund(e) — bitte mitschicken (stehen auch in %s)."
+        print(T("%d Befund(e) — bitte mitschicken (stehen auch in %s).")
               % (len(befunde), "jamman-fehler.log"))
         try:
             with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
@@ -14835,6 +14849,9 @@ def audiotest(basis=None, ausgeben=True):
             print(text)
         return ok
 
+    def status_wort(ok):
+        return T("ok") if ok else T("Fehler")
+
     def sinus(pfad, sekunden, rate=44100, kanaele=2, pegel_db=-6.0, stille=None):
         import array as _array
         import math as _math
@@ -14866,8 +14883,8 @@ def audiotest(basis=None, ausgeben=True):
         dauer, rate, kanaele, bits = wav_info(q)
         ok = abs(dauer - 3.0) < 0.002 and rate == 44100 and kanaele == 2 and bits == 16
         gut &= ok
-        sag("Dauer lesen: %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit %s"
-            % (dauer, rate, kanaele, bits, "ok" if ok else "FEHLER"), ok)
+        sag(T("Dauer lesen: %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit %s")
+            % (dauer, rate, kanaele, bits, status_wort(ok)), ok)
 
         # 2) Schneiden sample-genau
         z = os.path.join(ordner, "schnitt.wav")
@@ -14880,9 +14897,9 @@ def audiotest(basis=None, ausgeben=True):
         anfang = int(1.0 * r) * kanaele
         ok = list(a) == list(o[anfang:anfang + len(a)]) and abs(n / r - 1.0) < 0.002
         gut &= ok
-        sag("Schneiden: %.3f s, Inhalt %s %s"
+        sag(T("Schneiden: %.3f s, Inhalt %s %s")
             % (n / r, T("identisch") if ok else T("abweichend"),
-               "ok" if ok else "FEHLER"), ok)
+               status_wort(ok)), ok)
 
         # 3) Angleichen über den Weg der Karte (Tempkarte)
         karte = os.path.join(ordner, "karte", "JamManSoloXT")
@@ -14912,8 +14929,8 @@ def audiotest(basis=None, ausgeben=True):
         db = 20 * math.log10(spitze / 32767.0) if spitze else -999
         ok = abs(db + 1.0) < 0.05
         gut &= ok
-        sag("Angleichen: Spitze %.3f dBFS (Ziel -1,000) %s"
-            % (db, "ok" if ok else "FEHLER"), ok)
+        sag(T("Angleichen: Spitze %.3f dBFS (Ziel -1,000) %s")
+            % (db, status_wort(ok)), ok)
 
         # 4) Kürzen mit Ausblenden
         lang = sinus(os.path.join(ordner, "lang.wav"), 8.0)
@@ -14924,8 +14941,8 @@ def audiotest(basis=None, ausgeben=True):
         ak = _array.array("h"); ak.frombytes(dk)
         ok = abs(n / r - 5.0) < 0.002 and abs(ak[-1]) <= 8
         gut &= ok
-        sag("Kürzen: %.3f s, Ende auf %d %s"
-            % (n / r, ak[-1], "ok" if ok else "FEHLER"), ok)
+        sag(T("Kürzen: %.3f s, Ende auf %d %s")
+            % (n / r, ak[-1], status_wort(ok)), ok)
 
         # 5) Umwandeln (48 kHz → 44,1 kHz)
         q48 = sinus(os.path.join(ordner, "48k.wav"), 2.0, rate=48000)
@@ -14941,7 +14958,7 @@ def audiotest(basis=None, ausgeben=True):
             sag(T("Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER"), False)
         else:
             sag(T("Umwandeln: 48000 → 44100 Hz, %.3f s %s")
-                % (dauer44, "ok" if ok else "FEHLER"), ok)
+                % (dauer44, status_wort(ok)), ok)
 
         # 6) mp3/flac über ffmpeg (nur wenn vorhanden)
         ff = werkzeug_pfad("ffmpeg")
@@ -14954,9 +14971,9 @@ def audiotest(basis=None, ausgeben=True):
             ok = abs(d_mp3 - 3.0) < 0.15
             gut &= ok
             sag(T("MP3 lesen: %.3f s (soll 3,000) %s")
-                % (d_mp3, "ok" if ok else "FEHLER"), ok)
+                % (d_mp3, status_wort(ok)), ok)
         else:
-            sag("MP3/FLAC: ffmpeg fehlt — nicht prüfbar")
+            sag(T("MP3/FLAC: ffmpeg fehlt — nicht prüfbar"))
 
         # 7) Teilen mit Naht (kurz gehalten, damit der Test schnell bleibt)
         teil_karte = os.path.join(ordner, "karte-teilen", "JamManSoloXT")
@@ -14981,7 +14998,7 @@ def audiotest(basis=None, ausgeben=True):
             naht = abs(a2[0] - a1[-1])
             sag(T("Teilen: %d Teile, Zusammensetzung %s, Naht %d LSB %s")
                 % (len(teile), T("byte-gleich") if ok else T("abweichend"), naht,
-                   "ok" if ok else "FEHLER"), ok)
+                   status_wort(ok)), ok)
         else:
             gut = False
             sag(T("Teilen: %d Teile statt 2 FEHLER") % len(teile), False)
@@ -14991,7 +15008,8 @@ def audiotest(basis=None, ausgeben=True):
     finally:
         _sh.rmtree(ordner, ignore_errors=True)
         sag("")
-        sag("Ergebnis: %s" % (T("alles in Ordnung") if gut else T("FEHLER gefunden")))
+        sag(T("Ergebnis: %s")
+            % (T("alles in Ordnung") if gut else T("FEHLER gefunden")))
     # IMPORT PRÜFEN (3.12.2026, Julius: »ist der audio import korrekt und im selbsttest«).
     # Gemessen: Der Selbsttest fuhr nur lesende und normierende Befehle; »aufspielen« (der
     # Import) war NICHT dabei. Hier wird eine Datei in eine Wegwerf-Karte mit Vorlagen-Patch
@@ -15037,7 +15055,7 @@ def audiotest(basis=None, ausgeben=True):
             dauer_i, rate_i, kanaele_i, bits_i = wav_info(ziel)
             ok_i = abs(dauer_i - 1.0) < 0.2 and rate_i == 44100 and kanaele_i == 2 and bits_i == 16
             sag(T("Import: %.3f s · %d Hz · %d Kanal/Kanäle · %d Bit %s")
-                % (dauer_i, rate_i, kanaele_i, bits_i, "ok" if ok_i else "FEHLER"))
+                % (dauer_i, rate_i, kanaele_i, bits_i, status_wort(ok_i)))
             if not ok_i:
                 gut = False
         else:
@@ -15080,7 +15098,7 @@ def selbsttest(pfad=None):
     else:
         programme = [x for x in ("aplay", "paplay", "mpv", "ffplay", "cvlc")
                      if shutil.which(x)]
-        print(T("Ton: %s") % (", ".join(programme) or "KEINES gefunden"))
+        print(T("Ton: %s") % (", ".join(programme) or T("KEINES gefunden")))
     # Anzeige-Angaben für die Fehlersuche (29.11.2026: unter Windows war unklar, mit
     # welcher Skalierung das Fenster gebaut wird).
     try:
@@ -15088,7 +15106,7 @@ def selbsttest(pfad=None):
         _f = _tk.Tk()
         _h, _b = _f.winfo_screenheight(), _f.winfo_screenwidth()
         _dpi = windows_dpi_vorbereiten()
-        print("Anzeige: %dx%d Pixel · Skalierung %s · Oberfläche %d %%"
+        print(T("Anzeige: %dx%d Pixel · Skalierung %s · Oberfläche %d %%")
               % (_b, _h, (_dpi or "-"), round(waehle_skala(_dpi, _h) * 100)))
         _f.destroy()
     except Exception:               # bewusst: die Anzeige-Angabe ist Beiwerk
@@ -15111,7 +15129,7 @@ def selbsttest(pfad=None):
     print(T("Einstellungen: %s") % os.path.expanduser(EINSTELLUNG_DATEI))
     ff = werkzeug_pfad("ffmpeg")
     print(T("ffmpeg: %s") % (ff if ff else
-          "fehlt - MP3/M4A lassen sich nicht umwandeln (nur WAV)"))
+          T("fehlt - MP3/M4A lassen sich nicht umwandeln (nur WAV)")))
     # Klick und Ton werden mit ffmpeg gemischt (A, 13.12.2026). Hier wird das
     # wirklich einmal getan — die Zeile meldet also eine Messung, nicht nur das
     # Vorhandensein von ffmpeg. Ohne ffmpeg laufen zwei Prozesse (nicht fein
@@ -15156,7 +15174,7 @@ def selbsttest(pfad=None):
     for p, anz, name in kandidaten:
         print(T("%-24s %3d Patches %s") % (name, anz, p))
     basis = karte_finden(pfad)
-    print(T("gewählt: %s") % (basis or "keine"))
+    print(T("gewählt: %s") % (basis or T("keine")))
     if basis:
         alle = patches(basis)
         print(T("Patches: %d") % len(alle))
@@ -15180,12 +15198,13 @@ def selbsttest(pfad=None):
                     pp = os.path.join(basis, name)
                     try:
                         st = os.stat(pp)
-                        art = ("Ordner" if stat.S_ISDIR(st.st_mode) else "Datei")
+                        art = (T("Ordner") if stat.S_ISDIR(st.st_mode)
+                               else T("Datei"))
                         art += " %04o" % (st.st_mode & 0o7777)
                     except OSError as e2:
-                        art = "stat-Fehler: %s" % e2.strerror
+                        art = T("stat-Fehler: %s") % e2.strerror
                     innen = "patch.xml" if os.path.exists(
-                        os.path.join(pp, "patch.xml")) else "kein patch.xml"
+                        os.path.join(pp, "patch.xml")) else T("kein patch.xml")
                     print(T("%-24r %s, %s") % (name, art, innen))
             except OSError as e:
                 print(T("nicht lesbar: %s") % e)
@@ -15207,22 +15226,22 @@ def selbsttest(pfad=None):
     # Neue Helfer prüfen (5.12.2026): Zielprüfung, Sicherungsliste, Titel, Kopiestand.
     # Damit ist der Selbsttest auch für die neuen Funktionen aussagekräftig.
     print("")
-    print("Neue Helfer:")
+    print(T("Neue Helfer:"))
     try:
         _fehlt = ziel_pruefen(os.sep + os.path.join("Volumes", "garantiert-nicht-da", "x"))
-        print("Zielprüfung (fehlende Platte): %s"
-              % ("ok" if _fehlt else "FEHLT"))
+        print(T("Zielprüfung (fehlende Platte): %s")
+              % ("ok" if _fehlt else T("FEHLT")))
     except Exception as _f:
         print(T("Zielprüfung (fehlende Platte): FEHLER %s") % _f)
     try:
         _da = ziel_pruefen(os.path.expanduser("~"))
-        print("Zielprüfung (vorhandener Ordner): %s"
-              % ("ok" if _da is None else "FEHLT"))
+        print(T("Zielprüfung (vorhandener Ordner): %s")
+              % ("ok" if _da is None else T("FEHLT")))
     except Exception as _f:
         print(T("Zielprüfung (vorhandener Ordner): FEHLER %s") % _f)
     try:
         _voll = kartensicherungen(str(SICHERUNG_WURZEL))
-        print("vollständige Sicherungen: %d" % len(_voll))
+        print(T("vollständige Sicherungen: %d") % len(_voll))
         if _voll:
             _pfad, _zeit, _anzahl = _voll[0]
             _titel = sicherung_titel(_pfad)
@@ -15267,7 +15286,7 @@ def selbsttest(pfad=None):
         if ("<BeatsPerMinute>90.0000000000</BeatsPerMinute>" not in _neu
                 or "<BpmValidated>1</BpmValidated>" not in _neu
                 or "<BeatsPerMeasure>6</BeatsPerMeasure>" not in _neu):
-            print("Import: Tempo schreiben: FEHLER")
+            print(T("Import: Tempo schreiben: FEHLER"))
             _karten_befunde += 1
         else:
             _kenn = phrase_mit_neuer_kennung(_neu)
@@ -15295,7 +15314,7 @@ def selbsttest(pfad=None):
             print(T("Tempo-Vorauswahl: FEHLER %s / %s") % (_v1, _v2))
             _karten_befunde += 1
         else:
-            print("Tempo-Vorauswahl: ok (10,67 s → 4 Takte 90 BPM)")
+            print(T("Tempo-Vorauswahl: ok (10,67 s → 4 Takte 90 BPM)"))
     except Exception as _f:
         print(T("Tempo-Vorauswahl: FEHLER %s") % _f)
         _karten_befunde += 1
@@ -15330,16 +15349,18 @@ def selbsttest(pfad=None):
         _ort = str(SICHERUNG_WURZEL)
         _da = os.path.isdir(_ort)
         _schreib = _da and os.access(_ort, os.W_OK)
-        print("Sicherungsort: %s (%s)"
+        print(T("Sicherungsort: %s (%s)")
               % (_ort, T("schreibbar") if _schreib else T("NICHT schreibbar")))
-        print("Sortierung: %s"
-              % (einstellung_lesen("sortierung") or "ordner"))
+        _sortierung = einstellung_lesen("sortierung") or "ordner"
+        _sortierung = {"ordner": T("Platz"), "name": T("Name"),
+                       "dauer": T("Dauer")}.get(_sortierung, _sortierung)
+        print(T("Sortierung: %s") % _sortierung)
     except Exception as _f:
         print(T("Sicherungsort: FEHLER %s") % _f)
     try:
         _kopie = kopie_finden(str(SICHERUNG_WURZEL))
         _stand = kopie_stand(_kopie)
-        print("Arbeitskopie: %s" % (_stand or T("keine")))
+        print(T("Arbeitskopie: %s") % (_stand or T("keine")))
     except Exception as _f:
         print(T("Arbeitskopie: FEHLER %s") % _f)
 
@@ -15466,7 +15487,7 @@ def selbsttest(pfad=None):
     # Ergebnis und Rückgabewert (4.12.2026): Ein Lauf mit Befund darf NICHT als
     # grün gelten — der Bau-Auftrag und die Dauerprüfung werten den Rückgabewert aus.
     if _audio_befunde or _karten_befunde:
-        print("Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert."
+        print(T("Ergebnis: %d Befund(e) — der Lauf gilt als gescheitert.")
               % (_audio_befunde + _karten_befunde))
         return 1
     # Kartenprüfung (5.12.2026): was die Karte vom erwarteten Aufbau unterscheidet.
@@ -23327,8 +23348,8 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
             # Ohne Auswahl alle Patches nehmen — das ist der häufigste Fall
             if not _frage_ja(f, 
                     T("Setlist sichern"),
-                    T("Nichts markiert. Alle %d Patches in die Setlist?"
-                      % len(stand["patchliste"]))):
+                    T("Nichts markiert. Alle %d Patches in die Setlist?")
+                    % len(stand["patchliste"])):
                 return
             indizes = list(range(len(stand["patchliste"])))
         start = einstellung_lesen("usb_setlist_pfad") or stand.get("ziel") or None
@@ -24867,8 +24888,8 @@ def gui(karte):
         # `sichtpruefung.py` setzt die Umgebungsvariable immer.
         streng = os.environ.get("JAMMAN_STRENG") == "1"
         if streng and karte and not os.path.isdir(karte):
-            raise SystemExit("Karte fehlt: %s (Prüfung bricht ab, statt ein anderes "
-                             "Laufwerk zu öffnen)" % karte)
+            raise SystemExit(T("Karte fehlt: %s (Prüfung bricht ab, statt ein anderes "
+                               "Laufwerk zu öffnen)") % karte)
         basis = karte_finden(karte, streng=streng)
         if basis and os.path.isdir(basis):
             print("  " + T("Karte:") + " " + basis)
@@ -25915,7 +25936,7 @@ def gui(karte):
         _k.pack(side="left", padx=(0, 4))
         welle_knoepfe[_name] = _k
     # BREITEN-ZOOM (3.12.2026, Julius: »bei langen patches wäre ein breiten zoom nützlich«)
-    tk.Label(zeile_welle, text="Zoom", bg=FARBE_HINTERGRUND,
+    tk.Label(zeile_welle, text=T("Zoom"), bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left", padx=(10, 4))
     _k = KNOPF(zeile_welle, text="−", command=lambda: zoom_setzen(1 / 1.5), width=3)
     _k.pack(side="left", padx=(0, 4)); welle_knoepfe["zoom_raus"] = _k
@@ -26218,7 +26239,7 @@ def gui(karte):
                 anzeige = [*anzeige, {"text": "  " + T("%d von %d Patches passen " "zu „%s“.") % (len(zeilen), _anzahl_patches, muster)}]
         liste_setzen(anzeige)
         if muster:
-            print("  Suche: %d von %d Patches" % (
+            print(T("  Suche: %d von %d Patches") % (
                 len(zeilen), sum(1 for z in alle if z.get("nummer") is not None)))
 
     def liste_setzen(zeilen):
@@ -26478,7 +26499,7 @@ def gui(karte):
             return
         i = nummern.index(jetzt)
         if i + 1 >= len(nummern):
-            status_var.set("Ende der Liste erreicht")
+            status_var.set(T("Ende der Liste erreicht"))
             return
         if zustand.get("marker") is not None:
             strich_weg()
@@ -27411,7 +27432,7 @@ def gui(karte):
                     return
                 i = nummern.index(jetzt)
                 if i + 1 >= len(nummern):
-                    status_var.set("Ende der Liste erreicht")
+                    status_var.set(T("Ende der Liste erreicht"))
                     return
                 nummer = nummern[i + 1]
             else:
@@ -31851,7 +31872,7 @@ TEXTE["it"] = {
     'Anhören': 'Ascolta',
     "Audio: %s": "Audio: %s",
     "Audio: Tonprüfungen mit Fehler": "Audio: controlli del suono con errori",
-    "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Convertire:       non possibile — manca ffmpeg?   FEHLER",
+    "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Convertire:       non possibile — manca ffmpeg?   ERRORE",
     "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d file di firmware stanno per essere scritti nel pedale. Prima viene salvato lo stato attuale.\n\nUn'interruzione a metà può rendere il pedale inutilizzabile — non c'è modo di tornare indietro.\n\nDopo la scrittura, spegni e riaccendi il pedale e poi ripristinalo alle impostazioni di fabbrica.\n\nScrivere davvero?",
     "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "Firmware scritto: %d file\nBackup: %s\n\nOra spegni e riaccendi il pedale.\nPoi ripristinalo alle impostazioni di fabbrica: tieni premuto STORE, applica l'alimentazione, rilascia STORE, premi STORE, tieni premuto STORE finché appare »buS«.",
     '  [FEHL] USB-Hilfen: %s': '  [ERRORE] aiuti USB: %s',
@@ -33015,7 +33036,7 @@ TEXTE["pt"] = {
     'Anhören': 'Ouvir',
     "Audio: %s": "Áudio: %s",
     "Audio: Tonprüfungen mit Fehler": "Áudio: verificações de som com erros",
-    "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Converter:        não é possível — falta o ffmpeg?   FEHLER",
+    "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  Converter:        não é possível — falta o ffmpeg?   ERRO",
     "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d arquivos de firmware serão gravados no pedal. Antes o estado atual é salvo.\n\nUma interrupção no meio pode inutilizar o pedal — não há como voltar.\n\nDepois de gravar, desligue e ligue o pedal e em seguida restaure os ajustes de fábrica.\n\nGravar agora?",
     "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": 'Firmware gravado: %d arquivos\nBackup: %s\n\nAgora desligue e ligue o pedal.\nDepois restaure-o para os ajustes de fábrica: mantenha STORE pressionado, ligue a alimentação, solte STORE, pressione STORE, mantenha STORE até aparecer»buS«.',
     '  [FEHL] USB-Hilfen: %s': '  [ERRO] ajudas USB: %s',
@@ -34176,7 +34197,7 @@ TEXTE["ja"] = {
     'Anhören': '試聴',
     "Audio: %s": "音声：%s",
     "Audio: Tonprüfungen mit Fehler": "音声：音の確認にエラー",
-    "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  変換：            できません — ffmpeg がない？   FEHLER",
+    "Umwandeln: nicht möglich — fehlt ffmpeg? FEHLER": "  変換：            できません — ffmpeg がない？   エラー",
     "%d Firmware-Dateien werden jetzt in das Pedal geschrieben. Vorher wird der jetzige Stand gesichert.\n\nEin Abbruch mittendrin kann das Pedal unbrauchbar machen — es gibt keinen Weg zurück.\n\nNach dem Schreiben das Pedal aus- und einschalten und anschließend auf die Werkseinstellungen zurücksetzen.\n\nWirklich schreiben?": "%d 個のファームウェアファイルをペダルに書き込みます。先に現在の状態を保存します。\n\n途中で中断するとペダルが使えなくなることがあります — 元に戻す方法はありません。\n\n書き込み後、ペダルの電源を入れ直し、その後で工場出荷状態にリセットしてください。\n\n本当に書き込みますか？",
     "Firmware geschrieben: %d Dateien\nSicherung: %s\n\nJetzt das Pedal aus- und wieder einschalten.\nDanach auf die Werkseinstellungen zurücksetzen: STORE halten, Strom einschalten, STORE loslassen, STORE drücken, STORE halten bis »buS« erscheint.": "ファームウェアを書き込みました：%d ファイル\nバックアップ：%s\n\nペダルの電源を入れ直してください。\nその後、工場出荷状態にリセットします：STORE を押したまま電源を入れ、STORE を離し、STORE を押し、「buS」 が表示されるまで STORE を押し続けます。",
     '  [FEHL] USB-Hilfen: %s': '  [エラー] USB 補助：%s',
@@ -41008,6 +41029,131 @@ _FFMPEG_ANLEITUNG_TEXTE = {'en': {'MP3 und M4A brauchen ffmpeg\n\nDas JamMan Sol
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      '时，WAV '
                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      '文件仍然一切照常。'}}
 for _sprache, _texte in _FFMPEG_ANLEITUNG_TEXTE.items():
+    TEXTE[_sprache].update(_texte)
+
+
+_TEXTE_242_FIX = {
+    "en": {
+        "KEINE — Abbruch": "NONE — cancelled",
+        "fehlt - MP3/M4A lassen sich nicht umwandeln (nur WAV)": "missing - MP3/M4A cannot be converted (WAV only)",
+        "Lautheit jetzt": "Loudness now",
+        "FEHLT": "MISSING",
+        "Karte fehlt: %s (Prüfung bricht ab, statt ein anderes Laufwerk zu öffnen)": "Card missing: %s (check aborted instead of opening another drive)",
+        "  Suche: %d von %d Patches": "  Search: %d of %d patches",
+        "kein Ergebnis": "no result",
+        "   ← wird verschoben": "   ← will be moved",
+        "macOS mit Alias": "macOS with alias",
+        "ohne Finder-Alias": "without Finder alias",
+        "KEINES gefunden": "NONE found",
+        "kein patch.xml": "no patch.xml",
+        "Eingabe nicht verstanden.": "Input not understood.",
+        "  [Hinweis] Fenster im Test abgebaut — kein Befund.": "  [note] window torn down during the test — not a finding",
+        "stat-Fehler: %s": "stat error: %s"
+    },
+    "fr": {
+        "KEINE — Abbruch": "AUCUNE — annulé",
+        "fehlt - MP3/M4A lassen sich nicht umwandeln (nur WAV)": "absent - impossible de convertir MP3/M4A (WAV uniquement)",
+        "Lautheit jetzt": "Sonie actuelle",
+        "FEHLT": "MANQUE",
+        "Karte fehlt: %s (Prüfung bricht ab, statt ein anderes Laufwerk zu öffnen)": "Carte absente : %s (le contrôle s’arrête au lieu d’ouvrir un autre lecteur)",
+        "  Suche: %d von %d Patches": "  Recherche : %d sur %d patchs",
+        "kein Ergebnis": "aucun résultat",
+        "   ← wird verschoben": "   ← sera déplacé",
+        "macOS mit Alias": "macOS avec alias",
+        "ohne Finder-Alias": "sans alias Finder",
+        "KEINES gefunden": "AUCUN trouvé",
+        "kein patch.xml": "pas de patch.xml",
+        "Eingabe nicht verstanden.": "Entrée non comprise.",
+        "  [Hinweis] Fenster im Test abgebaut — kein Befund.": "  [note] fenêtre fermée pendant le test — pas un défaut",
+        "stat-Fehler: %s": "erreur stat : %s"
+    },
+    "es": {
+        "KEINE — Abbruch": "NINGUNA — cancelado",
+        "fehlt - MP3/M4A lassen sich nicht umwandeln (nur WAV)": "falta - no se pueden convertir MP3/M4A (solo WAV)",
+        "Lautheit jetzt": "Sonoridad actual",
+        "FEHLT": "FALTA",
+        "Karte fehlt: %s (Prüfung bricht ab, statt ein anderes Laufwerk zu öffnen)": "Falta la tarjeta: %s (la comprobación se detiene en lugar de abrir otra unidad)",
+        "  Suche: %d von %d Patches": "  Búsqueda: %d de %d parches",
+        "kein Ergebnis": "sin resultado",
+        "   ← wird verschoben": "   ← se moverá",
+        "macOS mit Alias": "macOS con alias",
+        "ohne Finder-Alias": "sin alias del Finder",
+        "KEINES gefunden": "NINGUNO encontrado",
+        "kein patch.xml": "sin patch.xml",
+        "Eingabe nicht verstanden.": "Entrada no comprendida.",
+        "  [Hinweis] Fenster im Test abgebaut — kein Befund.": "  [nota] ventana cerrada durante la prueba — no es un fallo",
+        "stat-Fehler: %s": "error de stat: %s"
+    },
+    "it": {
+        "KEINE — Abbruch": "NESSUNA — annullato",
+        "fehlt - MP3/M4A lassen sich nicht umwandeln (nur WAV)": "manca - impossibile convertire MP3/M4A (solo WAV)",
+        "Lautheit jetzt": "Loudness attuale",
+        "FEHLT": "MANCA",
+        "Karte fehlt: %s (Prüfung bricht ab, statt ein anderes Laufwerk zu öffnen)": "Scheda mancante: %s (il controllo si interrompe invece di aprire un'altra unità)",
+        "  Suche: %d von %d Patches": "  Ricerca: %d di %d Patch",
+        "kein Ergebnis": "nessun risultato",
+        "   ← wird verschoben": "   ← verrà spostato",
+        "macOS mit Alias": "macOS con alias",
+        "ohne Finder-Alias": "senza alias del Finder",
+        "KEINES gefunden": "NESSUNO trovato",
+        "kein patch.xml": "nessun patch.xml",
+        "Eingabe nicht verstanden.": "Input non compreso.",
+        "  [Hinweis] Fenster im Test abgebaut — kein Befund.": "  [nota] finestra chiusa durante la prova — non è un difetto",
+        "stat-Fehler: %s": "errore stat: %s"
+    },
+    "pt": {
+        "KEINE — Abbruch": "NENHUMA — cancelado",
+        "fehlt - MP3/M4A lassen sich nicht umwandeln (nur WAV)": "ausente - não é possível converter MP3/M4A (somente WAV)",
+        "Lautheit jetzt": "Loudness atual",
+        "FEHLT": "FALTA",
+        "Karte fehlt: %s (Prüfung bricht ab, statt ein anderes Laufwerk zu öffnen)": "Cartão ausente: %s (a verificação para em vez de abrir outra unidade)",
+        "  Suche: %d von %d Patches": "  Pesquisa: %d de %d patches",
+        "kein Ergebnis": "sem resultado",
+        "   ← wird verschoben": "   ← será movido",
+        "macOS mit Alias": "macOS com alias",
+        "ohne Finder-Alias": "sem alias do Finder",
+        "KEINES gefunden": "NENHUM encontrado",
+        "kein patch.xml": "sem patch.xml",
+        "Eingabe nicht verstanden.": "Entrada não compreendida.",
+        "  [Hinweis] Fenster im Test abgebaut — kein Befund.": "  [nota] janela fechada durante o teste — não é falha",
+        "stat-Fehler: %s": "erro de stat: %s"
+    },
+    "ja": {
+        "KEINE — Abbruch": "なし — 中止",
+        "fehlt - MP3/M4A lassen sich nicht umwandeln (nur WAV)": "なし - MP3/M4A は変換できません（WAV のみ）",
+        "Lautheit jetzt": "現在のラウドネス",
+        "FEHLT": "不足",
+        "Karte fehlt: %s (Prüfung bricht ab, statt ein anderes Laufwerk zu öffnen)": "カードが見つかりません: %s（別のドライブを開かずに検査を中止します）",
+        "  Suche: %d von %d Patches": "  検索: %d / %d 件の Patch",
+        "kein Ergebnis": "結果なし",
+        "   ← wird verschoben": "   ← 移動します",
+        "macOS mit Alias": "macOS（エイリアスあり）",
+        "ohne Finder-Alias": "Finderエイリアスなし",
+        "KEINES gefunden": "見つかりません",
+        "kein patch.xml": "patch.xml なし",
+        "Eingabe nicht verstanden.": "入力を理解できません。",
+        "  [Hinweis] Fenster im Test abgebaut — kein Befund.": "  [注記] テスト中にウィンドウが閉じられました（不具合ではありません）",
+        "stat-Fehler: %s": "stat エラー: %s"
+    },
+    "zh": {
+        "KEINE — Abbruch": "无 — 已取消",
+        "fehlt - MP3/M4A lassen sich nicht umwandeln (nur WAV)": "缺失——无法转换 MP3/M4A（仅 WAV）",
+        "Lautheit jetzt": "当前响度",
+        "FEHLT": "缺失",
+        "Karte fehlt: %s (Prüfung bricht ab, statt ein anderes Laufwerk zu öffnen)": "缺少存储卡：%s（检查将终止，不会打开其他驱动器）",
+        "  Suche: %d von %d Patches": "  搜索：%d / %d 个音色",
+        "kein Ergebnis": "无结果",
+        "   ← wird verschoben": "   ← 将移动",
+        "macOS mit Alias": "macOS（含别名）",
+        "ohne Finder-Alias": "无访达别名",
+        "KEINES gefunden": "未找到",
+        "kein patch.xml": "无 patch.xml",
+        "Eingabe nicht verstanden.": "无法理解输入。",
+        "  [Hinweis] Fenster im Test abgebaut — kein Befund.": "  [提示] 测试中窗口已关闭——不是缺陷",
+        "stat-Fehler: %s": "stat 错误：%s"
+    }
+}
+for _sprache, _texte in _TEXTE_242_FIX.items():
     TEXTE[_sprache].update(_texte)
 
 

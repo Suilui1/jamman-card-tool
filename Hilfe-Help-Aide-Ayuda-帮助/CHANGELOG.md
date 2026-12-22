@@ -1,4 +1,18 @@
-## 3.145.242 — 2026-12-21
+## 3.145.243 — 2026-12-22
+
+- **Selbsttest-Meldung vollständig.** Die 120-Zeichen-Grenze ist entfernt; die
+  Fehlermeldung beim fehlenden Sicherungsziel wird in allen acht Sprachen bis
+  zum Satzende angezeigt. 3.145.242 war deshalb zurückgezogen worden.
+- **Selbsttest vollständig übersetzt.** Audio-Prüfungen, Testkarten-Zeile,
+  Ergebnis, Hinweise und Bedienangaben laufen jetzt durch die Übersetzung.
+  Auch weitere Ausgaben in der App (u. a. Bestandsliste, Sicherungs-Aufräumen,
+  Kommandozeile) und das „Zoom“-Label sind in allen acht Sprachen übersetzt.
+- **Textprüfung erweitert.** Sie findet forthin auch Texte in
+  Ausgabehelfern wie `sag(...)`, in zusammengesetzten Ausdrücken und vor dem
+  Formatieren angewendete `T()`-Aufrufe. Der Funktionstest prüft angezeigte
+  Texte gegen den Katalog und meldet deutsche Reste.
+
+## 3.145.242 — 2026-12-21 (zurückgezogen)
 
 - **Selbsttest-Zeile klarer.** Im Funktionstest stand bei der absichtlichen
   Ablehnung eines fehlenden Sicherungsziels „Befehl sichern meldet: Fehler:

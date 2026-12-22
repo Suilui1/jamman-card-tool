@@ -37,5 +37,6 @@ def test_neue_beschriftung_ist_in_acht_sprachen_uebersetzt():
 
 def test_die_kuerzung_laesst_die_entscheidende_aussage_stehen():
     text = QUELLE.read_text(encoding="utf-8")
-    assert "str(fehler)[:120]" in text
+    assert "str(fehler)[:120]" not in text
+    assert 'T("[ok] Befehl %s lehnt fehlendes Ziel ab: %s") % (name, str(fehler))' in text
     assert "[ok] Befehl %s meldet: %s" not in text

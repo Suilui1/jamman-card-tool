@@ -77,11 +77,16 @@ def main() -> int:
         return 0 if not befunde else 1
 
     print("— Selbsttest der App —")
-    lauf = subprocess.run([str(exe), "selbsttest"], capture_output=True, text=True, timeout=300)
+    # Feste Sprache: Dieser Rauchtest prüft die gebaute App, nicht die
+    # Spracherkennung. Der Acht-Sprachen-Test läuft separat im Funktionstest.
+    lauf = subprocess.run([str(exe), "selbsttest", "--sprache", "de"],
+                          capture_output=True, text=True, timeout=300)
     aus = lauf.stdout + lauf.stderr
     print(aus[-3000:])
     fehler = [z for z in aus.splitlines() if z.strip().startswith("[FEHL]")]
-    if not pruefe(not fehler, "Selbsttest ohne Befunde (%d)" % len(fehler)):
+    if not pruefe(lauf.returncode == 0 and not fehler,
+                  "Selbsttest ohne Befunde (Rückgabe %d, %d Befundzeilen)"
+                  % (lauf.returncode, len(fehler))):
         for zeile in fehler[:5]:
             print("    " + zeile.strip())
         befunde += 1
