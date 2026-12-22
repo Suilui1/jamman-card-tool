@@ -1,3 +1,18 @@
+## 3.145.247 — 2026-12-22
+
+- **Patchliste drucken.** Neben der Gesamtlaufzeit steht jetzt »Liste drucken …«.
+  Es öffnet eine Druckvorschau auf A4 quer mit allen Spalten der Liste
+  (Platz, Name, Dauer, Ende, Wiedergabe, Tempo, Rhythmus), Seitenzahl und
+  Gesamt. Gedruckt wird die aktuelle Liste — auch Suchtreffer.
+- **Sortierung wählbar.** In der Druckvorschau steht ein Auswahlfeld
+  (Platz, Name, Dauer), vorbelegt mit der Sortierung des Hauptfensters.
+  Umstellen sortiert nur die Vorschau und den Druck neu.
+- **Druck über den Systemdruckdialog** (dort auch als PDF speicherbar), je
+  12 Zeilen ein Blatt mit wiederholter Kopfzeile.
+- **Selbsttest prüft die Druckvorschau.**
+
+3.145.246 wurde zurückgezogen und durch diese Fassung ersetzt.
+
 ## 3.145.246 — 2026-12-22
 
 - **Gesamtlaufzeit auf einen Blick.** Unter dem Pfad zeigt das Hauptfenster die
