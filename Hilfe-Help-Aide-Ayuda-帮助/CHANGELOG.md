@@ -1,3 +1,21 @@
+## 3.145.245 — 2026-12-22
+
+- **Gleiche Fenstergröße in allen acht Sprachen.** Das Hauptfenster war bisher
+  auf Spanisch breiter als in den übrigen Sprachen; jetzt gilt für alle
+  dieselbe aus dem größten gemessenen Bedarf bestimmte Mindestgröße. Bei
+  kleinen Bildschirmen schrumpfen weiterhin alle gemeinsam.
+- **Sicherungsplatte wird auch nach dem Start erkannt.** Fehlte die Platte beim
+  Öffnen, blieb die App bis zum Neustart beim lokalen Ersatz
+  `JamMan-Sicherung-lokal`. Jeder Sicherungszugriff bestimmt den Ort jetzt neu
+  über den Alias.
+- **Automatisches Nachziehen verliert keine Sicherungen mehr.** Der Helfer führt
+  lokale Sicherungen additiv mit dem Ziel zusammen, statt vorhandene gleichnamige
+  Ordner zu ersetzen. Dazu wurde der Hintergrunddienst auf den Python mit
+  Schreibrecht umgestellt.
+- **Fehlerwächter wieder vollständig.** Die geprüfte Vergleichsbasis wurde nach
+  Sichtung aller 436 stillen Aufräumpfade fortgeschrieben; irreführende
+  Fehlermeldungen bleiben verboten.
+
 ## 3.145.244 — 2026-12-22
 
 - **Selbsttest-Meldung vollständig.** Die 120-Zeichen-Grenze ist entfernt; die

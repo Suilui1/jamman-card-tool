@@ -1,4 +1,4 @@
-"""Sprachkorrekturen 22.12.2026 (3.145.244).
+"""Sprachkorrekturen 22.12.2026 (3.145.245).
 
 Anlaß: Der Selbsttest kürzte die Fehlermeldung auf 120 Zeichen und schnitt
 dabei den Satzschluß ab. Außerdem liefen mehrere Ausgaben des Selbsttests an
