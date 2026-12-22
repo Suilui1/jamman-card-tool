@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.245 (22.12.2026)"
+FASSUNG = "3.145.246 (22.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -2606,6 +2606,27 @@ def phrase_wav(patch_pfad):
 
 def sekunden(s):
     return "%d:%04.1f" % (int(s) // 60, s % 60)
+
+
+def gesamtzeit_text(zeilen):
+    """Gesamtlaufzeit aller geladenen Patches — für die Zeile unter dem Pfad.
+
+    Anlaß 22.12.2026 (Julius): »Anzeige der Gesamtlaufzeit aller geladen Patches
+    DAU gerecht«. Die Zahl wird aus der geladenen Liste gerechnet (nicht aus der
+    gerade gefilterten Ansicht); Hinweiszeilen ohne Nummer zählen nicht mit.
+    """
+    nummern = [z for z in (zeilen or []) if z.get("nummer") is not None]
+    if not nummern:
+        return ""
+    gesamt = round(sum(float(z.get("dauer") or 0) for z in nummern))
+    if gesamt >= 3600:
+        dauer = T("%d:%02d:%02d Stunden") % (
+            gesamt // 3600, (gesamt % 3600) // 60, gesamt % 60)
+    else:
+        dauer = T("%d:%02d Minuten") % (gesamt // 60, gesamt % 60)
+    if len(nummern) == 1:
+        return T("1 Patch · zusammen %s") % dauer
+    return T("%d Patches · zusammen %s") % (len(nummern), dauer)
 
 
 def bpm_text(bpm):
@@ -14450,6 +14471,25 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                     except Exception:
                         pass
 
+                # GESAMTLAUFZEIT (22.12.2026): Die Zeile unter dem Pfad muss
+                # aus allen geladenen Patches gerechnet sein und zur Liste passen.
+                try:
+                    _gz = PRUEF_ZUSTAND.get("gesamt_var")
+                    _zw = PRUEF_ZUSTAND.get("zustand") or {}
+                    _zeilen = _zw.get("alle") or []
+                    _soll = gesamtzeit_text(_zeilen)
+                    _anzahl = sum(1 for z in _zeilen if z.get("nummer") is not None)
+                    if (_gz is not None and _gz.get() == _soll and _soll
+                            and str(_anzahl) in _gz.get()):
+                        fenster_merker["gesamtlaufzeit"] = _gz.get()
+                    else:
+                        fehler_liste.append(
+                            T("Gesamtlaufzeit: %s statt %s")
+                            % ((_gz.get() if _gz is not None else "—"),
+                               _soll or "leer"))
+                except Exception as _ges_fehler:
+                    fehler_liste.append(T("Gesamtlaufzeit: %s") % _ges_fehler)
+
                 # Breiten prüfen: wird eine Beschriftung abgeschnitten?
                 # Anlaß (19.11.2026): „Lautstärke rückgängig …" war
                 # deutsch und französisch abgeschnitten; gefunden hat es der
@@ -14610,6 +14650,17 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                                         % Fortschritt.offen)
                     Fortschritt.offen = 0
                 fenster_merker["knoepfe"] = gedrueckt
+                # Nach dem Knopf-Rundgang (Löschen usw.) muss die Zeile den neuen
+                # Stand zeigen — sie wird in neu_laden() mit der Liste gesetzt.
+                try:
+                    _gz2 = PRUEF_ZUSTAND.get("gesamt_var")
+                    _zw2 = PRUEF_ZUSTAND.get("zustand") or {}
+                    _soll2 = gesamtzeit_text(_zw2.get("alle") or [])
+                    if _gz2 is not None and _gz2.get() != _soll2:
+                        fehler_liste.append(T("Gesamtlaufzeit: %s statt %s")
+                                            % (_gz2.get(), _soll2 or "leer"))
+                except Exception as _ges_fehler2:
+                    fehler_liste.append(T("Gesamtlaufzeit: %s") % _ges_fehler2)
                 # TASTEN DER NEUEN FUNKTIONEN (3.12.2026): WIRKLICH drücken und nachsehen.
                 # Julius bemerkte, dass der Selbsttest »in Ordnung« meldete, während das
                 # Springen im Fenster nichts tat — eine vorhandene Bindung sagt nichts.
@@ -14730,6 +14781,9 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
             else:
                 print(T("[ok] Fenster (%s): %d Knöpfe, keine Ausnahme")
                       % (sprache, len(set(fenster_merker.get("knoepfe", [])))))
+                if fenster_merker.get("gesamtlaufzeit"):
+                    print(T("[ok] Gesamtlaufzeit: %s")
+                          % fenster_merker["gesamtlaufzeit"])
                 _zahlen = PRUEF_ZUSTAND.get("bedienung") or {}
                 if _zahlen:
                     print(T("  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, "
@@ -25711,12 +25765,20 @@ def gui(karte):
     tk.Label(fenster, textvariable=pfad_var, bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack()
 
+    # GESAMTLAUFZEIT (22.12.2026, Julius): feste Zeile direkt unter dem Pfad,
+    # da sie für Karte und internen Speicher gleich funktioniert.
+    gesamt_var = tk.StringVar(value="")
+    tk.Label(fenster, textvariable=gesamt_var, bg=FARBE_HINTERGRUND,
+             fg=FARBE_TON, font=schrift(12, fest=True)).pack(pady=(4, 0))
+
     # Bei einer geholten Kopie ausdrücklich sagen, dass Änderungen hier nur
     # den Rechner betreffen (17.11.2026).
     kopie_hinweis = tk.StringVar(value="")
     if ist_kopie(basis):
         kopie_hinweis.set(T("Kopie auf dem Rechner — Änderungen hier wirken "
-                            "nicht auf das Pedal."))
+                            "nicht auf das Pedal. Am Pedal geändert? "
+                            "»Pedal über USB« → »Ganze Kopie ins Hauptfenster "
+                            "holen …«"))
     if kopie_hinweis.get():
         tk.Label(fenster, textvariable=kopie_hinweis, bg=FARBE_HINTERGRUND,
                  fg=FARBE_HINWEIS, font=schrift(10, wichtig=True), wraplength=1000).pack()
@@ -26714,6 +26776,7 @@ def gui(karte):
             except Exception:
                 pass
             zustand["alle"] = []
+            gesamt_var.set("")
             liste_hinweis([
                 T("Keine Kopie geladen — es ist noch kein JamMan-Ordner offen."),
                 "",
@@ -26836,6 +26899,7 @@ def gui(karte):
             zeilen.append({"text": "  " + T("%d Patches ohne Ton — nur die "
                                             "Beschreibung ist geholt.") % ohne_ton})
         zustand["alle"] = zeilen
+        gesamt_var.set(gesamtzeit_text(zeilen))
         zeilen_anwenden()
         try:
             fenster.after(50, spalten_neu)
@@ -30660,6 +30724,7 @@ def gui(karte):
     fenster.jamman_knopf_zustand = knopf_zustand
     fenster.jamman_liste = liste
     PRUEF_ZUSTAND["zustand"] = zustand
+    PRUEF_ZUSTAND["gesamt_var"] = gesamt_var
     PRUEF_ZUSTAND["neu_laden"] = neu_laden
     PRUEF_ZUSTAND["liste"] = liste
     PRUEF_ZUSTAND["spalten_neu"] = spalten_neu
@@ -41179,6 +41244,80 @@ _TEXTE_242_FIX = {
     }
 }
 for _sprache, _texte in _TEXTE_242_FIX.items():
+    TEXTE[_sprache].update(_texte)
+_TEXTE_246 = {
+    "en": {
+        "%d Patches · zusammen %s": "%d patches · %s in total",
+        "1 Patch · zusammen %s": "1 patch · %s in total",
+        "%d:%02d Minuten": "%d:%02d minutes",
+        "%d:%02d:%02d Stunden": "%d:%02d:%02d hours",
+        "Kopie auf dem Rechner — Änderungen hier wirken nicht auf das Pedal. Am Pedal geändert? »Pedal über USB« → »Ganze Kopie ins Hauptfenster holen …«": "Copy on the computer — changes here do not affect the pedal. Changed something on the pedal? “Pedal over USB” → “Fetch the whole copy into the main window …”",
+        "[ok] Gesamtlaufzeit: %s": "[ok] Total playing time: %s",
+        "Gesamtlaufzeit: %s statt %s": "Total playing time: %s instead of %s",
+        "Gesamtlaufzeit: %s": "Total playing time: %s"
+    },
+    "fr": {
+        "%d Patches · zusammen %s": "%d patchs · %s au total",
+        "1 Patch · zusammen %s": "1 patch · %s au total",
+        "%d:%02d Minuten": "%d:%02d minutes",
+        "%d:%02d:%02d Stunden": "%d:%02d:%02d heures",
+        "Kopie auf dem Rechner — Änderungen hier wirken nicht auf das Pedal. Am Pedal geändert? »Pedal über USB« → »Ganze Kopie ins Hauptfenster holen …«": "Copie sur l'ordinateur — les modifications ici n'affectent pas la pédale. Pédale modifiée ? « Pédale par USB » → « Charger la copie entière dans la fenêtre principale … »",
+        "[ok] Gesamtlaufzeit: %s": "[ok] Durée totale : %s",
+        "Gesamtlaufzeit: %s statt %s": "Durée totale : %s au lieu de %s",
+        "Gesamtlaufzeit: %s": "Durée totale : %s"
+    },
+    "es": {
+        "%d Patches · zusammen %s": "%d parches · %s en total",
+        "1 Patch · zusammen %s": "1 parche · %s en total",
+        "%d:%02d Minuten": "%d:%02d minutos",
+        "%d:%02d:%02d Stunden": "%d:%02d:%02d horas",
+        "Kopie auf dem Rechner — Änderungen hier wirken nicht auf das Pedal. Am Pedal geändert? »Pedal über USB« → »Ganze Kopie ins Hauptfenster holen …«": "Copia en el ordenador: los cambios aquí no afectan al pedal. ¿Ha cambiado algo en el pedal? «Pedal por USB» → «Traer la copia completa a la ventana principal …»",
+        "[ok] Gesamtlaufzeit: %s": "[ok] Duración total: %s",
+        "Gesamtlaufzeit: %s statt %s": "Duración total: %s en lugar de %s",
+        "Gesamtlaufzeit: %s": "Duración total: %s"
+    },
+    "it": {
+        "%d Patches · zusammen %s": "%d Patch · %s in totale",
+        "1 Patch · zusammen %s": "1 Patch · %s in totale",
+        "%d:%02d Minuten": "%d:%02d minuti",
+        "%d:%02d:%02d Stunden": "%d:%02d:%02d ore",
+        "Kopie auf dem Rechner — Änderungen hier wirken nicht auf das Pedal. Am Pedal geändert? »Pedal über USB« → »Ganze Kopie ins Hauptfenster holen …«": "Copia sul computer — le modifiche qui non hanno effetto sul pedale. Hai cambiato qualcosa sul pedale? «Pedale via USB» → «Carica l'intera copia nella finestra principale …»",
+        "[ok] Gesamtlaufzeit: %s": "[ok] Durata totale: %s",
+        "Gesamtlaufzeit: %s statt %s": "Durata totale: %s invece di %s",
+        "Gesamtlaufzeit: %s": "Durata totale: %s"
+    },
+    "pt": {
+        "%d Patches · zusammen %s": "%d patches · %s no total",
+        "1 Patch · zusammen %s": "1 patch · %s no total",
+        "%d:%02d Minuten": "%d:%02d minutos",
+        "%d:%02d:%02d Stunden": "%d:%02d:%02d horas",
+        "Kopie auf dem Rechner — Änderungen hier wirken nicht auf das Pedal. Am Pedal geändert? »Pedal über USB« → »Ganze Kopie ins Hauptfenster holen …«": "Cópia no computador — alterações aqui não afetam o pedal. Alterou algo no pedal? «Pedal via USB» → «Trazer a cópia inteira para a janela principal…»",
+        "[ok] Gesamtlaufzeit: %s": "[ok] Tempo total: %s",
+        "Gesamtlaufzeit: %s statt %s": "Tempo total: %s em vez de %s",
+        "Gesamtlaufzeit: %s": "Tempo total: %s"
+    },
+    "ja": {
+        "%d Patches · zusammen %s": "%d 件のPatch · 合計 %s",
+        "1 Patch · zusammen %s": "1 件のPatch · 合計 %s",
+        "%d:%02d Minuten": "%d:%02d 分",
+        "%d:%02d:%02d Stunden": "%d:%02d:%02d 時間",
+        "Kopie auf dem Rechner — Änderungen hier wirken nicht auf das Pedal. Am Pedal geändert? »Pedal über USB« → »Ganze Kopie ins Hauptfenster holen …«": "パソコン上のコピー — ここでの変更はペダルには反映されません。ペダルで変更しましたか？「USB経由のペダル」→「コピー全体をメインウィンドウに読み込む…」",
+        "[ok] Gesamtlaufzeit: %s": "[ok] 合計再生時間: %s",
+        "Gesamtlaufzeit: %s statt %s": "合計再生時間: %s（期待値 %s）",
+        "Gesamtlaufzeit: %s": "合計再生時間: %s"
+    },
+    "zh": {
+        "%d Patches · zusammen %s": "%d 个音色 · 共 %s",
+        "1 Patch · zusammen %s": "1 个音色 · 共 %s",
+        "%d:%02d Minuten": "%d:%02d 分钟",
+        "%d:%02d:%02d Stunden": "%d:%02d:%02d 小时",
+        "Kopie auf dem Rechner — Änderungen hier wirken nicht auf das Pedal. Am Pedal geändert? »Pedal über USB« → »Ganze Kopie ins Hauptfenster holen …«": "电脑上的副本——此处的更改不会影响踏板。在踏板上修改过？「通过 USB 连接踏板」→「将整个副本载入主窗口…」",
+        "[ok] Gesamtlaufzeit: %s": "[ok] 总时长：%s",
+        "Gesamtlaufzeit: %s statt %s": "总时长：%s，应为 %s",
+        "Gesamtlaufzeit: %s": "总时长：%s"
+    }
+}
+for _sprache, _texte in _TEXTE_246.items():
     TEXTE[_sprache].update(_texte)
 
 
