@@ -3,7 +3,7 @@ set -eu
 
 export PATH="$SNAP/bin:$SNAP/usr/bin:$PATH"
 export PYTHONPATH="$SNAP/lib:$SNAP/usr/lib/python3/dist-packages:$SNAP/usr/lib/python3.12:$SNAP/usr/lib/python3.12/lib-dynload${PYTHONPATH:+:$PYTHONPATH}"
-export LD_LIBRARY_PATH="$SNAP/usr/lib/$(uname -m)-linux-gnu:$SNAP/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="$SNAP/usr/lib/$(uname -m)-linux-gnu:$SNAP/usr/lib:$SNAP/usr/lib/$(uname -m)-linux-gnu/pulseaudio${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 if [ -d "$SNAP/usr/share/tcltk/tcl8.6" ]; then
   export TCL_LIBRARY="$SNAP/usr/share/tcltk/tcl8.6"

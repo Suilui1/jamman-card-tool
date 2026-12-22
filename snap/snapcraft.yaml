@@ -52,6 +52,8 @@ parts:
       - python3-tk
       - python3-serial
       - ffmpeg
+      - libblas3
+      - liblapack3
       - libglib2.0-bin
       - udisks2
       - util-linux
