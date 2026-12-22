@@ -14,7 +14,7 @@
 
 ## 3.145.243 — 2026-12-22 (nicht veröffentlicht)
 
-Diese Fassung wurde vor Abschluss der CI zurückgezogen; der Tag bleibt.
+Diese Fassung wurde nicht ausgeliefert (Testfehler in der CI); der Tag bleibt.
 
 ## 3.145.242 — 2026-12-21 (zurückgezogen)
 
