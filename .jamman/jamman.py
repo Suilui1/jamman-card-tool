@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.246 (22.12.2026)"
+FASSUNG = "3.145.247 (22.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -2627,6 +2627,122 @@ def gesamtzeit_text(zeilen):
     if len(nummern) == 1:
         return T("1 Patch · zusammen %s") % dauer
     return T("%d Patches · zusammen %s") % (len(nummern), dauer)
+
+
+def druck_sortieren(zeilen, sortierung="ordner"):
+    """Die Druck-Sortierung: »ordner« = Platz, »name«, »dauer« (längste zuerst)."""
+    daten = [z for z in (zeilen or []) if z.get("nummer") is not None]
+    if sortierung == "name":
+        return sorted(daten, key=sortierschluessel_name)
+    if sortierung == "dauer":
+        return sorted(daten, key=lambda z: (-(z.get("dauer") or 0), z.get("nummer") or 0))
+    return sorted(daten, key=lambda z: z.get("nummer") or 0)
+
+
+def druck_seiten(zeilen, pro_seite=12):
+    """Teilt die Druckzeilen in Seiten zu genau 12 Stücken (A4 quer)."""
+    return [list(zeilen[i:i + pro_seite])
+            for i in range(0, len(zeilen or []), pro_seite)]
+
+
+def druck_werte(z):
+    """Eine Tabellenzeile der Druckliste als sieben Textspalten."""
+    dauer = z.get("dauertext")
+    if dauer is None:
+        dauer = sekunden(z.get("dauer") or 0) if (z.get("dauer") or 0) else "—"
+    return [str(z.get("nummer") if z.get("nummer") is not None else ""),
+            z.get("pname") or z.get("name") or "",
+            str(dauer), z.get("stop") or "", z.get("wiedergabe") or "",
+            (z.get("tempo") or "").strip() or "—", z.get("rhy") or ""]
+
+
+def druck_html(zeilen, sortierung, kopftitel, quelle, heute, fassung=""):
+    """Druckfertige HTML-Seite (A4 quer) für die Patchliste — für den Browserdruck.
+
+    Die Patch-Namen kommen aus der XML-Datei und werden deshalb HTML-maskiert.
+    Die Seite hat je 12 Zeilen ein eigenes Blatt mit wiederholter Kopfzeile,
+    Seitenzahl und Summe. `window.print()` öffnet den Druckdialog.
+    """
+    import html as _html
+
+    def esc(wert):
+        return _html.escape(str(wert))
+
+    daten = druck_sortieren(zeilen, sortierung)
+    seiten = druck_seiten(daten) or [[]]
+    gesamt = gesamtzeit_text(daten)
+    spalten = [T("Platz"), T("Name"), T("Dauer"), T("Ende"),
+               T("Wiedergabe"), T("Tempo"), T("Rhythmus")]
+    sortname = {"ordner": T("Platz"), "name": T("Name"),
+                "dauer": T("Dauer")}.get(sortierung, "")
+    style = """
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: Helvetica, Arial, sans-serif; color: #1c1b19; background: #d8d4ca; }
+.seite { position: relative; width: 297mm; height: 210mm; padding: 10mm 12mm 8mm;
+         background: #fff; margin: 8mm auto; box-shadow: 0 2px 10px rgba(0,0,0,.25);
+         page-break-after: always; overflow: hidden; }
+.seite:last-of-type { page-break-after: auto; }
+.marke { color: #185d34; font-size: 10pt; font-weight: bold; letter-spacing: .04em; }
+.kopf { display: flex; justify-content: space-between; gap: 10mm; align-items: flex-start; }
+.kopf h1 { font-size: 27pt; margin: 0; line-height: 1.1; }
+.rechts { text-align: right; font-size: 10pt; line-height: 1.35; }
+.summe { color: #185d34; font-size: 13pt; font-weight: bold; }
+.klein { font-size: 8.5pt; color: #555; }
+table { width: 100%; border-collapse: collapse; margin-top: 4mm; table-layout: fixed; }
+thead { display: table-header-group; }
+th { text-align: left; border-bottom: .5mm solid #222; padding: 1mm 1.5mm; font-size: 10pt; }
+td { padding: 1.05mm 1.5mm; border-bottom: .2mm solid #b9b3a7; font-size: 10.5pt; }
+tr:nth-child(even) td { background: #faf8f2; }
+th.zahl, td.zahl { text-align: right; }
+.fuss { position: absolute; left: 12mm; right: 12mm; bottom: 14mm;
+        display: flex; justify-content: space-between; font-size: 10pt; font-weight: bold; }
+.quelle { position: absolute; left: 12mm; right: 12mm; bottom: 7mm;
+          font-size: 8pt; color: #555; }
+.noprint { text-align: right; margin: 6px 8px 0; }
+@media print { body { background: #fff; } .seite { margin: 0; box-shadow: none; }
+               .noprint { display: none; } }
+@page { size: A4 landscape; margin: 0; }
+"""
+    teile = ["<!doctype html>", "<html>", "<head>", "<meta charset='utf-8'>",
+             "<title>%s</title>" % esc(T("Patchliste")), "<style>", style, "</style></head>",
+             "<body>",
+             '<div class="noprint"><button onclick="window.print()">%s</button></div>'
+             % esc(T("Drucken …"))]
+    for i, seite in enumerate(seiten):
+        teile.append('<div class="seite">')
+        teile.append('<div class="kopf"><div><div class="marke">JAMMAN CARD TOOL</div>'
+                     '<h1>%s</h1></div>' % esc(T("Patchliste")))
+        teile.append('<div class="rechts"><div>%s</div><div class="summe">%s</div>'
+                     '<div class="klein">%s · %s: %s</div></div></div>' % (
+                         esc(kopftitel), esc(gesamt),
+                         esc(T("Gedruckt am %s") % heute), esc(T("Sortierung")),
+                         esc(sortname)))
+        teile.append('<table><colgroup><col style="width:8%"><col style="width:33%">'
+                     '<col style="width:10%"><col style="width:9%"><col style="width:14%">'
+                     '<col style="width:11%"><col style="width:15%"></colgroup>'
+                     '<thead><tr>')
+        for j, sp in enumerate(spalten):
+            teile.append('<th%s>%s</th>' % (' class="zahl"' if j in (2, 5) else "",
+                                           esc(sp)))
+        teile.append('</tr></thead><tbody>')
+        for z in seite:
+            teile.append('<tr>')
+            for j, wert in enumerate(druck_werte(z)):
+                teile.append('<td%s>%s</td>' % (' class="zahl"' if j in (2, 5) else "",
+                                                esc(wert)))
+            teile.append('</tr>')
+        teile.append('</tbody></table>')
+        teile.append('<div class="fuss"><div>%s</div><div>%s</div></div>' % (
+            esc(T("Gesamt: %s") % gesamt),
+            esc(T("Seite %d von %d") % (i + 1, len(seiten)))))
+        teile.append('<div class="quelle">%s</div>' % esc(
+            ("JamMan Card Tool %s · %s" % (fassung, quelle)).strip(" ·")))
+        teile.append('</div>')
+    teile.append('<script>window.addEventListener("load", function(){'
+                 'setTimeout(function(){ window.print(); }, 400); });</script>')
+    teile.append('</body></html>')
+    return "\n".join(teile)
 
 
 def bpm_text(bpm):
@@ -14392,6 +14508,7 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
         messagebox.askyesno = lambda *a, **k: False
         for sprache in sprachen:
             sprache_setzen(sprache)
+            PRUEF_ZUSTAND["druckvorschau_auf"] = False
             fehler_liste = []
             fenster_merker = {}
             echtes_mainloop = tkinter.Tk.mainloop
@@ -14661,6 +14778,12 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                                             % (_gz2.get(), _soll2 or "leer"))
                 except Exception as _ges_fehler2:
                     fehler_liste.append(T("Gesamtlaufzeit: %s") % _ges_fehler2)
+                # DRUCKVORSCHAU (22.12.2026): Der Knopf »Liste drucken …« muss ein
+                # Vorschaufenster geöffnet haben (der Wächter schließt es danach).
+                if PRUEF_ZUSTAND.get("druckvorschau_auf"):
+                    fenster_merker["druckvorschau"] = True
+                else:
+                    fehler_liste.append(T("Druckvorschau: öffnet nicht"))
                 # TASTEN DER NEUEN FUNKTIONEN (3.12.2026): WIRKLICH drücken und nachsehen.
                 # Julius bemerkte, dass der Selbsttest »in Ordnung« meldete, während das
                 # Springen im Fenster nichts tat — eine vorhandene Bindung sagt nichts.
@@ -14784,6 +14907,8 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                 if fenster_merker.get("gesamtlaufzeit"):
                     print(T("[ok] Gesamtlaufzeit: %s")
                           % fenster_merker["gesamtlaufzeit"])
+                if fenster_merker.get("druckvorschau"):
+                    print(T("[ok] Druckvorschau: geöffnet"))
                 _zahlen = PRUEF_ZUSTAND.get("bedienung") or {}
                 if _zahlen:
                     print(T("  [ok]   Bedienung: %d Auswahlen, %d Eingaben, %d Wellenklicks, "
@@ -25768,8 +25893,13 @@ def gui(karte):
     # GESAMTLAUFZEIT (22.12.2026, Julius): feste Zeile direkt unter dem Pfad,
     # da sie für Karte und internen Speicher gleich funktioniert.
     gesamt_var = tk.StringVar(value="")
-    tk.Label(fenster, textvariable=gesamt_var, bg=FARBE_HINTERGRUND,
-             fg=FARBE_TON, font=schrift(12, fest=True)).pack(pady=(4, 0))
+    _gesamt_zeile = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    _gesamt_zeile.pack(pady=(4, 0))
+    tk.Label(_gesamt_zeile, textvariable=gesamt_var, bg=FARBE_HINTERGRUND,
+             fg=FARBE_TON, font=schrift(12, fest=True)).pack(side="left")
+    _knopf_drucken = KNOPF(_gesamt_zeile, text=T("Liste drucken …"),
+                           command=lambda: druckvorschau_oeffnen())
+    _knopf_drucken.pack(side="left", padx=(10, 0))
 
     # Bei einer geholten Kopie ausdrücklich sagen, dass Änderungen hier nur
     # den Rechner betreffen (17.11.2026).
@@ -26886,7 +27016,9 @@ def gui(karte):
              dauer, bpm, rueck, hat_ton), zeile in zip(rohdaten, gesetzt):
             zeilen.append({"text": zeile + marke, "nummer": nummer, "name": name,
                            "pname": _pname, "dauer": dauer, "bpm": bpm,
-                           "rueck": rueck, "hat_ton": hat_ton})
+                           "rueck": rueck, "hat_ton": hat_ton,
+                           "dauertext": _dauer, "stop": _stop,
+                           "wiedergabe": _wdg, "tempo": _tempo, "rhy": _rhy})
             zustand["nummern"].append(nummer)
         zustand["spalten"] = {
             "kopf": kopf_spalten,
@@ -26969,6 +27101,163 @@ def gui(karte):
             knopf_zustand()
         except Exception:
             pass
+
+    def druckvorschau_oeffnen():
+        """Druckvorschau der aktuellen Liste (A4 quer) mit eigener Sortierung.
+
+        Anlaß 22.12.2026 (Julius): »ich will die patchliste drucken können« und
+        »die sortierung muss auswählbar sein, nimmt es die ausgewählte sortierung«.
+        Gedruckt wird, was gerade in der Liste steht (auch Suchtreffer); die
+        Sortierung in der Vorschau gilt nur für den Druck, nicht für das Fenster.
+        """
+        import tempfile as _tempfile
+        import webbrowser as _webbrowser
+        import tkinter.font as _tkfont
+
+        quelle = [z for z in (zustand.get("zeilen") or [])
+                  if z.get("nummer") is not None]
+        if not quelle:
+            messagebox.showinfo(T("Patchliste"), T("Die Liste ist leer."))
+            return
+        _sortkey = _beschriftung.get(sort_var.get(), "ordner")
+        v = tk.Toplevel(fenster)
+        v.title(T("Druckvorschau"))
+        v.configure(bg=FARBE_HINTERGRUND)
+        v.geometry("960x860")
+        try:
+            v.transient(fenster)
+        except Exception:
+            pass
+
+        leiste = tk.Frame(v, bg=FARBE_HINTERGRUND)
+        leiste.pack(fill="x", padx=14, pady=(10, 4))
+        tk.Label(leiste, text=T("Sortierung") + ":", bg=FARBE_HINTERGRUND,
+                 fg=FARBE_LEISE).pack(side="left")
+        v_sort = tk.StringVar(value=_zeige.get(_sortkey, _zeige["ordner"]))
+        AUSWAHL(leiste, v_sort, *list(_beschriftung)).pack(side="left", padx=(4, 12))
+
+        rahmen = tk.Frame(v, bg=FARBE_HINTERGRUND)
+        rahmen.pack(fill="both", expand=True, padx=14, pady=4)
+        S, H = 920, 650
+        cv = tk.Canvas(rahmen, bg=FARBE_HINTERGRUND, highlightthickness=0, width=S, height=680)
+        sb = tk.Scrollbar(rahmen, orient="vertical", command=cv.yview)
+        cv.configure(yscrollcommand=sb.set)
+        cv.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+
+        _XS = [36, 96, 396, 492, 564, 680, 780]
+        _WS = [60, 300, 86, 72, 112, 98, 96]
+        _RECHTS = {2, 5}
+        _schrift_klein = schrift(9, titel=True)
+        _schrift_kopf = schrift(10, fest=True, titel=True)
+        _schrift_zeile = schrift(11, titel=True)
+        _schrift_titel = schrift(21, fest=True, titel=True)
+        _mess_kopf = _tkfont.Font(font=_schrift_kopf)
+        _mess_zeile = _tkfont.Font(font=_schrift_zeile)
+
+        def _kuerzen(text, messer, maxbreite):
+            if messer.measure(text) <= maxbreite:
+                return text
+            text = str(text)
+            while text and messer.measure(text + "…") > maxbreite:
+                text = text[:-1]
+            return text + "…"
+
+        spalten = [T("Platz"), T("Name"), T("Dauer"), T("Ende"),
+                   T("Wiedergabe"), T("Tempo"), T("Rhythmus")]
+
+        def neu_zeichnen(*_a):
+            try:
+                cv.delete("all")
+                daten = druck_sortieren(quelle,
+                                        _beschriftung.get(v_sort.get(), "ordner"))
+                seiten = druck_seiten(daten) or [[]]
+                gesamt = gesamtzeit_text(daten)
+                heute = datetime.now().strftime("%d.%m.%Y")
+                for i, teil in enumerate(seiten):
+                    oy = i * (H + 22) + 2
+                    cv.create_rectangle(1, oy, S + 1, oy + H, fill="white",
+                                        outline="#b9b3a7")
+                    cv.create_text(36, oy + 22, text="JAMMAN CARD TOOL", anchor="nw",
+                                   font=schrift(10, fest=True, titel=True),
+                                   fill="#185d34")
+                    cv.create_text(36, oy + 40, text=T("Patchliste"), anchor="nw",
+                                   font=_schrift_titel, fill="#1c1b19")
+                    cv.create_text(S - 36, oy + 24, text=titel_var.get(), anchor="ne",
+                                   font=schrift(10, titel=True), fill="#1c1b19")
+                    cv.create_text(S - 36, oy + 46, text=gesamt, anchor="ne",
+                                   font=schrift(13, fest=True, titel=True),
+                                   fill="#185d34")
+                    cv.create_text(S - 36, oy + 70,
+                                   text="%s · %s: %s" % (
+                                       T("Gedruckt am %s") % heute,
+                                       T("Sortierung"), v_sort.get()),
+                                   anchor="ne", font=_schrift_klein, fill="#555")
+                    cv.create_line(36, oy + 104, S - 36, oy + 104, fill="#34322f", width=2)
+                    for j, sp in enumerate(spalten):
+                        cv.create_text(_XS[j], oy + 112, text=sp, anchor="nw",
+                                       font=_schrift_kopf, fill="#1c1b19")
+                    cv.create_line(36, oy + 136, S - 36, oy + 136, fill="#34322f", width=1)
+                    yy = oy + 144
+                    for k, z in enumerate(teil):
+                        if k % 2 == 0:
+                            cv.create_rectangle(32, yy - 2, S - 32, yy + 25,
+                                                fill="#faf8f2", outline="")
+                        for j, wert in enumerate(druck_werte(z)):
+                            wert = _kuerzen(wert, _mess_zeile, _WS[j] - 8)
+                            if j in _RECHTS:
+                                cv.create_text(_XS[j] + _WS[j] - 12, yy, text=wert,
+                                               anchor="ne", font=_schrift_zeile,
+                                               fill="#1c1b19")
+                            else:
+                                cv.create_text(_XS[j], yy, text=wert, anchor="nw",
+                                               font=_schrift_zeile, fill="#1c1b19")
+                        yy += 27
+                    cv.create_line(36, oy + H - 88, S - 36, oy + H - 88,
+                                   fill="#34322f", width=1)
+                    cv.create_text(36, oy + H - 80, text=T("Gesamt: %s") % gesamt,
+                                   anchor="nw", font=schrift(10, fest=True, titel=True),
+                                   fill="#185d34")
+                    cv.create_text(S - 36, oy + H - 80,
+                                   text=T("Seite %d von %d") % (i + 1, len(seiten)),
+                                   anchor="ne", font=_schrift_klein, fill="#555")
+                    cv.create_text(36, oy + H - 28,
+                                   text="JamMan Card Tool %s · %s"
+                                        % (eigene_fassung(), pfad_var.get()),
+                                   anchor="nw", font=schrift(8, titel=True),
+                                   fill="#555", width=S - 72)
+                cv.configure(scrollregion=(0, 0, S + 2,
+                                           len(seiten) * (H + 22) + 4))
+            except Exception as _fehler:
+                messagebox.showerror(T("Druckvorschau"), str(_fehler))
+
+        def drucken():
+            try:
+                html = druck_html(quelle, _beschriftung.get(v_sort.get(), "ordner"),
+                                  titel_var.get(), pfad_var.get(),
+                                  datetime.now().strftime("%d.%m.%Y"),
+                                  eigene_fassung())
+                with _tempfile.NamedTemporaryFile("w", suffix=".html",
+                                                  prefix="jamman-druck-",
+                                                  delete=False,
+                                                  encoding="utf-8") as f:
+                    f.write(html)
+                    ziel = f.name
+                PRUEF_ZUSTAND["druckdatei"] = ziel
+                if STILL:
+                    return
+                _webbrowser.open("file://" + ziel)
+            except Exception as _fehler:
+                messagebox.showerror(T("Druckvorschau"), str(_fehler))
+
+        unten = tk.Frame(v, bg=FARBE_HINTERGRUND)
+        unten.pack(fill="x", padx=14, pady=(0, 10))
+        KNOPF(unten, text=T("Schließen"), command=v.destroy).pack(side="right")
+        KNOPF(unten, text=T("Drucken …"), haupt=True,
+              command=drucken).pack(side="right", padx=(0, 8))
+        v_sort.trace_add("write", neu_zeichnen)
+        neu_zeichnen()
+        PRUEF_ZUSTAND["druckvorschau_auf"] = True
 
     def anzeige_werte():
         """Zoom und Ausschnitt der Wellenform (nur Anzeige — der Ton bleibt unberührt)."""
@@ -41318,6 +41607,96 @@ _TEXTE_246 = {
     }
 }
 for _sprache, _texte in _TEXTE_246.items():
+    TEXTE[_sprache].update(_texte)
+
+
+_TEXTE_247 = {
+    "en": {
+        "Liste drucken …": "Print list …",
+        "Druckvorschau": "Print preview",
+        "Patchliste": "Patch list",
+        "Gedruckt am %s": "Printed on %s",
+        "Seite %d von %d": "Page %d of %d",
+        "Gesamt: %s": "Total: %s",
+        "Drucken …": "Print …",
+        "Die Liste ist leer.": "The list is empty.",
+        "Druckvorschau: öffnet nicht": "Print preview: did not open",
+        "[ok] Druckvorschau: geöffnet": "[ok] Print preview: opened"
+    },
+    "fr": {
+        "Liste drucken …": "Imprimer la liste\u00a0…",
+        "Druckvorschau": "Aperçu avant impression",
+        "Patchliste": "Liste des patchs",
+        "Gedruckt am %s": "Imprimé le %s",
+        "Seite %d von %d": "Page %d sur %d",
+        "Gesamt: %s": "Total : %s",
+        "Drucken …": "Imprimer\u00a0…",
+        "Die Liste ist leer.": "La liste est vide.",
+        "Druckvorschau: öffnet nicht": "Aperçu avant impression : ne s’ouvre pas",
+        "[ok] Druckvorschau: geöffnet": "[ok] Aperçu avant impression : ouvert"
+    },
+    "es": {
+        "Liste drucken …": "Imprimir lista …",
+        "Druckvorschau": "Vista previa de impresión",
+        "Patchliste": "Lista de parches",
+        "Gedruckt am %s": "Impreso el %s",
+        "Seite %d von %d": "Página %d de %d",
+        "Gesamt: %s": "Total: %s",
+        "Drucken …": "Imprimir …",
+        "Die Liste ist leer.": "La lista está vacía.",
+        "Druckvorschau: öffnet nicht": "La vista previa de impresión no se abre",
+        "[ok] Druckvorschau: geöffnet": "[ok] Vista previa de impresión: abierta"
+    },
+    "it": {
+        "Liste drucken …": "Stampa elenco …",
+        "Druckvorschau": "Anteprima di stampa",
+        "Patchliste": "Elenco Patch",
+        "Gedruckt am %s": "Stampato il %s",
+        "Seite %d von %d": "Pagina %d di %d",
+        "Gesamt: %s": "Totale: %s",
+        "Drucken …": "Stampa …",
+        "Die Liste ist leer.": "L’elenco è vuoto.",
+        "Druckvorschau: öffnet nicht": "L’anteprima di stampa non si apre",
+        "[ok] Druckvorschau: geöffnet": "[ok] Anteprima di stampa: aperta"
+    },
+    "pt": {
+        "Liste drucken …": "Imprimir lista…",
+        "Druckvorschau": "Pré-visualização de impressão",
+        "Patchliste": "Lista de patches",
+        "Gedruckt am %s": "Impresso em %s",
+        "Seite %d von %d": "Página %d de %d",
+        "Gesamt: %s": "Total: %s",
+        "Drucken …": "Imprimir…",
+        "Die Liste ist leer.": "A lista está vazia.",
+        "Druckvorschau: öffnet nicht": "A pré-visualização de impressão não abre",
+        "[ok] Druckvorschau: geöffnet": "[ok] Pré-visualização de impressão: aberta"
+    },
+    "ja": {
+        "Liste drucken …": "リストを印刷…",
+        "Druckvorschau": "印刷プレビュー",
+        "Patchliste": "Patchリスト",
+        "Gedruckt am %s": "印刷日 %s",
+        "Seite %d von %d": "%d / %d ページ",
+        "Gesamt: %s": "合計: %s",
+        "Drucken …": "印刷…",
+        "Die Liste ist leer.": "リストは空です。",
+        "Druckvorschau: öffnet nicht": "印刷プレビューが開きません",
+        "[ok] Druckvorschau: geöffnet": "[ok] 印刷プレビュー: 開きました"
+    },
+    "zh": {
+        "Liste drucken …": "打印列表…",
+        "Druckvorschau": "打印预览",
+        "Patchliste": "音色列表",
+        "Gedruckt am %s": "打印于 %s",
+        "Seite %d von %d": "第 %d 页，共 %d 页",
+        "Gesamt: %s": "合计：%s",
+        "Drucken …": "打印…",
+        "Die Liste ist leer.": "列表为空。",
+        "Druckvorschau: öffnet nicht": "打印预览打不开",
+        "[ok] Druckvorschau: geöffnet": "[ok] 打印预览：已打开"
+    }
+}
+for _sprache, _texte in _TEXTE_247.items():
     TEXTE[_sprache].update(_texte)
 
 
