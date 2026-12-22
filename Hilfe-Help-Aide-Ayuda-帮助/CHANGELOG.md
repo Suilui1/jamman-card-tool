@@ -1,3 +1,15 @@
+## 3.145.246 — 2026-12-22
+
+- **Gesamtlaufzeit auf einen Blick.** Unter dem Pfad zeigt das Hauptfenster die
+  Gesamtlaufzeit aller geladenen Patches, z. B. „12 Patches · zusammen 40:47
+  Minuten“. Das gilt für die SD-Karte wie für den internen Speicher. Nach
+  Löschen, Aufspielen, Kürzen, Teilen und anderen Änderungen wird die Zahl
+  sofort neu berechnet.
+- **Klarer Hinweis zur Kopie.** Wurde am Pedal etwas geändert, sagt der Hinweis,
+  wie der neue Stand ins Hauptfenster kommt: „Pedal über USB“ →
+  „Ganze Kopie ins Hauptfenster holen …“.
+- **Selbsttest prüft die neue Zeile.**
+
 ## 3.145.245 — 2026-12-22
 
 - **Gleiche Fenstergröße in allen acht Sprachen.** Das Hauptfenster war bisher
