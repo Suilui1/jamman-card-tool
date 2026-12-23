@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.251 (23.12.2026)"
+FASSUNG = "3.145.252 (23.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -21274,8 +21274,11 @@ def frage_ja_nein(haupfenster, titel, text, dritte=None):
         KNOPF(leiste, text=dritte, width=26,
               command=lambda: schliessen("dritte")).pack(side="left")
 
-    fenster.bind("<Return>", lambda e: schliessen(True))
-    fenster.bind("<Escape>", lambda e: schliessen(False))
+    # 23.12.2026 (CI-Flake „Eject drive“): Im Fenstertest kann ein Tastenevent
+    # ohne Event-Objekt ankommen, während der Wächter den Dialog abbaut. Ohne
+    # Vorgabewert warf die Bindung dann TypeError; schließen soll sie trotzdem.
+    fenster.bind("<Return>", lambda e=None: schliessen(True))
+    fenster.bind("<Escape>", lambda e=None: schliessen(False))
     try:
         fenster.attributes("-topmost", True)
         fenster.lift()
