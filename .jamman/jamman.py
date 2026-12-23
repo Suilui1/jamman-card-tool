@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.248 (23.12.2026)"
+FASSUNG = "3.145.249 (23.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -4016,7 +4016,7 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
                 % (dauer / 60.0, MAX_LOOP_SEKUNDEN // 60))
 
     format_ziel = zielformat(basis)
-    passt = (rate, kanaele, bits) == format_ziel
+    passt = (rate, bits, kanaele) == format_ziel
     name = name or os.path.splitext(os.path.basename(wav))[0]
     if am_ende is None:
         am_ende = einstellung_lesen("patch_platz", "erste-freie") == "ende"
@@ -20234,11 +20234,29 @@ def frage_lautstaerke(eltern, beschriftung, titel=None, mit_unveraendert=False):
           command=f.destroy).pack(side="right", padx=(0, 8))
     f.bind("<Return>", lambda e: uebernehmen())
     f.bind("<Escape>", lambda e: f.destroy())
+
+    def _nach_vorn():
+        try:
+            if f.winfo_exists():
+                f.lift()
+                f.focus_force()
+        except Exception:
+            pass
+
+    # Jeder Schritt einzeln: unter Linux braucht grab_set ein sichtbares
+    # Fenster (update_idletasks); ein Fehler in einer Zeile darf die
+    # folgenden nicht ueberspringen (23.12.2026).
+    for _versuch in (lambda: f.update_idletasks(),
+                     lambda: f.attributes("-topmost", True),
+                     lambda: f.lift(),
+                     lambda: f.focus_force(),
+                     lambda: f.grab_set()):
+        try:
+            _versuch()
+        except Exception:
+            pass
     try:
-        f.attributes("-topmost", True)
-        f.lift()
-        f.focus_force()
-        f.grab_set()
+        f.after(150, _nach_vorn)
     except Exception:
         pass
     eltern.wait_window(f)
@@ -25169,6 +25187,32 @@ def gui(karte):
     dpi = windows_dpi_vorbereiten()
     fenster = tk.Tk()
     _fenster_icon(fenster)
+
+    def _tk_fehler(art, wert, spur):
+        """Eine Ausnahme aus einem Tk-Rueckruf festhalten (23.12.2026).
+
+        Ohne das landete sie nur auf stderr; jamman-fehler.log blieb leer,
+        auch wenn der Klick still scheiterte.
+        """
+        import traceback as _tb
+        try:
+            text = "".join(_tb.format_exception(art, wert, spur))
+        except Exception:
+            text = "%s: %s" % (art, wert)
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                   "jamman-fehler.log"), "a", encoding="utf-8") as _f:
+                _f.write("\n%s  [Tk-Rueckruf]\n%s"
+                         % (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), text))
+        except OSError:
+            pass
+        if not os.environ.get("JAMMAN_KEIN_DIALOG"):
+            try:
+                messagebox.showerror(T("Unerwarteter Fehler"), text[-1200:])
+            except Exception:
+                pass
+
+    fenster.report_callback_exception = _tk_fehler
     # ERST JETZT die Sperre (9.12.2026): Das Fenster steht, also kann ein
     # gescheiterter Start keine Sperre mehr hinterlassen.
     if not _instanz_sperre():
