@@ -23759,7 +23759,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         sperren(True)
         threading.Thread(target=arbeit, daemon=True).start()
 
-    def teilen_ueber_usb(quelle):
+    def teilen_ueber_usb(quelle, ziel_format):
         """Zu lange Datei teilen und die Teile danach über USB schreiben."""
         gewaehlt = teilen_fenster(quelle, f, nahtlos_moeglich=False)
         if not gewaehlt:
@@ -23768,7 +23768,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
         anzahl = len(marken) + 1 if marken else gewaehlt["teile"]
         temp = tempfile.mkdtemp(prefix="jamman-usb-teile-")
         # Der Ordnername entscheidet über das Zielformat (Solo: Mono, sonst Stereo).
-        basis = os.path.join(temp, "xml" if zielformat()[2] == 1 else "JamManSoloXT")
+        basis = os.path.join(temp, "xml" if ziel_format[2] == 1 else "JamManSoloXT")
         os.makedirs(basis)
         try:
             befehl_teilen(
@@ -23843,11 +23843,11 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
             if antwort is None or antwort == 2:
                 return
             if antwort == 0:
-                teilen_ueber_usb(quelle)
+                teilen_ueber_usb(quelle, zielformat(basis))
                 return
             kurz = tempfile.mkdtemp(prefix="jamman-usb-kurz-")
             kurz_wav = os.path.join(kurz, "gekuerzt.wav")
-            if (not wandle_nach_44k(quelle, kurz_wav, zielformat()[2])
+            if (not wandle_nach_44k(quelle, kurz_wav, zielformat(basis)[2])
                     or not kuerze_wav(kurz_wav, MAX_LOOP_SEKUNDEN - 1.0)):
                 shutil.rmtree(kurz, ignore_errors=True)
                 messagebox.showerror(T("Fehler"),
@@ -23942,14 +23942,14 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                 meldungen.put(("text", T("Wandle die Datei …")))
                 temp = tempfile.mkdtemp()
                 wav = os.path.join(temp, "phrase.wav")
-                if not wandle_nach_44k(quelle, wav, zielformat()[2]):
+                if not wandle_nach_44k(quelle, wav, zielformat(basis)[2]):
                     if ffmpeg_fehlt():
                         # Der eigentliche Grund: ffmpeg fehlt (17.11.2026
                         # meldete das Fenster nur „Umwandeln fehlgeschlagen").
                         meldungen.put(("text", T("Zum Umwandeln fehlt ffmpeg.")))
                         meldungen.put(("anleitung", ffmpeg_anleitung()))
                     else:
-                        if zielformat()[2] == 1:
+                        if zielformat(basis)[2] == 1:
                             meldungen.put(("text", T("Umwandeln fehlgeschlagen — die "
                                                      "Datei muss 44,1 kHz, 16 Bit, "
                                                      "Mono werden.")))
