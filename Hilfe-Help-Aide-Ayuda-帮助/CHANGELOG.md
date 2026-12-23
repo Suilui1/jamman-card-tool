@@ -1,3 +1,10 @@
+## 3.145.250 — 2026-12-23
+
+- **Tk-Fehler blockieren die Oberfläche nicht mehr.** Ein Fehler aus einem
+  Tk-Rückruf wird jetzt nur noch in `jamman-fehler.log` geschrieben; das
+  zusätzliche Meldungsfenster entfällt. Es konnte die Oberfläche und die
+  automatischen Tests anhalten. Sonst keine Änderung gegenüber 3.145.249.
+
 ## 3.145.249 — 2026-12-23
 
 - **„Datei aufs Pedal“: Umwandlung nur noch, wenn sie nötig ist.**
