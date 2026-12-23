@@ -1,3 +1,20 @@
+## 3.145.249 — 2026-12-23
+
+- **„Datei aufs Pedal“: Umwandlung nur noch, wenn sie nötig ist.**
+  Ein vertauschter Formatvergleich (Kanäle und Bit gegeneinander) ließ jede
+  WAV als unpassend gelten. Eine schon passende 44,1-kHz-/16-Bit-Datei wird
+  jetzt direkt kopiert; nur bei wirklicher Abweichung wird umgewandelt.
+- **Die Lautstärke-Rückfrage kommt zuverlässig nach vorn.** Auf Linux konnte
+  „Lautstärke der neuen Datei“ hinter dem Hauptfenster stehen. Jetzt wird
+  das Fenster erst sichtbar gemacht, dann in den Vordergrund geholt und
+  danach noch einmal gehoben. Weiter mit „Diesen Patch ändern“.
+- **Tk-Fehler stehen jetzt in `jamman-fehler.log`.** Fehler aus
+  Tk-Rückrufen wurden bisher nur auf die Konsole geschrieben; darum blieb
+  das Protokoll leer, wenn ein Klick still scheiterte. Jetzt werden sie
+  protokolliert und als „Unerwarteter Fehler“ angezeigt.
+- **Neue Regressionstests** für den Formatvergleich und den echten
+  Kartenleser-Weg („Karte im Laufwerk“ → „Aufspielen“ → „Diesen Patch ändern“).
+
 ## 3.145.248 — 2026-12-23
 
 - **USB-Aufspielen: wieder das richtige Audioformat.**
