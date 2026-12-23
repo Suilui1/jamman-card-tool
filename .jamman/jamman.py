@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.250 (23.12.2026)"
+FASSUNG = "3.145.251 (23.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -3412,7 +3412,7 @@ def platz_grenze(basis):
     return PLATZ_GRENZE.get(name, 200)
 
 
-def naechste_nummer(basis, am_ende=False):
+def naechste_nummer(basis, am_ende=False, hinweis=None):
     """Platznummer für einen neuen Patch.
 
     Ohne am_ende: die erste freie Nummer — Lücken werden gefüllt (Vorgabe).
@@ -3426,6 +3426,11 @@ def naechste_nummer(basis, am_ende=False):
     nicht dort, wo der Nutzer ihn erwartet. Deshalb ist »erste freie Nummer«
     die Vorgabe, und »am Ende« ausdrücklich wählbar. Beides bleibt bei 200
     gedeckelt: mehr Plätze nimmt das Pedal je Speicher nicht an.
+
+    23.12.2026 (Kartenleser-Test auf Ubuntu): Liegt der letzte Patch schon auf
+    dem höchsten Platz (Patch200), ist »am Ende« nicht mehr möglich — freie
+    Plätze gibt es aber trotzdem. Dann gilt die erste Lücke, und der optionale
+    Rückruf `hinweis` bekommt den Satz dazu, damit die Oberfläche es sagt.
     """
     alle = patches(basis)
     benutzt = {n for n, _, _ in alle}
@@ -3434,6 +3439,16 @@ def naechste_nummer(basis, am_ende=False):
     grenze = platz_grenze(basis)
     if am_ende:
         frei = (max(benutzt) if benutzt else 0) + 1
+        if frei > grenze:
+            luecke = 1
+            while luecke in benutzt:
+                luecke += 1
+            if luecke <= grenze:
+                if hinweis is not None:
+                    hinweis(T("Nach Patch%d ist kein Platz mehr — nehme den ersten "
+                              "freien Platz: Patch%d.")
+                            % (max(benutzt) if benutzt else 0, luecke))
+                frei = luecke
     else:
         frei = 1
         while frei in benutzt:
@@ -4020,6 +4035,7 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
     name = name or os.path.splitext(os.path.basename(wav))[0]
     if am_ende is None:
         am_ende = einstellung_lesen("patch_platz", "erste-freie") == "ende"
+    platz_hinweise = []
     if platz:
         # Bestimmten Platz wählen — auch einen belegten (8.12.2026, Julius:
         # »hier möchte ich auch einen belegten patch wählen können«).
@@ -4032,7 +4048,8 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
         zielnummer = "%02d" % nummer
     else:
         nummer = None
-        zielnummer = naechste_nummer(basis, am_ende)
+        zielnummer = naechste_nummer(basis, am_ende,
+                                     hinweis=platz_hinweise.append)
     zielpfad = os.path.join(basis, "Patch" + zielnummer)
 
     def _halt():
@@ -4076,6 +4093,10 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
             melden(nachricht, anteil)
         except TypeError:
             melden(nachricht)
+
+    for _platz_hinweis in platz_hinweise:
+        print(_platz_hinweis)
+        sag(_platz_hinweis)
 
     if os.path.exists(zielpfad) and nummer is None:
         raise SystemExit(T("Fehler: '%s' liegt schon vor.") % zielpfad)
@@ -41740,6 +41761,40 @@ _TEXTE_247 = {
     }
 }
 for _sprache, _texte in _TEXTE_247.items():
+    TEXTE[_sprache].update(_texte)
+
+
+_TEXTE_251 = {
+    "en": {
+        "Nach Patch%d ist kein Platz mehr — nehme den ersten freien Platz: Patch%d.":
+        "No room after Patch%d — using the first free slot: Patch%d."
+    },
+    "fr": {
+        "Nach Patch%d ist kein Platz mehr — nehme den ersten freien Platz: Patch%d.":
+        "Plus de place après Patch%d — j'utilise le premier emplacement libre : Patch%d."
+    },
+    "es": {
+        "Nach Patch%d ist kein Platz mehr — nehme den ersten freien Platz: Patch%d.":
+        "No hay sitio después del Patch%d — uso el primer hueco libre: Patch%d."
+    },
+    "it": {
+        "Nach Patch%d ist kein Platz mehr — nehme den ersten freien Platz: Patch%d.":
+        "Nessuno spazio dopo Patch%d — uso il primo spazio libero: Patch%d."
+    },
+    "pt": {
+        "Nach Patch%d ist kein Platz mehr — nehme den ersten freien Platz: Patch%d.":
+        "Não há espaço depois do Patch%d — uso o primeiro lugar livre: Patch%d."
+    },
+    "ja": {
+        "Nach Patch%d ist kein Platz mehr — nehme den ersten freien Platz: Patch%d.":
+        "Patch%d の後に空きがありません — 最初の空き位置を使います: Patch%d."
+    },
+    "zh": {
+        "Nach Patch%d ist kein Platz mehr — nehme den ersten freien Platz: Patch%d.":
+        "Patch%d 之后没有空位——使用第一个空位：Patch%d。"
+    }
+}
+for _sprache, _texte in _TEXTE_251.items():
     TEXTE[_sprache].update(_texte)
 
 

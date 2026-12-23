@@ -104,6 +104,7 @@ def main():
         else:
             print("  [FEHL] Platzwahl %s: %s statt %s" % (name, ist, soll))
             befunde += 1
+    os.makedirs(os.path.join(karte, "Patch04"), exist_ok=True)   # Lücke schließen
     for nummer in range(6, 201):           # alles voll bis 200
         os.makedirs(os.path.join(karte, "Patch%d" % nummer), exist_ok=True)
     try:
@@ -112,6 +113,18 @@ def main():
         befunde += 1
     except SystemExit:
         print("  [ok]   Platzwahl Grenze: bei 200 belegten Plätzen kommt ein Fehler")
+
+    # 23.12.2026 (Kartenleser-Test): Liegt Patch200 am Ende, ist aber weiter vorn
+    # eine Lücke frei, nimmt »Ganz ans Ende« die erste Lücke statt abzubrechen.
+    karte200 = os.path.join(w, "JamManSoloXT-ende200")
+    for nummer in list(range(1, 26)) + [200]:
+        os.makedirs(os.path.join(karte200, "Patch%02d" % nummer), exist_ok=True)
+    ist = j.naechste_nummer(karte200, am_ende=True)
+    if ist == "26":
+        print("  [ok]   Platzwahl am Ende bei Patch200: erste Lücke 26")
+    else:
+        print("  [FEHL] Platzwahl am Ende bei Patch200: %s statt 26" % ist)
+        befunde += 1
 
     # 7. Gerätegrenzen (4.12.2026, Meldung #5: der Stereo nimmt 99 je Speicher)
     grenzen = [("JamManStereo", 99), ("JamManSoloXT", 200)]
