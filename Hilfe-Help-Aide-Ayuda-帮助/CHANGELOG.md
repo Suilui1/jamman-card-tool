@@ -1,3 +1,11 @@
+## 3.145.252 — 2026-12-23
+
+- **Fenstertest: der seltene Fehler „Eject drive“ ist behoben.** Die
+  Return/Escape-Bindungen des Ja/Nein-Dialogs nehmen jetzt auch einen Aufruf
+  ohne Event-Objekt an (Standardwert). Vorher konnte ein Tastenevent im
+  Fenstertest einen `TypeError` auslösen und die Prüfung rot machen.
+  Sonst keine Änderung gegenüber 3.145.251.
+
 ## 3.145.251 — 2026-12-23
 
 - **„Ganz ans Ende“ findet auch bei Patch200 einen Platz.** Lag der letzte
