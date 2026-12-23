@@ -1,3 +1,19 @@
+## 3.145.248 — 2026-12-23
+
+- **USB-Aufspielen: wieder das richtige Audioformat.**
+  Seit der Mono-Unterstützung konnte der USB-Weg ohne geladene Karte für
+  Solo XT, Solo HD und Stereo fälschlich Mono-Dateien schreiben; diese
+  Patches erschienen in der Liste, spielten aber nicht. Umgekehrt konnte
+  nach einer geladenen Stereo-Karte der JamMan Solo Stereo bekommen. Jetzt
+  bestimmt der tatsächlich gewählte Speicherpfad das Format: Solo = Mono,
+  Solo XT / Solo HD / Stereo = Stereo.
+- **Stille Datei löscht den alten Patch nicht mehr.**
+  Der atomare Schreibweg entfernt bei „nur Stille“ nur noch die neue
+  Fassung im Temp-Ordner; der bisherige Patch an diesem Platz bleibt.
+- **Snap unter Ubuntu: ffmpeg läuft wieder.**
+  Das Snap-Paket findet die PulseAudio-, BLAS- und LAPACK-Bibliotheken;
+  damit funktionieren Umwandeln und MP3-Lesen auch dort.
+
 ## 3.145.247 — 2026-12-22
 
 - **Patchliste drucken.** Neben der Gesamtlaufzeit steht jetzt »Liste drucken …«.

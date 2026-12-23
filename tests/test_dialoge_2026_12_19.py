@@ -83,7 +83,7 @@ def test_usb_weg_zeigt_das_teilen_angebot_statt_nur_hinweis():
     abschnitt = quelle.split("    def audio_aufs_pedal", 1)[1].split(
         "        vorschlag = vorschlag_platz()", 1)[0]
     assert "Bitte im Hauptfenster kürzen" not in abschnitt
-    assert "teilen_ueber_usb(quelle)" in abschnitt
+    assert "teilen_ueber_usb(quelle, zielformat(basis))" in abschnitt
     assert 'T("Teilen"), T("Auf 9:59 kürzen"), T("Abbrechen")' in abschnitt
 
 

@@ -1,7 +1,7 @@
 name: jamman-card-tool
 title: JamMan Card Tool
 base: core24
-version: '3.145.247'
+version: '3.145.248'
 icon: snap/gui/jamman-card-tool.png
 
 summary: Speicherkarte des JamMan Solo XT am Rechner verwalten
@@ -52,6 +52,8 @@ parts:
       - python3-tk
       - python3-serial
       - ffmpeg
+      - libblas3
+      - liblapack3
       - libglib2.0-bin
       - udisks2
       - util-linux
