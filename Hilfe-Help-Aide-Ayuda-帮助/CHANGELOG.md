@@ -10,8 +10,8 @@
   danach noch einmal gehoben. Weiter mit „Diesen Patch ändern“.
 - **Tk-Fehler stehen jetzt in `jamman-fehler.log`.** Fehler aus
   Tk-Rückrufen wurden bisher nur auf die Konsole geschrieben; darum blieb
-  das Protokoll leer, wenn ein Klick still scheiterte. Jetzt werden sie
-  protokolliert und als „Unerwarteter Fehler“ angezeigt.
+  das Protokoll leer, wenn ein Klick still scheiterte. Jetzt werden sie dort
+  festgehalten (ohne Dialog, damit ein Rückruf nicht blockiert).
 - **Neue Regressionstests** für den Formatvergleich und den echten
   Kartenleser-Weg („Karte im Laufwerk“ → „Aufspielen“ → „Diesen Patch ändern“).
 

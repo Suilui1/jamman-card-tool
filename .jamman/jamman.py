@@ -25206,11 +25206,6 @@ def gui(karte):
                          % (datetime.now().strftime("%Y-%m-%d %H:%M:%S"), text))
         except OSError:
             pass
-        if not os.environ.get("JAMMAN_KEIN_DIALOG"):
-            try:
-                messagebox.showerror(T("Unerwarteter Fehler"), text[-1200:])
-            except Exception:
-                pass
 
     fenster.report_callback_exception = _tk_fehler
     # ERST JETZT die Sperre (9.12.2026): Das Fenster steht, also kann ein
