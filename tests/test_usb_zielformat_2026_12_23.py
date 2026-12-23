@@ -28,22 +28,20 @@ def test_zielformat_ohne_argument_ist_nur_der_alte_fallback():
     # Nach dem Laden: Solo-Vorgabe, aber der tatsächliche Pfad entscheidet.
     assert j.UNTERORDNER == "xml"
     assert j.zielformat() == (44100, 16, 1)
-    assert j.zielformat("JamManSoloXT") == (44100, 16, 2)
-    assert j.zielformat("JamManStereo") == (44100, 16, 2)
-    assert j.zielformat("JamManSoloXT/") == (44100, 16, 2)
+    # Solo XT und Solo HD nutzen denselben Ordner; Delay ist ebenfalls stereo.
+    for name in ("JamManSoloXT", "JamManSoloXT/", "JamManStereo", "JamManDelay"):
+        assert j.zielformat(name) == (44100, 16, 2)
     assert j.zielformat("xml") == (44100, 16, 1)
 
 
-def test_usb_weg_nutzt_basis_fuer_zielformat():
+def test_kein_zielformat_ohne_geraetepfad_im_ganzen_modul():
+    """Stehende Regel: Geräteformate kommen aus dem Gerätepfad, nie global."""
     baum = ast.parse(QUELLE.read_text(encoding="utf-8"))
-    usb = next(k for k in ast.walk(baum)
-               if isinstance(k, ast.FunctionDef)
-               and k.name == "_usb_fenster_bauen")
-    aufrufe = [k for k in ast.walk(usb)
+    aufrufe = [k for k in ast.walk(baum)
                if isinstance(k, ast.Call)
                and isinstance(k.func, ast.Name)
                and k.func.id == "zielformat"]
     assert aufrufe
-    fehlend = [k.lineno for k in aufrufe if not k.args]
+    fehlend = [k.lineno for k in aufrufe if not k.args and not k.keywords]
     assert fehlend == [], (
         "zielformat() ohne basis hängt am globalen UNTERORDNER: %s" % fehlend)
