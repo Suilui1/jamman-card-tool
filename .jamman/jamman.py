@@ -29949,7 +29949,7 @@ def gui(karte):
                 KNOPF(_mess_leiste, haupt=True, text=T("Tempo speichern"),
                       command=lambda: tempo_uebernehmen()).pack(side="left")
             if an:
-                _mess_leiste.pack(fill="x", pady=(4, 0))
+                _mess_leiste.pack(fill="x", pady=(4, 0), before=_b_knopfzeile)
                 try:
                     binde_tab()
                 except Exception:
@@ -30690,7 +30690,7 @@ def gui(karte):
 
     def _b_label(text):
         tk.Label(_b_rechts, text=T(text), bg=FARBE_HINTERGRUND,
-                 fg=FARBE_LEISE).pack(anchor="w", pady=(4, 0))
+                 fg=FARBE_LEISE).pack(anchor="w", pady=(2, 0))
 
     _b_label("Ende")
     AUSWAHL(_b_rechts, stopp_wahl,
@@ -30830,12 +30830,12 @@ def gui(karte):
         _b_rechts, text=T("Änderungen am markierten Patch anwenden …"),
         command=(lambda: _b_anwenden_alt.invoke())
         if _b_anwenden_alt is not None else (lambda: None))
-    _b_anwenden.pack(fill="x", pady=(4, 0))
+    _b_anwenden.pack(fill="x", pady=(2, 0))
     if _b_anwenden_alt is not None:
         knopf_refs["Änderungen am markierten Patch anwenden …"] = _b_anwenden
 
     _b_knopfzeile = tk.Frame(_b_rechts, bg=FARBE_HINTERGRUND)
-    _b_knopfzeile.pack(fill="x", pady=(6, 0))
+    _b_knopfzeile.pack(fill="x", pady=(3, 0))
     _b_anhoeren = KNOPF(_b_knopfzeile, haupt=True, text=T("Anhören"),
                         command=lambda: abspielen())
     _b_anhoeren.pack(side="left", fill="x", expand=True)
@@ -30855,10 +30855,6 @@ def gui(karte):
     KNOPF(_b_zeile2, text=T("Lautstärke …"),
           command=lambda: lautstaerke_aendern()).pack(side="left", padx=(4, 0))
 
-    tk.Label(_b_rechts, text=T("Klick-Lautstärke, Klang, Halb/Doppelt, "
-                               "Eins setzen: im Bearbeiten-Dialog."),
-             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, wraplength=440,
-             justify="left").pack(anchor="w", pady=(4, 0))
 
     zeit_var.trace_add("write", _b_titel_nachziehen)
 
