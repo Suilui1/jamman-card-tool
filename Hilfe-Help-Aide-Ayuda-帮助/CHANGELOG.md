@@ -1,3 +1,12 @@
+## 3.145.254 — 2026-12-23
+
+- **Korrektur zu 3.145.253:** „Bearbeiten …“ holt sein Fenster jetzt zuverlässig
+  nach vorn (Tochterfenster des Hauptfensters, kurz obenauf). Es verschwindet
+  nicht mehr nach einem Flackern.
+- Die doppelten Auswahlfelder (Ende, Rhythmus, Wiedergabe) und das doppelte
+  „Klick hörbar“-Kästchen im verborgenen Bearbeiten-Fenster sind entfernt:
+  die sichtbaren Felder im Hauptfenster lassen sich wieder auswählen.
+
 ## 3.145.253 — 2026-12-23
 
 - **Neues Hauptfenster mit großer Patchliste.** Links die ganze Liste (alle

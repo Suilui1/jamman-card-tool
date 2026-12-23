@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.253 (23.12.2026)"
+FASSUNG = "3.145.254 (23.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -14566,7 +14566,8 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                         for w in self.winfo_children():
                             # 23.12.2026: Das verborgene »Bearbeiten«-Fenster
                             # (B-Hauptansicht) ist kein Dialog und bleibt stehen.
-                            if w.winfo_class() == "Toplevel" and w.winfo_viewable():
+                            if (w.winfo_class() == "Toplevel" and w.winfo_viewable()
+                                    and not getattr(w, "jamman_geschuetzt", False)):
                                 try:
                                     w.grab_release()
                                 except Exception:
@@ -26207,8 +26208,13 @@ def gui(karte):
     # Lautstärke, Knopfreihen) leben im »Bearbeiten«-Fenster. Es entsteht hier
     # und bleibt zunächst unsichtbar — »Bearbeiten …« zeigt es.
     _bearb_fenster = tk.Toplevel(fenster)
+    try:
+        _bearb_fenster.transient(fenster)
+    except Exception:
+        pass
     _bearb_fenster.withdraw()
     _bearb_fenster.configure(bg=FARBE_HINTERGRUND)
+    _bearb_fenster.jamman_geschuetzt = True
     _bearb_fenster.title(T("Bearbeiten") + " — " + T("JamMan Card Tool"))
 
     # Wellenform zum Scrubben, unter der Liste
@@ -30662,6 +30668,11 @@ def gui(karte):
     _b_welle.pack(fill="x", pady=(4, 6))
     _b_welle.bind("<Configure>", _b_welle_zeichnen)
     fenster.jamman_b_welle = _b_welle
+    # 23.12.2026: Die alten Auswahlfelder im Bearbeiten-Fenster hängen an
+    # denselben StringVars. Zwei RundeAuswahl an einer Variable störten das
+    # Auswählen — ihre Traces kommen weg, die Felder werden danach entfernt.
+    _b_alt_spuren = {id(_v): list(_v.trace_info())
+                     for _v in (stopp_wahl, rhythmus_wahl, wiedergabe_wahl)}
 
     def _b_label(text):
         tk.Label(_b_rechts, text=T(text), bg=FARBE_HINTERGRUND,
@@ -30680,6 +30691,20 @@ def gui(karte):
             *[T(w) for w in ("wie Vorlage", "loop", "single",
                              "loop \u21ba", "single \u21ba")]
             ).pack(anchor="w", fill="x")
+
+    for _v in (stopp_wahl, rhythmus_wahl, wiedergabe_wahl):
+        for _modus, _name in _b_alt_spuren.get(id(_v), []):
+            try:
+                _v.trace_remove(_modus, _name)
+            except Exception:
+                pass
+    for _w in list(wahl.winfo_children()):
+        if getattr(_w, "auswahl_objekt", None) is not None:
+            try:
+                _w.auswahl_objekt.menue.destroy()
+            except Exception:
+                pass
+            _w.destroy()
 
     _b_tempozeile = tk.Frame(_b_rechts, bg=FARBE_HINTERGRUND)
     _b_tempozeile.pack(fill="x", pady=(4, 0))
@@ -30702,6 +30727,13 @@ def gui(karte):
                      variable=metronom_an,
                      command=lambda: metronom_umschalten())
     _b_klick.pack(side="left")
+    for _w in list(metronom_leiste.winfo_children()):
+        try:
+            if (_w.winfo_class() in ("TCheckbutton", "Checkbutton")
+                    and "Klick" in str(_w.cget("text"))):
+                _w.destroy()
+        except Exception:
+            pass
     tk.Label(_b_taktzeile, text=T("Taktart") + ":", bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left", padx=(8, 0))
     FELD(_b_taktzeile, width=2, justify="center",
@@ -30767,7 +30799,7 @@ def gui(karte):
     KNOPF(_b_zeile2, text=T("Bearbeiten …"),
           command=lambda: _bearb_auf()).pack(side="left", padx=(4, 0))
     KNOPF(_b_zeile2, text=T("Mehr …"),
-          command=lambda: _bearb_auf()).pack(side="left", padx=(4, 0))
+          command=lambda: _mehr_auf()).pack(side="left", padx=(4, 0))
     KNOPF(_b_zeile2, text=T("Lautstärke …"),
           command=lambda: lautstaerke_aendern()).pack(side="left", padx=(4, 0))
 
@@ -30781,8 +30813,20 @@ def gui(karte):
     # ---- Bearbeiten-Fenster: zeigen / verstecken -------------------------
     def _bearb_auf():
         try:
+            _bearb_fenster.geometry("1200x900")
             _bearb_fenster.deiconify()
+            try:
+                _bearb_fenster.transient(fenster)
+            except Exception:
+                pass
             _bearb_fenster.lift()
+            _bearb_fenster.after(80, _bearb_fenster.lift)
+            try:
+                _bearb_fenster.attributes("-topmost", True)
+                _bearb_fenster.after(
+                    300, lambda: _bearb_fenster.attributes("-topmost", False))
+            except Exception:
+                pass
             _bearb_fenster.focus_force()
         except Exception:
             pass
@@ -30818,6 +30862,76 @@ def gui(karte):
     except Exception:
         pass
 
+
+
+    # ---- 23.12.2026: »Mehr …« — die übrigen Befehle ----------------------
+    # Die Logik ist getrennt: »Bearbeiten …« ist Wellenform/Tempo/Metronom,
+    # »Mehr …« sind Umbenennen, Karte, Sortierung, Sicherung, Lautstärke.
+    _mehr_fenster = tk.Toplevel(fenster)
+    try:
+        _mehr_fenster.transient(fenster)
+    except Exception:
+        pass
+    _mehr_fenster.withdraw()
+    _mehr_fenster.configure(bg=FARBE_HINTERGRUND)
+    _mehr_fenster.jamman_geschuetzt = True
+    _mehr_fenster.title(T("Mehr …"))
+    tk.Label(_mehr_fenster, text=T("Alle Werkzeuge — das Hauptfenster bleibt die Liste."),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(padx=14, pady=(10, 4))
+    _mehr_rahmen = tk.Frame(_mehr_fenster, bg=FARBE_HINTERGRUND)
+    _mehr_rahmen.pack(fill="both", expand=True, padx=10, pady=4)
+    _mehr_aktionen = [
+        "Umbenennen …", "Platz ändern …",
+        "Änderungen am markierten Patch anwenden …", "Beschreibung …",
+        "Löschen", "Karte wählen", "Neu einlesen", "Datei aufs Pedal",
+        "Laufwerk auswerfen", "Sicherungen verwalten", "Alte Fassung zurückholen",
+        "▲ nach oben", "▼ nach unten", "Tauschen", "Freie Plätze nachrücken",
+        "Rückgängig", "Lautstärke-Änderung zurücknehmen …",
+        "Alle Patches gleich laut machen …", "Tempo aus Länge",
+        "Tempo übernehmen",
+    ]
+    _mehr_i = 0
+    for _name in _mehr_aktionen:
+        if _name not in knopf_refs:
+            continue
+        _kn = KNOPF(_mehr_rahmen, text=_name,
+                    command=(lambda _n=_name: knopf_refs[_n].invoke()))
+        _kn.grid(row=_mehr_i // 2, column=_mehr_i % 2, sticky="ew",
+                 padx=4, pady=2)
+        _mehr_i += 1
+    _mehr_rahmen.columnconfigure(0, weight=1)
+    _mehr_rahmen.columnconfigure(1, weight=1)
+
+    def _mehr_zu():
+        try:
+            _mehr_fenster.withdraw()
+        except Exception:
+            pass
+
+    def _mehr_auf():
+        try:
+            _mehr_fenster.deiconify()
+            _mehr_fenster.lift()
+            _mehr_fenster.after(80, _mehr_fenster.lift)
+            try:
+                _mehr_fenster.attributes("-topmost", True)
+                _mehr_fenster.after(
+                    300, lambda: _mehr_fenster.attributes("-topmost", False))
+            except Exception:
+                pass
+            _mehr_fenster.focus_force()
+        except Exception:
+            pass
+
+    _mehr_fenster.protocol("WM_DELETE_WINDOW", _mehr_zu)
+    _mehr_fuss = tk.Frame(_mehr_fenster, bg=FARBE_HINTERGRUND)
+    _mehr_fuss.pack(fill="x", padx=14, pady=(4, 8))
+    KNOPF(_mehr_fuss, text=T("Fertig"), command=lambda: _mehr_zu(),
+          haupt=True).pack(side="right")
+    try:
+        _mehr_fenster.geometry("900x620")
+    except Exception:
+        pass
 
     if knopf_stopp is not None:
         knopf_stopp.config(state="disabled")
