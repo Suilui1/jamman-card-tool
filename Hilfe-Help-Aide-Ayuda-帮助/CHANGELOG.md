@@ -1,3 +1,19 @@
+## 3.145.253 — 2026-12-23
+
+- **Neues Hauptfenster mit großer Patchliste.** Links die ganze Liste (alle
+  zwölf Plätze, zweizeilig mit Name und Werten), rechts die Detailspalte des
+  gewählten Patches: Ende/Rhythmus/Wiedergabe, Tempo mit „messen“,
+  „Danach“ mit automatisch weiter und Ziel, Metronom, „Anhören“ sowie
+  „Bearbeiten …“.
+- **Alles bleibt erreichbar:** Wellenform, Zoom, Springen, Blättern,
+  Tempo/Metronom, Lautstärke und die Knopfreihen liegen im neuen
+  „Bearbeiten“-Fenster (mit „Fertig“ zurück zur Liste).
+- **Tempo messen:** ehrlicher Wartetext („Das Fenster reagiert so lange
+  nicht“) und obenliegendes Wartefenster; nach der Messung erscheint
+  „Gemessen — noch nicht gespeichert.“ mit „Tempo speichern“ und „Zurück
+  auf den alten Wert“. Die Taktart bleibt ein Vorschlag zum Übernehmen.
+- Fensterbreite für die zweispaltige Ansicht: 1500 pt.
+
 ## 3.145.252 — 2026-12-23
 
 - **Fenstertest: der seltene Fehler „Eject drive“ ist behoben.** Die

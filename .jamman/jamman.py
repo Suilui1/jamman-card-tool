@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.252 (23.12.2026)"
+FASSUNG = "3.145.253 (23.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -1537,7 +1537,7 @@ SKALA_ZUSATZ = 40 if WINDOWS else 0
 # gilt für alle Sprachen gleich; mehr Inhalt darf weiter wachsen. Anlaß:
 # jamman_fenster_pruefen --mit-fenster meldete am 22.12.2026 nur für Spanisch
 # eine um 24 Punkte breitere Fläche.
-FENSTER_BREITE = 1076
+FENSTER_BREITE = 1500
 FENSTER_HOEHE = 1049
 
 
@@ -13871,6 +13871,14 @@ def _bedienung_pruefen(fenster, basis, fehler, T):
             objekt = getattr(kind, "auswahl_objekt", None)
             if objekt is None:
                 continue
+            # 23.12.2026: Im Bearbeiten-Fenster liegen Kopien derselben
+            # Auswahllisten (gleiche Variable). Sie sind zu — nur die
+            # sichtbaren im Hauptfenster werden geklickt.
+            try:
+                if not kind.winfo_ismapped():
+                    continue
+            except Exception:
+                continue
             werte = list(getattr(objekt, "werte", []) or [])
             if len(werte) < 2:
                 continue
@@ -14556,7 +14564,9 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                 def waechter():
                     try:
                         for w in self.winfo_children():
-                            if w.winfo_class() == "Toplevel":
+                            # 23.12.2026: Das verborgene »Bearbeiten«-Fenster
+                            # (B-Hauptansicht) ist kein Dialog und bleibt stehen.
+                            if w.winfo_class() == "Toplevel" and w.winfo_viewable():
                                 try:
                                     w.grab_release()
                                 except Exception:
@@ -26193,8 +26203,16 @@ def gui(karte):
     rollbalken.pack(side="right", fill="y")
     liste.config(yscrollcommand=rollbalken.set)
 
+    # 23.12.2026: Die Detailblöcke (Wellenform, Blättern, Tempo/Metronom,
+    # Lautstärke, Knopfreihen) leben im »Bearbeiten«-Fenster. Es entsteht hier
+    # und bleibt zunächst unsichtbar — »Bearbeiten …« zeigt es.
+    _bearb_fenster = tk.Toplevel(fenster)
+    _bearb_fenster.withdraw()
+    _bearb_fenster.configure(bg=FARBE_HINTERGRUND)
+    _bearb_fenster.title(T("Bearbeiten") + " — " + T("JamMan Card Tool"))
+
     # Wellenform zum Scrubben, unter der Liste
-    spuren = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    spuren = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
     spuren.pack(fill="x", padx=14, pady=(6, 0))
     # Höher als 26 (7.12.2026, Julius: »keine wellenform sichtbar«): Bei 26 Punkten
     # fraß die 15-Punkte-Zeitachse fast alles, die Welle blieb 1–2 Pixel hoch.
@@ -26302,7 +26320,7 @@ def gui(karte):
     # Blättern bekommt eine eigene Zeile (19.11.2026): In einer Zeile mit den
     # drei Voreinstellungen wurden die Knöpfe auf schmalen Bildschirmen
     # abgeschnitten („▲ 5" französisch, „vormerken").
-    zeile_blaettern = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    zeile_blaettern = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
     zeile_blaettern.pack(fill="x")
     tk.Label(zeile_blaettern, text=T("Blättern") + ":", bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE, font=schrift(10)).pack(side="left", padx=(14, 6))
@@ -28966,6 +28984,8 @@ def gui(karte):
                 pass
             status_var.set(T("Patch%d: %s BPM, Taktart %d/%d gespeichert")
                            % (n, bpm, schlaege, nenner))
+            metronom["messung_davor"] = None
+            _messung_zeigen(False)
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
 
@@ -29132,7 +29152,7 @@ def gui(karte):
             messagebox.showerror(T("Fehler"), str(e))
 
     # --- Auswahlfelder -----------------------------------------------------
-    wahl = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    wahl = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
     wahl.pack(pady=(4, 2))
     # Gilt für beide Wege: "Datei aufs Pedal" und "Einstellungen anwenden".
     # "Beim Aufspielen" war irreführend, weil dieselben Felder auch einen
@@ -29175,7 +29195,7 @@ def gui(karte):
 
     # --- Knöpfe: zwei Reihen, damit nichts abgeschnitten wird ---------------
     def knopfreihe(zeile):
-        rahmen2 = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+        rahmen2 = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
         rahmen2.pack(fill="x", padx=14, pady=0 if KNAPP else 2)
         return rahmen2
 
@@ -29248,7 +29268,7 @@ def gui(karte):
 
     # GRUPPEN STATT REIHEN (6.12.2026, DAU-Vorgabe): Jeder Knopf sitzt bei seinesgleichen.
     if not KNAPP:
-        tk.Label(fenster,
+        tk.Label(_bearb_fenster,
                  text=T("Wiedergabe · Bearbeiten | Karte · Sicherung | Sortierung"),
                  bg=FARBE_HINTERGRUND, fg=FARBE_LEISE,
                  font=schrift(9)).pack(pady=(2, 0))
@@ -29297,11 +29317,11 @@ def gui(karte):
     # Jetzt stehen BPM und Taktart zusammen, »Übernehmen« schreibt beides in den
     # Patch. Der Punkt blinkt IMMER zum gewählten Patch (optische Tempoanzeige);
     # das Ankreuzfeld schaltet nur den hörbaren Klick.
-    metronom_leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    metronom_leiste = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
     metronom_leiste.pack(fill="x", padx=14, pady=(4, 0))
     # Eigene Zeile für Lautstärke und Klang (7.12.2026): Bei 1280 px fiel in
     # Französisch/Spanisch das Klang-Auswahlfeld rechts aus dem Fenster.
-    laut_leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    laut_leiste = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
     laut_leiste.pack(fill="x", padx=14, pady=(2, 0))
     metronom = {"an": False, "laeuft": False, "wecker": None, "start": 0.0,
                 "schlag": 0, "bpm": 0.0, "schlaege": 4, "dateien": {},
@@ -29459,7 +29479,7 @@ def gui(karte):
     # Julius: »Die 1 automatisch finden«. Das Tempo wird gemessen; die Eins
     # nur übernommen, wenn zwei Fenster (60 und 90 s) dieselbe Phase zeigen
     # und die Zuversicht reicht. Sonst tippt Julius sie beim Abspielen an.
-    takt_leiste = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    takt_leiste = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
     takt_leiste.pack(fill="x", padx=14, pady=(2, 0))
     takt_status = tk.Label(takt_leiste, text="", bg=FARBE_HINTERGRUND,
                            fg=FARBE_LEISE, anchor="w", justify="left",
@@ -29493,6 +29513,20 @@ def gui(karte):
             eins_meldung(T("Keine Anschläge gefunden — Tempo bitte von Hand."))
             return
         bpm = float(e1["bpm"])
+        try:
+            metronom["messung_davor"] = {
+                "bpm": metronom_bpm.get(),
+                "takt": metronom_takt.get(),
+                "nenner": metronom_nenner.get(),
+                "m_bpm": metronom.get("bpm"),
+                "m_schlaege": metronom.get("schlaege"),
+                "eins": metronom.get("eins", 0.0),
+                "schlag": (list(metronom["schlag"])
+                           if isinstance(metronom.get("schlag"), list)
+                           else metronom.get("schlag")),
+            }
+        except Exception:
+            metronom["messung_davor"] = None
         metronom["bpm"] = bpm
         # Schlagzeiten merken (7.12.2026): Damit kann der Klick den ECHTEN
         # Anschlägen folgen statt einem festen Raster (schwankendes Material).
@@ -29574,6 +29608,10 @@ def gui(karte):
             pass
         if laeuft():
             metronom_start_phase()
+        try:
+            _messung_zeigen(True)
+        except Exception:
+            pass
 
     def eins_finden():
         n = gewaehlt()
@@ -29740,7 +29778,7 @@ def gui(karte):
         # Rechnung allein 11 s braucht. Hier ist sie meßbar und liefert sicher
         # ein Ergebnis — das Fenster steht währenddessen still, der Text sagt es.
         eins_meldung(T("Tempo wird gemessen … (bei langen Aufnahmen bis zu einer "
-                       "Minute)"))
+                       "Minute; das Fenster reagiert so lange nicht)"))
         # Kleines Fenster, solange gerechnet wird (8.12.2026): Ohne das wirkt
         # die Standzeit wie ein hängendes Programm.
         _warten = None
@@ -29752,9 +29790,12 @@ def gui(karte):
             _warten.resizable(False, False)
             tk.Label(_warten,
                      text=T("Messung läuft — bei langen Aufnahmen bis zu einer "
-                            "Minute …"),
+                            "Minute …\nDas Fenster reagiert in dieser Zeit nicht."),
                      bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
                      font=schrift(11)).pack(padx=24, pady=18)
+            _warten.transient(fenster)
+            _warten.lift()
+            _warten.attributes("-topmost", True)
             _warten.update_idletasks()
             _warten.geometry("+%d+%d" % (fenster.winfo_rootx() + 80,
                                          fenster.winfo_rooty() + 120))
@@ -29865,6 +29906,62 @@ def gui(karte):
                        width=24, command=lambda: None)
     fenster.jamman_takt_status = takt_status
     PRUEF_ZUSTAND["takt_status"] = takt_status
+
+    # --- 23.12.2026: „Gemessen“ ist noch nicht „gespeichert“ ---------------
+    # Der Wert steht nach der Messung nur im Feld; im Patch steht er erst nach
+    # »Tempo speichern«. Deshalb diese kleine Leiste, die nur erscheint, solange
+    # die Messung ungespeichert ist. »Zurück auf den alten Wert« nimmt sie zurück.
+    # Sie wird erst bei Bedarf gebaut — im normalen Fenster ändert sich nichts.
+    _mess_leiste = None
+
+    def _messung_zeigen(an):
+        nonlocal _mess_leiste
+        try:
+            if an and _mess_leiste is None:
+                _mess_leiste = tk.Frame(_b_rechts, bg=FARBE_HINTERGRUND)
+                tk.Label(_mess_leiste,
+                         text=T("Gemessen — noch nicht gespeichert."),
+                         bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                         font=schrift(10, wichtig=True)).pack(side="left")
+                KNOPF(_mess_leiste, text=T("Zurück auf den alten Wert"),
+                      command=lambda: _messung_zurueck()).pack(side="left",
+                                                               padx=(10, 4))
+                KNOPF(_mess_leiste, haupt=True, text=T("Tempo speichern"),
+                      command=lambda: tempo_uebernehmen()).pack(side="left")
+            if an:
+                _mess_leiste.pack(fill="x", pady=(4, 0))
+                try:
+                    binde_tab()
+                except Exception:
+                    pass
+            elif _mess_leiste is not None:
+                _mess_leiste.pack_forget()
+        except Exception:
+            pass
+
+    def _messung_zurueck():
+        alt = metronom.get("messung_davor")
+        if not alt:
+            return
+        try:
+            metronom_bpm.delete(0, "end")
+            metronom_bpm.insert(0, alt.get("bpm", ""))
+            metronom_takt.set(alt.get("takt", "4"))
+            metronom_nenner.set(alt.get("nenner", "4"))
+            metronom["bpm"] = alt.get("m_bpm", 0.0)
+            metronom["schlaege"] = alt.get("m_schlaege", 4)
+            metronom["eins"] = alt.get("eins", 0.0)
+            if "schlag" in alt:
+                metronom["schlag"] = alt["schlag"]
+            metronom["messung_davor"] = None
+            _messung_zeigen(False)
+            eins_meldung(T("Alter Wert wiederhergestellt."))
+            try:
+                knopf_takt.pack_forget()
+            except Exception:
+                pass
+        except Exception:
+            pass
 
     def eins_taste(e=None):
         try:
@@ -30278,6 +30375,11 @@ def gui(karte):
                 knopf_takt.pack_forget()
             except Exception:
                 pass
+            metronom["messung_davor"] = None
+            try:
+                _messung_zeigen(False)
+            except Exception:
+                pass
         werte = patch_beschreibung(alle[n])
         bpm = werte.get("bpm")
         if not bpm:
@@ -30364,6 +30466,8 @@ def gui(karte):
                 pass
             status_var.set(T("Patch%d: %s BPM, Taktart %d/%d gespeichert")
                            % (n, bpm, schlaege, nenner))
+            metronom["messung_davor"] = None
+            _messung_zeigen(False)
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
 
@@ -30460,7 +30564,7 @@ def gui(karte):
     tk.Label(wahl, text="s", bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left")
 
-    wahl2 = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    wahl2 = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
     wahl2.pack(pady=(2, 0))
     tk.Label(wahl2, text=T("Nur markierter Patch") + ":", bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE, font=schrift(9)).pack(side="left", padx=(0, 4))
@@ -30484,11 +30588,236 @@ def gui(karte):
     hinweis(knopf_alle, T("Ändert die Lautstärke aller Patches auf der Karte. "
                           "Schon passende bleiben unverändert."))
     klarleiste = tk.Label(
-        fenster, bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(9),
+        _bearb_fenster, bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, font=schrift(9),
         text=T("„Lautstärke …“ gilt nur für den markierten Patch. "
                "„Alle Patches gleich laut machen …“ gilt für die ganze Karte."),
         justify="center", wraplength=1000)
     klarleiste.pack(pady=(1, 0))
+
+    # =================== 23.12.2026: B-Hauptansicht ========================
+    # Links die Liste (bleibt), rechts die schmale Detailspalte. Die breiten
+    # Blöcke unten leben jetzt im Bearbeiten-Fenster.
+    _b_rechts = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
+    _b_rechts.pack(side="right", fill="y", padx=(0, 14), pady=(0, 6),
+                   before=rahmen)
+
+    _b_num_var = tk.StringVar(value="")
+    _b_name_var = tk.StringVar(value=T("kein Patch gewählt"))
+    _b_meta_var = tk.StringVar(value="")
+
+    def _b_welle_zeichnen(*_a):
+        try:
+            _b_welle.delete("all")
+            werte = zustand.get("welle") or []
+            if not werte:
+                return
+            w = _b_welle.winfo_width()
+            h = _b_welle.winfo_height()
+            if w < 30:
+                w = 420
+            if h < 20:
+                h = 72
+            mitte = h // 2
+            schritt = max(1, len(werte) // 110)
+            for i in range(0, len(werte), schritt):
+                block = werte[i:i + schritt]
+                try:
+                    spitze = max(abs(float(x)) for x in block)
+                except Exception:
+                    continue
+                x = 4 + (i * (w - 8)) // max(1, len(werte))
+                x2 = 4 + ((i + schritt) * (w - 8)) // max(1, len(werte))
+                hh = int(spitze * (h // 2 - 2))
+                _b_welle.create_line(x, mitte - hh, x2, mitte - hh,
+                                     fill=FARBE_TON)
+                _b_welle.create_line(x, mitte + hh, x2, mitte + hh,
+                                     fill=FARBE_TON)
+            _b_welle.create_line(0, mitte, w, mitte, fill=FARBE_LEISE)
+        except Exception:
+            pass
+
+    def _b_titel_nachziehen(*_a):
+        try:
+            roh = zeit_var.get()
+            teile = [x.strip() for x in roh.split("•")]
+            _b_name_var.set(teile[0] if teile and teile[0] else roh)
+            _b_meta_var.set(" · ".join(x for x in teile[1:]
+                                       if x and "Klick" not in x))
+            n = gewaehlt()
+            _b_num_var.set("PATCH%02d" % n if n else "")
+        except Exception:
+            pass
+        _b_welle_zeichnen()
+
+    tk.Label(_b_rechts, textvariable=_b_num_var, bg=FARBE_HINTERGRUND,
+             fg=FARBE_TON, font=schrift(9)).pack(anchor="w", pady=(2, 0))
+    tk.Label(_b_rechts, textvariable=_b_name_var, bg=FARBE_HINTERGRUND,
+             fg=FARBE_SCHRIFT, font=schrift(14, wichtig=True),
+             wraplength=440, justify="left").pack(anchor="w")
+    tk.Label(_b_rechts, textvariable=_b_meta_var, bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(anchor="w")
+
+    _b_welle = tk.Canvas(_b_rechts, height=72, bg=FARBE_LISTE,
+                         highlightthickness=0, borderwidth=0)
+    _b_welle.pack(fill="x", pady=(4, 6))
+    _b_welle.bind("<Configure>", _b_welle_zeichnen)
+    fenster.jamman_b_welle = _b_welle
+
+    def _b_label(text):
+        tk.Label(_b_rechts, text=T(text), bg=FARBE_HINTERGRUND,
+                 fg=FARBE_LEISE).pack(anchor="w", pady=(4, 0))
+
+    _b_label("Ende")
+    AUSWAHL(_b_rechts, stopp_wahl,
+            *[T(w) for w in ("wie Vorlage", "fade", "sofort", "ende")]
+            ).pack(anchor="w", fill="x")
+    _b_label("Rhythmus")
+    AUSWAHL(_b_rechts, rhythmus_wahl,
+            *[T(w) for w in ("wie Vorlage", "ohne", "klick")]
+            ).pack(anchor="w", fill="x")
+    _b_label("Wiedergabe")
+    AUSWAHL(_b_rechts, wiedergabe_wahl,
+            *[T(w) for w in ("wie Vorlage", "loop", "single",
+                             "loop \u21ba", "single \u21ba")]
+            ).pack(anchor="w", fill="x")
+
+    _b_tempozeile = tk.Frame(_b_rechts, bg=FARBE_HINTERGRUND)
+    _b_tempozeile.pack(fill="x", pady=(4, 0))
+    tk.Label(_b_tempozeile, text=T("Tempo") + ":", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left")
+    metronom_bpm = FELD(_b_tempozeile, width=6, justify="center",
+                        bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
+                        insertbackground=FARBE_SCHRIFT, relief="solid",
+                        borderwidth=1)
+    metronom_bpm.pack(side="left", padx=(4, 6))
+    _b_messen = KNOPF(_b_tempozeile, text=T("Tempo messen"),
+                      command=lambda: eins_finden())
+    _b_messen.pack(side="left")
+    knopf_eins = _b_messen
+    knopf_refs["Tempo messen"] = _b_messen
+
+    _b_taktzeile = tk.Frame(_b_rechts, bg=FARBE_HINTERGRUND)
+    _b_taktzeile.pack(fill="x", pady=(4, 0))
+    _b_klick = HAKEN(_b_taktzeile, text=T("Klick hörbar"),
+                     variable=metronom_an,
+                     command=lambda: metronom_umschalten())
+    _b_klick.pack(side="left")
+    tk.Label(_b_taktzeile, text=T("Taktart") + ":", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left", padx=(8, 0))
+    FELD(_b_taktzeile, width=2, justify="center",
+         textvariable=metronom_takt, bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
+         insertbackground=FARBE_SCHRIFT, relief="solid", borderwidth=1
+         ).pack(side="left", padx=(4, 1))
+    tk.Label(_b_taktzeile, text="/", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left")
+    FELD(_b_taktzeile, width=2, justify="center",
+         textvariable=metronom_nenner, bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
+         insertbackground=FARBE_SCHRIFT, relief="solid", borderwidth=1
+         ).pack(side="left", padx=(1, 0))
+
+    _b_danachzeile = tk.Frame(_b_rechts, bg=FARBE_HINTERGRUND)
+    _b_danachzeile.pack(fill="x", pady=(4, 0))
+    tk.Label(_b_danachzeile, text=T("Danach") + ":", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left")
+    HAKEN(_b_danachzeile, text=T("automatisch weiter"),
+          variable=weiter_var).pack(side="left", padx=(4, 6))
+    tk.Label(_b_danachzeile, text=T("Ziel") + ":", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left")
+    _b_ziel_var = tk.StringVar(value="")
+    FELD(_b_danachzeile, width=5, justify="center",
+         textvariable=_b_ziel_var, bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
+         insertbackground=FARBE_SCHRIFT, relief="solid", borderwidth=1
+         ).pack(side="left", padx=(4, 4))
+    KNOPF(_b_danachzeile, text=T("Als nächstes"),
+          command=lambda: _b_ziel_vormerken()).pack(side="left")
+
+    def _b_ziel_vormerken():
+        roh = _b_ziel_var.get().strip().lower().replace("patch", "")
+        if not roh:
+            n = gewaehlt()
+            if not n:
+                return
+            nums = zustand.get("nummern") or []
+            if n in nums and nums.index(n) + 1 < len(nums):
+                roh = str(nums[nums.index(n) + 1])
+            else:
+                return
+        try:
+            nr = int(roh)
+        except ValueError:
+            messagebox.showerror(T("Fehler"),
+                                 T("Bitte eine Platznummer eintragen."))
+            return
+        vormerken(nr)
+
+    _b_knopfzeile = tk.Frame(_b_rechts, bg=FARBE_HINTERGRUND)
+    _b_knopfzeile.pack(fill="x", pady=(6, 0))
+    _b_anhoeren = KNOPF(_b_knopfzeile, haupt=True, text=T("Anhören"),
+                        command=lambda: abspielen())
+    _b_anhoeren.pack(side="left", fill="x", expand=True)
+    knopf_refs["Anhören"] = _b_anhoeren
+
+    _b_zeile2 = tk.Frame(_b_rechts, bg=FARBE_HINTERGRUND)
+    _b_zeile2.pack(fill="x", pady=(2, 0))
+    _b_stopp = KNOPF(_b_zeile2, text=T("Stopp"),
+                     command=lambda: stoppen())
+    _b_stopp.pack(side="left")
+    knopf_stopp = _b_stopp
+    knopf_refs["Stopp"] = _b_stopp
+    KNOPF(_b_zeile2, text=T("Bearbeiten …"),
+          command=lambda: _bearb_auf()).pack(side="left", padx=(4, 0))
+    KNOPF(_b_zeile2, text=T("Mehr …"),
+          command=lambda: _bearb_auf()).pack(side="left", padx=(4, 0))
+    KNOPF(_b_zeile2, text=T("Lautstärke …"),
+          command=lambda: lautstaerke_aendern()).pack(side="left", padx=(4, 0))
+
+    tk.Label(_b_rechts, text=T("Klick-Lautstärke, Klang, Halb/Doppelt, "
+                               "Eins setzen: im Bearbeiten-Dialog."),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, wraplength=440,
+             justify="left").pack(anchor="w", pady=(4, 0))
+
+    zeit_var.trace_add("write", _b_titel_nachziehen)
+
+    # ---- Bearbeiten-Fenster: zeigen / verstecken -------------------------
+    def _bearb_auf():
+        try:
+            _bearb_fenster.deiconify()
+            _bearb_fenster.lift()
+            _bearb_fenster.focus_force()
+        except Exception:
+            pass
+
+    def _bearb_zu():
+        try:
+            _bearb_fenster.withdraw()
+        except Exception:
+            pass
+
+    _bearb_fenster.protocol("WM_DELETE_WINDOW", _bearb_zu)
+    _bearb_fuss = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
+    _bearb_fuss.pack(side="bottom", fill="x", padx=14, pady=(6, 8))
+    tk.Label(_bearb_fuss, text=T("Alle Werkzeuge — das Hauptfenster bleibt die Liste."),
+             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(side="left")
+    KNOPF(_bearb_fuss, text=T("Fertig"), command=lambda: _bearb_zu(),
+          haupt=True).pack(side="right")
+
+    try:
+        _bearb_fenster.geometry("1200x900")
+        try:
+            _bearb_fenster.attributes("-alpha", 0.0)
+        except Exception:
+            pass
+        _bearb_fenster.deiconify()
+        _bearb_fenster.update_idletasks()
+        _bearb_fenster.update()
+        _bearb_fenster.withdraw()
+        try:
+            _bearb_fenster.attributes("-alpha", 1.0)
+        except Exception:
+            pass
+    except Exception:
+        pass
+
 
     if knopf_stopp is not None:
         knopf_stopp.config(state="disabled")
@@ -41798,6 +42127,154 @@ _TEXTE_251 = {
     }
 }
 for _sprache, _texte in _TEXTE_251.items():
+    TEXTE[_sprache].update(_texte)
+
+
+# 23.12.2026: ehrliches Warten bei »Tempo messen« und der Unterschied zwischen
+# »gemessen« und »gespeichert« (neue Hinweis-/Undo-Leiste).
+_TEXTE_253 = {
+    "en": {
+        "Tempo wird gemessen … (bei langen Aufnahmen bis zu einer Minute; das Fenster reagiert so lange nicht)":
+            "Measuring tempo … (up to a minute for long recordings; the window does not respond in the meantime)",
+        "Messung läuft — bei langen Aufnahmen bis zu einer Minute …\nDas Fenster reagiert in dieser Zeit nicht.":
+            "Measurement running — up to a minute for long recordings …\nThe window will not respond during this time.",
+        "Gemessen — noch nicht gespeichert.": "Measured — not saved yet.",
+        "Zurück auf den alten Wert": "Back to the old value",
+        "Alter Wert wiederhergestellt.": "Old value restored.",
+    },
+    "fr": {
+        "Tempo wird gemessen … (bei langen Aufnahmen bis zu einer Minute; das Fenster reagiert so lange nicht)":
+            "Mesure du tempo … (jusqu’à une minute pour les enregistrements longs ; la fenêtre ne répond pas pendant ce temps)",
+        "Messung läuft — bei langen Aufnahmen bis zu einer Minute …\nDas Fenster reagiert in dieser Zeit nicht.":
+            "Mesure en cours — jusqu’à une minute pour les enregistrements longs …\nLa fenêtre ne répond pas pendant ce temps.",
+        "Gemessen — noch nicht gespeichert.": "Mesuré — pas encore enregistré.",
+        "Zurück auf den alten Wert": "Revenir à l’ancienne valeur",
+        "Alter Wert wiederhergestellt.": "Ancienne valeur restaurée.",
+    },
+    "it": {
+        "Tempo wird gemessen … (bei langen Aufnahmen bis zu einer Minute; das Fenster reagiert so lange nicht)":
+            "Misura del tempo … (fino a un minuto per le registrazioni lunghe; la finestra non risponde nel frattempo)",
+        "Messung läuft — bei langen Aufnahmen bis zu einer Minute …\nDas Fenster reagiert in dieser Zeit nicht.":
+            "Misura in corso — fino a un minuto per le registrazioni lunghe …\nLa finestra non risponde in questo periodo.",
+        "Gemessen — noch nicht gespeichert.": "Misurato — non ancora salvato.",
+        "Zurück auf den alten Wert": "Torna al vecchio valore",
+        "Alter Wert wiederhergestellt.": "Vecchio valore ripristinato.",
+    },
+    "es": {
+        "Tempo wird gemessen … (bei langen Aufnahmen bis zu einer Minute; das Fenster reagiert so lange nicht)":
+            "Midiendo el tempo … (hasta un minuto en grabaciones largas; la ventana no responde mientras tanto)",
+        "Messung läuft — bei langen Aufnahmen bis zu einer Minute …\nDas Fenster reagiert in dieser Zeit nicht.":
+            "Medición en curso — hasta un minuto en grabaciones largas …\nLa ventana no responde durante este tiempo.",
+        "Gemessen — noch nicht gespeichert.": "Medido — aún no guardado.",
+        "Zurück auf den alten Wert": "Volver al valor anterior",
+        "Alter Wert wiederhergestellt.": "Valor anterior restaurado.",
+    },
+    "pt": {
+        "Tempo wird gemessen … (bei langen Aufnahmen bis zu einer Minute; das Fenster reagiert so lange nicht)":
+            "Medindo o tempo… (até um minuto em gravações longas; a janela não responde nesse meio tempo)",
+        "Messung läuft — bei langen Aufnahmen bis zu einer Minute …\nDas Fenster reagiert in dieser Zeit nicht.":
+            "Medição em curso — até um minuto em gravações longas…\nA janela não responde durante este tempo.",
+        "Gemessen — noch nicht gespeichert.": "Medido — ainda não salvo.",
+        "Zurück auf den alten Wert": "Voltar ao valor antigo",
+        "Alter Wert wiederhergestellt.": "Valor anterior restaurado.",
+    },
+    "ja": {
+        "Tempo wird gemessen … (bei langen Aufnahmen bis zu einer Minute; das Fenster reagiert so lange nicht)":
+            "テンポを測定中 …（長い録音では最大1分。その間、ウィンドウは反応しません）",
+        "Messung läuft — bei langen Aufnahmen bis zu einer Minute …\nDas Fenster reagiert in dieser Zeit nicht.":
+            "測定中 — 長い録音では最大1分 …\nその間、ウィンドウは反応しません。",
+        "Gemessen — noch nicht gespeichert.": "測定済み — まだ保存されていません。",
+        "Zurück auf den alten Wert": "元の値に戻す",
+        "Alter Wert wiederhergestellt.": "元の値に戻しました。",
+    },
+    "zh": {
+        "Tempo wird gemessen … (bei langen Aufnahmen bis zu einer Minute; das Fenster reagiert so lange nicht)":
+            "正在测量速度 …（长录音最多需一分钟；期间窗口不会响应）",
+        "Messung läuft — bei langen Aufnahmen bis zu einer Minute …\nDas Fenster reagiert in dieser Zeit nicht.":
+            "正在测量——长录音最多一分钟 …\n期间窗口不会响应。",
+        "Gemessen — noch nicht gespeichert.": "已测量——尚未保存。",
+        "Zurück auf den alten Wert": "恢复原值",
+        "Alter Wert wiederhergestellt.": "已恢复原值。",
+    },
+}
+for _sprache, _texte in _TEXTE_253.items():
+    TEXTE[_sprache].update(_texte)
+
+
+# 23.12.2026: Texte der B-Hauptansicht (Detailspalte / Bearbeiten-Fenster).
+_TEXTE_253b = {
+    "en": {
+        "Alle Werkzeuge — das Hauptfenster bleibt die Liste.": "All tools — the main window remains the list.",
+        "Bearbeiten …": "Edit …",
+        "Danach": "Next",
+        "Fertig": "Done",
+        "Klick hörbar": "Click audible",
+        "Klick-Lautstärke, Klang, Halb/Doppelt, Eins setzen: im Bearbeiten-Dialog.": "Click volume, sound, half/double, set the one: in the Edit dialog.",
+        "Mehr …": "More …",
+        "Ziel": "Target",
+    },
+    "fr": {
+        "Alle Werkzeuge — das Hauptfenster bleibt die Liste.": "Tous les outils — la fenêtre principale reste la liste.",
+        "Bearbeiten …": "Modifier …",
+        "Danach": "Ensuite",
+        "Fertig": "Terminé",
+        "Klick hörbar": "Clic audible",
+        "Klick-Lautstärke, Klang, Halb/Doppelt, Eins setzen: im Bearbeiten-Dialog.": "Volume du clic, son, moitié/double, régler le 1 : dans la boîte Modifier.",
+        "Mehr …": "Plus …",
+        "Ziel": "Cible",
+    },
+    "it": {
+        "Alle Werkzeuge — das Hauptfenster bleibt die Liste.": "Tutti gli strumenti — la finestra principale resta la lista.",
+        "Bearbeiten …": "Modifica …",
+        "Danach": "Poi",
+        "Fertig": "Fatto",
+        "Klick hörbar": "Click udibile",
+        "Klick-Lautstärke, Klang, Halb/Doppelt, Eins setzen: im Bearbeiten-Dialog.": "Volume del clic, suono, metà/doppio, imposta l'1: nella finestra Modifica.",
+        "Mehr …": "Altro …",
+        "Ziel": "Destinazione",
+    },
+    "es": {
+        "Alle Werkzeuge — das Hauptfenster bleibt die Liste.": "Todas las herramientas — la ventana principal sigue siendo la lista.",
+        "Bearbeiten …": "Editar …",
+        "Danach": "Después",
+        "Fertig": "Listo",
+        "Klick hörbar": "Clic audible",
+        "Klick-Lautstärke, Klang, Halb/Doppelt, Eins setzen: im Bearbeiten-Dialog.": "Volumen del clic, sonido, mitad/doble, fijar el 1: en el diálogo Editar.",
+        "Mehr …": "Más …",
+        "Ziel": "Destino",
+    },
+    "pt": {
+        "Alle Werkzeuge — das Hauptfenster bleibt die Liste.": "Todas as ferramentas — a janela principal continua a ser a lista.",
+        "Bearbeiten …": "Editar…",
+        "Danach": "Depois",
+        "Fertig": "Concluído",
+        "Klick hörbar": "Clique audível",
+        "Klick-Lautstärke, Klang, Halb/Doppelt, Eins setzen: im Bearbeiten-Dialog.": "Volume do clique, som, metade/dobro, definir o 1: no diálogo Editar.",
+        "Mehr …": "Mais…",
+        "Ziel": "Destino",
+    },
+    "ja": {
+        "Alle Werkzeuge — das Hauptfenster bleibt die Liste.": "すべてのツール — メインウィンドウはリストのままです。",
+        "Bearbeiten …": "編集 …",
+        "Danach": "次に",
+        "Fertig": "完了",
+        "Klick hörbar": "クリックを鳴らす",
+        "Klick-Lautstärke, Klang, Halb/Doppelt, Eins setzen: im Bearbeiten-Dialog.": "クリック音量、音色、半分/倍、1拍目を設定：編集ダイアログ内。",
+        "Mehr …": "その他 …",
+        "Ziel": "目標",
+    },
+    "zh": {
+        "Alle Werkzeuge — das Hauptfenster bleibt die Liste.": "所有工具——主窗口仍然是列表。",
+        "Bearbeiten …": "编辑 …",
+        "Danach": "之后",
+        "Fertig": "完成",
+        "Klick hörbar": "节拍声可听",
+        "Klick-Lautstärke, Klang, Halb/Doppelt, Eins setzen: im Bearbeiten-Dialog.": "点击音量、音色、减半/加倍、设置第一拍：在“编辑”对话框中。",
+        "Mehr …": "更多 …",
+        "Ziel": "目标",
+    },
+}
+for _sprache, _texte in _TEXTE_253b.items():
     TEXTE[_sprache].update(_texte)
 
 

@@ -124,6 +124,9 @@ def test_datei_aufs_pedal_schreibt_in_die_kopie(tmp_path, monkeypatch):
                     try:
                         for w in self.winfo_children():
                             if w.winfo_class() != "Toplevel": continue
+                            # 23.12.2026: Das »Bearbeiten«-Fenster ist ein
+                            # verborgener Toplevel und kein Dialog.
+                            if not w.winfo_viewable(): continue
                             titel = str(w.title())
                             kinder = list(alle(w))
                             if titel == "Aufspielen":
