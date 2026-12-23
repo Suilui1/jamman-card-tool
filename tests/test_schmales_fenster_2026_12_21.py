@@ -66,6 +66,14 @@ def test_kaestchen_sind_bei_1000_pt_sichtbar():
     def fake_mainloop(self, *a, **k):
         self.update()
         self.geometry("1000x900")
+        # 23.12.2026: Die Kästchen leben jetzt im Bearbeiten-Fenster.
+        for _w in self.winfo_children():
+            if _w.winfo_class() == "Toplevel":
+                try:
+                    _w.deiconify()
+                    _w.geometry("1000x900")
+                except Exception:
+                    pass
         self.update_idletasks()
         self.update()
         for text in ("beim Start sichern", "Hinweise beim Überfahren",
@@ -76,7 +84,8 @@ def test_kaestchen_sind_bei_1000_pt_sichtbar():
                 continue
             if not w.winfo_ismapped():
                 fehler.append("nicht sichtbar: " + text)
-            if w.winfo_rootx() + w.winfo_width() > self.winfo_rootx() + self.winfo_width() + 1:
+            _top = w.winfo_toplevel()
+            if w.winfo_rootx() + w.winfo_width() > _top.winfo_rootx() + _top.winfo_width() + 1:
                 fehler.append("abgeschnitten: " + text)
         self.destroy()
 
