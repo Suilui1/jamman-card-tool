@@ -4137,7 +4137,11 @@ def befehl_aufspielen(basis, wav, name, schreiben, stopmodus=None, rhythmus=None
 
     spitze, _ = pegel_info(ziel_wav)
     if spitze is None or spitze < -90:
-        shutil.rmtree(zielpfad, ignore_errors=True)
+        # 23.12.2026: Seit dem atomaren Schreiben liegt die neue Fassung in
+        # temp. Ein Fehler hier darf nur temp entfernen — zielpfad ist noch
+        # der alte, unveraenderte Patch. Vorher wurde bei einer stillen
+        # Datei der alte Patch geloescht.
+        shutil.rmtree(temp, ignore_errors=True)
         raise SystemExit(T("Fehler: Die Umwandlung hat keine hörbare Aufnahme\n"
                            "  ergeben (nur Stille). Datei prüfen: %s")
                          % os.path.basename(wav))
