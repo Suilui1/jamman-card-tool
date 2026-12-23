@@ -1,3 +1,17 @@
+## 3.145.255 — 2026-12-23
+
+- **Aufgeräumt:** „Klang: hoch/tief“ steht jetzt beim Metronom im Hauptfenster;
+  „Änderungen am markierten Patch anwenden …“ direkt über „Anhören“.
+  „Bearbeiten …“ heißt jetzt „Wellenform & Tempo …“.
+- **„Weitere Befehle“ statt Knopfwand:** drei Bereiche — Die Karte,
+  Reihenfolge, Lautstärke — führen zu ihren 2–6 Befehlen; „← Zurück“ und
+  „Fertig“.
+- **Behoben:** Das Auswahlmenü lief rechts aus dem Fenster („Klang“
+  unvollständig sichtbar); es rückt jetzt ganz ins Fenster. „Wellenform &
+  Tempo“ und „Weitere Befehle“ bleiben zuverlässig vorn; doppelte
+  Auswahlfelder sind entfernt.
+- Die frühere Fassung 3.145.254 wurde zurückgezogen.
+
 ## 3.145.254 — 2026-12-23
 
 - **Korrektur zu 3.145.253:** „Bearbeiten …“ holt sein Fenster jetzt zuverlässig

@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.254 (23.12.2026)"
+FASSUNG = "3.145.255 (23.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -25016,6 +25016,20 @@ def zeige_menue(menue, x, y):
         zeile.bind("<Leave>", lambda _e, w=zeile: w.config(
             bg=FARBE_LISTE, fg=FARBE_SCHRIFT))
 
+    # 23.12.2026: Das Menü darf nicht aus dem Fenster laufen. Rechts neben
+    # »Klang« fehlte sonst ein Teil der Auswahl (Julius: »Klang nicht auswählbar«).
+    try:
+        haupt.update_idletasks()
+        _rw = max(1, rahmen.winfo_reqwidth())
+        _rh = max(1, rahmen.winfo_reqheight())
+        if xr + _rw > haupt.winfo_width() - 4:
+            xr = max(0, haupt.winfo_width() - _rw - 4)
+            rahmen.place_configure(x=xr)
+        if yr + _rh > haupt.winfo_height() - 4:
+            yr = max(0, haupt.winfo_height() - _rh - 4)
+            rahmen.place_configure(y=yr)
+    except Exception:
+        pass
     rahmen.lift()
     try:
         bindung["id"] = haupt.bind("<Button-1>", aussen, add="+")
@@ -26215,7 +26229,7 @@ def gui(karte):
     _bearb_fenster.withdraw()
     _bearb_fenster.configure(bg=FARBE_HINTERGRUND)
     _bearb_fenster.jamman_geschuetzt = True
-    _bearb_fenster.title(T("Bearbeiten") + " — " + T("JamMan Card Tool"))
+    _bearb_fenster.title(T("Wellenform & Tempo") + " — " + T("JamMan Card Tool"))
 
     # Wellenform zum Scrubben, unter der Liste
     spuren = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
@@ -29935,7 +29949,7 @@ def gui(karte):
                 KNOPF(_mess_leiste, haupt=True, text=T("Tempo speichern"),
                       command=lambda: tempo_uebernehmen()).pack(side="left")
             if an:
-                _mess_leiste.pack(fill="x", pady=(4, 0))
+                _mess_leiste.pack(fill="x", pady=(4, 0), before=_b_knopfzeile)
                 try:
                     binde_tab()
                 except Exception:
@@ -30676,7 +30690,7 @@ def gui(karte):
 
     def _b_label(text):
         tk.Label(_b_rechts, text=T(text), bg=FARBE_HINTERGRUND,
-                 fg=FARBE_LEISE).pack(anchor="w", pady=(4, 0))
+                 fg=FARBE_LEISE).pack(anchor="w", pady=(2, 0))
 
     _b_label("Ende")
     AUSWAHL(_b_rechts, stopp_wahl,
@@ -30747,6 +30761,34 @@ def gui(karte):
          insertbackground=FARBE_SCHRIFT, relief="solid", borderwidth=1
          ).pack(side="left", padx=(1, 0))
 
+    # 23.12.2026: Klang (hoch/tief) gehört sichtbar ins Hauptfenster. Die alte
+    # Auswahl im »Wellenform & Tempo«-Fenster wird entfernt — zwei Auswahlfelder
+    # an derselben Variable störten das Auswählen (wie bei Ende/Rhythmus).
+    _b_klang_spuren = list(metronom_klang.trace_info())
+    tk.Label(_b_taktzeile, text=T("Klang") + ":", bg=FARBE_HINTERGRUND,
+             fg=FARBE_LEISE).pack(side="left", padx=(8, 0))
+    AUSWAHL(_b_taktzeile, metronom_klang,
+            *[T(text) for _, text in KLANG_ARTEN]).pack(side="left", padx=(4, 0))
+    for _modus, _name in _b_klang_spuren:
+        try:
+            metronom_klang.trace_remove(_modus, _name)
+        except Exception:
+            pass
+    metronom_klang.trace_add("write", _klang_merken)
+    for _w in list(laut_rechts.winfo_children()):
+        if getattr(_w, "auswahl_objekt", None) is not None:
+            try:
+                _w.auswahl_objekt.menue.destroy()
+            except Exception:
+                pass
+            _w.destroy()
+        elif _w.winfo_class() == "Label":
+            try:
+                if str(_w.cget("text")) == T("Klang") + ":":
+                    _w.destroy()
+            except Exception:
+                pass
+
     _b_danachzeile = tk.Frame(_b_rechts, bg=FARBE_HINTERGRUND)
     _b_danachzeile.pack(fill="x", pady=(4, 0))
     tk.Label(_b_danachzeile, text=T("Danach") + ":", bg=FARBE_HINTERGRUND,
@@ -30782,8 +30824,18 @@ def gui(karte):
             return
         vormerken(nr)
 
+    _b_anwenden_alt = knopf_refs.get(
+        "Änderungen am markierten Patch anwenden …")
+    _b_anwenden = KNOPF(
+        _b_rechts, text=T("Änderungen am markierten Patch anwenden …"),
+        command=(lambda: _b_anwenden_alt.invoke())
+        if _b_anwenden_alt is not None else (lambda: None))
+    _b_anwenden.pack(fill="x", pady=(2, 0))
+    if _b_anwenden_alt is not None:
+        knopf_refs["Änderungen am markierten Patch anwenden …"] = _b_anwenden
+
     _b_knopfzeile = tk.Frame(_b_rechts, bg=FARBE_HINTERGRUND)
-    _b_knopfzeile.pack(fill="x", pady=(6, 0))
+    _b_knopfzeile.pack(fill="x", pady=(3, 0))
     _b_anhoeren = KNOPF(_b_knopfzeile, haupt=True, text=T("Anhören"),
                         command=lambda: abspielen())
     _b_anhoeren.pack(side="left", fill="x", expand=True)
@@ -30796,17 +30848,13 @@ def gui(karte):
     _b_stopp.pack(side="left")
     knopf_stopp = _b_stopp
     knopf_refs["Stopp"] = _b_stopp
-    KNOPF(_b_zeile2, text=T("Bearbeiten …"),
+    KNOPF(_b_zeile2, text=T("Wellenform & Tempo …"),
           command=lambda: _bearb_auf()).pack(side="left", padx=(4, 0))
-    KNOPF(_b_zeile2, text=T("Mehr …"),
+    KNOPF(_b_zeile2, text=T("Weitere Befehle"),
           command=lambda: _mehr_auf()).pack(side="left", padx=(4, 0))
     KNOPF(_b_zeile2, text=T("Lautstärke …"),
           command=lambda: lautstaerke_aendern()).pack(side="left", padx=(4, 0))
 
-    tk.Label(_b_rechts, text=T("Klick-Lautstärke, Klang, Halb/Doppelt, "
-                               "Eins setzen: im Bearbeiten-Dialog."),
-             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE, wraplength=440,
-             justify="left").pack(anchor="w", pady=(4, 0))
 
     zeit_var.trace_add("write", _b_titel_nachziehen)
 
@@ -30840,7 +30888,7 @@ def gui(karte):
     _bearb_fenster.protocol("WM_DELETE_WINDOW", _bearb_zu)
     _bearb_fuss = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
     _bearb_fuss.pack(side="bottom", fill="x", padx=14, pady=(6, 8))
-    tk.Label(_bearb_fuss, text=T("Alle Werkzeuge — das Hauptfenster bleibt die Liste."),
+    tk.Label(_bearb_fuss, text=T("Wellenform, Tempo & Metronom"),
              bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(side="left")
     KNOPF(_bearb_fuss, text=T("Fertig"), command=lambda: _bearb_zu(),
           haupt=True).pack(side="right")
@@ -30875,32 +30923,69 @@ def gui(karte):
     _mehr_fenster.withdraw()
     _mehr_fenster.configure(bg=FARBE_HINTERGRUND)
     _mehr_fenster.jamman_geschuetzt = True
-    _mehr_fenster.title(T("Mehr …"))
-    tk.Label(_mehr_fenster, text=T("Alle Werkzeuge — das Hauptfenster bleibt die Liste."),
-             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(padx=14, pady=(10, 4))
-    _mehr_rahmen = tk.Frame(_mehr_fenster, bg=FARBE_HINTERGRUND)
-    _mehr_rahmen.pack(fill="both", expand=True, padx=10, pady=4)
-    _mehr_aktionen = [
-        "Umbenennen …", "Platz ändern …",
-        "Änderungen am markierten Patch anwenden …", "Beschreibung …",
-        "Löschen", "Karte wählen", "Neu einlesen", "Datei aufs Pedal",
-        "Laufwerk auswerfen", "Sicherungen verwalten", "Alte Fassung zurückholen",
-        "▲ nach oben", "▼ nach unten", "Tauschen", "Freie Plätze nachrücken",
-        "Rückgängig", "Lautstärke-Änderung zurücknehmen …",
-        "Alle Patches gleich laut machen …", "Tempo aus Länge",
-        "Tempo übernehmen",
+    _mehr_fenster.title(T("Weitere Befehle"))
+    _mehr_karten = [
+        ("Die Karte",
+         "Karte wählen, neu einlesen, aufs Pedal, auswerfen",
+         ["Karte wählen", "Neu einlesen", "Datei aufs Pedal",
+          "Laufwerk auswerfen", "Sicherungen verwalten",
+          "Alte Fassung zurückholen"]),
+        ("Reihenfolge",
+         "Nach oben/unten, tauschen, Lücke füllen, rückgängig",
+         ["▲ nach oben", "▼ nach unten", "Tauschen",
+          "Freie Plätze nachrücken", "Rückgängig"]),
+        ("Lautstärke",
+         "Alle Patches gleich laut, Änderung zurücknehmen",
+         ["Lautstärke-Änderung zurücknehmen …",
+          "Alle Patches gleich laut machen …"]),
     ]
-    _mehr_i = 0
-    for _name in _mehr_aktionen:
-        if _name not in knopf_refs:
-            continue
-        _kn = KNOPF(_mehr_rahmen, text=_name,
-                    command=(lambda _n=_name: knopf_refs[_n].invoke()))
-        _kn.grid(row=_mehr_i // 2, column=_mehr_i % 2, sticky="ew",
-                 padx=4, pady=2)
-        _mehr_i += 1
-    _mehr_rahmen.columnconfigure(0, weight=1)
-    _mehr_rahmen.columnconfigure(1, weight=1)
+
+    _mehr_start = tk.Frame(_mehr_fenster, bg=FARBE_HINTERGRUND)
+    _mehr_detail = tk.Frame(_mehr_fenster, bg=FARBE_HINTERGRUND)
+
+    def _mehr_start_zeigen():
+        _mehr_detail.pack_forget()
+        _mehr_start.pack(fill="both", expand=True, padx=14, pady=6, before=_mehr_fuss)
+        for _w in _mehr_start.winfo_children():
+            _w.destroy()
+        tk.Label(_mehr_start, text=T("Was möchten Sie tun?"),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
+                 font=schrift(14, wichtig=True)).pack(anchor="w", pady=(4, 8))
+        _mehr_raster = tk.Frame(_mehr_start, bg=FARBE_HINTERGRUND)
+        _mehr_raster.pack(fill="both", expand=True)
+        for _i, (_titel, _besch, _befehle) in enumerate(_mehr_karten):
+            _kasten = tk.Frame(_mehr_raster, bg=FARBE_HINTERGRUND)
+            _kasten.grid(row=0, column=_i, sticky="nsew",
+                         padx=5, pady=5)
+            KNOPF(_kasten, text=T(_titel),
+                  command=lambda _n=_i: _mehr_gruppe_zeigen(_n)
+                  ).pack(fill="x")
+            tk.Label(_kasten, text=T(_besch), bg=FARBE_HINTERGRUND,
+                     fg=FARBE_LEISE, wraplength=240,
+                     justify="left").pack(anchor="w", padx=6, pady=(2, 6))
+        _mehr_raster.columnconfigure(0, weight=1)
+        _mehr_raster.columnconfigure(1, weight=1)
+        _mehr_raster.columnconfigure(2, weight=1)
+
+    def _mehr_gruppe_zeigen(nr):
+        _mehr_start.pack_forget()
+        for _w in _mehr_detail.winfo_children():
+            _w.destroy()
+        _mehr_detail.pack(fill="both", expand=True, padx=14, pady=6, before=_mehr_fuss)
+        _titel, _besch, _befehle = _mehr_karten[nr]
+        _kopf = tk.Frame(_mehr_detail, bg=FARBE_HINTERGRUND)
+        _kopf.pack(fill="x", pady=(2, 6))
+        KNOPF(_kopf, text="← " + T("Zurück"),
+              command=lambda: _mehr_start_zeigen()).pack(side="left")
+        tk.Label(_kopf, text=T(_titel), bg=FARBE_HINTERGRUND,
+                 fg=FARBE_SCHRIFT,
+                 font=schrift(14, wichtig=True)).pack(side="left", padx=10)
+        for _name in _befehle:
+            if _name not in knopf_refs:
+                continue
+            KNOPF(_mehr_detail, text=_name,
+                  command=(lambda _n=_name: knopf_refs[_n].invoke())
+                  ).pack(fill="x", pady=2)
 
     def _mehr_zu():
         try:
@@ -30910,6 +30995,7 @@ def gui(karte):
 
     def _mehr_auf():
         try:
+            _mehr_start_zeigen()
             _mehr_fenster.deiconify()
             _mehr_fenster.lift()
             _mehr_fenster.after(80, _mehr_fenster.lift)
@@ -30929,7 +31015,7 @@ def gui(karte):
     KNOPF(_mehr_fuss, text=T("Fertig"), command=lambda: _mehr_zu(),
           haupt=True).pack(side="right")
     try:
-        _mehr_fenster.geometry("900x620")
+        _mehr_fenster.geometry("820x560")
     except Exception:
         pass
 
@@ -42389,6 +42475,153 @@ _TEXTE_253b = {
     },
 }
 for _sprache, _texte in _TEXTE_253b.items():
+    TEXTE[_sprache].update(_texte)
+
+
+# 23.12.2026: Mehr-Fenster, 4 Bereiche (Kacheln + Gruppenliste).
+_TEXTE_254b = {
+    "en": {
+        "Diesen Patch": "This patch",
+        "Die Karte": "The card",
+        "Reihenfolge": "Order",
+        "Lautstärke & Tempo": "Volume & tempo",
+        "Umbenennen, Platz ändern, Beschreibung, löschen": "Rename, change slot, description, delete",
+        "Karte wählen, neu einlesen, aufs Pedal, auswerfen": "Choose card, reload, send to pedal, eject",
+        "Nach oben/unten, tauschen, Lücke füllen, rückgängig": "Move up/down, swap, fill gap, undo",
+        "Lautstärke, alle gleich laut, Tempo aus Länge": "Volume, equalise all, tempo from length",
+        "Was möchten Sie tun?": "What do you want to do?",
+        "Zurück": "Back",
+    },
+    "fr": {
+        "Diesen Patch": "Ce patch",
+        "Die Karte": "La carte",
+        "Reihenfolge": "Ordre",
+        "Lautstärke & Tempo": "Volume et tempo",
+        "Umbenennen, Platz ändern, Beschreibung, löschen": "Renommer, changer de place, description, supprimer",
+        "Karte wählen, neu einlesen, aufs Pedal, auswerfen": "Choisir la carte, recharger, sur la pédale, éjecter",
+        "Nach oben/unten, tauschen, Lücke füllen, rückgängig": "Monter/descendre, échanger, combler la lacune, annuler",
+        "Lautstärke, alle gleich laut, Tempo aus Länge": "Volume, tous au même niveau, tempo depuis la longueur",
+        "Was möchten Sie tun?": "Que voulez-vous faire",
+        "Zurück": "Retour",
+    },
+    "it": {
+        "Diesen Patch": "Questo patch",
+        "Die Karte": "La scheda",
+        "Reihenfolge": "Ordine",
+        "Lautstärke & Tempo": "Volume e tempo",
+        "Umbenennen, Platz ändern, Beschreibung, löschen": "Rinomina, cambia posto, descrizione, elimina",
+        "Karte wählen, neu einlesen, aufs Pedal, auswerfen": "Scegli scheda, ricarica, sulla pedaliera, espelli",
+        "Nach oben/unten, tauschen, Lücke füllen, rückgängig": "Su/giù, scambia, riempi il vuoto, annulla",
+        "Lautstärke, alle gleich laut, Tempo aus Länge": "Volume, tutti uguali, tempo dalla lunghezza",
+        "Was möchten Sie tun?": "Cosa vuoi fare?",
+        "Zurück": "Indietro",
+    },
+    "es": {
+        "Diesen Patch": "Este patch",
+        "Die Karte": "La tarjeta",
+        "Reihenfolge": "Orden",
+        "Lautstärke & Tempo": "Volumen y tempo",
+        "Umbenennen, Platz ändern, Beschreibung, löschen": "Renombrar, cambiar de sitio, descripción, borrar",
+        "Karte wählen, neu einlesen, aufs Pedal, auswerfen": "Elegir tarjeta, recargar, a la pedalera, expulsar",
+        "Nach oben/unten, tauschen, Lücke füllen, rückgängig": "Subir/bajar, intercambiar, llenar hueco, deshacer",
+        "Lautstärke, alle gleich laut, Tempo aus Länge": "Volumen, todos igual de alto, tempo por longitud",
+        "Was möchten Sie tun?": "¿Qué quieres hacer?",
+        "Zurück": "Atrás",
+    },
+    "pt": {
+        "Diesen Patch": "Este patch",
+        "Die Karte": "O cartão",
+        "Reihenfolge": "Ordem",
+        "Lautstärke & Tempo": "Volume e tempo",
+        "Umbenennen, Platz ändern, Beschreibung, löschen": "Renomear, mudar de lugar, descrição, excluir",
+        "Karte wählen, neu einlesen, aufs Pedal, auswerfen": "Escolher cartão, recarregar, para o pedal, ejetar",
+        "Nach oben/unten, tauschen, Lücke füllen, rückgängig": "Subir/descer, trocar, preencher vaga, desfazer",
+        "Lautstärke, alle gleich laut, Tempo aus Länge": "Volume, todos iguais, tempo pelo comprimento",
+        "Was möchten Sie tun?": "O que queres fazer?",
+        "Zurück": "Voltar",
+    },
+    "ja": {
+        "Diesen Patch": "この Patch",
+        "Die Karte": "カード",
+        "Reihenfolge": "順序",
+        "Lautstärke & Tempo": "音量とテンポ",
+        "Umbenennen, Platz ändern, Beschreibung, löschen": "名前を変更、スロットを変更、説明、削除",
+        "Karte wählen, neu einlesen, aufs Pedal, auswerfen": "カード選択、再読み込み、ペダルへ、取り出し",
+        "Nach oben/unten, tauschen, Lücke füllen, rückgängig": "上へ/下へ、入れ替え、すき間を詰める、元に戻す",
+        "Lautstärke, alle gleich laut, Tempo aus Länge": "音量、すべて同じ音量、長さからテンポ",
+        "Was möchten Sie tun?": "何をしますか？",
+        "Zurück": "戻る",
+    },
+    "zh": {
+        "Diesen Patch": "这个音色",
+        "Die Karte": "存储卡",
+        "Reihenfolge": "顺序",
+        "Lautstärke & Tempo": "音量与速度",
+        "Umbenennen, Platz ändern, Beschreibung, löschen": "重命名、改位置、描述、删除",
+        "Karte wählen, neu einlesen, aufs Pedal, auswerfen": "选择存储卡、重新读取、送到踏板、弹出",
+        "Nach oben/unten, tauschen, Lücke füllen, rückgängig": "上移/下移、交换、填补空位、撤销",
+        "Lautstärke, alle gleich laut, Tempo aus Länge": "音量、全部一样响、按长度算速度",
+        "Was möchten Sie tun?": "你想做什么？",
+        "Zurück": "返回",
+    },
+}
+for _sprache, _texte in _TEXTE_254b.items():
+    TEXTE[_sprache].update(_texte)
+
+
+# 23.12.2026: geschärfte Namen (Wellenform & Tempo; Weitere Befehle).
+_TEXTE_254c = {
+    "en": {
+        "Weitere Befehle": "More commands",
+        "Wellenform & Tempo": "Waveform & tempo",
+        "Wellenform & Tempo …": "Waveform & tempo …",
+        "Wellenform, Tempo & Metronom": "Waveform, tempo & metronome",
+        "Alle Patches gleich laut, Änderung zurücknehmen": "All patches equally loud, take back the change",
+    },
+    "fr": {
+        "Weitere Befehle": "Autres commandes",
+        "Wellenform & Tempo": "Forme d'onde et tempo",
+        "Wellenform & Tempo …": "Forme d'onde et tempo …",
+        "Wellenform, Tempo & Metronom": "Forme d'onde, tempo et métronome",
+        "Alle Patches gleich laut, Änderung zurücknehmen": "Tous les patches au même volume, annuler la modification",
+    },
+    "it": {
+        "Weitere Befehle": "Altri comandi",
+        "Wellenform & Tempo": "Forma d'onda e tempo",
+        "Wellenform & Tempo …": "Forma d'onda e tempo …",
+        "Wellenform, Tempo & Metronom": "Forma d'onda, tempo e metronomo",
+        "Alle Patches gleich laut, Änderung zurücknehmen": "Tutti i patch allo stesso volume, annulla la modifica",
+    },
+    "es": {
+        "Weitere Befehle": "Más comandos",
+        "Wellenform & Tempo": "Forma de onda y tempo",
+        "Wellenform & Tempo …": "Forma de onda y tempo …",
+        "Wellenform, Tempo & Metronom": "Forma de onda, tempo y metrónomo",
+        "Alle Patches gleich laut, Änderung zurücknehmen": "Todos los patches igual de altos, deshacer el cambio",
+    },
+    "pt": {
+        "Weitere Befehle": "Mais comandos",
+        "Wellenform & Tempo": "Forma de onda e tempo",
+        "Wellenform & Tempo …": "Forma de onda e tempo…",
+        "Wellenform, Tempo & Metronom": "Forma de onda, tempo e metrónomo",
+        "Alle Patches gleich laut, Änderung zurücknehmen": "Todos os patches igualmente altos, desfazer a alteração",
+    },
+    "ja": {
+        "Weitere Befehle": "その他のコマンド",
+        "Wellenform & Tempo": "波形とテンポ",
+        "Wellenform & Tempo …": "波形とテンポ …",
+        "Wellenform, Tempo & Metronom": "波形・テンポ・メトロノーム",
+        "Alle Patches gleich laut, Änderung zurücknehmen": "すべての Patch を同じ音量に、変更を元に戻す",
+    },
+    "zh": {
+        "Weitere Befehle": "更多命令",
+        "Wellenform & Tempo": "波形与速度",
+        "Wellenform & Tempo …": "波形与速度 …",
+        "Wellenform, Tempo & Metronom": "波形、速度与节拍器",
+        "Alle Patches gleich laut, Änderung zurücknehmen": "所有音色一样响、撤销更改",
+    },
+}
+for _sprache, _texte in _TEXTE_254c.items():
     TEXTE[_sprache].update(_texte)
 
 
