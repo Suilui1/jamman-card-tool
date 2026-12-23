@@ -32,7 +32,12 @@ JamMan Solo** have been confirmed on real pedals; for the **Delay** this include
 the audio file `phrase.wav` (issue #2, 23 Nov 2026), for the **Solo** writing over
 USB and Loop/Single (issue #8, 15 Dec 2026). For the **Stereo**, the reporter has
 confirmed the fixes from issues #6 and #7. For the **Solo HD**, reading and writing
-are verified; its device status remains open (see the table).
+are verified. DigiTech has corrected its website after my inquiries: it had shown
+incomplete and incorrect information (10 instead of 15 Mastelotto loops). Per the
+manufacturer's statement (ticket 13347, 22 Dec 2026) the Solo HD is a Solo XT with
+upgraded A/D and D/A converters; the "JamMan Solo XT" USB identification and the
+15 Mastelotto factory loops are normal (see the table). The firmware status is open
+because my question to DigiTech about it is still unanswered (see the table).
 
 **If the tool ever stops working.** A card should not hold anyone hostage:
 `jamman.py herausgeben --karte <path> --ziel <folder>` (or in the window "Manage
@@ -434,7 +439,7 @@ arrives — not when something sounds plausible.
 | JamMan Stereo | `JamManStereo` | a user on his own pedal, Kubuntu, 13 Nov 2026 ("Funktioniert, top."); the bugs from issues #6 (10 Dec 2026) and #7 (13 Dec 2026) were confirmed by the reporter | confirmed | other systems untested |
 | JamMan Delay | `JamManDelay` | Plywood1107: XML files (20 Nov 2026) and the folder listing with `phrase.wav` (23 Nov 2026) — 13 patches | confirmed | — |
 | JamMan Solo | `xml` (`JamManSolo`) | neptoess (issue #8): USB writing confirmed on 15 Dec 2026, Loop/Single in 3.145.222; no SD card present | USB writing confirmed | SD card not tested |
-| JamMan Solo HD | `JamManSoloXT` | own unit, 4 Dec 2026: 50 patches read, writing/renaming/deleting verified on the card; second unit on 17 Dec 2026 measured read-only (different GUID, same XT identification and XT factory loops) | reading and writing verified | **device status unresolved**: both units identify over USB as Solo XT (firmware 5632) and carry the 15 XT factory loops. Thomann checked its entire stock and says all units are identical; a statement from DigiTech is pending. How an undisputed Solo HD identifies itself is unknown |
+| JamMan Solo HD | `JamManSoloXT` | own unit, 4 Dec 2026: 50 patches read, writing/renaming/deleting verified on the card; second unit on 17 Dec 2026 measured read-only (different GUID, same XT identification, firmware 5632); DigiTech statement, ticket 13347, 22 Dec 2026 | reading and writing verified | **Manufacturer statement** (website was incomplete and wrong; corrected after my inquiries): the Solo HD is a Solo XT with upgraded A/D and D/A converters; the "JamMan Solo XT" USB identification is correct, and all 15 factory loops are Pat Mastelotto loops (the website said "10" instead of 15). Open: firmware status (my units: 5632, display 1.06; a unit in Switzerland: 1.05; question to DigiTech of 22 Dec 2026 unanswered), converter type, and confirmation of individual units by GUID/serial; it is also unresolved how the firmware addresses the other converter |
 
 **The evidence itself sits in `Belege/` in the repository** — with date, source
 and what it explicitly does **not** prove.
@@ -765,8 +770,9 @@ not draw, and the tool falls back to its text menu.
 **Why copy the card before the first write?** Because a backup is cheaper than a
 broken card — even when the layout is on record, as it is for the Solo XT, Stereo,
 Delay and JamMan Solo (own card, and issues #2 and #8; see the table above). For the
-Solo HD, reading and writing are verified, but the device status remains open. Since 1.x
-the tool backs up before every write — the extra copy by hand is belt and braces.
+Solo HD, reading and writing are verified; according to DigiTech, its XT
+identification is normal. Since 1.x the tool backs up before every write — the extra
+copy by hand is belt and braces.
 
 **macOS says the starter is "from the internet"?** Once in Terminal:
 
