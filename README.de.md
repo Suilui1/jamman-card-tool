@@ -31,8 +31,13 @@ was offen bleibt. **Solo XT, Stereo, Delay und der originale JamMan Solo** sind 
 echten Pedalen bestätigt; beim **Delay** schließt das die Audiodatei `phrase.wav`
 ein (Issue #2, 23.11.2026), beim **Solo** das Schreiben über USB und Loop/Single
 (Issue #8, 15.12.2026). Beim **Stereo** sind die Korrekturen aus Issue #6 und #7
-vom Melder bestätigt. Beim **Solo HD** sind Lesen und Schreiben belegt; der
-Gerätestand bleibt offen (siehe Tabelle).
+vom Melder bestätigt. Beim **Solo HD** sind Lesen und Schreiben belegt. DigiTech
+hat auf meine Nachfragen hin seine Website korrigiert: Dort standen unvollständige
+und falsche Angaben (10 statt 15 Mastelotto-Loops). Laut Herstellerangabe (Ticket
+13347, 22.12.2026) ist der Solo HD ein Solo XT mit besseren A/D-/D/A-Wandlern; die
+USB-Kennung „JamMan Solo XT“ und die 15 Mastelotto-Werksloops sind normal (siehe
+Tabelle). Der Firmwarestand ist offen, weil meine Nachfrage bei DigiTech noch
+unbeantwortet ist (siehe Tabelle).
 
 **Wenn das Werkzeug einmal nicht mehr läuft.** Eine Karte soll niemanden
 festhalten: `jamman.py herausgeben --karte <pfad> --ziel <ordner>` (oder im Fenster
@@ -435,7 +440,7 @@ ein Beleg dazukommt — nicht, wenn etwas plausibel klingt.
 | JamMan Stereo | `JamManStereo` | Nutzer am eigenen Pedal, Kubuntu, 13.11.2026 („Funktioniert, top."); die Fehler aus Issue #6 (10.12.2026) und #7 (13.12.2026) sind vom Melder bestätigt | geprüft | andere Systeme ungeprüft |
 | JamMan Delay | `JamManDelay` | Plywood1107: XML-Dateien (20.11.2026) und die Ordnerliste mit `phrase.wav` (23.11.2026) — 13 Patches | geprüft | — |
 | JamMan Solo | `xml` (`JamManSolo`) | neptoess (Issue #8): USB-Schreiben am 15.12.2026 bestätigt, Loop/Single in 3.145.222 bestätigt; keine SD-Karte vorhanden | USB-Schreiben bestätigt | SD-Karte nicht getestet |
-| JamMan Solo HD | `JamManSoloXT` | eigenes Gerät, 4.12.2026: 50 Patches gelesen, Schreiben/Umbenennen/Löschen auf der Karte geprüft; zweites Gerät 17.12.2026 nur lesend gemessen (andere GUID, gleiche XT-Kennung und XT-Werksloops) | Lesen und Schreiben belegt | **Gerätestand nicht geklärt**: beide Geräte melden sich über USB als Solo XT (Firmware 5632) und tragen die 15 XT-Werksloops. Thomann hat den gesamten Bestand geprüft und alle Geräte als baugleich bezeichnet; eine Auskunft von DigiTech steht aus. Wie ein unbestritten echter Solo HD sich meldet, ist unbekannt |
+| JamMan Solo HD | `JamManSoloXT` | eigenes Gerät, 4.12.2026: 50 Patches gelesen, Schreiben/Umbenennen/Löschen auf der Karte geprüft; zweites Gerät 17.12.2026 nur lesend gemessen (andere GUID, gleiche XT-Kennung, Firmware 5632); Herstellerauskunft DigiTech, Ticket 13347, 22.12.2026 | Lesen und Schreiben belegt | **Herstellerangabe** (Website war unvollständig und falsch; auf meine Nachfragen hin korrigiert): Der Solo HD ist ein Solo XT mit besseren A/D-/D/A-Wandlern; die USB-Kennung „JamMan Solo XT“ ist richtig, und alle 15 Werksloops sind Pat-Mastelotto-Loops (auf der Website stand „10“ statt 15). Offen: Firmwarestand (meine Geräte: 5632, Anzeige 1.06; ein Gerät aus der Schweiz: 1.05; Nachfrage bei DigiTech vom 22.12.2026 unbeantwortet), Wandlertyp und Einzelbestätigung anhand GUID/Serie; ungeklärt ist auch, wie die Firmware den anderen Wandler anspricht |
 
 **Die Belege selbst liegen im Repository unter `Belege/`** — mit Datum, Herkunft
 und dem, was sie ausdrücklich **nicht** belegen.
@@ -763,9 +768,9 @@ damit zeichnet das Fenster nicht, und das Werkzeug weicht aufs Textmenü aus.
 ist als eine kaputte Karte — auch dann, wenn der Aufbau belegt ist: Beim Solo XT,
 Stereo, Delay und JamMan Solo ist er es (eigene Karte beziehungsweise Rückmeldungen
 aus Issue #2 und #8, siehe die Tabelle weiter oben), beim Solo HD ist Lesen und
-Schreiben belegt; der Gerätestand bleibt offen. Seit 1.x sichert das Werkzeug vor
-jedem Schreiben selbst — die zusätzliche Kopie von Hand ist der Gürtel zum
-Hosenträger.
+Schreiben belegt; laut DigiTech ist seine XT-Kennung normal. Seit 1.x sichert das
+Werkzeug vor jedem Schreiben selbst — die zusätzliche Kopie von Hand ist der Gürtel
+zum Hosenträger.
 
 **macOS sagt, die Startdatei sei „aus dem Internet"?** Einmal im Terminal:
 
