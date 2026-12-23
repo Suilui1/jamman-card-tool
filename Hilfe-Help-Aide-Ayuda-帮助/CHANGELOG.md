@@ -1,3 +1,12 @@
+## 3.145.251 — 2026-12-23
+
+- **„Ganz ans Ende“ findet auch bei Patch200 einen Platz.** Lag der letzte
+  Patch auf Platz 200 (etwa Patch01–25 und Patch200), rechnete die
+  Voreinstellung höchste Nummer + 1 = 201 und brach mit „Platz 200 ist
+  belegt“ ab, obwohl weiter vorn Plätze frei waren. Jetzt nimmt sie die
+  erste freie Lücke und sagt es in der Fortschrittsanzeige. Ist der
+  Speicher wirklich voll, bleibt die Fehlermeldung.
+
 ## 3.145.250 — 2026-12-23
 
 - **Tk-Fehler blockieren die Oberfläche nicht mehr.** Ein Fehler aus einem
