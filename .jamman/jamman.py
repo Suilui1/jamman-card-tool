@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.258 (24.12.2026)"
+FASSUNG = "3.145.259 (24.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -11717,7 +11717,7 @@ def sicherung_auswaehlen(haupfenster, eintraege, gewaehlt=0):
     liste = tk.Listbox(rahmen, height=min(14, max(5, len(eintraege))), bg=FARBE_LISTE,
                        fg=FARBE_SCHRIFT, exportselection=False,
                        activestyle="dotbox")
-    balken = tk.Scrollbar(rahmen, orient="vertical", command=liste.yview)
+    balken = DUNKEL_SCROLLBAR(rahmen, orient="vertical", command=liste.yview)
     liste.configure(yscrollcommand=balken.set)
     liste.pack(side="left", fill="both", expand=True)
     balken.pack(side="right", fill="y")
@@ -11746,7 +11746,6 @@ def sicherung_auswaehlen(haupfenster, eintraege, gewaehlt=0):
 def sicherung_zeigen(haupfenster, stand, titel, fehlend, weitere):
     """Fenster mit der Liste der Titel; gibt True zurück, wenn zurückgeholt werden soll."""
     import tkinter as tk
-    from tkinter import ttk
 
     antwort = {"ja": False}
     dlg = tk.Toplevel(haupfenster)
@@ -11764,7 +11763,7 @@ def sicherung_zeigen(haupfenster, stand, titel, fehlend, weitere):
     rahmen.pack(fill="both", expand=True, padx=16, pady=(0, 8))
     liste = tk.Listbox(rahmen, height=min(16, max(6, len(titel))), bg=FARBE_LISTE,
                        fg=FARBE_SCHRIFT, selectmode="none", exportselection=False)
-    balken = ttk.Scrollbar(rahmen, orient="vertical", command=liste.yview)
+    balken = DUNKEL_SCROLLBAR(rahmen, orient="vertical", command=liste.yview)
     liste.configure(yscrollcommand=balken.set)
     liste.pack(side="left", fill="both", expand=True)
     balken.pack(side="right", fill="y")
@@ -13016,6 +13015,35 @@ def stil_setzen(fenster):
     stil.configure("TLabel", background=FARBE_HINTERGRUND, foreground=FARBE_SCHRIFT)
     stil.configure("TCombobox", fieldbackground="#161616", foreground="#f2f2f2",
                    background="#3c3c3c", padding=3)
+    # 24.12.2026 (Julius: „der weisse senkrechte scroll balken tut in den Augen
+    # weh“): klassische tk.Scrollbar nimmt auf macOS keine Dunkelfarbe an.
+    # ttk mit »clam«-Stil: Trog wie die Liste, Regler und Pfeile dunkel.
+    try:
+        stil.configure("Dunkel.Vertical.TScrollbar", gripcount=0,
+                       background=FARBE_KARTE, darkcolor=FARBE_KARTE,
+                       lightcolor=FARBE_KARTE, troughcolor=FARBE_LISTE,
+                       bordercolor=FARBE_HINTERGRUND, arrowcolor=FARBE_SCHRIFT)
+        stil.map("Dunkel.Vertical.TScrollbar",
+                 background=[("active", FARBE_AUSWAHL), ("pressed", FARBE_AUSWAHL)],
+                 arrowcolor=[("active", FARBE_AUSWAHL_SCHRIFT)])
+        stil.configure("Dunkel.Horizontal.TScrollbar", gripcount=0,
+                       background=FARBE_KARTE, darkcolor=FARBE_KARTE,
+                       lightcolor=FARBE_KARTE, troughcolor=FARBE_LISTE,
+                       bordercolor=FARBE_HINTERGRUND, arrowcolor=FARBE_SCHRIFT)
+        stil.map("Dunkel.Horizontal.TScrollbar",
+                 background=[("active", FARBE_AUSWAHL), ("pressed", FARBE_AUSWAHL)])
+    except Exception:
+        pass
+
+
+def DUNKEL_SCROLLBAR(master, **angaben):
+    """ttk-Scrollbar im dunklen Stil (24.12.2026: der weisse Balken blendete)."""
+    import tkinter.ttk as ttk
+    if angaben.get("orient") == "horizontal":
+        angaben.setdefault("style", "Dunkel.Horizontal.TScrollbar")
+    else:
+        angaben.setdefault("style", "Dunkel.Vertical.TScrollbar")
+    return ttk.Scrollbar(master, **angaben)
 
 
 # --- Fünf Farbsätze für verschiedene Tageszeiten (28.11.2026) --------------------
@@ -13394,7 +13422,7 @@ def bericht_fenster(haupfenster, text):
     anzeige = tk.Text(rahmen, bg=FARBE_LISTE, fg=FARBE_SCHRIFT, relief="flat",
                       font=schrift(10), wrap="word")
     anzeige.pack(side="left", fill="both", expand=True)
-    roll = tk.Scrollbar(rahmen, command=anzeige.yview)
+    roll = DUNKEL_SCROLLBAR(rahmen, command=anzeige.yview)
     roll.pack(side="right", fill="y")
     anzeige.config(yscrollcommand=roll.set)
     anzeige.insert("1.0", text)
@@ -14601,6 +14629,16 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                             # (B-Hauptansicht) ist kein Dialog und bleibt stehen.
                             if (w.winfo_class() == "Toplevel" and w.winfo_viewable()
                                     and not getattr(w, "jamman_geschuetzt", False)):
+                                # 24.12.2026: jeden Dialog vor dem Schließen messen
+                                # (Titel, Ist- und Bedarfsgröße) — so sieht der
+                                # Selbsttest auch die Fenster, die bisher nie geöffnet
+                                # wurden.
+                                try:
+                                    fenster_merker.setdefault("dialoge", []).append(
+                                        (w.title(), int(w.winfo_width()), int(w.winfo_height()),
+                                         int(w.winfo_reqwidth()), int(w.winfo_reqheight())))
+                                except Exception:
+                                    pass
                                 try:
                                     w.grab_release()
                                 except Exception:
@@ -14940,6 +14978,57 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                                             + ", ".join(_fehlend))
                 except Exception as _ausn:
                     fehler_liste.append("Reihenfolge nicht prüfbar: %s" % _ausn)
+
+                # 24.12.2026 (Julius: „alle ungeprueften Fenster in den Selbsttest
+                # einbeziehen“): Diese vier Dialoge wurden vom Knopf-Rundgang nie
+                # geöffnet. Jetzt werden sie mit Testdaten aufgebaut und geprüft;
+                # der Wächter protokolliert sie und schließt sie.
+                _dialogordner = tempfile.mkdtemp(prefix="jamman-dialoge-")
+                try:
+                    with open(os.path.join(_dialogordner, "Probe.txt"), "w",
+                              encoding="utf-8") as _f:
+                        _f.write("Patch01\tExample 01 Intro\nPatch02\tExample 02 Verse\n")
+
+                    def _dialog_pruefen(_name, _fn):
+                        _vor = len(fenster_merker.get("dialoge", []))
+                        try:
+                            _fn()
+                        except Exception as _fehler:
+                            fehler_liste.append("%s: %s" % (_name, _fehler))
+                            return
+                        for _ in range(30):
+                            if len(fenster_merker.get("dialoge", [])) > _vor:
+                                break
+                            self.update()
+                            time.sleep(0.05)
+                        if len(fenster_merker.get("dialoge", [])) <= _vor:
+                            fehler_liste.append("%s nicht geöffnet" % _name)
+
+                    _dialog_pruefen("Selbsttest-Bericht", lambda: bericht_fenster(
+                        self, "Selbsttest\nProbetext fuer die Anzeige.\n"))
+                    _dialog_pruefen("Anleitung", lambda: _anleitung_fenster(
+                        self, ("Probetext der Anleitung.\n" * 20)))
+                    import wave as _welle
+                    _wav = os.path.join(_dialogordner, "probe.wav")
+                    with _welle.open(_wav, "wb") as _wf:
+                        _wf.setnchannels(1); _wf.setsampwidth(2); _wf.setframerate(44100)
+                        _wf.writeframes(b"\0\0" * 44100)
+                    _dialog_pruefen("Datei teilen", lambda: teilen_fenster(_wav, self))
+                    _alt_einstellung_lesen = einstellung_lesen
+                    def _dialog_einstellung_lesen(_n, _v=""):
+                        if _n == "usb_setlist_pfad":
+                            return _dialogordner
+                        return _alt_einstellung_lesen(_n, _v)
+                    globals()["einstellung_lesen"] = _dialog_einstellung_lesen
+                    try:
+                        _dialog_pruefen("Setlists anpassen", lambda: fenster_setlists(
+                            [(1, 2)], self))
+                    finally:
+                        globals()["einstellung_lesen"] = _alt_einstellung_lesen
+                except Exception as _dialogfehler:
+                    fehler_liste.append("Dialoge: %s" % _dialogfehler)
+                finally:
+                    shutil.rmtree(_dialogordner, ignore_errors=True)
 
                 self.quit()
 
@@ -19149,7 +19238,7 @@ def fenster_setlists(zuege, haupfenster, luecken=None):
                          selectbackground=FARBE_AUSWAHL, selectforeground=FARBE_AUSWAHL_SCHRIFT, selectmode="extended",
                          exportselection=False, font=schrift(10))
     anzeige.pack(side="left", fill="both", expand=True)
-    roll = tk.Scrollbar(rahmen, command=anzeige.yview)
+    roll = DUNKEL_SCROLLBAR(rahmen, command=anzeige.yview)
     roll.pack(side="right", fill="y")
     anzeige.config(yscrollcommand=roll.set)
     for _pfad, name, anzahl in dateien:
@@ -19323,7 +19412,7 @@ def fenster_pegelprotokolle(ordner, haupfenster):
                          selectbackground=FARBE_AUSWAHL, selectforeground=FARBE_AUSWAHL_SCHRIFT, exportselection=False,
                          font=schrift(10))
     anzeige.pack(side="left", fill="both", expand=True)
-    roll = tk.Scrollbar(rahmen, command=anzeige.yview)
+    roll = DUNKEL_SCROLLBAR(rahmen, command=anzeige.yview)
     roll.pack(side="right", fill="y")
     anzeige.config(yscrollcommand=roll.set)
 
@@ -19460,7 +19549,7 @@ def fenster_aufraeumen(ziel, haupfenster, sichern=None):
                          selectbackground=FARBE_AUSWAHL, selectforeground=FARBE_AUSWAHL_SCHRIFT, selectmode="extended",
                          exportselection=False, font=schrift(10))
     anzeige.pack(side="left", fill="both", expand=True)
-    roll = tk.Scrollbar(rahmen, command=anzeige.yview)
+    roll = DUNKEL_SCROLLBAR(rahmen, command=anzeige.yview)
     roll.pack(side="right", fill="y")
     anzeige.config(yscrollcommand=roll.set)
 
@@ -21399,7 +21488,7 @@ def _anleitung_fenster(haupfenster, text, titel=None):
 
     rahmen = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
     rahmen.pack(fill="both", expand=True, padx=14, pady=(14, 8))
-    rolle = tk.Scrollbar(rahmen)
+    rolle = DUNKEL_SCROLLBAR(rahmen)
     rolle.pack(side="right", fill="y")
     bereich = tk.Text(rahmen, wrap="word", yscrollcommand=rolle.set,
                       bg=FARBE_LISTE, fg=FARBE_SCHRIFT, insertbackground=FARBE_SCHRIFT,
@@ -21764,7 +21853,7 @@ def _usb_fenster_bauen(haupfenster, g_modul, oeffne_karte=None, audio=None,
                        height=_listen_hoehe, font=schrift(10, wichtig=True), selectmode="extended",
                        exportselection=False)
     liste.pack(side="left", fill="both", expand=True)
-    rollbalken = tk.Scrollbar(liste_rahmen, command=liste.yview)
+    rollbalken = DUNKEL_SCROLLBAR(liste_rahmen, command=liste.yview)
     rollbalken.pack(side="right", fill="y")
     liste.config(yscrollcommand=rollbalken.set)
 
@@ -26266,7 +26355,7 @@ def gui(karte):
                        activestyle="none", selectmode="extended",
                        exportselection=False)
     liste.pack(side="left", fill="both", expand=True)
-    rollbalken = tk.Scrollbar(rahmen, command=lambda *a: liste.yview(*a))
+    rollbalken = DUNKEL_SCROLLBAR(rahmen, command=lambda *a: liste.yview(*a))
     rollbalken.pack(side="right", fill="y")
     liste.config(yscrollcommand=rollbalken.set)
 
@@ -26291,8 +26380,24 @@ def gui(karte):
         waren zugleich unerreichbar, weil das Fenster nicht scrollt.
         """
         try:
-            _b = min(1200, max(640, _bearb_fenster.winfo_screenwidth() - 80))
-            _h = min(900, max(360, _bearb_fenster.winfo_screenheight() - 80))
+            # Erst rechnen lassen: auf Ubuntu/Windows ist winfo_reqwidth vor dem
+            # ersten Deiconify noch nicht berechnet (dort kam 640 statt 1059).
+            _bearb_fenster.update_idletasks()
+            _sw = _bearb_fenster.winfo_screenwidth()
+            _sh = _bearb_fenster.winfo_screenheight()
+            # 24.12.2026: Das Fenster war bis 1200×900 groß, der Inhalt braucht
+            # auf dem Mac nur 925×569 (Ubuntu 1035×519) — eine riesige leere
+            # Fläche, die Proportionen stimmten nicht. Jetzt: Breite aus dem
+            # Bedarf (640–1200), Höhe aus dem Bedarf nach dem Umbruch, jeweils
+            # höchstens der Schirm minus Rand.
+            # Die Wellenform ist so breit wie das Fenster. Deshalb die Breite
+            # wieder bis zum vollen Rahmen (Schirm-80, höchstens 1200) — nur
+            # die Höhe bleibt inhaltsbasiert. So wird die Welle breiter, ohne
+            # dass der leere Riesenbereich zurückkommt (Julius 24.12.2026).
+            _b = min(1200, max(640, _sw - 80))
+            _bearb_fenster.geometry("%dx400" % _b)
+            _bearb_fenster.update_idletasks()
+            _h = min(900, _sh - 80, max(360, _bearb_fenster.winfo_reqheight() + 24))
             _bearb_fenster.geometry("%dx%d" % (_b, _h))
         except Exception:
             _bearb_fenster.geometry("1200x900")
@@ -26302,7 +26407,9 @@ def gui(karte):
     spuren.pack(fill="x", padx=14, pady=(6, 0))
     # Höher als 26 (7.12.2026, Julius: »keine wellenform sichtbar«): Bei 26 Punkten
     # fraß die 15-Punkte-Zeitachse fast alles, die Welle blieb 1–2 Pixel hoch.
-    leinwand = tk.Canvas(spuren, height=54 if KNAPP else 84, bg=FARBE_LISTE,
+    # 24.12.2026 (Julius: „und höher auch“): die Welle ist jetzt doppelt so hoch.
+    # Zeichnung, Zeitachse und Marke nehmen leinwand.winfo_height() — Zoom bleibt.
+    leinwand = tk.Canvas(spuren, height=108 if KNAPP else 168, bg=FARBE_LISTE,
                          highlightthickness=0, borderwidth=0)
     leinwand.pack(fill="x")
 
@@ -26908,7 +27015,7 @@ def gui(karte):
         welle_laden()
         abspielen()
 
-    def plane_beobachten(ms=300):
+    def plane_beobachten(ms=16):
         """Plant die Überwachung - und hebt eine alte auf.
 
         Ohne das liefen mehrere Beobachter gleichzeitig (nach einem Sprung
@@ -26951,7 +27058,7 @@ def gui(karte):
         if abschnitte[0][0] in nummern:
             _auswahl_auf(abschnitte[0][0])
         zeichne_welle()
-        plane_beobachten(120)
+        plane_beobachten(16)
 
     def plane_umschalten():
         """Zeitpunkt für das Umschalten aus der laufenden Wiedergabe planen.
@@ -27034,12 +27141,12 @@ def gui(karte):
                         else:
                             zeichne_welle(nur_marke=True)
                         break
-                plane_beobachten(120)
+                plane_beobachten(16)
                 return
             if zustand["dauer"] and not scrubbt_gerade():
                 zustand["marke"] = min(zustand["dauer"], lauf)
                 zeichne_welle(nur_marke=True)
-            plane_beobachten(300)
+            plane_beobachten(16)
         else:
             zustand["spieler"] = None
             if zustand.get("temp"):
@@ -27324,7 +27431,7 @@ def gui(karte):
         rahmen.pack(fill="both", expand=True, padx=14, pady=4)
         S, H = 920, 650
         cv = tk.Canvas(rahmen, bg=FARBE_HINTERGRUND, highlightthickness=0, width=S, height=680)
-        sb = tk.Scrollbar(rahmen, orient="vertical", command=cv.yview)
+        sb = DUNKEL_SCROLLBAR(rahmen, orient="vertical", command=cv.yview)
         cv.configure(yscrollcommand=sb.set)
         cv.pack(side="left", fill="both", expand=True)
         sb.pack(side="right", fill="y")
@@ -28346,7 +28453,8 @@ def gui(karte):
             status_var.set(status_var.get() + " · "
                            + T("Klick: ohne Feinausrichtung (ffmpeg fehlt)"))
         plane_umschalten()
-        plane_beobachten(300)
+        # 24.12.2026: Takt 300->16 ms (Julius: „rein optisch geruckelt“) — 60 fps Cursor.
+        plane_beobachten(16)
 
     def aufspielen_mit_balken(datei, st, rh, wg, fade_wert, gain_wert, normieren,
                               kuerzen, platz, neu_bpm, neu_schlaege,
