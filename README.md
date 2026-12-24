@@ -5,7 +5,7 @@
 # JamMan Card Tool — memory card of the JamMan Solo XT, Solo HD, Solo, Stereo and Delay
 
 **Official repository.** This is the original JamMan Card Tool repository by Suilui1.
-The latest release is [v3.145.260 (24 December 2026)](https://github.com/Suilui1/jamman-card-tool/releases/latest).
+The latest release is [v3.145.261 (24 December 2026)](https://github.com/Suilui1/jamman-card-tool/releases/latest).
 Other copies or forks can be older.
 
 ![The window](.jamman/docs/fenster-englisch.png)
@@ -677,6 +677,11 @@ you press UP/DOWN by hand — that leaves a short pause.
 
 The tool does the same for checking: the tick box "continue automatically"
 or the "cue" button plays the parts without a gap (version 3.27 and later).
+
+Each part brings its own saved tempo and time signature; if a part has none, the
+value measured at the start stays. With the click enabled, it follows each part
+at that tempo. The small waveform in the main window can also be dragged with
+the mouse — the arrow keys work the same way.
 
 ## Status
 

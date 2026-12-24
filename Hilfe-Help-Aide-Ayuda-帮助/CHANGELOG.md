@@ -1,3 +1,13 @@
+## 3.145.261 — 2026-12-24
+
+- **Tempo, Taktart und Klick laufen beim Weiterspielen mit:** Jeder Abschnitt
+  übernimmt sein eigenes gespeichertes Tempo und seine Taktart; hat er keins,
+  bleibt der gemessene Wert. Mit „Klick hörbar“ liegt der Klick für jeden
+  Abschnitt passend dabei.
+- **Wellenform mit der Maus ziehen:** In der kleinen Wellenform im Hauptfenster
+  setzt Klicken und Ziehen den Cursor, Loslassen springt dorthin. Die
+  Pfeiltasten gingen schon.
+
 ## 3.145.260 — 2026-12-24
 
 - **Klarer Einstieg:** „Karte wählen“ und „Neu einlesen“ stehen jetzt oben im
