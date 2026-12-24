@@ -62,6 +62,11 @@ import wave
 import xml.etree.ElementTree as ET
 from datetime import datetime
 
+# Windows: ffmpeg/ffprobe sind Konsolenprogramme. Ohne CREATE_NO_WINDOW blitzt bei
+# jedem Start ein schwarzes Fenster auf (Julius 24.12.2026: »beim scrollen ploppt
+# immer kurz ein ffmpeg terminal fenster auf«). Auf macOS/Linux ist der Wert 0.
+OHNE_FENSTER = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
 # Werte, die auf der Karte tatsaechlich vorkommen (am 26.10.2026 aus allen
 # Sicherungen gelesen). Es gibt genau zwei Stopp-Arten und zwei Rhythmen;
 # "Finish" aus der alten Oberflaeche ist auf dieser Karte nicht vorhanden und
@@ -87,7 +92,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.261 (24.12.2026)"
+FASSUNG = "3.145.262 (24.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -478,7 +483,8 @@ def mische_ton_und_klick(ton_pfad, klick_pfad, ziel=None):
              "[0:a][1:a]amix=inputs=2:duration=first:normalize=0,"
              "alimiter=limit=0.98:level=false[a]",
              "-map", "[a]", ziel],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180)
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180,
+            creationflags=OHNE_FENSTER)
     except Exception:
         r = None
     if (r is None or r.returncode != 0 or not os.path.isfile(ziel)
@@ -1318,7 +1324,8 @@ def wandle_nach_44k(quelle, ziel, ziel_kanaele=2):
     if ffmpeg:
         r = subprocess.run([ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
                             "-i", quelle, "-ar", "44100", "-ac", str(ziel_kanaele),
-                            "-c:a", "pcm_s16le", ziel], capture_output=True, text=True)
+                            "-c:a", "pcm_s16le", ziel], capture_output=True,
+                           text=True, creationflags=OHNE_FENSTER)
         if r.returncode == 0 and os.path.exists(ziel):
             return True
     # Letzter Weg: selbst umrechnen (nur WAV, nur Kanäle/Dopplung)
@@ -2542,7 +2549,7 @@ def wav_rueckwaerts(pfad, ziel=None):
         ffmpeg = werkzeug_pfad("ffmpeg") or "ffmpeg"
         r = subprocess.run([ffmpeg, "-v", "error", "-y", "-i", pfad,
                             "-af", "areverse", ziel],
-                           capture_output=True)
+                           capture_output=True, creationflags=OHNE_FENSTER)
     if r.returncode != 0 or not os.path.exists(ziel):
         return None
     return ziel
@@ -2575,7 +2582,7 @@ def wav_info(pfad):
         r = subprocess.run([ffprobe, "-v", "error", "-show_entries",
                             "stream=sample_rate,channels,bits_per_sample:format=duration",
                             "-of", "default=noprint_wrappers=1", pfad],
-                           capture_output=True, text=True)
+                           capture_output=True, text=True, creationflags=OHNE_FENSTER)
         for zeile in r.stdout.splitlines():
             if "=" in zeile:
                 k, v = zeile.split("=", 1)
@@ -15442,6 +15449,36 @@ def audiotest(basis=None, ausgeben=True):
     return gut, "\n".join(zeilen)
 
 
+def ffmpeg_fenster_pruefen():
+    """24.12.2026 (Julius, Windows): kein ffmpeg-Konsolenfenster aufploppen lassen.
+
+    Prüft, daß jeder ffmpeg-/ffprobe-Aufruf in dieser Datei CREATE_NO_WINDOW setzt.
+    Rückgabe: Liste der Quellzeilen ohne das Flag (leer = gut).
+    """
+    import ast
+    datei = globals().get("__file__") or (sys.argv[0] if sys.argv else "")
+    try:
+        with open(datei, encoding="utf-8") as f:
+            text = f.read()
+        baum = ast.parse(text)
+    except (OSError, SyntaxError):
+        return ["Quelle nicht lesbar"]
+    fehlt = []
+    for knoten in ast.walk(baum):
+        if not (isinstance(knoten, ast.Call)
+                and isinstance(knoten.func, ast.Attribute)
+                and knoten.func.attr in ("run", "Popen")
+                and isinstance(knoten.func.value, ast.Name)
+                and knoten.func.value.id == "subprocess"):
+            continue
+        quelle = ast.get_source_segment(text, knoten) or ""
+        if ("ffmpeg" in quelle or "ffprobe" in quelle
+                or "[ff," in quelle.replace(" ", "")):
+            if not any(k.arg == "creationflags" for k in knoten.keywords):
+                fehlt.append(knoten.lineno)
+    return fehlt
+
+
 def selbsttest(pfad=None):
     """Sagt, was das Fenster sehen müsste. Für Fehlersuche am Telefon.
 
@@ -15812,6 +15849,28 @@ def selbsttest(pfad=None):
             os.remove(_p)
         except OSError:
             pass
+    # 24.12.2026 (Julius, Windows): kein ffmpeg-Konsolenfenster beim Scrollen.
+    try:
+        _ff_fehlt = ffmpeg_fenster_pruefen()
+        if _ff_fehlt:
+            print(T("ffmpeg ohne Konsolenfenster: FEHLER %s") % _ff_fehlt)
+            _karten_befunde += 1
+        else:
+            print(T("ffmpeg ohne Konsolenfenster: ok"))
+    except Exception as _f:
+        print(T("ffmpeg ohne Konsolenfenster: FEHLER %s") % _f)
+        _karten_befunde += 1
+    # 24.12.2026 (Intel-Mac): Prüfung der macOS-USB-Schreibkorrektur.
+    try:
+        import greenglass as _gg_selbst
+        if _gg_selbst.macos_schreibweg_ok():
+            print(T("USB-Schreiben auf macOS: ok (ohne tcdrain, 1024-Byte-Stücke)"))
+        else:
+            print(T("USB-Schreiben auf macOS: FEHLER"))
+            _karten_befunde += 1
+    except Exception as _f:
+        print(T("USB-Schreiben auf macOS: FEHLER %s") % _f)
+        _karten_befunde += 1
 
     # NACHFRIST (12.12.2026, #7): läuft IMMER, ohne Pedal und ohne Fenster.
     # Anlaß: Julius fragte »sind die Änderungen im Selbsttest vorhanden« — die
@@ -30397,7 +30456,7 @@ def gui(karte):
                      "-f", "concat", "-safe", "0", "-i", liste,
                      "-c", "copy", ziel],
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                    timeout=180)
+                    timeout=180, creationflags=OHNE_FENSTER)
                 ok = (r.returncode == 0 and os.path.isfile(ziel)
                       and os.path.getsize(ziel) > 44)
         except Exception:
@@ -37766,6 +37825,16 @@ TEXTE["en"].update({
         "    Click track:                      ERROR %s",
     "Messung (1 finden): FEHLER %s":
         "    Measurement (find the 1):         ERROR %s",
+    "ffmpeg ohne Konsolenfenster: ok":
+        "    ffmpeg without console window:    ok",
+    "ffmpeg ohne Konsolenfenster: FEHLER %s":
+        "    ffmpeg without console window:    ERROR %s",
+    "USB-Schreiben auf macOS: ok (ohne tcdrain, 1024-Byte-Stücke)":
+        "    USB writing on macOS:             ok (no tcdrain, 1024-byte chunks)",
+    "USB-Schreiben auf macOS: FEHLER %s":
+        "    USB writing on macOS:             ERROR %s",
+    "USB-Schreiben auf macOS: FEHLER":
+        "    USB writing on macOS:             ERROR",
 })
 TEXTE["fr"].update({
     "Neue Messungen:": "  Nouvelles mesures :",
@@ -37783,6 +37852,16 @@ TEXTE["fr"].update({
         "    Piste de clic :                   ERREUR %s",
     "Messung (1 finden): FEHLER %s":
         "    Mesure (trouver le 1) :           ERREUR %s",
+    "ffmpeg ohne Konsolenfenster: ok":
+        "    ffmpeg sans fenêtre de console :  ok",
+    "ffmpeg ohne Konsolenfenster: FEHLER %s":
+        "    ffmpeg sans fenêtre de console :  ERREUR %s",
+    "USB-Schreiben auf macOS: ok (ohne tcdrain, 1024-Byte-Stücke)":
+        "    Écriture USB sur macOS :          ok (sans tcdrain, blocs de 1024 octets)",
+    "USB-Schreiben auf macOS: FEHLER %s":
+        "    Écriture USB sur macOS :          ERREUR %s",
+    "USB-Schreiben auf macOS: FEHLER":
+        "    Écriture USB sur macOS :          ERREUR",
 })
 TEXTE["it"].update({
     "Neue Messungen:": "  Nuove misure:",
@@ -37800,6 +37879,16 @@ TEXTE["it"].update({
         "    Traccia click:                    ERRORE %s",
     "Messung (1 finden): FEHLER %s":
         "    Misura (trova l'1):               ERRORE %s",
+    "ffmpeg ohne Konsolenfenster: ok":
+        "    ffmpeg senza finestra console:    ok",
+    "ffmpeg ohne Konsolenfenster: FEHLER %s":
+        "    ffmpeg senza finestra console:    ERRORE %s",
+    "USB-Schreiben auf macOS: ok (ohne tcdrain, 1024-Byte-Stücke)":
+        "    Scrittura USB su macOS:           ok (senza tcdrain, blocchi da 1024 byte)",
+    "USB-Schreiben auf macOS: FEHLER %s":
+        "    Scrittura USB su macOS:           ERRORE %s",
+    "USB-Schreiben auf macOS: FEHLER":
+        "    Scrittura USB su macOS:           ERRORE",
 })
 TEXTE["es"].update({
     "Neue Messungen:": "  Nuevas mediciones:",
@@ -37817,6 +37906,16 @@ TEXTE["es"].update({
         "    Pista de clic:                    ERROR %s",
     "Messung (1 finden): FEHLER %s":
         "    Medición (encontrar el 1):        ERROR %s",
+    "ffmpeg ohne Konsolenfenster: ok":
+        "    ffmpeg sin ventana de consola:    ok",
+    "ffmpeg ohne Konsolenfenster: FEHLER %s":
+        "    ffmpeg sin ventana de consola:    ERROR %s",
+    "USB-Schreiben auf macOS: ok (ohne tcdrain, 1024-Byte-Stücke)":
+        "    Escritura USB en macOS:           ok (sin tcdrain, bloques de 1024 bytes)",
+    "USB-Schreiben auf macOS: FEHLER %s":
+        "    Escritura USB en macOS:           ERROR %s",
+    "USB-Schreiben auf macOS: FEHLER":
+        "    Escritura USB en macOS:           ERROR",
 })
 TEXTE["pt"].update({
     "Neue Messungen:": "  Novas medições:",
@@ -37834,6 +37933,16 @@ TEXTE["pt"].update({
         "    Faixa de clique:                  ERRO %s",
     "Messung (1 finden): FEHLER %s":
         "    Medição (encontrar o 1):          ERRO %s",
+    "ffmpeg ohne Konsolenfenster: ok":
+        "    ffmpeg sem janela de console:     ok",
+    "ffmpeg ohne Konsolenfenster: FEHLER %s":
+        "    ffmpeg sem janela de console:     ERRO %s",
+    "USB-Schreiben auf macOS: ok (ohne tcdrain, 1024-Byte-Stücke)":
+        "    Gravação USB no macOS:            ok (sem tcdrain, blocos de 1024 bytes)",
+    "USB-Schreiben auf macOS: FEHLER %s":
+        "    Gravação USB no macOS:            ERRO %s",
+    "USB-Schreiben auf macOS: FEHLER":
+        "    Gravação USB no macOS:            ERRO",
 })
 TEXTE["ja"].update({
     "Neue Messungen:": "  新しい測定:",
@@ -37851,6 +37960,16 @@ TEXTE["ja"].update({
         "    クリック・トラック:               エラー %s",
     "Messung (1 finden): FEHLER %s":
         "    測定（1 を見つける）:             エラー %s",
+    "ffmpeg ohne Konsolenfenster: ok":
+        "    ffmpeg コンソールウィンドウなし:        ok",
+    "ffmpeg ohne Konsolenfenster: FEHLER %s":
+        "    ffmpeg コンソールウィンドウなし:        エラー %s",
+    "USB-Schreiben auf macOS: ok (ohne tcdrain, 1024-Byte-Stücke)":
+        "    macOS の USB 書き込み:            ok (tcdrain なし、1024 バイト単位)",
+    "USB-Schreiben auf macOS: FEHLER %s":
+        "    macOS の USB 書き込み:            エラー %s",
+    "USB-Schreiben auf macOS: FEHLER":
+        "    macOS の USB 書き込み:            エラー",
 })
 TEXTE["zh"].update({
     "Neue Messungen:": "  新的测量：",
@@ -37868,6 +37987,16 @@ TEXTE["zh"].update({
         "    点击轨：                          错误 %s",
     "Messung (1 finden): FEHLER %s":
         "    测量（找第1拍）：                 错误 %s",
+    "ffmpeg ohne Konsolenfenster: ok":
+        "    ffmpeg 无控制台窗口：                ok",
+    "ffmpeg ohne Konsolenfenster: FEHLER %s":
+        "    ffmpeg 无控制台窗口：                错误 %s",
+    "USB-Schreiben auf macOS: ok (ohne tcdrain, 1024-Byte-Stücke)":
+        "    macOS USB 写入：                  ok（无 tcdrain，1024 字节块）",
+    "USB-Schreiben auf macOS: FEHLER %s":
+        "    macOS USB 写入：                  错误 %s",
+    "USB-Schreiben auf macOS: FEHLER":
+        "    macOS USB 写入：                  错误",
 })
 
 _NAMENSTEXTE = {
