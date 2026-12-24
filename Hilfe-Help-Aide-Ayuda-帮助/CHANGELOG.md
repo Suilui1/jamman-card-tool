@@ -1,3 +1,19 @@
+## 3.145.257 — 2026-12-24
+
+- **Darstellung auf 1280×800 repariert:** Auf niedrigen Bildschirmen fallen die
+  dekorative Überschrift und die letzte Kurzbefehl-Zeile weg, die Abstände sind
+  enger. Damit bleiben „Anhören“ und die Zeile Stopp / Wellenform & Tempo /
+  Weitere Befehle / Lautstärke vollständig sichtbar (Ubuntu maximiert 1280×729).
+- **„Wellenform & Tempo“ paßt auf den Schirm:** Das Fenster war fest 1200×900
+  und lag auf 1280×800 unten außerhalb. Es richtet sich jetzt nach der
+  Bildschirmgröße (1280×720) — „Fertig“ ist erreichbar.
+- **Sicherung beim Start:** Prüft vorher den freien Platz, fängt Kopierfehler ab
+  und räumt einen unvollständigen Sicherungsordner wieder auf.
+- **Karte während der Benutzung entfernt:** Die Patchliste wirft keine
+  Fehlerlawine mehr (WinError 87), sondern bleibt leer, bis die Karte wieder da ist.
+- **Neue Pflichtprüfung:** Für jede Veröffentlichung müssen Sichtbelege von
+  macOS, Windows und Ubuntu vorliegen (mindestens 1280×800).
+
 ## 3.145.256 — 2026-12-24
 
 - **Schmale Fenster (z. B. Mac mini) bleiben lesbar:** Bei mittlerer Breite zeigt die
