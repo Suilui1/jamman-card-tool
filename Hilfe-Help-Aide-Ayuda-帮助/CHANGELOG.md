@@ -1,3 +1,13 @@
+## 3.145.262 — 2026-12-24
+
+- **Windows: kein ffmpeg-Konsolenfenster mehr:** Beim Scrollen in der Wellenform
+  blitzte auf Windows kurz ein schwarzes Fenster auf — ffmpeg wurde ohne
+  CREATE_NO_WINDOW gestartet. Jetzt starten ffmpeg und ffprobe lautlos. Der
+  Selbsttest prüft das mit („ffmpeg ohne Konsolenfenster: ok“).
+- **Intel-Mac: USB-Schreiben hängt nicht mehr:** Beim Schreiben aufs Pedal blieb
+  der Vorgang nach dem Senden eines Rahmens in `tcdrain` hängen. Auf macOS wartet
+  der USB-Weg jetzt nicht mehr darauf und schreibt in 1024-Byte-Stücken.
+
 ## 3.145.261 — 2026-12-24
 
 - **Tempo, Taktart und Klick laufen beim Weiterspielen mit:** Jeder Abschnitt

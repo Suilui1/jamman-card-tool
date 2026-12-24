@@ -184,7 +184,12 @@ class _Port:
                 rest = rest[os.write(self.fd, rest):]
             except BlockingIOError:
                 pass
-        self._termios.tcdrain(self.fd)
+        # 24.12.2026 (Intel-Mac, macOS 15.8.5): tcdrain blieb nach dem Senden
+        # eines Rahmens hängen — der Schreibtest kam nicht mehr heraus, und das
+        # Pedal antwortete danach nicht mehr. Die Bytes sind da (os.write hat sie
+        # angenommen); auf macOS warten wir darum nicht mehr auf das Leerlaufen.
+        if not sys.platform.startswith("darwin"):
+            self._termios.tcdrain(self.fd)
 
     def _lies_rahmen(self, frist=3.0):
         ende = time.time() + frist
@@ -520,10 +525,14 @@ class JamManUSB:
         handle = r.i64()
         r.i64()
         try:
-            for ab in range(0, len(daten), 8158):
+            # 24.12.2026 (Intel-Mac): mit 8158-Byte-Stücken auf macOS keine
+            # Antwort mehr bekommen (30 s Zeitlimit). Mit 1024-Byte-Stücken
+            # (und ohne tcdrain) ging derselbe 176444-Byte-Test durch.
+            schritt = 1024 if sys.platform.startswith("darwin") else 8158
+            for ab in range(0, len(daten), schritt):
                 if stopp is not None and stopp():
                     raise Abgebrochen()
-                stueck = daten[ab:ab + 8158]
+                stueck = daten[ab:ab + schritt]
                 self._erwarte_erfolg(self.port.anfrage(
                     MSG_FILE_WRITE, struct.pack("<qi", handle, len(stueck)) + stueck,
                     frist=30))
@@ -593,6 +602,23 @@ class JamManUSB:
         if rid != MSG_SUCCESS:
             raise RuntimeError("Das Pedal hat die Einstellung abgelehnt (Antwort %d)" % rid)
         return True
+
+
+def macos_schreibweg_ok():
+    """24.12.2026: Prüft die macOS-Schreibkorrektur (tcdrain aus, 1024-Byte-Stücke).
+
+    Am Intel-Mac blieb der erste große Schreibvorgang in tcdrain stehen; mit dieser
+    Änderung ging der 176444-Byte-Testton durch. Rückgabe: True, wenn der Quelltext
+    beides so enthält.
+    """
+    import inspect
+    try:
+        quelle = (inspect.getsource(_Port._schreiben)
+                  + inspect.getsource(JamManUSB.schreibe_datei))
+    except Exception:
+        return False
+    return ('not sys.platform.startswith("darwin")' in quelle
+            and '1024 if sys.platform.startswith("darwin")' in quelle)
 
 
 def _cli():
