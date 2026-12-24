@@ -406,7 +406,7 @@ def test_einstellungen_anwenden_nutzt_ein_auswahlfeld(tmp_path, monkeypatch):
         assert ziel is not None
         wert = next(w for w in ziel.werte if w != "wie Vorlage")
         ziel._waehle(wert)
-        refs["Änderungen am markierten Patch anwenden …"].invoke()
+        refs["Einstellungen für den Patch speichern …"].invoke()
 
         def pruefe():
             if gesehen.get("args"):
@@ -691,7 +691,7 @@ def test_lautstaerke_im_kontextmenue_und_hauptfenster(tmp_path, monkeypatch):
                     pass
         gesehen["menue"] = "Lautstärke …" in eintraege
         gesehen["knopf"] = "Lautstärke …" in refs
-        gesehen["einst"] = "Änderungen am markierten Patch anwenden …" in refs
+        gesehen["einst"] = "Einstellungen für den Patch speichern …" in refs
         gesehen["alle"] = "Alle Patches gleich laut machen …" in refs
         root.quit()
 
