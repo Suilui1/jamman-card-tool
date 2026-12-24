@@ -1,3 +1,26 @@
+## 3.145.258 — 2026-12-24
+
+- **„Weitere Befehle“ → „Reihenfolge“ war auf Windows und Ubuntu leer:** Auf
+  kleinen Bildschirmen (Skala unter 0,95) wurde die Reihe mit „▲ nach oben“,
+  „▼ nach unten“, „Tauschen“, „Freie Plätze nachrücken“ und „Rückgängig“ gar
+  nicht erst gebaut — die Namen fehlten in der Knopfverwaltung. Die fünf Knöpfe
+  werden jetzt immer angelegt und erscheinen damit auch im Reihenfolge-Fenster.
+- **Reihenfolge-Logik nachgezogen:** „Rückgängig“ ist dort nur aktiv, wenn eine
+  Verschiebe-Rücknahme sicher möglich ist (wie im Kontextmenü); auch die Pfeile
+  merken sich ihre letzte Verschiebung. Die Knöpfe zeigen denselben Zustand wie
+  die Originale, sind übersetzt, und die Ansicht wird nach jeder Aktion neu
+  aufgebaut.
+
+  aufgebaut.
+- **„Weitere Befehle“ nur noch so groß wie sein Inhalt:** Die Startansicht ist
+  780×201 statt 820×560 (riesige leere Fläche); die Gruppen „Die Karte“,
+  „Reihenfolge“, „Lautstärke“ sind 520×308 / 520×277 / 520×184.
+- **„Die Karte“ ist aus „Weitere Befehle“ heraus:** Die Kartenbefehle stehen im
+  „Wellenform & Tempo“-Fenster; im Patch-Menü bleiben nur Reihenfolge und Lautstärke.
+- **Knopflogik der neuen Fenster nachgezogen:** Der sichtbare „Lautstärke …“-Knopf
+  im Hauptfenster folgt jetzt der Auswahl (die Referenz zeigte auf den alten Knopf).
+  Gleichnamige Doppelknöpfe in beiden Fenstern werden auf denselben Zustand
+  gebracht (Anhören, Änderungen anwenden, Tempo messen, Lautstärke).
 ## 3.145.257 — 2026-12-24
 
 - **Darstellung auf 1280×800 repariert:** Auf niedrigen Bildschirmen fallen die
