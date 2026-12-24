@@ -278,6 +278,14 @@ def test_schmale_titelzeile_nimmt_den_status(tmp_path, monkeypatch):
 
         def anhoeren():
             refs["Anhören"].invoke()
+            # 24.12.2026: Der Cursor-Takt ist jetzt 16 ms statt 300. Auf xvfb
+            # gibt es keinen Ton; die Wiedergabe endet sofort und der Status
+            # wird wieder geleert, bevor die frühere 200-ms-Prüfung sieht.
+            # Der Titel wird synchron beim Klick gesetzt — das prüfen wir zuerst.
+            if "spielt" in root.title():
+                gesehen["titel"] = root.title()
+                root.quit()
+                return
             root.after(200, pruefen)
 
         def pruefen():

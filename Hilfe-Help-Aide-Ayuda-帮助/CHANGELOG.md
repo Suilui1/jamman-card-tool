@@ -1,3 +1,17 @@
+## 3.145.259 — 2026-12-24
+
+- **„Wellenform & Tempo“ hat gesunde Größen:** Höhe aus dem Inhaltsbedarf (macOS
+  1200×677, Ubuntu 1200×597, Windows 1200×602), Breite bis 1200 — die Welle bleibt
+  breit. Die Wellen-Leinwand ist doppelt so hoch (168 px, bei knappem Schirm 108 px).
+- **Cursor läuft flüssig:** Takt von 300 ms (Kette 120 ms) auf 16 ms gesetzt. Gemessen:
+  ~290–350 Positions-Updates in 6 s, größte Lücke 19–24 ms; auch bei Zoom und beim
+  Ausschnitt-Mitziehen.
+- **Scrollbalken im dunklen Design dunkel:** Alle 10 Aufrufstellen auf ttk.Scrollbar mit
+  clam-Stil; im Tag-Design werden sie hell und folgen der Darstellung.
+- **Selbsttest erweitert:** Er öffnet jetzt auch Selbsttest-Bericht, Anleitung,
+  „Datei teilen“ und „Setlists anpassen“ und protokolliert bei jedem Dialog Titel,
+  Ist- und Bedarfsgröße.
+
 ## 3.145.258 — 2026-12-24
 
 - **„Weitere Befehle“ → „Reihenfolge“ war auf Windows und Ubuntu leer:** Auf
