@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.257 (24.12.2026)"
+FASSUNG = "3.145.258 (24.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -14926,6 +14926,20 @@ def funktionstest(sprachen=None, still=False, mit_audio=True):
                 except Exception as ausnahme:
                     fehler_liste.append("Tasten: %s" % ausnahme)
                 fenster_merker["knoepfe"] = gedrueckt
+                # 24.12.2026: Die fünf Reihenfolge-Knöpfe müssen auch auf knappen
+                # Bildschirmen (KNAPP) existieren — sonst ist »Weitere Befehle →
+                # Reihenfolge« leer. Genau das war auf Windows/Ubuntu kaputt.
+                try:
+                    _refs = (getattr(self, "jamman_regeln", None) or {}).get(
+                        "knopf_refs", {})
+                    _fehlend = [n for n in ("▲ nach oben", "▼ nach unten", "Tauschen",
+                                            "Freie Plätze nachrücken", "Rückgängig")
+                                if n not in _refs]
+                    if _fehlend:
+                        fehler_liste.append("Reihenfolge: es fehlen "
+                                            + ", ".join(_fehlend))
+                except Exception as _ausn:
+                    fehler_liste.append("Reihenfolge nicht prüfbar: %s" % _ausn)
 
                 self.quit()
 
@@ -28662,6 +28676,13 @@ def gui(karte):
         except SystemExit as fehler:
             messagebox.showerror(T("Fehler"), str(fehler))
 
+    def rueckgaengig_sicher():
+        """Ist eine leichte Verschiebe-Rücknahme noch sicher möglich?"""
+        rm = zustand.get("rueck_move")
+        return bool(rm and rm.get("basis") == zustand.get("basis")
+                    and rm.get("ordnung") == [nr for nr, _, _ in
+                                              patches(zustand["basis"])])
+
     def zuruecknehmen():
         """Sicherung des gewählten Patches zurückholen (z. B. Fade rückgängig)."""
         n = gewaehlt()
@@ -28672,9 +28693,7 @@ def gui(karte):
         # Sicherungsdialog zu öffnen (6.12.2026, Julius). Nur wenn die Reihenfolge
         # noch die nach dem Verschieben ist — sonst ist der Weg nicht mehr sicher.
         rm = zustand.get("rueck_move")
-        if (rm and rm.get("basis") == zustand.get("basis")
-                and rm.get("ordnung") == [nr for nr, _, _ in
-                                          patches(zustand["basis"])]):
+        if rueckgaengig_sicher():
             if not frage_ja_nein(
                     fenster, T("Rückgängig"),
                     T("Das Verschieben rückgängig machen? Patch%d kommt zurück "
@@ -29128,12 +29147,22 @@ def gui(karte):
             messagebox.showinfo(T("Hinweis"), T("Erst einen Patch wählen."))
             return
         alle = [nr for nr, _, _ in patches(zustand["basis"])]
+        von = alle.index(n) if n in alle else -1
         platz = alle.index(n) + 1 + schritt if n in alle else 0
         if not (1 <= platz <= len(alle)):
             return
         try:
             befehl_verschieben(zustand["basis"], alle.index(n) + 1, platz, True)
             neu_laden()
+            # 24.12.2026: Auch eine Verschiebung mit den Pfeilen muß sich leicht
+            # zurücknehmen lassen — wie beim Ziehen. Ohne dies wäre »Rückgängig«
+            # im Kontextmenü gesperrt und im Reihenfolge-Fenster blind aktiv.
+            zustand["rueck_move"] = {
+                "basis": zustand["basis"], "nummer": n, "von": von,
+                "nach": platz - 1,
+                "ordnung": [nr for nr, _, _ in patches(zustand["basis"])],
+            }
+            knopf_zustand()
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
 
@@ -29384,17 +29413,18 @@ def gui(karte):
     except Exception:
         pass
 
-    # Auf knappen Bildschirmen entfällt diese Reihe — dieselben Befehle stehen im
-    # Rechtsklick-Menü der Liste (7.12.2026, Windows 768: die unterste Zeile fiel
-    # sonst unter die Taskleiste).
-    if not KNAPP:
-        baue_zeile([
-            ("Sortierung", [("▲ nach oben", lambda: verschieben(-1)),
-                            ("▼ nach unten", lambda: verschieben(1)),
-                            ("Tauschen", tauschen),
-                            ("Freie Plätze nachrücken", luecken_schliessen),
-                            ("Rückgängig", zuruecknehmen)], ""),
-        ])
+    # 24.12.2026: Die Reihe wird IMMER gebaut — auch auf knappen Bildschirmen.
+    # Vorher fehlten bei KNAPP die Knöpfe; »Weitere Befehle → Reihenfolge« zeigte
+    # dann auf Namen, die nie in knopf_refs kamen → das Fenster war leer
+    # (Windows und Ubuntu bei 1280×800). Die Reihe liegt jetzt im eigenen
+    # »Weitere Befehle«-Fenster und stört dort nicht.
+    baue_zeile([
+        ("Sortierung", [("▲ nach oben", lambda: verschieben(-1)),
+                        ("▼ nach unten", lambda: verschieben(1)),
+                        ("Tauschen", tauschen),
+                        ("Freie Plätze nachrücken", luecken_schliessen),
+                        ("Rückgängig", zuruecknehmen)], ""),
+    ])
 
     # --- Tempo und Metronom (6.12.2026, DAU-Test) -------------------------
     # Zwei Dinge waren unklar: Das BPM-Feld neben dem Metronom sah aus wie das
@@ -30603,6 +30633,34 @@ def gui(karte):
     except Exception:
         pass
 
+    def _knopf_gleichziehen():
+        """Gleichnamige Knöpfe in beiden Fenstern in denselben Zustand setzen.
+
+        24.12.2026: »Anhören«, »Änderungen …«, »Tempo messen« und »Lautstärke …«
+        stehen im Hauptfenster UND im Wellenform-Fenster. Die Zustandsregeln
+        setzten bisher nur die Referenz in knopf_refs — der Zwilling blieb
+        falsch aktiv/gesperrt. Jetzt werden alle Knöpfe mit derselben
+        Beschriftung gleichgezogen.
+        """
+        try:
+            _text_zu_name = {str(T(n)).replace("\n", " "): n for n in knopf_refs}
+            def _gleich(w):
+                o = getattr(w, "knopf_objekt", None)
+                if o is not None:
+                    try:
+                        n = _text_zu_name.get(str(o.cget("text")).replace("\n", " "))
+                        if n is not None:
+                            z = str(knopf_refs[n].cget("state"))
+                            if str(o.cget("state")) != z:
+                                o.config(state=z)
+                    except Exception:
+                        pass
+                for k in w.winfo_children():
+                    _gleich(k)
+            _gleich(fenster)
+        except Exception:
+            pass
+
     def knopf_zustand():
         if not zustand.get("basis"):
             for name in braucht_karte:
@@ -30616,6 +30674,7 @@ def gui(karte):
                 k = knopf_refs.get(name)
                 if k is not None:
                     k.config(state="disabled")
+            _knopf_gleichziehen()
             return
         # MIT Karte die kartenabhängigen Knöpfe wieder freigeben (7.12.2026, Julius:
         # »was ist mit dem knopf datei aufs pedal, wann greift die«). Sie wurden ohne
@@ -30636,6 +30695,7 @@ def gui(karte):
                 k = knopf_refs.get(name)
                 if k is not None:
                     k.config(state="disabled")
+        _knopf_gleichziehen()
 
     _fade_label = tk.Label(wahl, text=T("Ausblenden am Ende"), bg=FARBE_HINTERGRUND,
                            fg=FARBE_LEISE)
@@ -30917,8 +30977,12 @@ def gui(karte):
           command=lambda: _bearb_auf()).pack(side="left", padx=(4, 0))
     KNOPF(_b_zeile2, text=T("Weitere Befehle"),
           command=lambda: _mehr_auf()).pack(side="left", padx=(4, 0))
-    KNOPF(_b_zeile2, text=T("Lautstärke …"),
-          command=lambda: lautstaerke_aendern()).pack(side="left", padx=(4, 0))
+    _b_lautstaerke = KNOPF(_b_zeile2, text=T("Lautstärke …"),
+                            command=lambda: lautstaerke_aendern())
+    _b_lautstaerke.pack(side="left", padx=(4, 0))
+    # 24.12.2026: diese Referenz fehlte. Sie zeigte auf den alten Knopf im
+    # Wellenform-Fenster, der sichtbare im Hauptfenster war immer normal.
+    knopf_refs["Lautstärke …"] = _b_lautstaerke
 
 
     zeit_var.trace_add("write", _b_titel_nachziehen)
@@ -30989,12 +31053,10 @@ def gui(karte):
     _mehr_fenster.configure(bg=FARBE_HINTERGRUND)
     _mehr_fenster.jamman_geschuetzt = True
     _mehr_fenster.title(T("Weitere Befehle"))
+    # 24.12.2026: Die Gruppe »Die Karte« ist hier herausgenommen — dieselben
+    # Kartenbefehle stehen im »Wellenform & Tempo«-Fenster, und zwischen den
+    # Patch-Befehlen (Reihenfolge, Lautstärke) wirkte „Karte wählen“ fehl am Platz.
     _mehr_karten = [
-        ("Die Karte",
-         "Karte wählen, neu einlesen, aufs Pedal, auswerfen",
-         ["Karte wählen", "Neu einlesen", "Datei aufs Pedal",
-          "Laufwerk auswerfen", "Sicherungen verwalten",
-          "Alte Fassung zurückholen"]),
         ("Reihenfolge",
          "Nach oben/unten, tauschen, Lücke füllen, rückgängig",
          ["▲ nach oben", "▼ nach unten", "Tauschen",
@@ -31008,14 +31070,69 @@ def gui(karte):
     _mehr_start = tk.Frame(_mehr_fenster, bg=FARBE_HINTERGRUND)
     _mehr_detail = tk.Frame(_mehr_fenster, bg=FARBE_HINTERGRUND)
 
+    # 24.12.2026: Es war nicht zu sehen, auf welchen Patch sich die Befehle
+    # beziehen. Oben im Fenster steht jetzt die Auswahl — und sie zieht mit,
+    # wenn die Markierung sich ändert.
+    _mehr_auswahl_var = tk.StringVar(value="")
+    _mehr_spiegel = []          # [(knopf, name)] der gerade gezeigten Gruppe
+    def _mehr_auswahl_setzen(*_a):
+        try:
+            if gewaehlt():
+                _mehr_auswahl_var.set("%s  ·  %s  ·  %s" % (
+                    _b_num_var.get(), _b_name_var.get(), _b_meta_var.get()))
+            else:
+                _mehr_auswahl_var.set(_b_name_var.get())
+        except Exception:
+            pass
+        # 24.12.2026: Auch die Zustände der Spiegelknöpfe ziehen mit, wenn die
+        # Auswahl sich ändert, während das Fenster offen ist.
+        for _k, _n in list(_mehr_spiegel):
+            try:
+                _z = str(knopf_refs[_n].cget("state"))
+                if _n == "Rückgängig" and not rueckgaengig_sicher():
+                    _z = "disabled"
+                if str(_k.cget("state")) != _z:
+                    _k.config(state=_z)
+            except Exception:
+                pass
+    _mehr_auswahl_setzen()
+    def _mehr_auswahl_spaeter(*_a):
+        # Die anderen Schreiber an zeit_var (Name/Nummer/Dauer) laufen u. U.
+        # nach uns — deshalb erst im Leerlauf die fertigen Werte lesen.
+        try:
+            _mehr_fenster.after_idle(_mehr_auswahl_setzen)
+        except Exception:
+            pass
+    zeit_var.trace_add("write", _mehr_auswahl_spaeter)
+
+    def _mehr_groesse_anpassen():
+        """Fenster nur so groß wie sein Inhalt (24.12.2026).
+
+        Vorher stand es fest auf 820×560 — auf dem Schirm eine riesige leere
+        Fläche um drei Karten. Jetzt: Breite nach Bedarf (520–820), Höhe
+        Bedarf + Rand. Gilt für die Startansicht und jede Gruppenansicht.
+        """
+        try:
+            _mehr_fenster.update_idletasks()
+            _b = min(820, max(520, _mehr_fenster.winfo_reqwidth() + 40))
+            _h = max(120, _mehr_fenster.winfo_reqheight() + 36)
+            _mehr_fenster.geometry("%dx%d" % (_b, _h))
+        except Exception:
+            pass
+
     def _mehr_start_zeigen():
         _mehr_detail.pack_forget()
+        _mehr_spiegel.clear()
         _mehr_start.pack(fill="both", expand=True, padx=14, pady=6, before=_mehr_fuss)
         for _w in _mehr_start.winfo_children():
             _w.destroy()
         tk.Label(_mehr_start, text=T("Was möchten Sie tun?"),
                  bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT,
-                 font=schrift(14, wichtig=True)).pack(anchor="w", pady=(4, 8))
+                 font=schrift(14, wichtig=True)).pack(anchor="w", pady=(4, 0))
+        tk.Label(_mehr_start, textvariable=_mehr_auswahl_var,
+                 bg=FARBE_HINTERGRUND, fg=FARBE_TON,
+                 font=schrift(12, fest=True), anchor="w"
+                 ).pack(anchor="w", pady=(0, 8))
         _mehr_raster = tk.Frame(_mehr_start, bg=FARBE_HINTERGRUND)
         _mehr_raster.pack(fill="both", expand=True)
         for _i, (_titel, _besch, _befehle) in enumerate(_mehr_karten):
@@ -31031,9 +31148,11 @@ def gui(karte):
         _mehr_raster.columnconfigure(0, weight=1)
         _mehr_raster.columnconfigure(1, weight=1)
         _mehr_raster.columnconfigure(2, weight=1)
+        _mehr_groesse_anpassen()
 
     def _mehr_gruppe_zeigen(nr):
         _mehr_start.pack_forget()
+        _mehr_spiegel.clear()
         for _w in _mehr_detail.winfo_children():
             _w.destroy()
         _mehr_detail.pack(fill="both", expand=True, padx=14, pady=6, before=_mehr_fuss)
@@ -31045,12 +31164,35 @@ def gui(karte):
         tk.Label(_kopf, text=T(_titel), bg=FARBE_HINTERGRUND,
                  fg=FARBE_SCHRIFT,
                  font=schrift(14, wichtig=True)).pack(side="left", padx=10)
+        tk.Label(_mehr_detail, textvariable=_mehr_auswahl_var,
+                 bg=FARBE_HINTERGRUND, fg=FARBE_TON,
+                 font=schrift(12, fest=True), anchor="w"
+                 ).pack(anchor="w", pady=(0, 4))
         for _name in _befehle:
-            if _name not in knopf_refs:
+            _orig = knopf_refs.get(_name)
+            if _orig is None:
                 continue
-            KNOPF(_mehr_detail, text=_name,
-                  command=(lambda _n=_name: knopf_refs[_n].invoke())
-                  ).pack(fill="x", pady=2)
+            def _mehr_ruf(_n=_name, _nr=nr, _btn=_orig):
+                try:
+                    _btn.invoke()
+                finally:
+                    # Zustand und Beschriftungen nach der Aktion neu aufbauen
+                    # (z. B. Rückgängig ist nach einer Verschiebung erst aktiv).
+                    _mehr_gruppe_zeigen(_nr)
+            _knopf = KNOPF(_mehr_detail, text=T(_name), command=_mehr_ruf)
+            _knopf.pack(fill="x", pady=2)
+            # Dieselbe Aktivierung wie der Originalknopf; »Rückgängig« zusätzlich
+            # nur, wenn die sichere Verschiebe-Rücknahme wirklich möglich ist
+            # (dasselbe Kriterium wie im Kontextmenü).
+            try:
+                _zust = _orig.cget("state")
+                if _name == "Rückgängig" and not rueckgaengig_sicher():
+                    _zust = "disabled"
+                _knopf.config(state=_zust)
+            except Exception:
+                pass
+            _mehr_spiegel.append((_knopf, _name))
+        _mehr_groesse_anpassen()
 
     def _mehr_zu():
         try:
@@ -31060,6 +31202,7 @@ def gui(karte):
 
     def _mehr_auf():
         try:
+            _mehr_auswahl_setzen()
             _mehr_start_zeigen()
             _mehr_fenster.deiconify()
             _mehr_fenster.lift()
@@ -31080,7 +31223,7 @@ def gui(karte):
     KNOPF(_mehr_fuss, text=T("Fertig"), command=lambda: _mehr_zu(),
           haupt=True).pack(side="right")
     try:
-        _mehr_fenster.geometry("820x560")
+        _mehr_groesse_anpassen()
     except Exception:
         pass
 
@@ -31536,10 +31679,7 @@ def gui(karte):
         auswahl_geaendert()
         # »Rückgängig« im Menü nur für die leichte Verschiebe-Rücknahme —
         # sonst öffnete es den großen Sicherungsdialog (6.12.2026).
-        rm = zustand.get("rueck_move")
-        schnell = bool(rm and rm.get("basis") == zustand.get("basis")
-                       and rm.get("ordnung") == [nr for nr, _, _ in
-                                                 patches(zustand["basis"])])
+        schnell = rueckgaengig_sicher()
         try:
             listenmenue.entryconfigure(
                 T("Rückgängig"),
