@@ -3,31 +3,31 @@ Hash: SHA256
 
 Origin: Text schwärzen Plus
 Label: Text schwärzen Plus
-Date: Thu, 24 Dec 2026 15:12:03 GMT
+Date: Thu, 24 Dec 2026 17:24:56 GMT
 Suite: stable
 Codename: stable
 Architectures: all amd64 arm64
 Components: main
 Description: Paketquelle für Text schwärzen Plus
 MD5Sum:
- a31408a4d4951e688ab71531321bcce0 593 Packages
- 2b4516107c91b2a6699cc211baababf5 444 Packages.gz
+ 54805229bf606412fb670e9f60077150 593 Packages
+ 7fa938219f067906f6e18acb30792937 444 Packages.gz
 SHA256:
- a378be83bd35ac78ed994ebac57659c044b6f380396a6b42d7aa9efa4fb77d6d 593 Packages
- a4ff60539133d31c9e0dba34836eab5f568d08f3adbda805c775185f428f19a8 444 Packages.gz
+ a1eacd2fe2ad2037309870870edd98610e06998853b6426b7a5ff40ea77eb9e1 593 Packages
+ 3bda8488d156e7d133de508074f7e3d96fbdde25cc1b23c5b7607cc62a30a592 444 Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iQIzBAEBCAAdFiEESWRiF8aSZwgTw0bAuG3Mgl7pk68FAmstNkMACgkQuG3Mgl7p
-k6/VGQ//cQY01O/YtaxOtflqgNgwTHbKjt0POMUj84vuI5PyHzNWkn6VnJqqpKCi
-MUkc9bgNOomkOWoJ6zxZxyQPGJgCpS0298KgdHKAwHJ6Dqao2atSJ+1AWLPJGoY1
-B3haUGD+1lLZSWze4F1LYnmc2lwCKA1HvCHAEaBML5yNIvOU+p1YKss1rqIr5B6A
-Gcyyq5ZoZ6OkHytLfxZVIjKTOb9qIamWST76q3lml0MTbZ7xtmwWTkJGRut+pjLK
-VvvfSrr77juJAmIjVR+J8XDqUgATFTm0NevUCqwrY1k/hw8K/9Fwg6o9j5zpQ0Or
-S2KEM5t71pKO7MUcCqQ1fsHs9ryU5zTBz8GLf+BC+R3l1ZY1dpveTdxZeEWTHYee
-yDFyGmkd8cIfgb61ckhDsPwsWRvG3p/IUywfbposTQsoyWh2B8jfDgbCjD5CMgvA
-hZVWb6FjIC08cu76tG34bIVq3E2HMr/521qYoNKjUc6LN+Q+Ade9yACSeGoVpRw2
-3edKkFj7E+WVm6cnMScS8gj/jow3XTy2CFz3NcCbvBEdS7QEyEMrEvjGkGYMRgpK
-yMoCmc+GEkfT6Enp/nTLfXE6+7z2iyfd5EJs37fJgSkjnHUmvBAjmPggj8jrHShL
-avpRYd4FGKLfyWzkanC9plMJ3QEd/WhPT3NMYJPwa8B+71Wvny0=
-=eUcG
+iQIzBAEBCAAdFiEESWRiF8aSZwgTw0bAuG3Mgl7pk68FAmstVWgACgkQuG3Mgl7p
+k6/MKA/9E6S7SzYViGtWE9AINWJmAXiUA9bWgYQmsFimp63iwfZMhNCINxXREpls
+7KpvREJhrDqAmATv9CSpvYB/4PKimI0n3kfjcTKhKRarB8/d/BD5wYpKjGHnMhpq
+OpC/AUjwTg1KHuhYQHDblQ6CgliWgZVAPh8gnG56s4NaK6Ops2tufbQBDEoUnRrv
+hAHSDcqEIZanB/aKHnyjnPQx4vkXRrrhroOZApvgj5pzhO3WAXmPfoqi8jaBNcDx
+42nDDrijaOMWElpRCvz/OB6BYVen0FKSeYU9nbuUrV8QRGN36I8dEk2Vjqsymo1h
+dZ1QPk2x+WNrYwBOeaFcG1XP6n0Kz/6vuaORbPztdWdIMppOQR2Ilm4e6htFoMiJ
+lYbAo2SX1iS1LFLg3xbawSLY4cVsK9pT++qe4en2Rzk1wOqdX2muhgCKgxC+ukSp
+ncSnOiu5ye6fcqynTmCXU3rst0UoVHhoCPpeqUSbl2UH1fy+oL4uO63SY3BH02pO
+9OvW3eBsS/4xDVMUs0xBiJTXUEx3u0r/wN5rkAHVPeWIryyeroWDjNbqO3ozFan7
+msmd9OBfZX/z2e6vV1shdY7URn5mW9Ft4LK8QSpiCexcZ5jwhRN7bVcc6zMpYYt/
+4gjppoigu3BBuCifNBZhoXNPeN3puFjYi65DxB1Oiim6mRAsFOo=
+=SgVc
 -----END PGP SIGNATURE-----
