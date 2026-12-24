@@ -1,3 +1,13 @@
+## 3.145.256 — 2026-12-24
+
+- **Schmale Fenster (z. B. Mac mini) bleiben lesbar:** Bei mittlerer Breite zeigt die
+  Liste Platz, Name, Dauer, Tempo und Rhythmus; bei sehr schmaler Breite nur Platz,
+  Name und Dauer — statt alle sieben Spalten zu zerquetschen. Die rechte Spalte
+  bleibt vollständig.
+- **Niedrige Bildschirme (1280×800, 1024×768):** Die lange zweite Fußzeile fällt
+  weg (auf 768 beide), damit die Knopfreihe (Stopp, Wellenform & Tempo …,
+  Weitere Befehle, Lautstärke …) nicht zusammengeschoben oder abgeschnitten wird.
+
 ## 3.145.255 — 2026-12-23
 
 - **Aufgeräumt:** „Klang: hoch/tief“ steht jetzt beim Metronom im Hauptfenster;

@@ -48,6 +48,13 @@ def test_usb_fenster_liest_den_internen_speicher():
         anschluesse = []
     if not anschluesse:
         pytest.skip("kein Pedal am seriellen Anschluss")
+    # 24.12.2026: Ein Port kann da sein, obwohl das Pedal aus/umgesteckt ist.
+    # Dann antwortet es nicht; der Test hat nichts zu prüfen und überspringt.
+    try:
+        _probe = greenglass.JamManUSB(anschluesse[0])
+        _probe.close()
+    except Exception as _fehler:
+        pytest.skip("Pedal antwortet nicht: %s" % str(_fehler)[:120])
 
     tk = pytest.importorskip("tkinter")
     from tkinter import messagebox
