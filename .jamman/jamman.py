@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.259 (24.12.2026)"
+FASSUNG = "3.145.260 (24.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -20640,7 +20640,7 @@ def frage_tempo_aus_laenge(eltern, sekunden):
 
     zeile = tk.Frame(f, bg=FARBE_HINTERGRUND)
     zeile.pack(fill="x", padx=16)
-    tk.Label(zeile, text=T("Taktart") + ":", bg=FARBE_HINTERGRUND,
+    tk.Label(zeile, text=T("Taktart (Zähler / Nenner)") + ":", bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left")
     # Zähler/Nenner (5.12.2026): Das Pedal zählt die Schläge je Takt = den Zähler
     # der Taktart (am Patch »Peace Punchy 6/8« gemessen: BeatsPerMeasure 6,
@@ -26097,6 +26097,14 @@ def gui(karte):
               command=usb_oeffnen).pack(side="right", padx=(0, 12))
 
 
+    # 24.12.2026: Der leere Start sagte „Karte wählen“ / „Neu einlesen“,
+    # beide Knöpfe waren aber nur im Unterfenster. Jetzt direkt hier.
+    KNOPF(aktionen, text=T("Karte wählen"),
+          command=lambda: karte_waehlen()).pack(side="right", padx=(0, 12))
+    KNOPF(aktionen, text=T("Neu einlesen"),
+          command=lambda: neu_laden()).pack(side="right", padx=(0, 12))
+
+
 
     titel_var = tk.StringVar(value=_fenster_titel(basis, UNTERORDNER if basis else ""))
     # 24.12.2026: Auf 1280x800 (Ubuntu maximiert 729) fehlten unten „Anhören“
@@ -26312,7 +26320,7 @@ def gui(karte):
     # Ein Knopf und die Eingabetaste als zweiter Weg: am 18.11.2026 wirkte die
     # Suche auf Windows, als täte sie nichts — so lässt sich prüfen, ob es am
     # Tippen (trace) oder am Filtern liegt.
-    such_knopf = KNOPF(such_zeile, haupt=True, text=T("Suchtext …"),
+    such_knopf = KNOPF(such_zeile, haupt=True, text=T("Suchen"),
                            command=lambda: zeilen_anwenden())
     such_knopf.pack(side="left", padx=(8, 0))
     # Fassung NICHT mehr in der Suchzeile (6.12.2026): Dort sah sie wie ein
@@ -26370,7 +26378,7 @@ def gui(karte):
     _bearb_fenster.withdraw()
     _bearb_fenster.configure(bg=FARBE_HINTERGRUND)
     _bearb_fenster.jamman_geschuetzt = True
-    _bearb_fenster.title(T("Wellenform & Tempo") + " — " + T("JamMan Card Tool"))
+    _bearb_fenster.title(T("Karte & Bearbeiten") + " — " + T("JamMan Card Tool"))
 
     def _bearb_groesse_anpassen():
         """Wellenform-Fenster nicht größer als der Schirm (24.12.2026).
@@ -27598,6 +27606,12 @@ def gui(karte):
         """
         if zustand.get("marke") is None or not zustand.get("dauer"):
             return
+        # 24.12.2026: auch der kleine Wellenstrich im Hauptfenster folgt
+        # dem Cursor (bisher stand er still).
+        try:
+            _b_welle_marke_fortschreiben()
+        except Exception:
+            pass
         breite = max(200, breite or leinwand.winfo_width() or 900)
         hoehe = hoehe or max(20, leinwand.winfo_height() or 84)
         # Die Marke folgt der Anzeige (Zoom/Ausschnitt). Liegt sie außerhalb, wird der
@@ -29233,7 +29247,7 @@ def gui(karte):
             teile.append("")
             teile.append("Achtung: Das verändert die Aufnahme selbst. "
                          "Zweimal angewendet wirkt es zweimal.")
-        if not frage_ja_nein(fenster, T("Änderungen am markierten Patch anwenden"),
+        if not frage_ja_nein(fenster, T("Einstellungen für den Patch speichern"),
                 "Patch%d bekommt:\n\n%s\n\nVorher wird gesichert. Fortfahren?"
                 % (n, "\n".join(teile))):
             return
@@ -29244,7 +29258,7 @@ def gui(karte):
                            fade=fade_wert, melden=melden)
         try:
             fuehre_im_hintergrund(
-                fenster, T("Änderungen am markierten Patch anwenden"), arbeit)
+                fenster, T("Einstellungen für den Patch speichern"), arbeit)
             neu_laden()
         except SystemExit as e:
             messagebox.showerror(T("Fehler"), str(e))
@@ -29498,7 +29512,7 @@ def gui(karte):
         ("Wiedergabe", [("Anhören", abspielen), ("Stopp", stoppen)], "Anhören"),
         ("Bearbeiten", [("Umbenennen …", umbenennen),
                         ("Platz ändern …", platz_aendern),
-                        ("Änderungen am markierten Patch anwenden …",
+                        ("Einstellungen für den Patch speichern …",
                          einstellungen_anwenden),
                         ("Beschreibung …", beschreibung_aendern),
                         ("Löschen", loeschen)], ""),
@@ -29513,7 +29527,7 @@ def gui(karte):
     ])
     # Hinweis am Knopf, der die drei Auswahlfelder in den Patch schreibt
     try:
-        _knopf_einst = knopf_refs.get("Änderungen am markierten Patch anwenden …")
+        _knopf_einst = knopf_refs.get("Einstellungen für den Patch speichern …")
         if _knopf_einst is not None:
             hinweis(_knopf_einst, T("Schreibt Ende, Rhythmus, Wiedergabe und "
                                     "Ausblenden in den gewählten Patch. "
@@ -29564,14 +29578,14 @@ def gui(karte):
     _tempo_label = tk.Label(metronom_leiste, text=T("Tempo (BPM)") + ":",
                             bg=FARBE_HINTERGRUND, fg=FARBE_LEISE)
     _tempo_label.pack(side="left")
-    hinweis(_tempo_label, T("Gilt für den Metronom-Klick. »Tempo speichern« "
-                            "schreibt es in den Patch."))
+    hinweis(_tempo_label, T("Gilt für den Metronom-Klick. »Tempo & Taktart speichern« "
+                            "schreibt beides in den Patch."))
     metronom_bpm = FELD(metronom_leiste, width=6, justify="center",
                         bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
                         insertbackground=FARBE_SCHRIFT, relief="solid",
                         borderwidth=1)
     metronom_bpm.pack(side="left", padx=(4, 10))
-    tk.Label(metronom_leiste, text=T("Taktart") + ":",
+    tk.Label(metronom_leiste, text=T("Taktart (Zähler / Nenner)") + ":",
              bg=FARBE_HINTERGRUND, fg=FARBE_LEISE).pack(side="left")
     metronom_takt = tk.StringVar(value="4")
     FELD(metronom_leiste, width=2, justify="center", textvariable=metronom_takt,
@@ -29592,11 +29606,17 @@ def gui(karte):
                          command=lambda: tempo_aendern())
     knopf_laenge.pack(side="left", padx=(14, 4))
     knopf_refs["Tempo aus Länge"] = knopf_laenge
-    knopf_tempo = KNOPF(metronom_leiste, text=T("Tempo speichern"),
+    knopf_tempo = KNOPF(metronom_leiste, text=T("Tempo & Taktart speichern"),
                         command=lambda: tempo_uebernehmen())
     knopf_tempo.pack(side="left")
     # Wie die anderen schreibenden Knöpfe sperren (Nur-Lesen, keine Auswahl).
     knopf_refs["Tempo übernehmen"] = knopf_tempo
+    # 24.12.2026 (Julius: „hier muss der Klick auch abschaltbar sein“):
+    # Derselbe Haken wie im Hauptfenster — dieselbe Variable, also synchron.
+    _bearb_klick = HAKEN(laut_leiste, text=T("Klick hörbar"),
+                         variable=metronom_an,
+                         command=lambda: metronom_umschalten())
+    _bearb_klick.pack(side="left", padx=(0, 10))
     _laut_label = tk.Label(laut_leiste, text=T("Klick-Lautstärke") + ":",
                            bg=FARBE_HINTERGRUND, fg=FARBE_LEISE)
     _laut_label.pack(side="left")
@@ -29704,7 +29724,12 @@ def gui(karte):
     # und die Zuversicht reicht. Sonst tippt Julius sie beim Abspielen an.
     takt_leiste = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
     takt_leiste.pack(fill="x", padx=14, pady=(2, 0))
-    takt_status = tk.Label(takt_leiste, text="", bg=FARBE_HINTERGRUND,
+    # 24.12.2026: Eigene Zeile für die Meldung und den Taktart-Vorschlag.
+    # In der Knopfzeile wurde „Taktart 3 übernehmen (unsicher)“ rechts
+    # abgeschnitten. Jetzt ist die ganze Breite nur für diese zwei da.
+    takt_status_leiste = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
+    takt_status_leiste.pack(fill="x", padx=14, pady=(0, 0))
+    takt_status = tk.Label(takt_status_leiste, text="", bg=FARBE_HINTERGRUND,
                            fg=FARBE_LEISE, anchor="w", justify="left",
                            wraplength=700)
 
@@ -29723,6 +29748,7 @@ def gui(karte):
             pass
         try:
             knopf_takt.pack_forget()
+            _b_takt_uebernehmen.pack_forget()
         except Exception:
             pass
         eins_meldung(T("Taktart %d übernommen.") % int(m))
@@ -29818,15 +29844,23 @@ def gui(karte):
                 except Exception:
                     _zu = 0.0
                 _marke = (" (" + T("unsicher") + ")") if _zu < 0.010 else ""
+                # 24.12.2026: „(unsicher)“ nicht in die Knopfaufschrift — sie
+                # sprengte die Knopfbreite und wurde links abgeschnitten. Die
+                # Meldung daneben nennt „unsicher“ weiterhin.
                 knopf_takt.config(
-                    text=(T("Taktart %d übernehmen") % int(tv)) + _marke,
+                    text=T("Taktart %d/%s übernehmen") % (int(tv), str(metronom_nenner.get() or "4").strip()),
                     width=34,
                     command=lambda m=int(tv): takt_uebernehmen(m))
                 knopf_takt.pack(side="left", padx=(6, 0), before=takt_status)
+                _b_takt_uebernehmen.config(
+                    text=T("Taktart %d/%s übernehmen") % (int(tv), str(metronom_nenner.get() or "4").strip()),
+                    command=lambda m=int(tv): takt_uebernehmen(m))
+                _b_takt_uebernehmen.pack(side="left", padx=(8, 0))
                 eins_meldung(takt_status.cget("text") + "  "
                              + T("Taktart %d (Vorschlag)") % int(tv) + _marke)
             else:
                 knopf_takt.pack_forget()
+                _b_takt_uebernehmen.pack_forget()
         except Exception:
             pass
         if laeuft():
@@ -29872,6 +29906,7 @@ def gui(karte):
         try:
             knopf_eins.config(state="disabled")
             knopf_takt.pack_forget()
+            _b_takt_uebernehmen.pack_forget()
         except Exception:
             pass
         eins_meldung(T("Tempo wird gemessen …"))
@@ -30125,7 +30160,7 @@ def gui(karte):
     takt_status.pack(side="left", fill="x", expand=True)
     # Breite schon hier setzen: RunderKnopf mißt sie beim Anlegen, nicht beim
     # späteren config(text=…). Sonst wird »Taktart 7 übernehmen« abgeschnitten.
-    knopf_takt = KNOPF(takt_leiste, text=T("Taktart %d übernehmen") % 8,
+    knopf_takt = KNOPF(takt_status_leiste, text=T("Taktart %d/%s übernehmen") % (8, 4),
                        width=24, command=lambda: None)
     fenster.jamman_takt_status = takt_status
     PRUEF_ZUSTAND["takt_status"] = takt_status
@@ -30149,7 +30184,7 @@ def gui(karte):
                 KNOPF(_mess_leiste, text=T("Zurück auf den alten Wert"),
                       command=lambda: _messung_zurueck()).pack(side="left",
                                                                padx=(10, 4))
-                KNOPF(_mess_leiste, haupt=True, text=T("Tempo speichern"),
+                KNOPF(_mess_leiste, haupt=True, text=T("Tempo & Taktart speichern"),
                       command=lambda: tempo_uebernehmen()).pack(side="left")
             if an:
                 _mess_leiste.pack(fill="x", pady=(4, 0), before=_b_knopfzeile)
@@ -30181,6 +30216,7 @@ def gui(karte):
             eins_meldung(T("Alter Wert wiederhergestellt."))
             try:
                 knopf_takt.pack_forget()
+                _b_takt_uebernehmen.pack_forget()
             except Exception:
                 pass
         except Exception:
@@ -30596,6 +30632,7 @@ def gui(karte):
             try:
                 takt_status.config(text="")
                 knopf_takt.pack_forget()
+                _b_takt_uebernehmen.pack_forget()
             except Exception:
                 pass
             metronom["messung_davor"] = None
@@ -30701,7 +30738,7 @@ def gui(karte):
     # (Nur-Lesen-Modus, 20.11.2026).
     schreibend = ("Umbenennen …", "Platz ändern …", "Tauschen", "Löschen",
                   "▲ nach oben", "▼ nach unten",
-                  "Änderungen am markierten Patch anwenden …",
+                  "Einstellungen für den Patch speichern …",
                   "Lautstärke …", "Beschreibung …",
                   "Tempo aus Länge", "Tempo übernehmen",
                   "Datei aufs Pedal", "Alle Patches gleich laut machen …",
@@ -30711,7 +30748,7 @@ def gui(karte):
     # ändert nichts, es darf auch im Nur-Lesen-Modus gehen.
     braucht_auswahl = ("Anhören", "Umbenennen …", "Platz ändern …", "Tauschen",
                        "Löschen", "▲ nach oben", "▼ nach unten",
-                       "Änderungen am markierten Patch anwenden …",
+                       "Einstellungen für den Patch speichern …",
                        "Lautstärke …", "Beschreibung …",
                        "Tempo aus Länge", "Tempo übernehmen", "Tempo messen",
                        # 19.11.2026: „Zurücknehmen" und „Beschreibung …" brauchten
@@ -30886,6 +30923,38 @@ def gui(karte):
                 _b_welle.create_line(x, mitte + hh, x2, mitte + hh,
                                      fill=FARBE_TON)
             _b_welle.create_line(0, mitte, w, mitte, fill=FARBE_LEISE)
+            # Positions-Cursor der Hauptwellenform
+            _m = zustand.get("marke")
+            _d = zustand.get("dauer") or 0
+            if _m is not None and _d > 0:
+                _xm = 4 + int(max(0.0, min(1.0, float(_m) / _d)) * (w - 8))
+                _b_welle.create_line(_xm, 0, _xm, h, fill="#e05a5a", width=2,
+                                     tags="bmarke")
+        except Exception:
+            pass
+
+    def _b_welle_marke_fortschreiben():
+        """Rotet Cursor der kleinen Hauptwellenform mit der Wiedergabe mit."""
+        try:
+            _m = zustand.get("marke")
+            _d = zustand.get("dauer") or 0
+            _ids = _b_welle.find_withtag("bmarke")
+            if _m is None or _d <= 0:
+                if _ids:
+                    _b_welle.delete("bmarke")
+                return
+            _w = _b_welle.winfo_width()
+            _h = _b_welle.winfo_height()
+            if _w < 30:
+                _w = 420
+            if _h < 20:
+                _h = 72
+            _xm = 4 + int(max(0.0, min(1.0, float(_m) / _d)) * (_w - 8))
+            if not _ids:
+                _b_welle.create_line(_xm, 0, _xm, _h, fill="#e05a5a", width=2,
+                                     tags="bmarke")
+            else:
+                _b_welle.coords(_ids[0], _xm, 0, _xm, _h)
         except Exception:
             pass
 
@@ -30981,7 +31050,7 @@ def gui(karte):
                 _w.destroy()
         except Exception:
             pass
-    tk.Label(_b_taktzeile, text=T("Taktart") + ":", bg=FARBE_HINTERGRUND,
+    tk.Label(_b_taktzeile, text=T("Taktart (Zähler / Nenner)") + ":", bg=FARBE_HINTERGRUND,
              fg=FARBE_LEISE).pack(side="left", padx=(8, 0))
     FELD(_b_taktzeile, width=2, justify="center",
          textvariable=metronom_takt, bg=FARBE_LISTE, fg=FARBE_SCHRIFT,
@@ -31002,6 +31071,11 @@ def gui(karte):
              fg=FARBE_LEISE).pack(side="left", padx=(8, 0))
     AUSWAHL(_b_taktzeile, metronom_klang,
             *[T(text) for _, text in KLANG_ARTEN]).pack(side="left", padx=(4, 0))
+    # 24.12.2026 (Julius: „hier muss die taktart übernehmbar sein“):
+    # der Taktart-Vorschlag auch im Hauptfenster, nicht nur im WF-Dialog.
+    _b_takt_uebernehmen = KNOPF(
+        _b_taktzeile, text=T("Taktart %d/%s übernehmen") % (4, 4),
+        command=lambda: None)
     for _modus, _name in _b_klang_spuren:
         try:
             metronom_klang.trace_remove(_modus, _name)
@@ -31058,14 +31132,14 @@ def gui(karte):
         vormerken(nr)
 
     _b_anwenden_alt = knopf_refs.get(
-        "Änderungen am markierten Patch anwenden …")
+        "Einstellungen für den Patch speichern …")
     _b_anwenden = KNOPF(
-        _b_rechts, text=T("Änderungen am markierten Patch anwenden …"),
+        _b_rechts, text=T("Einstellungen für den Patch speichern …"),
         command=(lambda: _b_anwenden_alt.invoke())
         if _b_anwenden_alt is not None else (lambda: None))
     _b_anwenden.pack(fill="x", pady=(2, 0))
     if _b_anwenden_alt is not None:
-        knopf_refs["Änderungen am markierten Patch anwenden …"] = _b_anwenden
+        knopf_refs["Einstellungen für den Patch speichern …"] = _b_anwenden
 
     _b_knopfzeile = tk.Frame(_b_rechts, bg=FARBE_HINTERGRUND)
     _b_knopfzeile.pack(fill="x", pady=(3, 0))
@@ -31081,7 +31155,7 @@ def gui(karte):
     _b_stopp.pack(side="left")
     knopf_stopp = _b_stopp
     knopf_refs["Stopp"] = _b_stopp
-    KNOPF(_b_zeile2, text=T("Wellenform & Tempo …"),
+    KNOPF(_b_zeile2, text=T("Karte & Bearbeiten …"),
           command=lambda: _bearb_auf()).pack(side="left", padx=(4, 0))
     KNOPF(_b_zeile2, text=T("Weitere Befehle"),
           command=lambda: _mehr_auf()).pack(side="left", padx=(4, 0))
@@ -39436,7 +39510,7 @@ for _sprache, _texte in {
             "Writes end, rhythm and playback into the selected patch.",
         "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
             "Volume of the metronome click — not of the recording.",
-        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+        "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
             "Applies to the metronome click. »Save tempo« writes it into the patch.",
     },
     "fr": {
@@ -39447,7 +39521,7 @@ for _sprache, _texte in {
             "Écrit fin, rythme et lecture dans le patch choisi.",
         "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
             "Volume du clic du métronome — pas de l'enregistrement.",
-        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+        "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
             "Vaut pour le clic du métronome. « Enregistrer le tempo » l'écrit dans le patch.",
     },
     "it": {
@@ -39458,7 +39532,7 @@ for _sprache, _texte in {
             "Scrive fine, ritmo e riproduzione nella patch scelta.",
         "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
             "Volume del clic del metronomo — non della registrazione.",
-        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+        "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
             "Vale per il clic del metronomo. «Salva tempo» lo scrive nella patch.",
     },
     "es": {
@@ -39469,7 +39543,7 @@ for _sprache, _texte in {
             "Escribe final, ritmo y reproducción en el patch elegido.",
         "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
             "Volumen del clic del metrónomo — no de la grabación.",
-        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+        "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
             "Vale para el clic del metrónomo. «Guardar el tempo» lo escribe en el patch.",
     },
     "pt": {
@@ -39480,7 +39554,7 @@ for _sprache, _texte in {
             "Grava fim, ritmo e reprodução no patch escolhido.",
         "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
             "Volume do clique do metrônomo — não da gravação.",
-        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+        "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
             "Vale para o clique do metrônomo. «Guardar o tempo» grava no patch.",
     },
     "ja": {
@@ -39491,7 +39565,7 @@ for _sprache, _texte in {
             "終わり方・リズム・再生方法を選んだPatchに書き込みます。",
         "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
             "メトロノームのクリックの音量（録音の音量ではありません）。",
-        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+        "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
             "メトロノームのクリックに使われます。「テンポを保存」でPatchに書き込みます。",
     },
     "zh": {
@@ -39502,7 +39576,7 @@ for _sprache, _texte in {
             "把结束方式、节奏和播放方式写入所选音色。",
         "Lautstärke des Metronom-Klicks — nicht der Aufnahme.":
             "节拍器点击的音量——不是录音的音量。",
-        "Gilt für den Metronom-Klick. »Tempo speichern« schreibt es in den Patch.":
+        "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
             "用于节拍器点击。“保存速度”会写入音色。",
     },
 }.items():
@@ -40273,8 +40347,8 @@ _LAUT_TEXTE = {
         "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
             "No change needed: all patches are already equally loud.",
         "Alle Patches gleich laut gemacht.": "All patches made equally loud.",
-        "Änderungen am markierten Patch anwenden": "Apply changes to the selected patch",
-        "Änderungen am markierten Patch anwenden …": "Apply changes to the selected patch …",
+        "Einstellungen für den Patch speichern": "Apply changes to the selected patch",
+        "Einstellungen für den Patch speichern …": "Apply changes to the selected patch …",
         "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
             "Writes stop mode, rhythm, playback and fade-out to the selected patch. Volume is under “Volume …”.",
         "Nur markierter Patch": "Selected patch only",
@@ -40309,9 +40383,9 @@ _LAUT_TEXTE = {
         "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
             "Aucune modification nécessaire : tous les patches ont déjà le même volume.",
         "Alle Patches gleich laut gemacht.": "Tous les patches ont été égalisés.",
-        "Änderungen am markierten Patch anwenden":
+        "Einstellungen für den Patch speichern":
             "Appliquer les modifications au patch sélectionné",
-        "Änderungen am markierten Patch anwenden …":
+        "Einstellungen für den Patch speichern …":
             'Appliquer les modifications au patch sélectionné\xa0…',
         "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
             'Écrit le mode d’arrêt, le rythme, la lecture et le fondu dans le patch sélectionné. Le volume se trouve sous « Volume\xa0… ».',
@@ -40347,9 +40421,9 @@ _LAUT_TEXTE = {
         "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
             "Nessuna modifica necessaria: tutte le patch hanno già lo stesso volume.",
         "Alle Patches gleich laut gemacht.": "Il volume di tutte le patch è stato uniformato.",
-        "Änderungen am markierten Patch anwenden":
+        "Einstellungen für den Patch speichern":
             "Applica le modifiche alla patch selezionata",
-        "Änderungen am markierten Patch anwenden …":
+        "Einstellungen für den Patch speichern …":
             "Applica le modifiche alla patch selezionata …",
         "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
             "Scrive modalità di arresto, ritmo, riproduzione e dissolvenza nella patch selezionata. Il volume è in « Volume … ».",
@@ -40385,9 +40459,9 @@ _LAUT_TEXTE = {
         "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
             "No hace falta ningún cambio: todos los patches ya tienen el mismo volumen.",
         "Alle Patches gleich laut gemacht.": "Se ha igualado el volumen de todos los patches.",
-        "Änderungen am markierten Patch anwenden":
+        "Einstellungen für den Patch speichern":
             "Aplicar cambios al patch seleccionado",
-        "Änderungen am markierten Patch anwenden …":
+        "Einstellungen für den Patch speichern …":
             "Aplicar cambios al patch seleccionado …",
         "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
             'Escribe el final, el ritmo, la reproducción y el fundido en el patch seleccionado. El volumen está en «Volumen …».',
@@ -40423,9 +40497,9 @@ _LAUT_TEXTE = {
         "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
             "Não é preciso alterar nada: todos os patches já têm o mesmo volume.",
         "Alle Patches gleich laut gemacht.": "O volume de todos os patches foi igualado.",
-        "Änderungen am markierten Patch anwenden":
+        "Einstellungen für den Patch speichern":
             "Aplicar alterações ao patch selecionado",
-        "Änderungen am markierten Patch anwenden …":
+        "Einstellungen für den Patch speichern …":
             'Aplicar alterações ao patch selecionado…',
         "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
             'Grava modo de paragem, ritmo, reprodução e fade no patch selecionado. O volume está em «Volume…».',
@@ -40461,9 +40535,9 @@ _LAUT_TEXTE = {
         "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
             "変更は不要です：すべてのPatchがすでに同じ音量です。",
         "Alle Patches gleich laut gemacht.": "すべてのPatchを同じ音量にしました。",
-        "Änderungen am markierten Patch anwenden":
+        "Einstellungen für den Patch speichern":
             "選択したPatchに変更を適用",
-        "Änderungen am markierten Patch anwenden …":
+        "Einstellungen für den Patch speichern …":
             "選択したPatchに変更を適用 …",
         "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
             "停止方式、リズム、再生、フェードを選択したPatchに書き込みます。音量は「音量 …」の下にあります。",
@@ -40499,9 +40573,9 @@ _LAUT_TEXTE = {
         "Keine Änderung nötig: Alle Patches sind schon gleich laut.":
             "无需更改：所有音色的音量已经一致。",
         "Alle Patches gleich laut gemacht.": "所有音色已调成一致音量。",
-        "Änderungen am markierten Patch anwenden":
+        "Einstellungen für den Patch speichern":
             "将更改应用到所选音色",
-        "Änderungen am markierten Patch anwenden …":
+        "Einstellungen für den Patch speichern …":
             "将更改应用到所选音色 …",
         "Schreibt Ende, Rhythmus, Wiedergabe und Ausblenden in den gewählten Patch. Die Lautstärke steht unter „Lautstärke …“.":
             "把停止方式、节奏、播放和淡出写入所选音色。音量在“音量 …”中。",
@@ -42939,6 +43013,89 @@ _TEXTE_254c = {
     },
 }
 for _sprache, _texte in _TEXTE_254c.items():
+    TEXTE[_sprache].update(_texte)
+
+# 24.12.2026: DAU-Nachbesserungen (Karte & Bearbeiten, klare Speichern-Texte,
+# Taktart als Bruch mit Zähler/Nenner, „Suchen“).
+_TEXTE_DAU = {
+    "en": {
+        "Karte & Bearbeiten": "Card & edit",
+        "Karte & Bearbeiten …": "Card & edit …",
+        "Einstellungen für den Patch speichern …": "Save the settings for the patch …",
+        "Taktart (Zähler / Nenner)": "Time signature (numerator / denominator)",
+        "Taktart %d/%s übernehmen": "Use time signature %d/%s",
+    },
+    "fr": {
+        "Karte & Bearbeiten": "Carte et édition",
+        "Karte & Bearbeiten …": "Carte et édition …",
+        "Einstellungen für den Patch speichern …": "Enregistrer les réglages du patch\u00a0…",
+        "Taktart (Zähler / Nenner)": "Signature rythmique (numérateur / dénominateur)",
+        "Taktart %d/%s übernehmen": "Appliquer la signature rythmique %d/%s",
+    },
+    "it": {
+        "Karte & Bearbeiten": "Scheda e modifica",
+        "Karte & Bearbeiten …": "Scheda e modifica …",
+        "Einstellungen für den Patch speichern …": "Salva le impostazioni della patch …",
+        "Taktart (Zähler / Nenner)": "Indicazione di tempo (numeratore / denominatore)",
+        "Taktart %d/%s übernehmen": "Applica indicazione di tempo %d/%s",
+    },
+    "es": {
+        "Karte & Bearbeiten": "Tarjeta y edición",
+        "Karte & Bearbeiten …": "Tarjeta y edición …",
+        "Einstellungen für den Patch speichern …": "Guardar los ajustes del patch …",
+        "Taktart (Zähler / Nenner)": "Compás (numerador / denominador)",
+        "Taktart %d/%s übernehmen": "Aplicar compás %d/%s",
+    },
+    "pt": {
+        "Karte & Bearbeiten": "Cartão e edição",
+        "Karte & Bearbeiten …": "Cartão e edição…",
+        "Einstellungen für den Patch speichern …": "Guardar as definições do patch…",
+        "Taktart (Zähler / Nenner)": "Compasso (numerador / denominador)",
+        "Taktart %d/%s übernehmen": "Aplicar compasso %d/%s",
+    },
+    "ja": {
+        "Karte & Bearbeiten": "カードと編集",
+        "Karte & Bearbeiten …": "カードと編集…",
+        "Einstellungen für den Patch speichern …": "Patch の設定を保存…",
+        "Taktart (Zähler / Nenner)": "拍子（分子 / 分母）",
+        "Taktart %d/%s übernehmen": "拍子 %d/%s を適用",
+    },
+    "zh": {
+        "Karte & Bearbeiten": "存储卡与编辑",
+        "Karte & Bearbeiten …": "存储卡与编辑…",
+        "Einstellungen für den Patch speichern …": "保存音色设置…",
+        "Taktart (Zähler / Nenner)": "拍号（分子 / 分母）",
+        "Taktart %d/%s übernehmen": "应用拍号 %d/%s",
+    },
+}
+for _sprache, _texte in _TEXTE_DAU.items():
+    TEXTE[_sprache].update(_texte)
+
+# „Tempo speichern“ speichert auch die Taktart → der Knopf nennt beides.
+_TEXTE_DAU2 = {
+    "en": {"Tempo & Taktart speichern": "Save tempo & time signature",
+           "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
+           "Applies to the metronome click. »Save tempo & time signature« writes both into the patch."},
+    "fr": {"Tempo & Taktart speichern": "Enregistrer le tempo et la mesure",
+           "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
+           "Vaut pour le clic du métronome. « Enregistrer le tempo et la mesure » écrit les deux dans le patch."},
+    "it": {"Tempo & Taktart speichern": "Salva tempo e indicazione di tempo",
+           "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
+           "Vale per il clic del metronomo. «Salva tempo e indicazione di tempo» scrive entrambi nella patch."},
+    "es": {"Tempo & Taktart speichern": "Guardar tempo y compás",
+           "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
+           "Vale para el clic del metrónomo. «Guardar tempo y compás» escribe ambos en el patch."},
+    "pt": {"Tempo & Taktart speichern": "Guardar tempo e compasso",
+           "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
+           "Vale para o clique do metrônomo. «Guardar tempo e compasso» grava ambos no patch."},
+    "ja": {"Tempo & Taktart speichern": "テンポと拍子を保存",
+           "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
+           "メトロノームのクリックに使われます。「テンポと拍子を保存」で両方をPatchに書き込みます。"},
+    "zh": {"Tempo & Taktart speichern": "保存速度和拍号",
+           "Gilt für den Metronom-Klick. »Tempo & Taktart speichern« schreibt beides in den Patch.":
+           "用于节拍器点击。“保存速度和拍号”会把两者写入音色。"},
+}
+for _sprache, _texte in _TEXTE_DAU2.items():
     TEXTE[_sprache].update(_texte)
 
 

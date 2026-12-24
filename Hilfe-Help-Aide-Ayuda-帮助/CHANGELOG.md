@@ -1,3 +1,20 @@
+## 3.145.260 — 2026-12-24
+
+- **Klarer Einstieg:** „Karte wählen“ und „Neu einlesen“ stehen jetzt oben im
+  Hauptfenster — der Hinweis im leeren Zustand verwies zuvor auf Knöpfe, die
+  nur im Unterfenster lagen.
+- **„Karte & Bearbeiten“** statt „Wellenform & Tempo“ (Knopf und Fenstertitel).
+- **Klarere Speichern-Namen:** „Einstellungen für den Patch speichern …“ statt
+  „Änderungen am markierten Patch anwenden …“; „Tempo & Taktart speichern“
+  statt „Tempo speichern“.
+- **Taktart:** Felder sind als „Taktart (Zähler / Nenner)“ beschriftet; der
+  Vorschlag heißt „Taktart 8/4 übernehmen“ und steht in einer eigenen Zeile
+  (vorher wurde er rechts abgeschnitten). Denselben Knopf gibt es auch im
+  Hauptfenster. „Klick hörbar“ ist auch im Wellenform-Fenster schaltbar.
+- **„Suchen“** statt „Suchtext …“.
+- **Hauptwellenform:** Der rote Wiedergabe-Cursor läuft dort jetzt mit.
+
+**Hinweis:** Wenn nichts Gravierendes auftaucht, mache ich bis Januar eine Pause vom Bauen.
 ## 3.145.259 — 2026-12-24
 
 - **„Wellenform & Tempo“ hat gesunde Größen:** Höhe aus dem Inhaltsbedarf (macOS
