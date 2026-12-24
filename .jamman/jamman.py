@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.256 (23.12.2026)"
+FASSUNG = "3.145.257 (24.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -2199,7 +2199,14 @@ def lies_text(pfad, encoding="utf-8", errors="strict"):
 def patches(basis):
     """Alle Patch-Ordner, numerisch sortiert."""
     gefunden = []
-    for name in os.listdir(basis):
+    try:
+        _namen = os.listdir(basis)
+    except OSError:
+        # 24.12.2026 (Windows): Karte während der Benutzung entfernt oder Leser
+        # weg → vorher flog aus jedem Tk-Rückruf WinError 87. Der Aufrufer sieht
+        # jetzt eine leere Liste, statt das Fenster mit Tracebacks zu fluten.
+        return []
+    for name in _namen:
         if not re.fullmatch(r"Patch\d+", name, re.IGNORECASE):
             continue
         pfad = os.path.join(basis, name)
@@ -2894,11 +2901,37 @@ def beim_start_sichern(basis, behalten=3, still=False):
             print(T("Sicherung beim Start: Karte unverändert, nichts zu tun."))
         return None
     ziel = os.path.expanduser(_sicherungswurzel_aktuell())
+    # 24.12.2026 (Windows, C: war voll): erst den Platz prüfen.
+    try:
+        _noetig = 0
+        for _w, _d, _ds in os.walk(basis):
+            for _x in _ds:
+                try:
+                    _noetig += os.path.getsize(os.path.join(_w, _x))
+                except OSError:
+                    pass
+        _frei = shutil.disk_usage(ziel).free
+        if _frei < _noetig + 50 * 1024 * 1024:
+            print(T("Sicherung beim Start: %s")
+                  % ("%.0f/%.0f MB" % (_frei / 1e6, _noetig / 1e6)))
+            return None
+    except OSError:
+        pass
     stempel = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
     ordner = os.path.join(ziel, "Start_" + stempel)
     os.makedirs(ordner, exist_ok=True)
     print(T("Sicherung beim Start: %s") % ordner)
-    shutil.copytree(basis, os.path.join(ordner, UNTERORDNER), dirs_exist_ok=True)
+    try:
+        shutil.copytree(basis, os.path.join(ordner, UNTERORDNER), dirs_exist_ok=True)
+    except (OSError, shutil.Error) as _fehler:
+        # 24.12.2026: Der halbe Ordner hatte C: gefüllt und blieb liegen;
+        # jeder neue Start kopierte noch einmal. Jetzt aufräumen und weiter.
+        try:
+            shutil.rmtree(ordner)
+        except OSError:
+            pass
+        print(T("Sicherung beim Start: %s") % _fehler)
+        return None
     anzahl = len(patches(basis))
     groesse = sum(os.path.getsize(os.path.join(w, x))
                   for w, d, ds in os.walk(ordner) for x in ds)
@@ -25963,9 +25996,14 @@ def gui(karte):
 
 
     titel_var = tk.StringVar(value=_fenster_titel(basis, UNTERORDNER if basis else ""))
-    tk.Label(fenster, textvariable=titel_var,
-             font=schrift(15, fest=True, titel=True),
-             bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT).pack(pady=(12, 2))
+    # 24.12.2026: Auf 1280x800 (Ubuntu maximiert 729) fehlten unten „Anhören“
+    # und die Stopp-/Befehle-Zeile. Der dekorative Kopftitel weicht dort;
+    # Pfad, Zusammenfassung und alle Bedienelemente bleiben.
+    _sehr_eng = fenster.winfo_screenheight() <= 800
+    if not _sehr_eng:
+        tk.Label(fenster, textvariable=titel_var,
+                 font=schrift(15, fest=True, titel=True),
+                 bg=FARBE_HINTERGRUND, fg=FARBE_SCHRIFT).pack(pady=(12, 2))
 
     # Hinweiszeile in JEDER Sprache (leer, wo es keinen Hinweis gibt) mit fester Höhe —
     # damit der Aufbau beim Umschalten gleich bleibt (Stand vor dem Test).
@@ -25986,7 +26024,7 @@ def gui(karte):
     # da sie für Karte und internen Speicher gleich funktioniert.
     gesamt_var = tk.StringVar(value="")
     _gesamt_zeile = tk.Frame(fenster, bg=FARBE_HINTERGRUND)
-    _gesamt_zeile.pack(pady=(4, 0))
+    _gesamt_zeile.pack(pady=0 if _sehr_eng else (4, 0))
     tk.Label(_gesamt_zeile, textvariable=gesamt_var, bg=FARBE_HINTERGRUND,
              fg=FARBE_TON, font=schrift(12, fest=True)).pack(side="left")
     _knopf_drucken = KNOPF(_gesamt_zeile, text=T("Liste drucken …"),
@@ -26230,6 +26268,20 @@ def gui(karte):
     _bearb_fenster.configure(bg=FARBE_HINTERGRUND)
     _bearb_fenster.jamman_geschuetzt = True
     _bearb_fenster.title(T("Wellenform & Tempo") + " — " + T("JamMan Card Tool"))
+
+    def _bearb_groesse_anpassen():
+        """Wellenform-Fenster nicht größer als der Schirm (24.12.2026).
+
+        Es stand fest auf 1200x900. Auf einem 1280x800-Schirm (Windows und
+        Ubuntu) lag „Fertig“ damit unter dem Rand; „Anhören“ und der Rest
+        waren zugleich unerreichbar, weil das Fenster nicht scrollt.
+        """
+        try:
+            _b = min(1200, max(640, _bearb_fenster.winfo_screenwidth() - 80))
+            _h = min(900, max(360, _bearb_fenster.winfo_screenheight() - 80))
+            _bearb_fenster.geometry("%dx%d" % (_b, _h))
+        except Exception:
+            _bearb_fenster.geometry("1200x900")
 
     # Wellenform zum Scrubben, unter der Liste
     spuren = tk.Frame(_bearb_fenster, bg=FARBE_HINTERGRUND)
@@ -30874,7 +30926,7 @@ def gui(karte):
     # ---- Bearbeiten-Fenster: zeigen / verstecken -------------------------
     def _bearb_auf():
         try:
-            _bearb_fenster.geometry("1200x900")
+            _bearb_groesse_anpassen()
             _bearb_fenster.deiconify()
             try:
                 _bearb_fenster.transient(fenster)
@@ -30907,7 +30959,7 @@ def gui(karte):
           haupt=True).pack(side="right")
 
     try:
-        _bearb_fenster.geometry("1200x900")
+        _bearb_groesse_anpassen()
         try:
             _bearb_fenster.attributes("-alpha", 0.0)
         except Exception:
@@ -31070,7 +31122,7 @@ def gui(karte):
 
     # 24.12.2026: Auf 1280×800 (und kleiner) braucht die rechte Spalte den Platz;
     # die zweite Erklärzeile fiel unten heraus und schob die Knöpfe zusammen.
-    if fenster.winfo_screenheight() >= 800:
+    if fenster.winfo_screenheight() > 800:
         _hilfe(T("Doppelklick spielt") + "   ·   " + T("Esc hält an")
                + "   ·   " + T("Rechtsklick: Menü"), (2, 0))
     if fenster.winfo_screenheight() >= 900:
