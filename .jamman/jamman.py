@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.260 (24.12.2026)"
+FASSUNG = "3.145.261 (24.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -27059,12 +27059,17 @@ def gui(karte):
         zustand["spieler"] = abspielen_datei(datei)
         zustand["temp"] = datei
         zustand["abschnitte"] = abschnitte
+        zustand["kette_tempo"] = zustand.pop("vorgemerkt_kette_tempo", []) or []
+        metronom["gemischt"] = bool(zustand.pop("vorgemerkt_gemischt", False))
+        _vk = zustand.pop("vorgemerkt_klick", None)
+        metronom["spur"] = abspielen_datei(_vk) if _vk else None
         zustand["start"] = 0.0
         zustand["t0"] = time.time()
         zustand["spielend"] = abschnitte[0][0]
         zustand["marke"] = 0.0
         if abschnitte[0][0] in nummern:
             _auswahl_auf(abschnitte[0][0])
+            _kette_tempo_anzeigen(abschnitte[0][0])
         zeichne_welle()
         plane_beobachten(16)
 
@@ -27146,6 +27151,7 @@ def gui(karte):
                         if zustand.get("spielend") != nr:
                             zustand["spielend"] = nr
                             _auswahl_auf(nr)      # lädt Welle und zeichnet Marke
+                            _kette_tempo_anzeigen(nr)
                         else:
                             zeichne_welle(nur_marke=True)
                         break
@@ -28075,6 +28081,10 @@ def gui(karte):
         # Dateiarbeit, der Ton läuft ungestört weiter.
         datei, abschnitte = kette_bauen(nummer, 0.0, None)
         if datei:
+            datei, _kt, _kg, _ks = _kette_mit_klick(datei, abschnitte)
+            zustand["vorgemerkt_kette_tempo"] = _kt
+            zustand["vorgemerkt_gemischt"] = _kg
+            zustand["vorgemerkt_klick"] = _ks
             alte = zustand.get("vorgemerkt_datei")
             if alte:
                 try:
@@ -28086,6 +28096,9 @@ def gui(karte):
         else:
             zustand["vorgemerkt_datei"] = None
             zustand["vorgemerkt_abschnitte"] = []
+            zustand["vorgemerkt_kette_tempo"] = []
+            zustand["vorgemerkt_klick"] = None
+            zustand["vorgemerkt_gemischt"] = False
         # Bewusst KEIN Neuaufbau des Tonstroms: das verursachte einen
         # kurzen Aussetzer mitten im laufenden Patch (Rückmeldung vom
         # 10.11.2026). Die Vormerkung wird stattdessen am Ende des
@@ -28382,10 +28395,15 @@ def gui(karte):
             with _Zeit("Kette bauen (Weiterspielen)"):
                 datei, abschnitte = kette_bauen(n, 0.0, zustand.get("vorgemerkt"))
         if datei:
+            # 24.12.2026 (Julius): „nächster patch nimmt die tempo informationen
+            # nicht mit, auch der klick kommt nicht mit.“ Der Kettenpfad baute
+            # bisher weder Klick noch Tempoplan.
+            datei, zustand["kette_tempo"], _kg, _ks = _kette_mit_klick(datei, abschnitte)
+            metronom["gemischt"] = _kg
+            metronom["spur"] = abspielen_datei(_ks) if _ks else None
             zustand["spieler"] = abspielen_datei(datei)
             zustand["temp"] = datei
             zustand["abschnitte"] = abschnitte
-            metronom["spur"] = None
         else:
             # Rückwärts-Patches auch rückwärts vorspielen: das Pedal macht
             # das anhand von IsReversed, das Fenster spielte sonst das
@@ -30300,6 +30318,147 @@ def gui(karte):
         except (ValueError, AttributeError):
             pass
 
+    def _kette_tempo_plan(abschnitte):
+        """24.12.2026 (Julius): Tempo/Taktart je Kettenabschnitt.
+
+        Beim automatischen Weiter/vormerken fehlten Tempo und Klick. Jeder Patch
+        bekommt sein eigenes gespeichertes Tempo; hat er keins, bleibt der beim
+        Start gemessene Wert (die Felder) als Messwert erhalten.
+        """
+        try:
+            metronom_werte_lesen()
+        except Exception:
+            pass
+        def _zahl(x, fb=0.0):
+            try:
+                return float(str(x).replace(",", "."))
+            except Exception:
+                return fb
+        fb_bpm = _zahl(metronom.get("bpm"), 0.0)
+        fb_sch = int(_zahl(metronom_takt.get(), 4)) or 4
+        fb_nen = int(_zahl(metronom_nenner.get(), 4)) or 4
+        if fb_sch < 1:
+            fb_sch = 4
+        if fb_nen < 2:
+            fb_nen = 4
+        alle = dict((nr, pf) for nr, _, pf in patches(zustand.get("basis") or ""))
+        plan = []
+        for nr, _von, _bis, _versatz in abschnitte:
+            pf = alle.get(nr)
+            try:
+                w = patch_beschreibung(pf) if pf else {}
+            except Exception:
+                w = {}
+            bpm = _zahl(w.get("bpm"), 0.0)
+            if bpm > 0:
+                sch = int(_zahl(w.get("schlaege"), fb_sch)) or fb_sch
+                nen = int(_zahl(w.get("nenner"), fb_nen)) or fb_nen
+            else:
+                bpm, sch, nen = fb_bpm, fb_sch, fb_nen
+            plan.append({"nr": nr, "bpm": bpm, "schlaege": sch, "nenner": nen})
+        return plan
+
+    def _kette_klick_bauen(abschnitte, plan):
+        """Klick-Spur für die ganze Kette, je Abschnitt mit seinem Tempo."""
+        if not metronom.get("an"):
+            return None
+        try:
+            laut = int(metronom_laut.get())
+            klang = klang_key(metronom_klang.get())
+        except Exception:
+            return None
+        teile = []
+        for (_nr, von, bis, _versatz), meta in zip(abschnitte, plan):
+            d = float(bis) - float(von)
+            bpm = float(meta.get("bpm") or 0)
+            if d <= 0 or bpm <= 0:
+                return None
+            p = klick_spur(d, bpm, int(meta.get("schlaege") or 4),
+                           max(0.0, float(metronom.get("eins") or 0.0)),
+                           laut, klang)
+            if not p:
+                return None
+            teile.append(p)
+        if not teile:
+            return None
+        # Klickteile sind mono; verbinde_patches verlangt Stereo. Deshalb
+        # ffmpeg concat (wie der normale Klick-Mix bleibt mono → Ton stereo).
+        ziel = neue_tempdatei("jamman-klickkette-", ".wav")
+        liste = neue_tempdatei("jamman-klickliste-", ".txt")
+        try:
+            with open(liste, "w", encoding="utf-8") as f:
+                for pfad in teile:
+                    f.write("file '%s'\n" % pfad.replace("'", "'\\''"))
+            ff = werkzeug_pfad("ffmpeg")
+            ok = False
+            if ff:
+                r = subprocess.run(
+                    [ff, "-y", "-hide_banner", "-loglevel", "error",
+                     "-f", "concat", "-safe", "0", "-i", liste,
+                     "-c", "copy", ziel],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    timeout=180)
+                ok = (r.returncode == 0 and os.path.isfile(ziel)
+                      and os.path.getsize(ziel) > 44)
+        except Exception:
+            ok = False
+        try:
+            os.unlink(liste)
+        except OSError:
+            pass
+        if not ok:
+            try:
+                os.unlink(ziel)
+            except OSError:
+                pass
+            return None
+        return ziel
+
+    def _kette_mit_klick(datei, abschnitte):
+        """Liefert (datei, tempoplan, gemischt, klick_spur)."""
+        plan = _kette_tempo_plan(abschnitte)
+        spur = None
+        if metronom.get("an"):
+            try:
+                spur = _kette_klick_bauen(abschnitte, plan)
+            except Exception:
+                spur = None
+        if spur:
+            try:
+                mix = mische_ton_und_klick(datei, spur)
+            except Exception:
+                mix = None
+            if mix:
+                try:
+                    os.unlink(spur)
+                except OSError:
+                    pass
+                return mix, plan, True, None
+        return datei, plan, False, spur
+
+    def _kette_tempo_anzeigen(nr):
+        """Die Felder beim Kettenwechsel auf Tempo/Taktart dieses Patches setzen."""
+        for meta in (zustand.get("kette_tempo") or []):
+            if meta.get("nr") != nr:
+                continue
+            try:
+                bpm = float(meta.get("bpm") or 0.0)
+                metronom["bpm"] = bpm
+                metronom["schlaege"] = int(meta.get("schlaege") or 4)
+                metronom["patch"] = nr
+                metronom_bpm.delete(0, "end")
+                if bpm > 0:
+                    metronom_bpm.insert(0, ("%.3f" % bpm).rstrip("0").rstrip("."))
+                metronom_takt.set(str(int(meta.get("schlaege") or 4)))
+                metronom_nenner.set(str(int(meta.get("nenner") or 4)))
+                try:
+                    metronom_ticker_starten()
+                except Exception:
+                    pass
+            except Exception:
+                pass
+            return
+
     def metronom_spur_bauen(von_pos):
         """Die Klick-Spur ab von_pos bauen — ohne sie zu spielen (13.12.2026).
 
@@ -30984,6 +31143,35 @@ def gui(karte):
     _b_welle.pack(fill="x", pady=(4, 6))
     _b_welle.bind("<Configure>", _b_welle_zeichnen)
     fenster.jamman_b_welle = _b_welle
+
+    # 24.12.2026 (Julius): auch die kleine Welle läßt sich mit der Maus
+    # ziehen — Klick/Ziehen setzt den Cursor, Loslassen springt dorthin.
+    def _b_welle_ziehend(e):
+        try:
+            d = float(zustand.get("dauer") or 0)
+            if d <= 0:
+                return
+            breite = max(1, _b_welle.winfo_width())
+            anteil = max(0.0, min(1.0, (e.x - 4.0) / max(1.0, breite - 8.0)))
+            zoom, versatz = anzeige_werte()
+            lb = max(1, leinwand.winfo_width())
+            class _E:
+                pass
+            kl = _E()
+            kl.x = int(max(0, min(lb - 1, welle_anteil_zu_x(anteil, lb, versatz, zoom))))
+            welle_setzen(kl)
+        except Exception:
+            pass
+
+    def _b_welle_los(e):
+        try:
+            welle_loslassen(e)
+        except Exception:
+            pass
+
+    _b_welle.bind("<Button-1>", _b_welle_ziehend)
+    _b_welle.bind("<B1-Motion>", _b_welle_ziehend)
+    _b_welle.bind("<ButtonRelease-1>", _b_welle_los)
     # 23.12.2026: Die alten Auswahlfelder im Bearbeiten-Fenster hängen an
     # denselben StringVars. Zwei RundeAuswahl an einer Variable störten das
     # Auswählen — ihre Traces kommen weg, die Felder werden danach entfernt.
