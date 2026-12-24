@@ -87,7 +87,7 @@ MAX_LOOP_SEKUNDEN = 600
 WOLL = (44100, 16, 2)          # was der JamMan erwartet: 44,1 kHz, 16 Bit, Stereo
 SOLO_WOLL = (44100, 16, 1)     # JamMan Solo (Issue #8): 44,1 kHz, 16 Bit, Mono
 
-FASSUNG = "3.145.255 (23.12.2026)"
+FASSUNG = "3.145.256 (23.12.2026)"
 
 
 # Ereignis-Spur für die Ende-zu-Ende-Update-Probe (13.12.2026). Ohne
@@ -26638,8 +26638,21 @@ def gui(karte):
             if breite < 200:
                 return
             _mess = Messschrift(fenster, liste.cget("font"))
+            _kopf = daten["kopf"]
+            _felder = daten["felder"]
+            if breite < 900:
+                # 24.12.2026 (schmales Fenster, Mac mini): Bei 600 pt Liste wurden
+                # alle sieben Spalten zusammengeschoben. Statt unleserlicher
+                # Kürzel: bei mittlerer Breite nur Platz/Name/Dauer/Tempo/
+                # Rhythmus, darunter nur Platz/Name/Dauer. Das Übrige steht rechts.
+                if breite < 520:
+                    _idx = (0, 1, 2)
+                else:
+                    _idx = (0, 1, 2, 5, 6)
+                _kopf = [_kopf[i] for i in _idx]
+                _felder = [tuple(f[i] for i in _idx) for f in _felder]
             kopf, neu_zeilen = spalten_layout(
-                daten["kopf"], daten["felder"], schrift_obj=_mess,
+                _kopf, _felder, schrift_obj=_mess,
                 gesamt=breite - 4)
             kopf_var.set(kopf or "")
             kopf_box.delete(0, "end")
@@ -31055,11 +31068,15 @@ def gui(karte):
         lbl.pack(pady=pady)
         _hilfe_zeilen.append(lbl)
 
-    _hilfe(T("Doppelklick spielt") + "   ·   " + T("Esc hält an")
-           + "   ·   " + T("Rechtsklick: Menü"), (2, 0))
-    _hilfe(T("loop = Schleife · single = einmal · sofort = stoppt sofort · "
-             "fade = blendet aus · ohne = ohne Klick"),
-           (0, 2 if _knapp_h else 10))
+    # 24.12.2026: Auf 1280×800 (und kleiner) braucht die rechte Spalte den Platz;
+    # die zweite Erklärzeile fiel unten heraus und schob die Knöpfe zusammen.
+    if fenster.winfo_screenheight() >= 800:
+        _hilfe(T("Doppelklick spielt") + "   ·   " + T("Esc hält an")
+               + "   ·   " + T("Rechtsklick: Menü"), (2, 0))
+    if fenster.winfo_screenheight() >= 900:
+        _hilfe(T("loop = Schleife · single = einmal · sofort = stoppt sofort · "
+                 "fade = blendet aus · ohne = ohne Klick"),
+               (0, 2 if _knapp_h else 10))
 
     # Gespeicherte Fenstergröße darf den Inhalt nicht abschneiden (7.12.2026):
     # Nach dem Aufbau auf die nötige Höhe wachsen, höchstens bis zum Bildschirm.
